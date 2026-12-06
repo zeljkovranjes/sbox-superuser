@@ -31,13 +31,22 @@ public sealed class SuperuserJournal
 	const int ReplaysPerCall = 16;
 	const int MaximumMarkRejects = 4;
 
+	/// <summary>Seconds between attempts to save the mark after one failed.</summary>
+	public const long MarkRetrySeconds = 5;
+
+	/// <summary>Where files whose change was refused are set aside for staff.</summary>
+	public const string SetAsideFolder = "superuser/damaged/journal";
+
 	SuperuserDocumentFile _mark = SuperuserDocumentFile.OfKind( MarkKind, MarkSchema );
 	long _drained;
 	long _audited;
 	long _written;
 	bool _markBroken;
 	bool _markFailed;
+	long _markRetryAt;
+	HashSet<long> _keptMarked = new HashSet<long>();
 	bool _overflow;
+	bool _frozen;
 	long _sequence = 1;
 	List<string> _waiting = new List<string>();
 	List<string> _leftovers = new List<string>();
@@ -49,11 +58,12 @@ public sealed class SuperuserJournal
 	bool _intentWritten;
 	int _writes;
 	bool _full;
+	bool _writeProblem;
 
 	/// <summary>Files written or replayed whose changes aren't known to be saved yet, and old files still to delete.</summary>
 	public int Waiting => _waiting.Count + _leftovers.Count;
 
-	/// <summary>Files kept on disk because their changes couldn't be applied to data Superuser can save.</summary>
+	/// <summary>Files kept on disk because their data can't be saved now (or a newer Superuser wrote them): tried at every start.</summary>
 	public int Kept => _kept.Count;
 
 	/// <summary>Changes replayed from the journal at startup (those already saved included: replaying them changed nothing).</summary>
@@ -78,23 +88,29 @@ public sealed class SuperuserJournal
 		_waiting = new List<string>();
 		_leftovers = new List<string>();
 		_kept = new List<long>();
+		_frozen = false;
 		_sequence = Math.Max( _sequence, _drained + 1 );
 		var names = store.Files( Folder );
 		_overflow = names.Count > MaximumListed;
-		if ( _overflow ) _warnings.Add( $"{Folder}/ holds more than {MaximumListed} files: Superuser refuses changes until someone clears it." );
+		if ( _overflow )
+		{
+			_warnings.Add( $"{Folder}/ holds more than {MaximumListed} files: Superuser replays none, keeps them all and refuses changes until someone clears it." );
+			return;
+		}
+
 		for ( var i = 0; i < names.Count && i < MaximumListed; i++ )
 		{
 			var sequence = Sequence( names[i] );
 			if ( sequence == 0 ) continue;
 			_sequence = Math.Max( _sequence, sequence + 1 );
-			if ( sequence <= _drained ) _leftovers.Add( names[i] );
+			if ( sequence <= _drained && !_keptMarked.Contains( sequence ) ) _leftovers.Add( names[i] );
 			else _replay.Add( names[i] );
 		}
 
 		_replay.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
 		if ( _replay.Count <= MaximumReplay ) return;
-		foreach ( var name in _replay ) _kept.Add( Sequence( name ) );
-		_warnings.Add( $"{_replay.Count} journal files wait in {Folder}/, more than the {MaximumReplay} replayed at a start: none was replayed and all are kept." );
+		_frozen = true;
+		_warnings.Add( $"{_replay.Count} journal files wait in {Folder}/, more than the {MaximumReplay} replayed at a start: none was replayed, all are kept and none is deleted until someone clears the folder." );
 		_replay = new List<string>();
 	}
 
@@ -138,34 +154,28 @@ public sealed class SuperuserJournal
 	/// The audit log has nothing unsaved: every file written so far has its audit entries on disk, so the mark records
 	/// that and a replay won't log them again. Call while the audit log is clean, now and then.
 	/// </summary>
-	public void Audited( SuperuserStore store )
+	public void Audited( SuperuserStore store, long now )
 	{
-		if ( _markBroken || _written <= _audited ) return;
-		if ( WriteMark( store, _drained, _written ) is null ) _audited = _written;
+		if ( _markBroken || _written <= _audited || now < _markRetryAt ) return;
+		if ( SaveMark( store, _drained, _written, now ) ) _audited = _written;
 	}
 
 	/// <summary>
 	/// Every change so far is saved in the documents: records the highest file drained in the mark, then deletes a batch
 	/// of the files waiting (one that can't be deleted stays until the next start; the mark keeps it from replaying).
+	/// The mark lists the kept files too, so they replay whatever it covers. A failed mark is tried again
+	/// <see cref="MarkRetrySeconds"/> later.
 	/// </summary>
-	public void Drain( SuperuserStore store )
+	public void Drain( SuperuserStore store, long now )
 	{
-		if ( _markBroken ) return;
+		if ( _markBroken || _overflow || _frozen ) return;
 		var count = Math.Min( DeletesPerCall, _waiting.Count );
 		if ( count > 0 )
 		{
-			var mark = Math.Min( Sequence( _waiting[count - 1] ), LowestKept() - 1 );
+			var mark = Sequence( _waiting[count - 1] );
 			if ( mark > _drained )
 			{
-				var failed = WriteMark( store, mark, Math.Max( _audited, mark ) );
-				if ( failed is not null )
-				{
-					if ( !_markFailed ) _warnings.Add( $"The journal mark couldn't be saved ({failed}); its files stay until it can be." );
-					_markFailed = true;
-					return;
-				}
-
-				_markFailed = false;
+				if ( now < _markRetryAt || !SaveMark( store, mark, Math.Max( _audited, mark ), now ) ) return;
 				_drained = mark;
 				_audited = Math.Max( _audited, mark );
 			}
@@ -285,27 +295,51 @@ public sealed class SuperuserJournal
 		}
 
 		if ( problem is null ) _waiting.Add( name );
-		else Keep( name, problem );
+		else if ( _writeProblem ) Keep( name, problem );
+		else SetAside( store, name, path, problem );
 	}
 
-	// Null when every change is in the data now; else why one isn't (the rest are applied: replaying again is harmless)
+	// A change refused in data that can be saved would apply later over newer changes: the file goes to staff instead
+	void SetAside( SuperuserStore store, string name, string path, string problem )
+	{
+		var copy = SetAsideFolder + "/" + name;
+		var text = store.Read( path );
+		var failed = text is null ? "it disappeared" : store.Write( copy, text );
+		if ( failed is null && store.Read( copy ) != text ) failed = "it didn't read back as written";
+		if ( failed is not null )
+		{
+			Keep( name, $"{problem} (setting it aside in {SetAsideFolder}/ failed: {failed})" );
+			return;
+		}
+
+		_warnings.Add( $"{path} couldn't be replayed ({problem}) and was set aside as {copy} for staff to look at; it won't apply by itself." );
+		_waiting.Add( name );
+	}
+
+	// Null when every change is in the data now; else why one isn't (the rest are applied: replaying again is harmless).
+	// _writeProblem says whether that is because data can't be saved or the file can't be read (keep and retry), rather
+	// than a change refused in data that can be saved (set aside)
 	string ReplayChanges( SuperuserData data, JsonObject json, string path, long now )
 	{
 		string kept = null;
+		_writeProblem = false;
 		try
 		{
 			var changes = SuperuserJson.Array( json, "changes", MaximumChanges, path );
 			for ( var i = 0; i < changes.Count; i++ )
 			{
 				var change = SuperuserJournalChange.Read( SuperuserJson.Item( changes, i, path ), path );
-				var problem = change.WriteProblem( data ) ?? change.Apply( data, now );
+				var unsaved = change.WriteProblem( data );
+				var problem = unsaved ?? change.Apply( data, now );
 				if ( problem is null ) Recovered++;
 				else kept ??= problem;
+				if ( unsaved is not null ) _writeProblem = true;
 			}
 		}
 		catch ( Exception e )
 		{
 			kept ??= e.Message;
+			_writeProblem = true;
 		}
 
 		return kept;
@@ -333,32 +367,29 @@ public sealed class SuperuserJournal
 		_warnings.Add( $"{Folder}/{name} wasn't replayed and is kept: {why} It is tried again at every start until it applies." );
 	}
 
-	long LowestKept()
-	{
-		var lowest = long.MaxValue;
-		foreach ( var sequence in _kept ) lowest = Math.Min( lowest, sequence );
-		return lowest;
-	}
-
 	void OpenMark( SuperuserStore store, long now )
 	{
 		_drained = 0;
 		_audited = 0;
+		_keptMarked = new HashSet<long>();
 		_mark.Open( store, now );
 		for ( var i = 0; i < MaximumMarkRejects && _mark.Document is not null; i++ )
 		{
 			try
 			{
 				var data = _mark.Document.Data;
-				SuperuserJson.Fields( data, "drained,audited", "journal mark" );
+				SuperuserJson.Fields( data, "drained,audited,kept", "journal mark" );
 				_drained = Math.Max( 0, SuperuserJson.Long( data, "drained", "journal mark" ) );
 				_audited = Math.Max( _drained, SuperuserJson.Long( data, "audited", "journal mark" ) );
+				var kept = SuperuserJson.Array( data, "kept", MaximumReplay, "journal mark" );
+				for ( var k = 0; k < kept.Count; k++ ) _keptMarked.Add( kept[k].GetValue<long>() );
 				break;
 			}
 			catch ( Exception e )
 			{
 				_drained = 0;
 				_audited = 0;
+				_keptMarked = new HashSet<long>();
 				_mark.Reject( store, e.Message, now );
 			}
 		}
@@ -367,12 +398,26 @@ public sealed class SuperuserJournal
 		if ( _markBroken ) _warnings.Add( $"The journal mark can't be used ({_mark.Error}): Superuser refuses changes and keeps every journal file." );
 	}
 
-	string WriteMark( SuperuserStore store, long drained, long audited )
+	// The mark with the files kept now; true when saved. A failure is told once and tried again later
+	bool SaveMark( SuperuserStore store, long drained, long audited, long now )
 	{
 		var data = new JsonObject();
 		data["drained"] = JsonValue.Create( drained );
 		data["audited"] = JsonValue.Create( audited );
-		return _mark.Save( store, data );
+		var kept = new JsonArray();
+		for ( var i = 0; i < _kept.Count && i < MaximumReplay; i++ ) kept.Add( JsonValue.Create( _kept[i] ) );
+		data["kept"] = kept;
+		var failed = _mark.Save( store, data );
+		if ( failed is null )
+		{
+			_markFailed = false;
+			return true;
+		}
+
+		if ( !_markFailed ) _warnings.Add( $"The journal mark couldn't be saved ({failed}); its files stay until it can be." );
+		_markFailed = true;
+		_markRetryAt = now + MarkRetrySeconds;
+		return false;
 	}
 
 	static long Sequence( string name )
