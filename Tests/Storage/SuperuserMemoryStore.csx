@@ -8,6 +8,9 @@ public sealed class SuperuserMemoryStore : SuperuserStore
 	/// <summary>Writes to paths starting with this fail (a disk refusing one file); "" for none.</summary>
 	public string RefusePrefix { get; set; } = "";
 
+	/// <summary>Deleting this path fails (a file held open by another program); "" for none.</summary>
+	public string RefuseDelete { get; set; } = "";
+
 	public override string Read( string path ) => _files.ContainsKey( path ) ? _files[path] : null;
 
 	public override string Write( string path, string text )
@@ -25,6 +28,7 @@ public sealed class SuperuserMemoryStore : SuperuserStore
 
 	public override bool Delete( string path )
 	{
+		if ( path == RefuseDelete ) return !_files.ContainsKey( path );
 		_files.Remove( path );
 		return true;
 	}
