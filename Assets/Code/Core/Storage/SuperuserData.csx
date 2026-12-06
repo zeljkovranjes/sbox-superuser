@@ -143,7 +143,7 @@ public sealed class SuperuserData
 			case 4: if ( !StepModeration( store, now ) ) return false; break;
 			case 5: _identitiesFile.Open( store, now ); _identitiesReader = IdentitiesReader(); break;
 			case 6: if ( !StepIdentities( store, now ) ) return false; break;
-			case 7: LoadPunishment( store, now ); Ledger.UseWindows( Punishment ); CheckSalt(); break;
+			case 7: LoadPunishment( store, now ); Ledger.UseWindows( Punishment ); CheckSalt( now ); break;
 			case 8: LoadModules( store, now ); break;
 			case 9: Settings.Begin( store ); break;
 			case 10: if ( !Settings.Step( store, now ) ) return false; break;
@@ -675,20 +675,29 @@ public sealed class SuperuserData
 		return true;
 	}
 
-	// IP bans match only under the address salt they were made with: a lost and remade salt (the identities file gone
-	// or reset) is told to staff at every start; while no IP ban depends on it, the current salt's check is kept
-	void CheckSalt()
+	// Told to staff at every start while IP bans made under a lost salt are in force
+	void CheckSalt( long now )
+	{
+		var stale = UseCurrentSalt( now );
+		if ( stale is not null ) _warnings.Add( stale );
+	}
+
+	/// <summary>
+	/// IP bans match only under the address salt they were made with, and a lost and remade salt (the identities file
+	/// gone or reset) makes them match nothing. Null when the ledger's salt check is the current salt's, or became it
+	/// because no IP ban in force depends on the old one (the moderation is then saved again); else, in plain words, how
+	/// many IP bans in force were made under the old salt (new IP bans wait until they are lifted, so one check covers all).
+	/// </summary>
+	public string UseCurrentSalt( long now )
 	{
 		var current = SuperuserModerationLedger.SaltCheckOf( Identities.Salt );
-		if ( current == "" || Ledger.SaltCheck == current ) return;
-		if ( Ledger.HasIpBans && Ledger.SaltCheck != "" )
-		{
-			_warnings.Add( "The IP bans were made with an address salt this server no longer has (the ban-evasion identities were lost or reset), so they match no address now; lift them and ban again with /banip." );
-			return;
-		}
-
+		if ( current == "" || Ledger.SaltCheck == current ) return null;
+		var stale = Ledger.SaltCheck == "" ? 0 : Ledger.IpBansInForce( now );
+		if ( stale > 0 )
+			return $"{stale} IP ban(s) in force were made with an address salt this server no longer has (the ban-evasion identities were lost or reset), so they match no address; lift them, then ban again with /banip.";
 		Ledger.UseSaltCheck( current );
 		if ( WriteProblem( SuperuserModerationFormat.Kind ) is null ) MarkModeration();
+		return null;
 	}
 
 	void LoadPunishment( SuperuserStore store, long now )

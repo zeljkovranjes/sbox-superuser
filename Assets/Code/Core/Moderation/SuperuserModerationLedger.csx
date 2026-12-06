@@ -387,8 +387,17 @@ public sealed class SuperuserModerationLedger
 		return bans;
 	}
 
-	/// <summary>Whether any record bans an address (in force or not): their hashes depend on the address salt.</summary>
+	/// <summary>Whether any record bans an address (in force or not): a cheap test before address lookups.</summary>
 	public bool HasIpBans => _ipBans.Count > 0;
+
+	/// <summary>How many IP bans are in force at <c>now</c>.</summary>
+	public int IpBansInForce( long now )
+	{
+		var count = 0;
+		foreach ( var ban in _ipBans )
+			if ( ban.IsActive( now ) ) count++;
+		return count;
+	}
 
 	/// <summary>
 	/// A short check of the address salt the IP bans were made with (<see cref="SaltCheckOf"/>), saved with the
