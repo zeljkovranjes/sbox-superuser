@@ -46,6 +46,7 @@ static class SuperuserLint
 			StaticFields( c, problems );
 			GetOnlyProperties( c, problems );
 			Overloads( c, classes, engine, problems );
+			EngineNames( c, classes, engine, problems );
 			ExpressionVoids( c, scriptMethods, problems );
 			BaseMemberUses( c, classes, enums, engine, problems );
 		}
@@ -216,6 +217,52 @@ static class SuperuserLint
 		foreach ( var method in methods )
 			if ( !method.Modifiers.Any( SyntaxKind.OverrideKeyword ) && !method.Modifiers.Any( SyntaxKind.NewKeyword ) && engineMethods.Contains( method.Identifier.ValueText ) )
 				problems.Add( At( method, "SU_OVERLOAD", $"{c.Syntax.Identifier.ValueText}.{method.Identifier.ValueText} overloads {engineBase.Name}.{method.Identifier.ValueText} (not an override); pick a name the engine type doesn't have." ) );
+	}
+
+	// A script class keeps the members of its engine base that scripts can reach alongside its own, and Breen resolves a
+	// bare name inside it by kind: a field or property of that name wins over a method. So a script method named like
+	// an engine field or property (Prefixes' static Box( … ) helper on a Panel, whose Box is a property) compiles
+	// `Box( … )` as `this.Box.Invoke( … )`. That publishes clean and fails when the line runs ("Call 'Invoke' is
+	// unavailable on Box"). A script instance field or property named like an engine member stays next to it in the
+	// same way. Safe: an override, a property named like an engine property (Breen drops the engine one), and a const
+	// or static field (Breen looks those up first). A method named like an engine method is SU_OVERLOAD's.
+	static void EngineNames( ScriptClass c, Dictionary<string, ScriptClass> classes, SuperuserEngine engine, List<CompileProblem> problems )
+	{
+		var engineBase = EngineBase( c, classes, engine );
+		if ( engineBase is null || engineBase == typeof( object ) ) return;
+		var reachable = new List<MemberInfo>();
+		engine.Resolver.GetMembers( engineBase, reachable );
+		engine.Resolver.GetBaseMembers( engineBase, reachable );
+		var inherited = reachable.Where( m => m is FieldInfo or PropertyInfo || m is MethodInfo { IsSpecialName: false } ).ToLookup( m => m.Name, StringComparer.Ordinal );
+		var name = c.Syntax.Identifier.ValueText;
+		foreach ( var member in c.Syntax.Members )
+		{
+			if ( member.Modifiers.Any( SyntaxKind.OverrideKeyword ) || (member is FieldDeclarationSyntax && member.Modifiers.Any( m => m.IsKind( SyntaxKind.ConstKeyword ) || m.IsKind( SyntaxKind.StaticKeyword ) )) ) continue;
+			var own = member switch
+			{
+				MethodDeclarationSyntax m => new[] { m.Identifier },
+				PropertyDeclarationSyntax p => new[] { p.Identifier },
+				FieldDeclarationSyntax f => f.Declaration.Variables.Select( v => v.Identifier ).ToArray(),
+				_ => Array.Empty<SyntaxToken>(),
+			};
+			foreach ( var identifier in own )
+			{
+				var engineMember = inherited[identifier.ValueText].FirstOrDefault( m => member switch
+				{
+					MethodDeclarationSyntax => m is not MethodInfo,
+					PropertyDeclarationSyntax => m is not PropertyInfo,
+					_ => true,
+				} );
+				if ( engineMember is null ) continue;
+				var kind = engineMember switch { FieldInfo => "field", PropertyInfo => "property", _ => "method" };
+				var effect = member is MethodDeclarationSyntax
+					? $"calls of {identifier.ValueText}( … ) in it bind to the engine's {kind} and fail when they run (Call 'Invoke' is unavailable)"
+					: $"Breen keeps both, and a bare '{identifier.ValueText}' can reach the engine's {kind} when it runs";
+				var at = identifier.GetLocation().GetLineSpan();
+				problems.Add( new CompileProblem( at.Path, at.StartLinePosition.Line + 1, at.StartLinePosition.Character + 1, "SU_ENGINE_NAME",
+					$"{name}.{identifier.ValueText} is named like {engineMember.DeclaringType?.Name}.{identifier.ValueText} ({kind}) of its engine base {engineBase.Name}: {effect}. Pick a name the engine type doesn't have." ) );
+			}
+		}
 	}
 
 	// The first engine type up the script base chain
