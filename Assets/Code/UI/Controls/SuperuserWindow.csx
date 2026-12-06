@@ -9,7 +9,8 @@
 /// drag ends and on every state change, loaded when it is made, and fitted to the screen whenever the screen changes.
 /// A press anywhere on it brings it to the front of its parent. Put it in a parent that covers the screen.
 /// Pinned: the host calls <see cref="SetMenuOpen"/>; while the menu is closed a pinned window stays on screen and
-/// ignores the mouse (class <c>passive</c>), an unpinned one hides (class <c>away</c>; the owner's own <c>hidden</c> is left alone). It opens with a 150ms fade and 6px rise.
+/// ignores the mouse (class <c>passive</c>), an unpinned one leaves the panel tree until the menu opens (the owner
+/// keeps it; its parent is remembered). It opens with a 150ms fade and 6px rise.
 /// </summary>
 public sealed class SuperuserWindow : Sandbox.UI.Panel
 {
@@ -34,6 +35,8 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 	float _startHeight;
 	bool _resizable;
 	bool _menuOpen = true;
+	// The parent it left while the menu is closed (unpinned); null while it is in the tree
+	Sandbox.UI.Panel _home;
 	// The screen in the UI's units, as last fitted
 	float _screenWidth;
 	float _screenHeight;
@@ -181,7 +184,8 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 
 	/// <summary>
 	/// The menu opened or closed (its host tells every window): open, the window is itself; closed, a pinned window
-	/// stays on screen and ignores the mouse, an unpinned one hides.
+	/// stays on screen and ignores the mouse, an unpinned one leaves the panel tree (it costs nothing per frame, keeps
+	/// everything it holds) and comes back to the same parent, in front, when the menu opens.
 	/// </summary>
 	public void SetMenuOpen( bool open )
 	{
@@ -196,7 +200,24 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		_pin.Rename( pinned ? "Unpin" : "Pin: keep it on screen while the menu is closed" );
 		SetClass( "pinned", pinned );
 		SetClass( "passive", !_menuOpen && pinned );
-		SetClass( "away", !_menuOpen && !pinned );
+		Place( _menuOpen || pinned );
+	}
+
+	// Out of the tree while it isn't shown (display:none would still cost each of its panels every frame), back in when
+	// it is; its parent is kept meanwhile
+	void Place( bool shown )
+	{
+		var parent = Parent;
+		if ( !shown && parent is not null )
+		{
+			_home = parent;
+			Parent = null;
+			return;
+		}
+		var home = _home;
+		if ( !shown || home is null || parent is not null ) return;
+		_home = null;
+		if ( home.IsValid() ) home.AddChild( this );
 	}
 
 	public override void Tick()

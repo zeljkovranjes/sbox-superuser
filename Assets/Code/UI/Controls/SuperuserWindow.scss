@@ -24,7 +24,7 @@ $window-grip: 6px;
 	&.maximised { border-width: 0; }
 	&.maximised .window-grip.title-grip { cursor: default; }
 	&.placing { opacity: 0; pointer-events: none; }
-	&.hidden, &.away { display: none; }
+	&.hidden { display: none; }
 
 	// Pinned while the menu is closed: on screen, out of the mouse's way
 	&.passive
