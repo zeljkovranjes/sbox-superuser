@@ -57,7 +57,7 @@ public static class SuperuserEvasionActions
 		if ( refused is not null ) return refused;
 		state.Evasion.Rescore( state, player );
 		var undo = $"evasion {before} {player} {account}";
-		return SuperuserCommandResult.Undoable( $"{Pair( state, player, account )} is now {Decided( verb )}.{Effect( verb )}", undo );
+		return SuperuserCommandResult.Undoable( $"{Pair( state, player, account )} are now {Decided( verb )}.{Effect( verb )}", undo );
 	}
 
 	static SuperuserCommandResult Shown( SuperuserHostState state, string player )
