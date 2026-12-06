@@ -78,7 +78,7 @@ public sealed class SuperuserPlayerCommandsServer
 		mark.Name = "Superuser player commands: gate listening";
 		mark.Flags = mark.Flags | GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
 		mark.Tags.Add( GateMarkTag );
-		mark.Tags.Add( SuperuserPlayerCommandsNet.KeepTag );
+		Superuser.Own( mark );
 		if ( Gate.Mode == SuperuserPlayerCommandsGate.Open ) return;
 		foreach ( var connection in Connection.All.ToList() )
 		{
