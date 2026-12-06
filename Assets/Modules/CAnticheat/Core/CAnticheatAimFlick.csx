@@ -68,14 +68,17 @@ public sealed class CAnticheatAimFlick
 		var spread = 0.0;
 		for ( int k = 0; k < Steps; k++ ) spread += (_steps[k] - mean) * (_steps[k] - mean);
 		SpeedSpread = mean <= 0 ? 0 : Math.Sqrt( spread / Steps ) / mean;
+		// The view is resampled from updates that don't line up with the flick's start, so its first step can hold only
+		// part of a turn: a first step smaller than the second is skipped for the shape once there are enough steps
+		var from = Steps >= 4 && _steps[0] < _steps[1] ? 1 : 0;
 		FastestFirst = true;
-		for ( int k = 1; k < Steps; k++ )
+		for ( int k = from + 1; k < Steps; k++ )
 			if ( _steps[k] > _steps[k - 1] * 1.02 ) FastestFirst = false;
-		if ( Steps < 3 ) return;
+		if ( Steps - from < 3 ) return;
 		var ratios = 0.0;
 		var squares = 0.0;
 		var n = 0;
-		for ( int k = 1; k < Steps; k++ )
+		for ( int k = from + 1; k < Steps; k++ )
 		{
 			if ( _steps[k - 1] <= 0 ) continue;
 			var r = _steps[k] / _steps[k - 1];

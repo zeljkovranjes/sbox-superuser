@@ -80,6 +80,33 @@ public static class CAnticheatAimRulesTests
 		// The shot when the gap is under a degree (8 updates in)
 		flick.Measure( Path( closing ), 10, 60, 0.12 );
 		Check( failures, "closing 40% of the gap each update is fastest first at a ratio of 0.6", flick.Found && flick.FastestFirst && Near( flick.Ratio, 0.6, 0.01 ) && flick.RatioSpread < 0.01 );
+
+		// Resampled so the first update holds only a third of the first step: still closing at 0.6
+		var partial = new double[12];
+		at = 0.0;
+		for ( int i = 0; i < 12; i++ )
+		{
+			if ( i == 2 ) at = 16 / 3.0;
+			else if ( i > 2 ) at += 16 * Math.Pow( 0.6, i - 2 );
+			partial[i] = at;
+		}
+
+		flick.Measure( Path( partial ), 10, 60, 0.12 );
+		Check( failures, "a partial first step doesn't hide a gap-closing flick", flick.Found && flick.FastestFirst && Near( flick.Ratio, 0.6, 0.01 ) && flick.RatioSpread < 0.01 );
+
+		// Shot once the gap is under 0.4° (12 updates in): the tail under 60°/s lasts longer than 0.12 s
+		var tail = new double[16];
+		at = 0.0;
+		for ( int i = 0; i < 16; i++ )
+		{
+			if ( i >= 2 ) at += (40 - at) * 0.4;
+			tail[i] = at;
+		}
+
+		flick.Measure( Path( tail ), 15, 60, 0.12 );
+		Check( failures, "a closing tail outlasts the snap settle", !flick.Found );
+		flick.Measure( Path( tail ), 15, 60, 0.3 );
+		Check( failures, "the closing settle reaches past the tail", flick.Found && flick.FastestFirst && Near( flick.Ratio, 0.6, 0.01 ) );
 	}
 
 	static void Recoil( List<string> failures )
