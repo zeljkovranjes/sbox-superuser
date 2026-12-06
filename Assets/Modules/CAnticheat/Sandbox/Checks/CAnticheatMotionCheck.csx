@@ -12,22 +12,35 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	const double SeatSeconds = 1.5;
 	const double HeldSeconds = 2;
 
-	// No initializers: a base class's are run in the derived constructor, where Breen can't set them (see CAnticheatCheck)
-	List<Player> _players;
-	HashSet<string> _held;
-	Dictionary<string, string> _bodies;
-	Dictionary<string, double> _excusedUntil;
-	int _cursor;
-	bool _staffSeen;
-	double _staffAt;
+	// Public properties with private setters, made on first use: Breen refuses a base method writing a private field of a
+	// derived instance, and base field initializers (see CAnticheatCheck)
+
+	/// <summary>The players this tick (reused).</summary>
+	public List<Player> Players { get; private set; }
+
+	/// <summary>The roots every physgun holds or pulls this tick.</summary>
+	public HashSet<string> HeldRoots { get; private set; }
+
+	/// <summary>Each player's body (connection id → object id), to tell a respawn.</summary>
+	public Dictionary<string, string> Bodies { get; private set; }
+
+	/// <summary>Until when each player is excused by this check's own look (seats, physgun holds).</summary>
+	public Dictionary<string, double> ExcusedUntil { get; private set; }
+
+	/// <summary>The next player to look at.</summary>
+	public int Cursor { get; private set; }
+
+	/// <summary>Whether a staff member sent a command since the check started, and when the last one came.</summary>
+	public bool StaffSeen { get; private set; }
+	public double StaffAt { get; private set; }
 
 	void Ready()
 	{
-		if ( _players is not null ) return;
-		_players = new List<Player>();
-		_held = new HashSet<string>();
-		_bodies = new Dictionary<string, string>();
-		_excusedUntil = new Dictionary<string, double>();
+		if ( Players is not null ) return;
+		Players = new List<Player>();
+		HeldRoots = new HashSet<string>();
+		Bodies = new Dictionary<string, string>();
+		ExcusedUntil = new Dictionary<string, double>();
 	}
 
 	/// <summary>
@@ -39,7 +52,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	}
 
 	/// <summary>Whether a staff member sent a command in the last <paramref name="seconds"/> (it may have moved someone).</summary>
-	public virtual bool StaffActed( double now, double seconds ) => _staffSeen && now - _staffAt <= seconds;
+	public virtual bool StaffActed( double now, double seconds ) => StaffSeen && now - StaffAt <= seconds;
 
 	public override void OnTick( int budget )
 	{
@@ -47,26 +60,26 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		if ( scene is null ) return;
 		var now = RealTime.Now;
 		Ready();
-		_players.Clear();
+		Players.Clear();
 		foreach ( var player in scene.GetAllComponents<Player>() )
 		{
-			if ( _players.Count >= MostPlayers ) break;
-			_players.Add( player );
+			if ( Players.Count >= MostPlayers ) break;
+			Players.Add( player );
 		}
 
-		if ( _players.Count == 0 ) return;
+		if ( Players.Count == 0 ) return;
 		Held( scene );
-		for ( int n = 0; n < budget && n < _players.Count; n++ )
+		for ( int n = 0; n < budget && n < Players.Count; n++ )
 		{
-			_cursor = (_cursor + 1) % _players.Count;
-			var player = _players[_cursor];
+			Cursor = (Cursor + 1) % Players.Count;
+			var player = Players[Cursor];
 			var owner = player.Network.Owner;
 			if ( owner is null || owner.IsHost || !Watching( owner ) ) continue;
 			var body = player.GameObject;
 			var id = owner.Id.ToString();
 			var bodyId = body.Id.ToString();
-			var fresh = !_bodies.ContainsKey( id ) || _bodies[id] != bodyId;
-			_bodies[id] = bodyId;
+			var fresh = !Bodies.ContainsKey( id ) || Bodies[id] != bodyId;
+			Bodies[id] = bodyId;
 			Look( owner, body, now, Excused( id, owner, player, now ), fresh );
 		}
 	}
@@ -74,11 +87,11 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	// The roots every physgun holds or pulls right now (once a tick, not once a player)
 	void Held( Scene scene )
 	{
-		_held.Clear();
+		HeldRoots.Clear();
 		foreach ( var gun in scene.GetAllComponents<Physgun>() )
 		{
 			var state = gun._state;
-			if ( (state.Active || state.Pulling) && state.GameObject is not null && state.GameObject.IsValid() ) _held.Add( state.GameObject.Root.Id.ToString() );
+			if ( (state.Active || state.Pulling) && state.GameObject is not null && state.GameObject.IsValid() ) HeldRoots.Add( state.GameObject.Root.Id.ToString() );
 		}
 	}
 
@@ -86,18 +99,18 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	{
 		// Seated: Sandbox parents a sitting player to the seat, so their body is no longer a root object
 		var seated = player.GameObject.Root.Id.ToString() != player.GameObject.Id.ToString() || (player.Driving is not null && player.Driving.IsValid());
-		var held = _held.Contains( player.GameObject.Root.Id.ToString() );
+		var held = HeldRoots.Contains( player.GameObject.Root.Id.ToString() );
 		if ( seated ) Excuse( id, now + SeatSeconds );
 		if ( held ) Excuse( id, now + HeldSeconds );
 		var history = History( owner ) as CAnticheatHistory;
 		var shared = history is not null && now < history.ExcusedUntil;
-		return seated || held || shared || (_excusedUntil.ContainsKey( id ) && now < _excusedUntil[id]);
+		return seated || held || shared || (ExcusedUntil.ContainsKey( id ) && now < ExcusedUntil[id]);
 	}
 
 	void Excuse( string id, double until )
 	{
 		Ready();
-		if ( !_excusedUntil.ContainsKey( id ) || _excusedUntil[id] < until ) _excusedUntil[id] = until;
+		if ( !ExcusedUntil.ContainsKey( id ) || ExcusedUntil[id] < until ) ExcusedUntil[id] = until;
 	}
 
 	/// <summary>Whether the player may fly through walls right now: noclip on, and Sandbox allows them noclip.</summary>
@@ -151,15 +164,15 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	public override void OnRequest( Connection player )
 	{
 		if ( !IsStaff( player ) ) return;
-		_staffSeen = true;
-		_staffAt = RealTime.Now;
+		StaffSeen = true;
+		StaffAt = RealTime.Now;
 	}
 
 	public override void OnLeave( Connection player )
 	{
 		Ready();
-		_bodies.Remove( player.Id.ToString() );
-		_excusedUntil.Remove( player.Id.ToString() );
+		Bodies.Remove( player.Id.ToString() );
+		ExcusedUntil.Remove( player.Id.ToString() );
 		Forget( player );
 	}
 
