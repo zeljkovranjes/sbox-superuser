@@ -1,31 +1,39 @@
 /// <summary>
 /// The flags CAnticheat raised, oldest first: at most <see cref="MostFlags"/> (the oldest go), and only the newest
 /// <see cref="MostWithEvidence"/> keep their evidence bundle (a file each, deleted by the owner when <see cref="Add"/>
-/// says so). Pages newest first for the menu, counts per check over a period, and the saved form
-/// ({"kind":"canticheat-flags","schema":1,"flags":[…]}).
+/// says so). Pages newest first for the menu and counts per check over a period.
+/// Saved in parts: every flag gets the next sequence number, and flags <c>k * PartSize</c> to <c>(k + 1) * PartSize - 1</c>
+/// make part k ({"kind":"canticheat-flags","schema":2,"part":k,"flags":[…]}), so a new flag rewrites only the newest
+/// part and full parts never change. Which flags still have evidence is worked out again on reading (the newest
+/// <see cref="MostWithEvidence"/> that had it), so evidence expiring never rewrites an old part.
 /// </summary>
 public sealed class CAnticheatFlagLog
 {
 	public const int MostFlags = 1000;
 	public const int MostWithEvidence = 150;
-	public const int Schema = 1;
+	public const int PartSize = 50;
+	/// <summary>Parts a full log spans (it may start part-way into the oldest).</summary>
+	public const int MostParts = MostFlags / PartSize + 1;
+	public const int Schema = 2;
 	public const string Kind = "canticheat-flags";
-	// The saved log at its cap with the longest texts, with room to spare
-	const int MostText = MostFlags * 1024;
+	// A full part with the longest texts, with room to spare
+	const int MostPartText = PartSize * 1024;
 
 	List<CAnticheatFlag> _flags = new List<CAnticheatFlag>();
+	HashSet<long> _dirty = new HashSet<long>();
+	long _nextSeq;
+	// Parts older than this were deleted (or never written): nothing to delete below it
+	long _cleanBelow;
 
 	public int Count => _flags.Count;
 
-	/// <summary>Goes up on every change (the saver writes when it moved).</summary>
-	public int Version { get; private set; }
-
-	/// <summary>Adds a flag; returns the id of the flag whose evidence goes now (delete its file), or null.</summary>
+	/// <summary>Adds a flag (numbering it); returns the id of the flag whose evidence goes now (delete its file), or null.</summary>
 	public string Add( CAnticheatFlag flag )
 	{
 		if ( flag is null ) return null;
+		flag.Seq = _nextSeq++;
 		_flags.Add( flag );
-		Version++;
+		_dirty.Add( flag.Seq / PartSize );
 		string expired = null;
 		if ( _flags.Count > MostFlags )
 		{
@@ -38,6 +46,97 @@ public sealed class CAnticheatFlagLog
 		_flags[old].HasEvidence = false;
 		return _flags[old].Id;
 	}
+
+	// ---- Saving in parts
+
+	/// <summary>The parts changed since they were last saved, oldest first.</summary>
+	public List<long> DirtyParts()
+	{
+		var parts = new List<long>( _dirty );
+		parts.Sort();
+		return parts;
+	}
+
+	/// <summary>Part <paramref name="part"/> was saved.</summary>
+	public void Saved( long part )
+	{
+		_dirty.Remove( part );
+	}
+
+	/// <summary>The part numbers whose flags have all gone (their files can be deleted); <see cref="Deleted"/> each.</summary>
+	public List<long> ObsoleteParts()
+	{
+		var parts = new List<long>();
+		var oldest = _flags.Count == 0 ? _nextSeq / PartSize : _flags[0].Seq / PartSize;
+		for ( var part = Math.Max( _cleanBelow, oldest - MostParts ); part < oldest; part++ ) parts.Add( part );
+		return parts;
+	}
+
+	/// <summary>Part <paramref name="part"/>'s file was deleted.</summary>
+	public void Deleted( long part )
+	{
+		if ( part >= _cleanBelow ) _cleanBelow = part + 1;
+	}
+
+	/// <summary>Part <paramref name="part"/> as saved: its flags still in the log.</summary>
+	public string Part( long part )
+	{
+		var flags = new JsonArray();
+		for ( int i = 0; i < _flags.Count; i++ )
+			if ( _flags[i].Seq / PartSize == part ) flags.Add( _flags[i].Row() );
+		var root = new JsonObject();
+		root["kind"] = JsonValue.Create( Kind );
+		root["schema"] = JsonValue.Create( Schema );
+		root["part"] = JsonValue.Create( part );
+		root["flags"] = flags;
+		return root.ToJsonString();
+	}
+
+	/// <summary>
+	/// Reads saved parts (any order); throws (keeping nothing) when one isn't a part this version can read. Keeps the
+	/// newest <see cref="MostFlags"/>, and evidence only on the newest <see cref="MostWithEvidence"/> that had it.
+	/// </summary>
+	public static CAnticheatFlagLog Read( List<string> parts )
+	{
+		var flags = new List<CAnticheatFlag>();
+		for ( int p = 0; p < parts.Count && p < MostParts * 2; p++ ) ReadPart( parts[p], flags );
+		flags.Sort( ( a, b ) => a.Seq.CompareTo( b.Seq ) );
+		var log = new CAnticheatFlagLog();
+		var first = Math.Max( 0, flags.Count - MostFlags );
+		var withEvidence = 0;
+		for ( int i = flags.Count - 1; i >= first; i-- )
+		{
+			if ( flags[i].HasEvidence && ++withEvidence > MostWithEvidence ) flags[i].HasEvidence = false;
+		}
+
+		for ( int i = first; i < flags.Count; i++ ) log._flags.Add( flags[i] );
+		log._nextSeq = flags.Count == 0 ? 0 : flags[flags.Count - 1].Seq + 1;
+		log._cleanBelow = log._flags.Count == 0 ? log._nextSeq / PartSize : log._flags[0].Seq / PartSize - MostParts;
+		if ( log._cleanBelow < 0 ) log._cleanBelow = 0;
+		return log;
+	}
+
+	static void ReadPart( string text, List<CAnticheatFlag> flags )
+	{
+		if ( string.IsNullOrEmpty( text ) || text.Length > MostPartText ) throw new Exception( "A flag log part is empty or too large." );
+		var root = JsonNode.Parse( text ) as JsonObject;
+		if ( root is null || root["kind"] is null || root["kind"].GetValue<string>() != Kind ) throw new Exception( "This isn't a CAnticheat flag log part." );
+		var schema = root["schema"].GetValue<int>();
+		if ( schema != Schema ) throw new Exception( $"The flag log has schema {schema}; this version reads {Schema}." );
+		var part = root["part"].GetValue<long>();
+		var list = root["flags"] as JsonArray;
+		if ( list is null || list.Count > PartSize ) throw new Exception( $"Part {part} of the flag log is missing its list or too long." );
+		for ( int i = 0; i < list.Count; i++ )
+		{
+			var item = list[i] as JsonObject;
+			if ( item is null ) throw new Exception( $"Part {part}, flag {i + 1} isn't an object." );
+			var flag = CAnticheatFlag.Read( item, $"Part {part}, flag {i + 1}" );
+			if ( flag.Seq / PartSize != part ) throw new Exception( $"Part {part}, flag {i + 1} belongs to another part." );
+			flags.Add( flag );
+		}
+	}
+
+	// ---- Reading for the menu
 
 	/// <summary>The ids of the flags that keep evidence (to clear evidence files left behind).</summary>
 	public HashSet<string> WithEvidence()
@@ -110,38 +209,5 @@ public sealed class CAnticheatFlagLog
 		if ( steamId != "" && flag.SteamId != steamId ) return false;
 		if ( search == "" ) return true;
 		return flag.Name.ToLowerInvariant().Contains( search ) || flag.SteamId.Contains( search ) || flag.Reason.ToLowerInvariant().Contains( search );
-	}
-
-	public string Write()
-	{
-		var flags = new JsonArray();
-		for ( int i = 0; i < _flags.Count; i++ ) flags.Add( _flags[i].Row() );
-		var root = new JsonObject();
-		root["kind"] = JsonValue.Create( Kind );
-		root["schema"] = JsonValue.Create( Schema );
-		root["flags"] = flags;
-		return root.ToJsonString();
-	}
-
-	/// <summary>Reads a saved log; throws (keeping nothing of it) when it isn't one this version can read.</summary>
-	public static CAnticheatFlagLog Read( string text )
-	{
-		if ( string.IsNullOrEmpty( text ) || text.Length > MostText ) throw new Exception( "The flag log is empty or too large." );
-		var root = JsonNode.Parse( text ) as JsonObject;
-		if ( root is null || root["kind"] is null || root["kind"].GetValue<string>() != Kind ) throw new Exception( "This isn't a CAnticheat flag log." );
-		var schema = root["schema"].GetValue<int>();
-		if ( schema != Schema ) throw new Exception( $"The flag log has schema {schema}; this version reads {Schema}." );
-		var flags = root["flags"] as JsonArray;
-		if ( flags is null || flags.Count > MostFlags ) throw new Exception( "The flag log's list is missing or too long." );
-		var log = new CAnticheatFlagLog();
-		for ( int i = 0; i < flags.Count; i++ )
-		{
-			var item = flags[i] as JsonObject;
-			if ( item is null ) throw new Exception( $"Flag {i + 1} isn't an object." );
-			log.Add( CAnticheatFlag.Read( item, "Flag " + (i + 1) ) );
-		}
-
-		log.Version = 0;
-		return log;
 	}
 }

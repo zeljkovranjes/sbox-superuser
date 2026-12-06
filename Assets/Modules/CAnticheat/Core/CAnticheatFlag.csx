@@ -13,6 +13,8 @@ public sealed class CAnticheatFlag
 	public string SteamId { get; set; } = "";
 	public string Name { get; set; } = "";
 	public long At { get; set; }
+	/// <summary>Its number in the log (from 0, never reused): which saved part holds it.</summary>
+	public long Seq { get; set; }
 	public string Reason { get; set; } = "";
 	public double Strikes { get; set; }
 	public string Action { get; set; } = CAnticheatActions.Log;
@@ -30,6 +32,7 @@ public sealed class CAnticheatFlag
 		json["steamId"] = JsonValue.Create( SteamId );
 		json["name"] = JsonValue.Create( Name );
 		json["at"] = JsonValue.Create( At );
+		json["seq"] = JsonValue.Create( Seq );
 		json["reason"] = JsonValue.Create( Reason );
 		json["strikes"] = JsonValue.Create( Math.Round( Strikes * 10.0 ) / 10.0 );
 		json["action"] = JsonValue.Create( Action );
@@ -48,6 +51,8 @@ public sealed class CAnticheatFlag
 		flag.SteamId = Text( json, "steamId", 32, where );
 		flag.Name = Text( json, "name", MostName, where );
 		flag.At = json["at"].GetValue<long>();
+		flag.Seq = json["seq"].GetValue<long>();
+		if ( flag.Seq < 0 ) throw new Exception( where + ": its number is negative." );
 		flag.Reason = Text( json, "reason", MostReason, where );
 		flag.Strikes = json["strikes"].GetValue<double>();
 		flag.Action = Text( json, "action", 16, where );

@@ -63,15 +63,29 @@ public sealed class CAnticheatModule : SuperuserModule
 
 		_settings.Read( _checks );
 		_log = _store.Load();
+		_strikes = _store.LoadStrikes();
 		_running = true;
 		EnsureTicker();
-		Log.Info( $"CAnticheat: {_checks.Count} checks, {_log.Count} flags kept." );
+		Log.Info( $"CAnticheat: {_checks.Count} checks, {_log.Count} flags kept, {_strikes.Count} players with strikes." );
 	}
 
 	public override void Stop()
 	{
 		_running = false;
 		_store.Save( _log, true );
+		_store.SaveStrikes( _strikes, UnixSeconds(), _settings.Decay, true );
+		for ( int i = 0; i < _checks.Count; i++ )
+		{
+			try
+			{
+				_checks[i].OnStop();
+			}
+			catch ( Exception e )
+			{
+				Fault( _checks[i], e );
+			}
+		}
+
 		if ( _ticker is not null && _ticker.IsValid() ) _ticker.Destroy();
 		_ticker = null;
 	}
@@ -131,7 +145,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		try
 		{
 			var scene = Game.ActiveScene;
-			if ( _settings.On ) _players.Sample( scene, _evidence );
+			if ( _settings.On ) _players.Sample( scene, _evidence, this );
 			var now = RealTime.Now;
 			if ( _settings.On && now - _tickedAt >= TickSeconds )
 			{
@@ -147,6 +161,7 @@ public sealed class CAnticheatModule : SuperuserModule
 			}
 
 			_store.Save( _log, false );
+			_store.SaveStrikes( _strikes, UnixSeconds(), _settings.Decay, false );
 			Push( now );
 		}
 		catch ( Exception e )
@@ -174,10 +189,9 @@ public sealed class CAnticheatModule : SuperuserModule
 	const int Requesting = 1;
 	const int Spawning = 2;
 	const int Tooling = 3;
-	const int Damaging = 4;
-	const int Joining = 5;
-	const int Leaving = 6;
-	const int Moving = 7;
+	const int Joining = 4;
+	const int Leaving = 5;
+	const int Moving = 6;
 
 	void Each( int what, Connection player, GameObject first, GameObject second )
 	{
@@ -191,7 +205,6 @@ public sealed class CAnticheatModule : SuperuserModule
 				else if ( what == Requesting ) check.OnRequest( player );
 				else if ( what == Spawning ) check.OnSpawn( player );
 				else if ( what == Tooling ) check.OnTool( player, first );
-				else if ( what == Damaging ) check.OnDamage( first, second );
 				else if ( what == Joining ) check.OnJoin( player );
 				else if ( what == Moving ) check.OnMoved( player );
 				else check.OnLeave( player );
@@ -231,12 +244,68 @@ public sealed class CAnticheatModule : SuperuserModule
 		if ( _settings.On ) Each( Tooling, player, target, null );
 	}
 
-	public override void OnDamage( GameObject victim, GameObject attacker )
+	/// <summary>The scene's damage event (<see cref="CAnticheatTicker"/>): a hit claimed by a player goes in their history, then the checks look.</summary>
+	public void Damaging( Component.IDamageable.DamageEvent e )
 	{
-		if ( !_settings.On ) return;
-		_players.Shot( _evidence, victim, attacker );
-		Each( Damaging, null, victim, attacker );
+		if ( !_running || !_settings.On ) return;
+		var info = e.DamageInfo;
+		var attacker = info is null ? null : OwnerOf( info.Attacker );
+		if ( attacker is not null && info.Weapon is not null )
+			_players.Hit( _evidence, attacker, info.Weapon.Name, NameOf( e.Victim ), info.Origin, info.Position, info.Damage, info.Tags is not null && info.Tags.Has( "head" ) );
+		for ( int i = 0; i < _checks.Count; i++ )
+		{
+			if ( !_settings.CheckOn( _checks[i].Id() ) ) continue;
+			try
+			{
+				_checks[i].OnDamaging( e );
+			}
+			catch ( Exception ex )
+			{
+				Fault( _checks[i], ex );
+			}
+		}
 	}
+
+	/// <summary>A player's weapon attacked (<see cref="CAnticheatFireHook"/>, on the host).</summary>
+	public void Attacked( GameObject player, BaseCombatWeapon weapon )
+	{
+		if ( !_running || !_settings.On ) return;
+		var owner = OwnerOf( player );
+		if ( owner is null ) return;
+		_players.Attack( _evidence, owner, weapon.GameObject.Name, weapon.AimRay );
+		for ( int i = 0; i < _checks.Count; i++ )
+		{
+			if ( !_settings.CheckOn( _checks[i].Id() ) ) continue;
+			try
+			{
+				_checks[i].OnAttack( owner, weapon );
+			}
+			catch ( Exception ex )
+			{
+				Fault( _checks[i], ex );
+			}
+		}
+	}
+
+	/// <summary>The player who owns an object (its root's network owner), or null for the world, the host's own objects or nothing.</summary>
+	public static Connection OwnerOf( GameObject thing )
+	{
+		if ( thing is null || !thing.IsValid() ) return null;
+		return thing.Root.Network.Owner;
+	}
+
+	static string NameOf( GameObject victim )
+	{
+		if ( victim is null || !victim.IsValid() ) return "";
+		var owner = victim.Root.Network.Owner;
+		return owner is not null && victim.Root.Components.Get<PlayerController>() is not null ? owner.DisplayName : victim.Root.Name;
+	}
+
+	/// <summary>A player's history (<see cref="CAnticheatCheck.History"/>), or null.</summary>
+	public CAnticheatHistory HistoryOf( Connection player ) => _evidence.Find( player.SteamId.ToString() );
+
+	/// <summary>The host-only object CAnticheat runs on, or null while it is stopped.</summary>
+	public GameObject Home() => _running && _ticker is not null && _ticker.IsValid() ? _ticker : null;
 
 	public override void OnJoin( Connection player )
 	{
@@ -273,7 +342,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	public bool IsStaff( Connection player ) => player is not null && _players.IsStaff( Game.ActiveScene, player.SteamId.ToString() );
 
 	/// <summary>A check's flag (<see cref="CAnticheatCheck.Flag"/>): true when what was flagged is to be stopped.</summary>
-	public bool Raise( CAnticheatCheck check, Connection player, string reason )
+	public bool Raise( CAnticheatCheck check, Connection player, string reason, string facts )
 	{
 		if ( !Watching( check, player ) ) return false;
 		var steamId = player.SteamId.ToString();
@@ -283,16 +352,16 @@ public sealed class CAnticheatModule : SuperuserModule
 		// Strikes come only from flags that act (block or stronger), never from log-only checks or a dry run
 		var own = _settings.CheckAction( check.Id() );
 		var counts = CAnticheatActions.Counts( own, _settings.Action, check.Actions(), _settings.DryRun );
-		var strikes = counts ? _strikes.Add( steamId, _settings.CheckStrikes( check.Id() ), now, _settings.Decay ) : _strikes.Current( steamId, now, _settings.Decay );
+		var strikes = counts ? _strikes.Add( steamId, _settings.CheckStrikes( check.Id() ), UnixSeconds(), _settings.Decay ) : _strikes.Current( steamId, UnixSeconds(), _settings.Decay );
 		var decision = CAnticheatActions.Decide( own, _settings.Action, check.Actions(), strikes, counts ? _settings.KickAt : 0, counts ? _settings.BanAt : 0, _settings.DryRun );
-		var flag = Record( check, player, reason, strikes, decision );
+		var flag = Record( check, player, reason, facts, strikes, decision );
 		_flaggedAt[key] = now;
 		_enforced[key] = decision.Enforced;
 		Act( check, player, flag, decision );
 		return decision.Enforced;
 	}
 
-	CAnticheatFlag Record( CAnticheatCheck check, Connection player, string reason, double strikes, CAnticheatDecision decision )
+	CAnticheatFlag Record( CAnticheatCheck check, Connection player, string reason, string facts, double strikes, CAnticheatDecision decision )
 	{
 		var flag = new CAnticheatFlag();
 		// A letter first: the id is part of the evidence file's name, a lowercase key
@@ -305,7 +374,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		flag.Strikes = strikes;
 		flag.Action = decision.Action;
 		flag.DryRun = decision.DryRun;
-		var bundle = _evidence.Bundle( flag.SteamId, RealTime.Now, flag.At, flag.Check, $"{flag.Name}: {flag.Reason}. {decision.Why}." );
+		var bundle = _evidence.Bundle( flag.SteamId, RealTime.Now, flag.At, flag.Check, $"{flag.Name}: {flag.Reason}. {decision.Why}.", facts );
 		flag.HasEvidence = _store.WriteEvidence( flag.Id, bundle );
 		_store.DeleteEvidence( _log.Add( flag ) );
 		_changed = true;
@@ -336,7 +405,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		if ( command == "acforgive" )
 		{
 			var target = Superuser.ArgPlayer( "target" );
-			if ( _strikes.Current( target, RealTime.Now, _settings.Decay ) <= 0 )
+			if ( _strikes.Current( target, UnixSeconds(), _settings.Decay ) <= 0 )
 			{
 				Superuser.Refuse( "nochange", "They have no CAnticheat strikes." );
 				return;
@@ -354,6 +423,9 @@ public sealed class CAnticheatModule : SuperuserModule
 	public override string MenuPage( Connection caller, string list, string key, string search, int page ) => CAnticheatPages.Page( this, list, key, search, page );
 
 	public static long UnixNow() => (DateTime.UtcNow.Ticks - 621355968000000000L) / 10000000L;
+
+	/// <summary>UTC Unix time in seconds with its fraction (strikes wear off on it, across restarts).</summary>
+	public static double UnixSeconds() => (DateTime.UtcNow.Ticks - 621355968000000000L) / 10000000.0;
 
 	static string Cut( string text, int most ) => text.Length > most ? text.Substring( 0, most ) : text;
 
