@@ -210,10 +210,12 @@ public sealed class SuperuserPropProtectionState
 
 	// ---- Damage shield
 
+	// Damage protection turned on shields everything at once; turned off, everything gets its health back
 	void StepShields()
 	{
 		if ( Settings.GuardDamage )
 		{
+			if ( !_shielding ) Props.ShieldAll();
 			_shielding = true;
 			Props.StepShields( this );
 		}
