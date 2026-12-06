@@ -57,6 +57,23 @@ public static class SuperuserGameplaySettings
 		DeclareProtection();
 		Superuser.Setting( GameSpeed, "number", "1", 0.1, 4, "", "World", Section, "Game speed",
 			"How fast time runs for everyone: 1 is normal, 0.5 half speed, 2 double.", false );
+		DeclarePresets();
+	}
+
+	// Standard: the game as it ships. Build: nobody gets hurt, everything may be spawned.
+	static void DeclarePresets()
+	{
+		Superuser.SettingPreset( "standard", DamageScale, "1" );
+		Superuser.SettingPreset( "standard", FallScale, "1" );
+		Superuser.SettingPreset( "standard", GameSpeed, "1" );
+		Superuser.SettingPreset( "build", DamageScale, "0" );
+		Superuser.SettingPreset( "build", FallScale, "0" );
+		Superuser.SettingPreset( "build", GameSpeed, "1" );
+		foreach ( var key in new[] { SpawnProps, SpawnEntities, SpawnNpcs, SpawnVehicles, SpawnDupes, SpawnCloud } )
+		{
+			Superuser.SettingPreset( "standard", key, "true" );
+			Superuser.SettingPreset( "build", key, "true" );
+		}
 	}
 
 	static void DeclareMovement()
