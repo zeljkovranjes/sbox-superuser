@@ -3,8 +3,8 @@
 /// watches the menu key (Insert unless changed: a tap toggles the menu, holding it peeks and closes on release),
 /// Escape (one level back) and Ctrl+K (the palette) while the game has the keyboard, and steers the game while the
 /// menu is open: the cursor shows, mouse look stops, WASD still moves (or nothing moves, with "Freeze movement while
-/// open"). The frame is built the first time an admin opens it (<see cref="SuperuserMenuData.IsAdmin"/>); for anyone
-/// else nothing is built and the key does nothing.
+/// open"). The frame is built in steps once this player is an admin (<see cref="SuperuserMenuData.IsAdmin"/>); for
+/// anyone else nothing is built and the key does nothing.
 /// </summary>
 public sealed class SuperuserMenu : PanelComponent
 {
@@ -67,7 +67,12 @@ public sealed class SuperuserMenu : PanelComponent
 		if ( root is null || !root.IsValid() ) return;
 		Reread();
 		Keys( root );
-		if ( !root.Built ) return;
+		if ( !root.Built )
+		{
+			// Only an admin's machine ever builds the frame: a part each frame, so the first open is quick
+			if ( Data.IsAdmin() ) root.Prepare();
+			return;
+		}
 		root.Frame();
 		if ( root.IsOpen ) Steer();
 	}
@@ -151,12 +156,5 @@ public sealed class SuperuserMenu : PanelComponent
 		Input.Clear( "jump" );
 		Input.Clear( "duck" );
 		Input.Clear( "run" );
-	}
-
-	protected override void OnDisabled()
-	{
-		base.OnDisabled();
-		var root = _root;
-		if ( root is not null && root.IsValid() ) root.SetOpen( false );
 	}
 }
