@@ -18,6 +18,8 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 
 	List<SuperuserMenuSlot> _slots = new List<SuperuserMenuSlot>();
 	List<int> _pending = new List<int>();
+	List<string> _done = new List<string>();
+	List<string> _undo = new List<string>();
 	SuperuserTooltip _tooltip;
 	SuperuserWindow _main;
 	SuperuserMenuRail _rail;
@@ -27,7 +29,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	string _current = "";
 	int _dataVersion = -1;
 
-	/// <summary>Where the menu's data comes from (set before the first frame; never null).</summary>
+	/// <summary>What the menu shows (<see cref="SuperuserMenu.Data"/>, set before the first frame; never null).</summary>
 	public SuperuserMenuData Data { get; set; } = new SuperuserMenuData();
 
 	/// <summary>Whether the frame was built (an admin opened it once).</summary>
@@ -268,18 +270,33 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		SuperuserMenuPalette.Open( this );
 	}
 
-	/// <summary>Asks the host to run <paramref name="commandLine"/>: a pending toast now, its answer when it comes.</summary>
-	public void Run( string commandLine )
+	/// <summary>Asks the host to run <paramref name="commandLine"/> (the palette): a pending toast now, the host's answer when it comes.</summary>
+	public int Run( string commandLine ) => Change( commandLine, "", "" );
+
+	/// <summary>
+	/// Asks the host to run <paramref name="commandLine"/>: a pending toast now; then <paramref name="doneText"/> (the
+	/// host's answer when "") with Undo when <paramref name="undoLines"/> holds command lines ('\n' between them), or the
+	/// host's reason when it failed. Returns the request's id (0: nothing sent).
+	/// </summary>
+	public int Change( string commandLine, string doneText, string undoLines )
 	{
 		var request = Data.Run( commandLine );
 		if ( request == 0 )
 		{
-			SuperuserToasts.Show( this, "Couldn't send " + commandLine, "error", "", null );
-			return;
+			SuperuserToasts.Show( this, "That command is empty or too long.", "error", "", null );
+			return 0;
 		}
-		if ( _pending.Count >= MostPending ) _pending.RemoveAt( 0 );
+		if ( _pending.Count >= MostPending )
+		{
+			_pending.RemoveAt( 0 );
+			_done.RemoveAt( 0 );
+			_undo.RemoveAt( 0 );
+		}
 		_pending.Add( request );
-		SuperuserToasts.ShowReplacing( this, "request-" + request, "Running " + commandLine, "info", "", null );
+		_done.Add( doneText ?? "" );
+		_undo.Add( undoLines ?? "" );
+		SuperuserToasts.ShowReplacing( this, "request-" + request, "Working on it", "info", "", null );
+		return request;
 	}
 
 	// Answers that came: each pending toast gives way to its outcome
@@ -290,11 +307,40 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			var result = Data.Result( _pending[i] );
 			if ( result is not null && result.State == "pending" ) continue;
 			var request = _pending[i];
+			var done = _done[i];
+			var undo = _undo[i];
 			_pending.RemoveAt( i );
+			_done.RemoveAt( i );
+			_undo.RemoveAt( i );
 			if ( result is null ) continue;
-			var ok = result.State == "ok";
-			SuperuserToasts.ShowReplacing( this, "request-" + request, result.Text, ok ? "ok" : "error", "", null );
+			Answered( request, result, done, undo );
 		}
+	}
+
+	void Answered( int request, SuperuserMenuResult result, string done, string undo )
+	{
+		var slot = "request-" + request;
+		if ( result.State != "ok" )
+		{
+			SuperuserToasts.ShowReplacing( this, slot, result.Text != "" ? result.Text : "The server refused it.", "error", "", null );
+			return;
+		}
+		var text = done != "" ? done : result.Text;
+		if ( undo == "" )
+		{
+			SuperuserToasts.ShowReplacing( this, slot, text, "ok", "", null );
+			return;
+		}
+		System.Action undoIt = () => { Undo( undo ); };
+		SuperuserToasts.ShowReplacing( this, slot, text, "ok", "Undo", undoIt );
+	}
+
+	// Each line of an undo runs in order; the last one's toast says it was undone
+	void Undo( string lines )
+	{
+		var parts = lines.Split( '\n' );
+		for ( int i = 0; i < parts.Length && i < MostPending; i++ )
+			if ( parts[i].Trim() != "" ) Change( parts[i], "Undone.", "" );
 	}
 
 	/// <summary>Turns reduced motion on or off for the whole menu; kept.</summary>
