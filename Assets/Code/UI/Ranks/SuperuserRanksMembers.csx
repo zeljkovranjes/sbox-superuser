@@ -72,7 +72,8 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		if ( member is null ) return null;
 		var row = new SuperuserTableRow();
 		row.Key = member.SteamId;
-		row.Cells.Add( SuperuserRanksRules.Name( member ) );
+		// The Steam ID has its own column: a player never seen is said to be unknown, not named twice by number
+		row.Cells.Add( member.Name != "" ? member.Name : "Unknown player" );
 		row.Cells.Add( member.SteamId );
 		row.Cells.Add( SuperuserRanksRules.Until( member.ExpiresTicks ) );
 		row.SteamIds.Add( member.SteamId );
