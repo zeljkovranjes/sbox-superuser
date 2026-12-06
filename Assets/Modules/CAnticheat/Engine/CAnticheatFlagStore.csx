@@ -19,9 +19,10 @@ public sealed class CAnticheatFlagStore
 
 	/// <summary>
 	/// The saved log (an empty one when there is none yet). A part that can't be read is left out, with a warning and a
-	/// problem on Home for staff; the rest is kept, new flags never overwrite the part left out, and it is never deleted:
-	/// one whose text reads but isn't a flag log part this version understands is moved to superuser/damaged/ (copies
-	/// with no good text were already kept there by Superuser's storage, and stay where they are).
+	/// problem on Home for staff; the rest is kept, new flags never overwrite the part left out, it is never deleted, and
+	/// no evidence is swept while it is out. A damaged part (its text isn't a flag log part) is moved to
+	/// superuser/damaged/modules/canticheat/; a well-formed part of another schema (a newer version's) and a file with
+	/// no good copy (Superuser's storage kept those in superuser/damaged/) stay where they are.
 	/// </summary>
 	public CAnticheatFlagLog Load()
 	{
@@ -56,7 +57,7 @@ public sealed class CAnticheatFlagStore
 		Sweep( log, files );
 		if ( problems.Count == 0 ) return log;
 		var moved = MoveDamaged( log, parts, numbers );
-		var where = moved == 0 ? "the files are kept" : moved == problems.Count ? "moved to superuser/damaged/" : $"{moved} moved to superuser/damaged/, the others kept";
+		var where = moved == 0 ? "the files are kept" : moved == problems.Count ? "moved to superuser/damaged/modules/canticheat/" : $"{moved} moved to superuser/damaged/modules/canticheat/, the others kept";
 		Log.Warning( $"CAnticheat: {problems.Count} part(s) of the flag log couldn't be read and were left out ({where}): {problems[0]}" );
 		Superuser.MenuProblem( "canticheat.flaglog", "canticheat.view", "amber", $"CAnticheat: {problems.Count} part(s) of the flag log couldn't be read",
 			$"Older flags in them aren't shown; {where}. " + problems[0], CAnticheatSettings.Module, "" );
@@ -68,15 +69,16 @@ public sealed class CAnticheatFlagStore
 	static int MoveDamaged( CAnticheatFlagLog log, List<string> parts, List<long> numbers )
 	{
 		var leftOut = log.LeftOut();
+		if ( leftOut.Count == 0 ) return 0;
 		var moved = 0;
 		for ( int i = 0; i < parts.Count; i++ )
 		{
-			if ( parts[i] is null || !leftOut.Contains( numbers[i] ) ) continue;
+			if ( parts[i] is null || !log.Movable( numbers[i] ) ) continue;
 			var name = PartPrefix + numbers[i];
 			var problem = Superuser.ModuleKeepDamaged( name, parts[i] );
 			if ( problem is null ) problem = Superuser.ModuleDelete( name );
 			if ( problem is null ) moved++;
-			else Log.Warning( $"CAnticheat: the unreadable {name} wasn't moved to superuser/damaged/ and stays: {problem}" );
+			else Log.Warning( $"CAnticheat: the unreadable {name} wasn't moved to superuser/damaged/modules/canticheat/ and stays: {problem}" );
 		}
 
 		return moved;
@@ -96,16 +98,20 @@ public sealed class CAnticheatFlagStore
 		return number;
 	}
 
-	// Evidence files whose flag is gone or lost its evidence (a run that stopped between writes)
+	// Evidence files whose flag is gone or lost its evidence (a run that stopped between writes); none while a part is
+	// left out (its flags' evidence stays for when it reads again)
 	static void Sweep( CAnticheatFlagLog log, List<string> files )
 	{
-		var keep = log.WithEvidence();
+		var ids = new List<string>();
 		for ( int i = 0; i < files.Count && i < MostSweep; i++ )
 		{
 			// The names come without the module id ("evidence.f3a…")
 			var name = "canticheat." + files[i];
-			if ( name.StartsWith( EvidencePrefix ) && !keep.Contains( name.Substring( EvidencePrefix.Length ) ) ) Superuser.ModuleDelete( name );
+			if ( name.StartsWith( EvidencePrefix ) ) ids.Add( name.Substring( EvidencePrefix.Length ) );
 		}
+
+		var stale = log.StaleEvidence( ids );
+		for ( int i = 0; i < stale.Count; i++ ) Superuser.ModuleDelete( EvidencePrefix + stale[i] );
 	}
 
 	/// <summary>Writes a flag's bundle; false when it couldn't be (the flag is kept without evidence).</summary>
