@@ -587,7 +587,10 @@ public sealed class SuperuserHostState
 		_refusedAt[key] = now;
 		_refusedSince[key] = 0;
 		var more = skipped > 0 ? $" ({skipped} more like it in the last minute)" : "";
-		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, actorName, command, arguments, targets, outcome, message + more );
+		var named = targets is null ? null : targets.Take( SuperuserAuditEntry.MaximumRefusalTargets ).ToList();
+		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, actorName, command,
+			SuperuserAuditEntry.Brief( arguments, SuperuserAuditEntry.MaximumRefusalText ), named, outcome,
+			SuperuserAuditEntry.Brief( message, SuperuserAuditEntry.MaximumRefusalText ) + more );
 	}
 
 	/// <summary>A chat line for one player.</summary>
@@ -692,6 +695,8 @@ public sealed class SuperuserHostState
 		var problem = _data.BackupProblem;
 		if ( problem is null )
 		{
+			// A kind waiting for its save is backed up at a later check
+			if ( _data.BackupWaiting ) return;
 			_backupDay = day;
 			_backupError = "";
 			return;

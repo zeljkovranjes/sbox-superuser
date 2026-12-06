@@ -37,7 +37,9 @@ public sealed class SuperuserData
 	int _backupNext;
 	List<string> _backupNames = new List<string>();
 	List<string> _backupTexts = new List<string>();
-	List<bool> _backupOverwrite = new List<bool>();
+	// The sharded file each queued backup belongs to (its files overwrite a day's earlier attempt); null for a plain document
+	List<SuperuserShardedFile> _backupOf = new List<SuperuserShardedFile>();
+	List<SuperuserShardedFile> _backupFailed = new List<SuperuserShardedFile>();
 	long _savesStarted;
 	bool _ownersDirty;
 	bool _ranksDirty;
@@ -247,31 +249,48 @@ public sealed class SuperuserData
 
 	/// <summary>
 	/// Writes one more file of <c>day</c>'s backup (every kind as loaded or last saved; a sharded kind's shards before
-	/// its manifest, so a day with a manifest has its shards), then drops backups past their retention. True once the
-	/// day is done; problems in <see cref="BackupProblem"/>.
+	/// its manifest, and no manifest after a shard failed, so a day with a manifest has its shards), then drops backups
+	/// past their retention. True once this attempt is over: problems in <see cref="BackupProblem"/>, and
+	/// <see cref="BackupWaiting"/> when a kind is left for a later attempt.
 	/// </summary>
 	public bool BackupStep( SuperuserStore store, string day )
 	{
 		if ( day != _backupDay ) BeginBackup( store, day );
+		for ( var skip = _backupNext; skip < _backupNames.Count && _backupFailed.Contains( _backupOf[skip] ); skip++ ) _backupNext++;
 		if ( _backupNext < _backupNames.Count )
 		{
-			var name = _backupNames[_backupNext];
-			var text = _backupTexts[_backupNext];
-			var failed = _backupOverwrite[_backupNext] ? store.Write( SuperuserBackups.Path( day, name ), text ) : SuperuserBackups.Write( store, day, name, text );
-			BackupProblem ??= failed is null ? null : $"Couldn't back up {name}: {failed}";
+			WriteBackup( store, day, _backupNext );
 			_backupNext++;
 			return false;
 		}
 
 		_backupTexts = new List<string>();
 		BackupProblem ??= SuperuserBackups.Prune( store );
-		// A day that went wrong starts over at the next call
-		if ( BackupProblem is not null ) _backupDay = "";
+		// A day that went wrong, or that a kind waits on, starts over at the next call
+		if ( BackupProblem is not null || BackupWaiting ) _backupDay = "";
 		return true;
 	}
 
 	/// <summary>The first problem of the backup <see cref="BackupStep"/> last finished or is writing; null when none.</summary>
 	public string BackupProblem { get; private set; }
+
+	/// <summary>A sharded kind waits for a save before its backup can match its manifest: the day isn't complete yet, try again later.</summary>
+	public bool BackupWaiting { get; private set; }
+
+	void WriteBackup( SuperuserStore store, string day, int index )
+	{
+		var file = _backupOf[index];
+		var name = _backupNames[index];
+		var text = _backupTexts[index];
+		var failed = file is null ? SuperuserBackups.Write( store, day, name, text ) : store.Write( SuperuserBackups.Path( day, name ), text );
+		if ( failed is null ) return;
+		BackupProblem ??= $"Couldn't back up {name}: {failed}";
+		if ( file is null ) return;
+		// The rest of this kind waits for the next attempt; a manifest cut short mustn't mark the day complete either
+		_backupFailed.Add( file );
+		var manifest = SuperuserBackups.Path( day, file.Manifest.Name );
+		if ( !store.Delete( manifest ) ) BackupProblem += $" The incomplete {manifest} couldn't be removed.";
+	}
 
 	// The texts as they are now: later saves don't change what this day's backup holds
 	void BeginBackup( SuperuserStore store, string day )
@@ -279,32 +298,42 @@ public sealed class SuperuserData
 		_backupDay = day;
 		_backupNext = 0;
 		BackupProblem = null;
+		BackupWaiting = false;
 		_backupNames = new List<string>();
 		_backupTexts = new List<string>();
-		_backupOverwrite = new List<bool>();
+		_backupOf = new List<SuperuserShardedFile>();
+		_backupFailed = new List<SuperuserShardedFile>();
 		foreach ( var file in Files() )
-			if ( file.Text is not null ) AddBackup( file.Name, file.Text, false );
+			if ( file.Text is not null ) AddBackup( file.Name, file.Text, null );
 		BackupSharded( store, day, _ranksFile );
 		BackupSharded( store, day, _moderationFile );
 	}
 
-	// A day whose manifest backup exists is complete; else its shards are (re)written, then the manifest
+	// A day whose manifest backup reads is complete; else its shards are (re)written, then the manifest. A kind whose
+	// shards don't match its manifest yet (a fallback load not saved) waits
 	void BackupSharded( SuperuserStore store, string day, SuperuserShardedFile file )
 	{
 		var manifest = file.Manifest;
-		if ( manifest.Text is null || store.Files( $"{SuperuserBackups.Folder}/{day}" ).Contains( manifest.Name + ".json" ) ) return;
+		if ( manifest.Text is null ) return;
+		if ( SuperuserDocumentFormat.Read( store.Read( SuperuserBackups.Path( day, manifest.Name ) ), manifest.Kind, manifest.Schema ).Document is not null ) return;
+		if ( !file.CanBackUp )
+		{
+			BackupWaiting = true;
+			return;
+		}
+
 		var names = new List<string>();
 		var texts = new List<string>();
 		file.BackupShards( names, texts );
-		for ( var i = 0; i < names.Count; i++ ) AddBackup( names[i], texts[i], true );
-		AddBackup( manifest.Name, manifest.Text, true );
+		for ( var i = 0; i < names.Count; i++ ) AddBackup( names[i], texts[i], file );
+		AddBackup( manifest.Name, manifest.Text, file );
 	}
 
-	void AddBackup( string name, string text, bool overwrite )
+	void AddBackup( string name, string text, SuperuserShardedFile file )
 	{
 		_backupNames.Add( name );
 		_backupTexts.Add( text );
-		_backupOverwrite.Add( overwrite );
+		_backupOf.Add( file );
 	}
 
 	List<SuperuserDocumentFile> Files() => new List<SuperuserDocumentFile> { _ownersFile, _punishmentFile, _modulesFile };
