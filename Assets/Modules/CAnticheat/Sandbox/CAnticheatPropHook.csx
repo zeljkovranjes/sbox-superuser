@@ -193,6 +193,8 @@ public sealed class CAnticheatPropHook : Component, Global.ISpawnEvents, IToolAc
 			if ( Throw is not null ) Throw.Settle();
 			current = Grab;
 			if ( Grab is not null ) Grab.Settle();
+			current = Ownership;
+			if ( Ownership is not null ) Ownership.Settle();
 		}
 		catch ( Exception ex )
 		{

@@ -3,33 +3,42 @@
 /// launches, freezes and unfreezes whatever body the player's game names (the host only asks the object whether that
 /// player may), and a toolgun names its targets in its request (Sandbox's tool event doesn't say which). Prop
 /// protection refuses others' props where the player picks them, on their own machine, so a modified game can still
-/// send the request. This check flags physgun acts on something the player neither holds nor aims at that is out of the
-/// physgun's reach or behind the map's walls, tool results bound to props the player may not select (welds, ropes,
-/// thrusters on them), and the remover deleting such a prop. Physgun holds the server's rules refuse are Physgun and
-/// carry's (one flag for one act). Blocking refuses the physgun act and removes what the tool made.
+/// send the request. This check flags physgun acts on something the player neither holds nor aims at (out of reach,
+/// behind the map's walls, or refused by the server's rules), tool results bound to props the player may not select
+/// (welds, ropes, thrusters on them), and the remover deleting such a prop. Physgun holds are Physgun and carry's (one
+/// flag for one act). Blocking refuses the physgun act and removes what the tool made.
 /// </summary>
 public sealed class CAnticheatOwnershipCheck : CAnticheatPropCheck
 {
 	const int MostPlayers = 256;
+	const int MostAsks = 64;
 	const int MostCreated = 32;
 	const int MostJoints = 8;
+	const int MostOwned = 4096;
 	const float ToolReach = 4096f;
 	// A launch or freeze this soon after the physgun last held the object is the end of that hold
 	const double HeldSeconds = 1;
 	// What a physgun request's asks (one request, one frame) turned out to be
 	const int Normal = 0;
-	const int Blocked = 1;
+	const int Open = 1;
+	const int Blocked = 2;
 
 	Dictionary<Guid, double> _burstAt = new Dictionary<Guid, double>();
 	Dictionary<Guid, int> _burstKind = new Dictionary<Guid, int>();
+	List<IPhysgunEvent.GrabEvent> _asks = new List<IPhysgunEvent.GrabEvent>();
+	List<Connection> _askWho = new List<Connection>();
+	List<GameObject> _askRoots = new List<GameObject>();
+	Dictionary<Guid, bool> _allowed = new Dictionary<Guid, bool>();
+	Dictionary<Guid, GameObject> _refusedRoot = new Dictionary<Guid, GameObject>();
+	Dictionary<Guid, Connection> _refusedWho = new Dictionary<Guid, Connection>();
+	HashSet<Guid> _alreadyGone = new HashSet<Guid>();
 	CAnticheatRate _aimed = new CAnticheatRate();
 	Connection _toolWho;
 	GameObject _toolAim;
 	bool _toolAimRefused;
-
 	public override string Id() => "ownership";
 	public override string Title() => "Ownership";
-	public override string Description() => "Acting on props the player can't reach or may not touch: physgun launches, freezes and unfreezes of something they neither hold nor aim at, out of reach or behind a wall; welds, ropes and other tool results on props they may not select; the remover deleting such a prop. Blocking refuses the physgun act and removes what the tool made.";
+	public override string Description() => "Acting on props the player can't reach or may not touch: physgun launches, freezes and unfreezes of something they neither hold nor aim at (out of reach, behind a wall, or refused by the server's rules); welds, ropes and other tool results on props they may not select; the remover deleting such a prop. Blocking refuses the physgun act and removes what the tool made.";
 	public override string Blind() => "Tool changes that leave nothing behind (colour, material, size): the server isn't told which prop a tool acted on, so these are only noted when the player aims at a prop they may not touch; anything done to props the server's rules allow, and inspector edits.";
 
 	public override void Define()
@@ -55,7 +64,9 @@ public sealed class CAnticheatOwnershipCheck : CAnticheatPropCheck
 		var frame = (double)Time.Now;
 		if ( _burstAt.ContainsKey( id ) && _burstAt[id] == frame )
 		{
-			if ( _burstKind[id] == Blocked ) e.Cancelled = true;
+			var kind = _burstKind[id];
+			if ( kind == Blocked ) e.Cancelled = true;
+			else if ( kind == Open ) Keep( e, grabber, root );
 			return;
 		}
 
@@ -66,6 +77,8 @@ public sealed class CAnticheatOwnershipCheck : CAnticheatPropCheck
 		_burstKind[id] = Normal;
 		var props = Hook as CAnticheatPropHook;
 		if ( gun is null || CAnticheatReach.Holds( gun, root ) || (props is not null && props.HeldLately( grabber, root, HeldSeconds )) ) return;
+		_burstKind[id] = Open;
+		Keep( e, grabber, root );
 		var facts = new CAnticheatFacts();
 		var reason = Remote( grabber, gun, root, facts );
 		if ( reason is null || !FlagWith( grabber, reason, facts.Json() ) ) return;
@@ -96,16 +109,58 @@ public sealed class CAnticheatOwnershipCheck : CAnticheatPropCheck
 		return $"used the physgun on {name} behind a wall ({wall}) without holding or aiming at it";
 	}
 
+	void Keep( IPhysgunEvent.GrabEvent e, Connection grabber, GameObject root )
+	{
+		if ( _asks.Count >= MostAsks ) return;
+		_asks.Add( e );
+		_askWho.Add( grabber );
+		_askRoots.Add( root );
+	}
+
+	/// <summary>Once a physics step: a standalone physgun request whose every ask the server's rules refused acted only on what the player may not touch.</summary>
+	public void Settle()
+	{
+		if ( _asks.Count == 0 ) return;
+		for ( int i = 0; i < _asks.Count; i++ )
+		{
+			var id = _askWho[i].Id;
+			if ( _burstKind.ContainsKey( id ) && _burstKind[id] == Blocked ) continue;
+			if ( !_asks[i].Cancelled ) _allowed[id] = true;
+			else if ( !_allowed.ContainsKey( id ) )
+			{
+				_allowed[id] = false;
+				_refusedRoot[id] = _askRoots[i];
+				_refusedWho[id] = _askWho[i];
+			}
+		}
+
+		foreach ( var id in _refusedWho.Keys )
+		{
+			if ( _allowed[id] ) continue;
+			var name = CAnticheatReach.Name( _refusedRoot[id] );
+			FlagWith( _refusedWho[id], $"used the physgun on {name}, which the server's rules don't let them touch", new CAnticheatFacts().Text( "object", name ).Json() );
+		}
+
+		_asks.Clear();
+		_askWho.Clear();
+		_askRoots.Clear();
+		_allowed.Clear();
+		_refusedRoot.Clear();
+		_refusedWho.Clear();
+	}
+
 	/// <summary>A tool action starts on the host (inside the player's request): what the player aims at, as the host sees it.</summary>
 	public void Tooling( IToolActionEvents.ActionData e )
 	{
 		_toolWho = null;
 		_toolAim = null;
 		_toolAimRefused = false;
+		_alreadyGone.Clear();
 		var who = e.Player;
 		var player = CAnticheatReach.PlayerOf( who );
 		if ( player is null || !Watching( who ) ) return;
 		_toolWho = who;
+		if ( e.Tool is RemoverTool ) NoteDestroyed( player.Scene );
 		var eye = player.EyeTransform;
 		var hit = player.Scene.Trace.Ray( eye.Position, eye.Position + eye.Forward * ToolReach )
 			.IgnoreGameObjectHierarchy( player.GameObject.Root )
@@ -149,9 +204,39 @@ public sealed class CAnticheatOwnershipCheck : CAnticheatPropCheck
 			return;
 		}
 
-		if ( !(e.Tool is RemoverTool) || !aimRefused || aim is null || !aim.IsDestroyed ) return;
-		var removed = CAnticheatReach.Name( aim );
+		if ( !(e.Tool is RemoverTool) ) return;
+		var target = aimRefused && aim is not null && aim.IsDestroyed ? aim : NewlyRemoved( who );
+		_alreadyGone.Clear();
+		if ( target is null ) return;
+		var removed = CAnticheatReach.Name( target );
 		FlagWith( who, $"removed {removed} with the remover, which the server's rules don't let them touch", new CAnticheatFacts().Text( "object", removed ).Json() );
+	}
+
+	void NoteDestroyed( Scene scene )
+	{
+		var seen = 0;
+		foreach ( var own in scene.GetAllComponents<Ownable>() )
+		{
+			if ( ++seen > MostOwned ) return;
+			var root = own.GameObject.Root;
+			if ( root.IsDestroyed ) _alreadyGone.Add( root.Id );
+		}
+	}
+
+	GameObject NewlyRemoved( Connection who )
+	{
+		var scene = Game.ActiveScene;
+		if ( scene is null ) return null;
+		var seen = 0;
+		foreach ( var own in scene.GetAllComponents<Ownable>() )
+		{
+			if ( ++seen > MostOwned ) return null;
+			var root = own.GameObject.Root;
+			if ( !root.IsDestroyed || _alreadyGone.Contains( root.Id ) ) continue;
+			if ( !root.Tags.Has( "world" ) && root.Components.Get<Player>() is null && !CAnticheatReach.MaySelect( root, who ) ) return root;
+		}
+
+		return null;
 	}
 
 	// The first prop a tool's results are bound to (parented to, or jointed to) that the player may not select
