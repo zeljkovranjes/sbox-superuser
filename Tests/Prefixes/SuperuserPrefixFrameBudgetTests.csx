@@ -3,19 +3,20 @@ public sealed class SuperuserPrefixFrameBudgetState
 	public List<SuperuserPrefixLine> Lines = new List<SuperuserPrefixLine>();
 	public List<SuperuserPrefixKeyframes> Pending = new List<SuperuserPrefixKeyframes>();
 	public List<SuperuserPrefixKeyframes> Names = new List<SuperuserPrefixKeyframes>();
-	public List<SuperuserPrefixKeyframes> Worst = new List<SuperuserPrefixKeyframes>();
-	public SuperuserPrefixBudget Budget = new SuperuserPrefixBudget( 0 );
+	public SuperuserPrefixFrame Frame = new SuperuserPrefixFrame();
+	public List<int> Changed = new List<int>();
 	public double Time = 1796000000000;
 	public int Played;
 	public int Preparing;
-	public string Last = "";
+	public string Costliest = "";
 }
 
 /// <summary>
 /// 64 players wearing an animated tag (rain, shared) and an animated name (rainbow, one per player), plus two players
-/// whose 64-letter tags carry the costliest valid effects (512 instructions of arithmetic; lists turned into text), are
-/// drawn every frame within one frame's budget: first while keyframes are prepared a little each frame (parts draw
-/// plain meanwhile), then while they play back. Frames are 16 ms apart, as at 60 fps.
+/// whose tags carry the costliest effects that compile (the most arithmetic a 32-letter tag allows, drawn live; lists
+/// turned into text) and whose 64-letter names can't fit the work cap, are drawn every frame within one frame's budget:
+/// while keyframes are prepared (parts draw plain meanwhile, live parts still get their turn), then while they play.
+/// Frames are 16 ms apart, as at 60 fps.
 /// </summary>
 public static class SuperuserPrefixFrameBudgetTests
 {
@@ -35,15 +36,17 @@ public static class SuperuserPrefixFrameBudgetTests
 			Line( state, prefix, tag, frames, name );
 		}
 
-		var sum = "a = t" + string.Concat( Enumerable.Repeat( "+i", 250 ) ) + "\ncolor = a > 0 ? red : blue";
-		var lists = "x = [" + string.Join( ",", Enumerable.Repeat( "1", 64 ) ) + "]\n" + string.Concat( Enumerable.Repeat( "a=\"\"+x\n", 100 ) ) + "color = hsv(t, 1, 1)";
+		// The longest sum that still compiles, then the most list-to-text joins
+		var terms = 130;
+		while ( terms > 0 && !SuperuserPrefixEffectCompiler.Compile( Sum( terms ) ).Succeeded ) terms--;
+		var sum = Sum( terms );
+		var lists = "x = [" + string.Join( ",", Enumerable.Repeat( "1", 64 ) ) + "]\n" + string.Concat( Enumerable.Repeat( "a=\"\"+x\n", 30 ) ) + "color = hsv(t, 1, 1)";
 		foreach ( var source in new List<string> { sum, lists } )
 		{
+			if ( !SuperuserPrefixEffectCompiler.Compile( source ).Succeeded ) throw new Exception( "A costliest effect doesn't compile." );
 			var worst = Prefix( "worst", new string( 'W', 32 ), source, source );
 			var name = new string( 'w', 64 );
-			var frames = Frames( state, worst.TagStyle, worst.Tag, "tag", worst, 0 );
-			state.Worst.Add( frames );
-			Line( state, worst, frames, Frames( state, worst.NameStyle, name, "name", worst, 1 ), name );
+			Line( state, worst, Frames( state, worst.TagStyle, worst.Tag, "tag", worst, 0 ), Frames( state, worst.NameStyle, name, "name", worst, 1 ), name );
 		}
 
 		return state;
@@ -51,14 +54,16 @@ public static class SuperuserPrefixFrameBudgetTests
 
 	public static bool Step( SuperuserPrefixFrameBudgetState state )
 	{
-		state.Budget.Reset( SuperuserPrefixBudget.Frame );
-		for ( var part = 0; part < state.Pending.Count && state.Budget.Remaining > 0; part++ ) state.Pending[part].Prepare( state.Budget );
-		state.Pending.RemoveAll( frames => frames.Ready );
 		if ( state.Pending.Count > 0 ) state.Preparing++;
 		else state.Played++;
 		state.Time += 16;
-		foreach ( var line in state.Lines )
-			if ( line.Update( state.Time, state.Budget ) ) state.Last = line.Markup();
+		state.Frame.Draw( state.Lines, state.Pending, state.Time, state.Changed );
+		foreach ( var line in state.Changed )
+		{
+			var markup = state.Lines[line].Markup();
+			if ( line == 64 ) state.Costliest = markup;
+		}
+
 		return state.Played >= 300;
 	}
 
@@ -66,10 +71,11 @@ public static class SuperuserPrefixFrameBudgetTests
 	{
 		var failures = new List<string>();
 		if ( state.Names.Any( frames => frames.Live || frames.Period != 90 ) ) failures.Add( "FrameBudget: every rainbow name loops every 1.8 s" );
-		if ( state.Worst.Any( frames => frames.Live || frames.Period != 1 ) ) failures.Add( "FrameBudget: the costliest effects draw plain" );
-		if ( !state.Last.Contains( ">W</span>" ) ) failures.Add( "FrameBudget: the last line drawn is the last player's" );
+		if ( !state.Costliest.StartsWith( "<span style=\"color: #FF3333\">WWW" ) ) failures.Add( "FrameBudget: the costliest live tag is drawn: " + state.Costliest );
 		return failures;
 	}
+
+	static string Sum( int terms ) => "a = t" + string.Concat( Enumerable.Repeat( "+i", terms ) ) + "\ncolor = a > 0 ? red : blue";
 
 	static SuperuserPrefix Prefix( string id, string tag, string tagSource, string nameSource ) => new SuperuserPrefix( id, id, tag, null,
 		new SuperuserPrefixStyle( SuperuserPrefixStyleKind.Script, tagSource ), new SuperuserPrefixStyle( SuperuserPrefixStyleKind.Script, nameSource ), null );
