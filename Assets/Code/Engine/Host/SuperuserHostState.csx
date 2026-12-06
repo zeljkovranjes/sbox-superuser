@@ -10,6 +10,7 @@ public sealed class SuperuserHostState
 	const float SaveRetrySeconds = 5f;
 	const float AuditedMarkSeconds = 5f;
 	const float CatalogResendSeconds = 5f;
+	const int CatalogTries = 5;
 	const float BackupCheckSeconds = 60f;
 	const float SlowNoticeSeconds = 5f;
 	const int KeptNotices = 20;
@@ -38,6 +39,7 @@ public sealed class SuperuserHostState
 	Dictionary<string, string> _catalogSent = new Dictionary<string, string>();
 	Dictionary<string, int> _catalogNumbers = new Dictionary<string, int>();
 	Dictionary<string, float> _catalogSentAt = new Dictionary<string, float>();
+	Dictionary<string, int> _catalogTries = new Dictionary<string, int>();
 	int _catalogNumber;
 	Dictionary<string, float> _slowNoticed = new Dictionary<string, float>();
 	SuperuserRateLimiter _limiter = new SuperuserRateLimiter( 8, 1 );
@@ -98,12 +100,12 @@ public sealed class SuperuserHostState
 
 		Save( host, now );
 		// Every change so far is in the documents: the journal files that held them can go
-		if ( !_data.IsDirty && _journal.Waiting > 0 ) _journal.Drain( _store );
+		if ( !_data.IsDirty && _journal.Waiting > 0 ) _journal.Drain( _store, Now() );
 		// The audit log is on disk: a replay after a crash won't log what the waiting files hold again
 		else if ( !_data.Audit.IsDirty && now - _auditedAt >= AuditedMarkSeconds )
 		{
 			_auditedAt = now;
-			_journal.Audited( _store );
+			_journal.Audited( _store, Now() );
 		}
 
 		if ( now - _backupAt >= BackupCheckSeconds )
@@ -325,13 +327,18 @@ public sealed class SuperuserHostState
 	void Sync( SuperuserHost host )
 	{
 		var now = RealTime.Now;
-		if ( _catalogsDirty || _catalogSent.Count > 0 )
+		if ( _catalogsDirty )
 		{
-			var changed = _catalogsDirty;
 			_catalogsDirty = false;
 			foreach ( var connection in _online.Values ) SendCatalog( host, connection, now );
-			var ranks = changed ? RanksJson() : host.Ranks;
+			var ranks = RanksJson();
 			if ( host.Ranks != ranks ) host.Ranks = ranks;
+		}
+		else if ( _catalogSent.Count > 0 )
+		{
+			// Only the players who haven't confirmed theirs, while they have tries left
+			foreach ( var key in _catalogSent.Keys.ToList() )
+				if ( _online.ContainsKey( key ) && _catalogTries[key] < CatalogTries ) SendCatalog( host, _online[key], now );
 		}
 
 		SyncGags( host );
@@ -350,7 +357,12 @@ public sealed class SuperuserHostState
 			return;
 		}
 
-		if ( _catalogSent.ContainsKey( key ) && _catalogSent[key] == json && now - _catalogSentAt[key] < CatalogResendSeconds ) return;
+		var again = _catalogSent.ContainsKey( key ) && _catalogSent[key] == json;
+		if ( again && now - _catalogSentAt[key] < CatalogResendSeconds ) return;
+		var tries = again ? _catalogTries[key] : 0;
+		if ( tries >= CatalogTries ) return;
+		if ( tries == CatalogTries - 1 ) Log.Warning( $"Superuser: {connection.DisplayName} hasn't confirmed their command list after {CatalogTries} tries; it is sent again only when it changes." );
+		_catalogTries[key] = tries + 1;
 		_catalogNumber++;
 		_catalogSent[key] = json;
 		_catalogNumbers[key] = _catalogNumber;
@@ -363,7 +375,7 @@ public sealed class SuperuserHostState
 	{
 		if ( caller is null ) return;
 		var key = caller.Id.ToString();
-		if ( !_catalogNumbers.ContainsKey( key ) || _catalogNumbers[key] != number ) return;
+		if ( !_catalogNumbers.ContainsKey( key ) || _catalogNumbers[key] != number || !_limiter.Allow( key, RealTime.Now, 1 ) ) return;
 		_catalogs[key] = _catalogSent[key];
 		ForgetSent( key );
 	}
@@ -373,6 +385,7 @@ public sealed class SuperuserHostState
 		_catalogSent.Remove( key );
 		_catalogNumbers.Remove( key );
 		_catalogSentAt.Remove( key );
+		_catalogTries.Remove( key );
 	}
 
 	void ForgetCatalog( string key )
@@ -663,7 +676,7 @@ public sealed class SuperuserHostState
 		if ( !_ready ) return;
 		for ( var i = 0; i < MaximumFlushSaves && _data.IsDirty; i++ ) _data.SaveNext( _store, Now() );
 		if ( _data.IsDirty ) Log.Warning( "Superuser: some changes couldn't be saved before the server stopped; the journal replays them at the next start." );
-		for ( var i = 0; i < SuperuserJournal.MaximumFiles && !_data.IsDirty && _journal.Waiting > 0; i++ ) _journal.Drain( _store );
+		for ( var i = 0; i < SuperuserJournal.MaximumFiles && !_data.IsDirty && _journal.Waiting > 0; i++ ) _journal.Drain( _store, Now() );
 	}
 
 	void Backup( SuperuserHost host )
