@@ -78,6 +78,7 @@ public sealed class SuperuserHostState
 	SuperuserScreenshots _screenshots;
 	SuperuserRankExpiry _rankExpiry;
 	SuperuserWarningDelivery _warnings;
+	SuperuserVanish _vanish;
 
 	public SuperuserModules Modules { get; private set; } = new SuperuserModules();
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
@@ -104,6 +105,9 @@ public sealed class SuperuserHostState
 
 	/// <summary>Warnings on their way to the warned players (shown now, or on their next join).</summary>
 	public SuperuserWarningDelivery Warnings => _warnings ??= new SuperuserWarningDelivery();
+
+	/// <summary>Staff who vanished: hidden from players without admin.vanish while online.</summary>
+	public SuperuserVanish Vanish => _vanish ??= new SuperuserVanish();
 
 	/// <summary>Now as UTC Unix seconds, the clock every record is on.</summary>
 	public static long Now() => SuperuserUtc.Seconds( DateTime.UtcNow );
@@ -274,6 +278,7 @@ public sealed class SuperuserHostState
 		ForgetCatalog( key );
 		_slowNoticed.Remove( key );
 		Screenshots.Left( this, host, connection );
+		Vanish.Left( this, host, connection );
 		_catalogsDirty = true;
 		Settings.Left( connection );
 		Evasion.Left( connection );
@@ -428,6 +433,7 @@ public sealed class SuperuserHostState
 	void GrantNewKeys()
 	{
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Screenshot ) ) GrantDefault( "superuser", SuperuserPermissions.Screenshot, "moderator" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Vanish ) ) GrantDefault( "superuser", SuperuserPermissions.Vanish, "moderator" );
 	}
 
 	// Journaled and audited as the module's default grant; a failure is retried at the module's next start
@@ -488,6 +494,7 @@ public sealed class SuperuserHostState
 		}
 
 		SyncGags( host );
+		Vanish.Sync( this, host );
 	}
 
 	// A catalog counts as delivered only once the player confirms its number; until then it is sent again now and then

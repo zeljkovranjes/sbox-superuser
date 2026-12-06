@@ -224,9 +224,10 @@ public sealed class SuperuserModules
 		}
 	}
 
-	/// <summary>A player is about to spawn something; true when a module cancelled it.</summary>
+	/// <summary>A player is about to spawn something; true when it is refused (a vanished player) or a module cancelled it.</summary>
 	public bool Spawning( SuperuserHostState state, Connection player )
 	{
+		if ( state.Vanish.Quiets( player ) ) return true;
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
@@ -246,9 +247,10 @@ public sealed class SuperuserModules
 		return false;
 	}
 
-	/// <summary>A player's tool is about to act; true when a module cancelled it.</summary>
+	/// <summary>A player's tool is about to act; true when it is refused (a vanished player) or a module cancelled it.</summary>
 	public bool Tooling( SuperuserHostState state, Connection player, GameObject tool )
 	{
+		if ( state.Vanish.Quiets( player ) ) return true;
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
@@ -268,9 +270,13 @@ public sealed class SuperuserModules
 		return false;
 	}
 
-	/// <summary>A physgun grab (<c>carry</c> false) or a hand pickup; true when a module cancelled it.</summary>
+	/// <summary>
+	/// A physgun grab (<c>carry</c> false) or a hand pickup; true when vanish refuses it (a vanished grabber, or a
+	/// vanished player grabbed by someone who can't see them) or a module cancelled it.
+	/// </summary>
 	public bool Grabbing( SuperuserHostState state, Connection player, GameObject target, bool carry )
 	{
+		if ( state.Vanish.RefusesGrab( player, target ) ) return true;
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
