@@ -13,6 +13,7 @@ public sealed class SuperuserMapsHost
 	const float CheckSeconds = 20f;
 	const float LoadingSeconds = 20f;
 	const float WarnSeconds = 10f;
+	const int MostMapName = 256;
 
 	SuperuserMapsLists _lists = new SuperuserMapsLists();
 	SuperuserRateLimiter _limits = new SuperuserRateLimiter( 6, 2 );
@@ -136,8 +137,10 @@ public sealed class SuperuserMapsHost
 	{
 		if ( _change.Stage != "checking" || token != _change.Token ) return;
 		var caller = Online( _change.By );
+		var type = package is null ? "" : package.TypeName ?? "";
+		var kind = type == "" ? "" : " (it's a " + type + ")";
 		var refusal = package is null ? $"{_change.Map} isn't on sbox.game, or sbox.game couldn't be reached. Nothing changed."
-			: package.TypeName != "map" ? $"{_change.Map} is a {package.TypeName} on sbox.game, not a map. Nothing changed." : null;
+			: type != "map" ? $"{_change.Map} isn't a map on sbox.game{kind}. Nothing changed." : null;
 		if ( refusal is not null )
 		{
 			_change.Clear();
@@ -297,7 +300,8 @@ public sealed class SuperuserMapsHost
 	string State()
 	{
 		var root = new JsonObject();
-		root["map"] = JsonValue.Create( CurrentMap() );
+		var map = CurrentMap();
+		root["map"] = JsonValue.Create( map.Length > MostMapName ? "" : map );
 		root["favourites"] = SuperuserJson.TextArray( _lists.Favourites() );
 		root["recent"] = SuperuserJson.TextArray( _lists.Recent() );
 		if ( _change.Stage != "" )
