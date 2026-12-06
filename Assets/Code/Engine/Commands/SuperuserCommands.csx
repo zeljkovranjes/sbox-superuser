@@ -29,6 +29,7 @@ public static class SuperuserCommands
 			case "unban": return SuperuserModerationActions.Lift( state, host, actor, arguments, SuperuserModerationKind.Ban );
 			case "ungag": return SuperuserModerationActions.Lift( state, host, actor, arguments, SuperuserModerationKind.VoiceGag );
 			case "warn": return SuperuserModerationActions.Warn( state, host, actor, arguments );
+			case "unwarn": return SuperuserModerationActions.Unwarn( state, actor, arguments );
 			case "note": return SuperuserModerationActions.Note( state, actor, arguments );
 			case "history": return SuperuserModerationActions.History( state, arguments );
 			case "modules": return state.Modules.List();
@@ -55,6 +56,8 @@ public static class SuperuserCommands
 			Change( "gag", SuperuserPermissions.Gag, "Stop everyone hearing a player's voice for a length of time.", anyone ).Argument( Length() ).Argument( Reason() ),
 			Change( "ungag", SuperuserPermissions.Ungag, "Lift a player's gag.", SuperuserTargetPolicy.AnyPlayer ).Argument( Reason() ),
 			Change( "warn", SuperuserPermissions.Warn, "Warn a player; enough warnings punish on their own.", anyone ).Argument( Reason() ),
+			Change( "unwarn", SuperuserPermissions.Unwarn, "Remove one of a player's warnings; it stays in their history.", anyone )
+				.Argument( SuperuserArgumentDescriptor.Text( "warning", "The warning's id, from their history." ) ).Argument( Reason() ),
 			Change( "note", SuperuserPermissions.Note, "Leave a note on a player for staff; they never see it.", anyone )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "text", "The note." ) ),
 			Read( "history", SuperuserPermissions.History, "A player's bans, gags, warnings, notes and kicks, newest first." )
