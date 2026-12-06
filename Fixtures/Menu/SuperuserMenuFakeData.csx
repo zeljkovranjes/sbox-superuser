@@ -12,7 +12,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 	const long TicksPerMinute = 600000000L;
 
 	List<SuperuserMenuPlayer> _madeUp = new List<SuperuserMenuPlayer>();
-	SuperuserMenuFakeRestrictions _restrictions = new SuperuserMenuFakeRestrictions();
+	SuperuserMenuFakeModeration _moderation = new SuperuserMenuFakeModeration();
 	bool _filled;
 	int _connections = -1;
 	float _playersAt = -100f;
@@ -41,6 +41,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			}
 		}
 		Answer( menu );
+		if ( _filled ) _moderation.AnswerPages( menu );
 		AnswerPages( menu );
 	}
 
@@ -63,7 +64,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			if ( RealTime.Now - page.AskedAt < AnswerSeconds ) continue;
 			page.Sent = true;
 			string list = page.Query.List;
-			if ( list == "restrictions" ) _restrictions.Answer( page );
+			if ( list == "restrictions" ) _moderation.AnswerRestrictions( page );
 			else
 			{
 				page.State = "failed";
@@ -91,6 +92,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		MakeSettings( menu.Settings() );
 		MakeModules( menu.Modules() );
 		MakeCommandInfo( menu );
+		_moderation.Fill( menu, now );
 		menu.Changed();
 	}
 
@@ -113,9 +115,16 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			request.Undo = error == "" ? UndoFor( menu, name, parsed.Arguments ) : "";
 			var known = error == "" && (name != "set" || Set( menu, line ));
 			if ( error == "" && !known ) error = "No setting has that key.";
+			var answer = known ? _moderation.Apply( menu, line ) : "";
+			if ( known && _moderation.LastFailed )
+			{
+				known = false;
+				error = answer;
+				request.Undo = "";
+			}
 			if ( known ) Effect( menu, request, name, parsed.Arguments );
 			AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", known ? "ran /" + line : "tried /" + line, "/" + line, known ? "ok" : "failed", true );
-			menu.Answer( request.Request, known, known ? "Done: /" + line : error );
+			menu.Answer( request.Request, known, known ? (answer != "" ? answer : "Done: /" + line) : error );
 		}
 	}
 
@@ -363,6 +372,9 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		commands.Add( new SuperuserCommandDescriptor( "set", "admin.settings.edit", "Changes a setting.", change )
 			.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "value", "Its new value." ) ) );
+		commands.Add( new SuperuserCommandDescriptor( "audit", "admin.security.manage", "Sets how long the audit log is kept, or exports it (owners).", change )
+			.Argument( SuperuserArgumentDescriptor.Choice( "action", "retention or export.", new List<string> { "retention", "export" } ) )
+			.Argument( SuperuserArgumentDescriptor.Text( "value", "Days to keep, or the range to export (24h, 7d, 30d, all)." ).Optional() ) );
 		commands.Add( new SuperuserCommandDescriptor( "who", "admin.players.view", "Lists the players online with their ranks.", SuperuserExecutionPolicy.ReadOnly ) );
 		commands.Add( new SuperuserCommandDescriptor( "flags", "canticheat.flags.view", "Lists recent CAnticheat flags, for everyone or one player.", SuperuserExecutionPolicy.ReadOnly )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose flags (everyone's when left out).", SuperuserTargetPolicy.AnyPlayer ).Optional() ) );
