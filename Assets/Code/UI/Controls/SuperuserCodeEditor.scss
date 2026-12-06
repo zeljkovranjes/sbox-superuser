@@ -1,0 +1,167 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// SuperuserCodeEditor: fills its window's body. A toolbar on a tone, the find bar, the code in a well with its line
+// numbers in a gutter told apart by tone (no divider), the footer on a tone. Code 13px Roboto Mono on 20px lines
+// (Ctrl+= / Ctrl+- size it). The one colour exception: Save is green while something isn't saved.
+
+.superuser-code-editor
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-width: 0;
+	min-height: 0;
+	font-family: $font-ui;
+	font-size: $fs-label;
+	color: $text;
+
+	.code-toolbar
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		height: $bar-h;
+		gap: 2px;
+		padding: 0 $s-2;
+		background-color: $tone-alt;
+
+		.tool-gap { width: $s-2; }
+		.code-save .superuser-icon { background-tint: $green; opacity: 1; }
+	}
+
+	.find-bar
+	{
+		flex-direction: column;
+		flex-shrink: 0;
+		gap: 4px;
+		padding: 4px $s-2;
+		background-color: $tone-alt;
+
+		&.hidden { display: none; }
+	}
+
+	.find-row
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: 6px;
+		height: $row;
+
+		&.hidden { display: none; }
+	}
+
+	.find-label { width: 40px; font-size: $fs-kbd; letter-spacing: $track; text-transform: uppercase; color: $text-2; }
+
+	.find-entry
+	{
+		flex-grow: 1;
+		height: 24px;
+		padding: 0 8px;
+		align-items: center;
+		background-color: $bg-well;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		color: $text;
+
+		&:focus { outline: 1px solid $focus-ring; }
+	}
+
+	.find-tool
+	{
+		height: 24px;
+		padding: 0 8px;
+		align-items: center;
+		font-size: $fs-kbd;
+		letter-spacing: 0.04em;
+		color: $text-2;
+		cursor: pointer;
+		transition: background-color $t-hover $ease-out;
+
+		&:hover { background-color: $tone-hover; color: $text; }
+		&.on { background-color: $tone-active; color: $text; font-weight: 700; }
+		&.hidden { display: none; }
+	}
+
+	.find-count { min-width: 72px; font-size: $fs-kbd; color: $text-2; text-align: right; white-space: nowrap; }
+
+	.code-body
+	{
+		position: relative;
+		flex-direction: row;
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+		background-color: $bg-well;
+	}
+
+	.gutter
+	{
+		position: relative;
+		flex-shrink: 0;
+		width: 52px;
+		overflow: hidden;
+		background-color: $tone-alt;
+	}
+
+	.numbers
+	{
+		position: absolute;
+		right: 10px;
+		top: 0;
+		margin-top: 8px;
+		font-family: $font-ui;
+		font-size: 13px;
+		line-height: 20px;
+		color: $text-3;
+		white-space: pre;
+		text-align: right;
+	}
+
+	.code
+	{
+		flex-grow: 1;
+		min-width: 0;
+		min-height: 0;
+		padding: 8px 12px 48px 10px;
+		align-items: flex-start;
+		justify-content: flex-start;
+		overflow: scroll;
+		cursor: text;
+		background-color: transparent;
+		font-family: $font-ui;
+		font-size: 13px;
+		line-height: 20px;
+		color: $text;
+		caret-color: $text;
+	}
+
+	.code-footer
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-3;
+		height: $row;
+		padding: 0 $s-3;
+		background-color: $tone-alt;
+		font-size: $fs-kbd;
+		color: $text-2;
+	}
+
+	.status-item { flex-shrink: 0; white-space: nowrap; }
+
+	.status
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+
+		&.error { color: $red-text; cursor: pointer; }
+	}
+
+	.printed { flex-shrink: 0; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

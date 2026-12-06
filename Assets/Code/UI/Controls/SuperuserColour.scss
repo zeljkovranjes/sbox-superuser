@@ -1,0 +1,96 @@
+// The colour picker (SuperuserColourPanel). Imported by SuperuserControls.scss.
+
+.superuser-colour-panel
+{
+	flex-direction: column;
+	width: 400px;
+	gap: 8px;
+
+	.colour-top { flex-direction: row; gap: 12px; height: 200px; flex-shrink: 0; }
+
+	.colour-square { position: relative; width: 200px; height: 200px; flex-shrink: 0; cursor: crosshair; }
+	.square-white { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-image: linear-gradient( to right, #ffffff, rgba( #ffffff, 0 ) ); }
+	.square-black { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-image: linear-gradient( to bottom, rgba( #000000, 0 ), #000000 ); }
+
+	// Markers are the one round thing (sharp corners elsewhere)
+	.square-mark
+	{
+		position: absolute;
+		width: 12px;
+		height: 12px;
+		margin-left: -6px;
+		margin-top: -6px;
+		border-radius: 6px;
+		border: 2px solid #ffffff;
+		box-shadow: 0px 0px 0px 1px rgba( #000000, 0.6 );
+		pointer-events: none;
+	}
+
+	.colour-hue
+	{
+		position: relative;
+		width: 14px;
+		height: 200px;
+		flex-shrink: 0;
+		background-image: linear-gradient( to bottom, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000 );
+		cursor: ns-resize;
+	}
+
+	.hue-mark
+	{
+		position: absolute;
+		left: -3px;
+		right: -3px;
+		height: 4px;
+		margin-top: -2px;
+		border: 2px solid #ffffff;
+		box-shadow: 0px 0px 0px 1px rgba( #000000, 0.6 );
+		pointer-events: none;
+	}
+
+	.colour-side { flex-grow: 1; flex-direction: column; gap: 6px; }
+	.colour-compare { flex-direction: row; height: 32px; flex-shrink: 0; }
+	.compare-old, .compare-new { flex-grow: 1; }
+	.compare-old { cursor: pointer; }
+	.compare-captions { flex-direction: row; justify-content: space-between; }
+
+	.colour-caption, .colour-heading
+	{
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text-2;
+	}
+
+	.colour-heading { margin-top: 6px; }
+
+	.colour-hex-field { flex-direction: row; align-items: center; gap: 8px; height: $row; }
+
+	.colour-hex
+	{
+		flex-grow: 1;
+		height: $row;
+		padding: 0 8px;
+		align-items: center;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		color: $text;
+		background-color: $bg-well;
+
+		&:focus { outline: 1px solid $focus-ring; }
+	}
+
+	.colour-swatches { flex-direction: row; flex-wrap: wrap; gap: 4px; min-height: 18px; }
+
+	.colour-swatch
+	{
+		width: calc( 11.111% - 3.56px );
+		aspect-ratio: 1;
+		cursor: pointer;
+
+		&:hover { outline: 1px solid $focus-ring; }
+	}
+
+	.colour-empty { font-size: $fs-body; color: $text-2; }
+}

@@ -1,0 +1,92 @@
+// Buttons and icon buttons: filled tones, no lines. Hover lifts the tone (80ms), a press darkens it (60ms), focus
+// draws the full ring. Imported by SuperuserControls.scss.
+
+.superuser-button
+{
+	height: $button-h;
+	padding: 0 12px;
+	flex-shrink: 0;
+	justify-content: center;
+	align-items: center;
+	max-width: 100%;
+	background-color: $bg-well;
+	font-family: $font-body;
+	font-size: $fs-label;
+	font-weight: 700;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	white-space: nowrap;
+	color: $text;
+	cursor: pointer;
+	transition: background-color $t-hover $ease-out;
+
+	.button-label { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+
+	&:hover { background-color: $bg-well-hover; }
+	&:active { background-color: $bg-window; transition: background-color $t-press linear; }
+	&:focus { outline: 1px solid $focus-ring; }
+
+	&.primary
+	{
+		background-color: $text;
+		color: $on-light;
+		&:hover { background-color: #ffffff; }
+		&:active { background-color: #c9cacf; }
+	}
+
+	&.ghost
+	{
+		background-color: transparent;
+		padding: 0 8px;
+		&:hover { background-color: $tone-hover; }
+		&:active { background-color: $tone-press; }
+	}
+
+	&.destructive
+	{
+		color: $red-text;
+
+		// only in a confirm dialog
+		&.danger
+		{
+			background-color: $red;
+			color: #ffffff;
+			&:hover { background-color: #ea6a5c; }
+		}
+	}
+
+	&.disabled
+	{
+		opacity: 0.4;
+		cursor: default;
+		&:hover, &:active { background-color: $bg-well; }
+	}
+}
+
+// 28×28 hit area, a 16px icon at 60%; full on a tone under the mouse; a toggle that's on stays full on a lighter tone
+.superuser-icon-button
+{
+	width: $hit;
+	height: $hit;
+	flex-shrink: 0;
+	justify-content: center;
+	align-items: center;
+	cursor: pointer;
+	transition: background-color $t-hover $ease-out;
+
+	.superuser-icon { opacity: 0.6; transition: opacity $t-hover $ease-out; }
+
+	&:hover { background-color: $tone-hover; .superuser-icon { opacity: 1; } }
+	&:active { background-color: $tone-press; transition: background-color $t-press linear; }
+	&:focus { outline: 1px solid $focus-ring; }
+	&.active { background-color: $tone-active; .superuser-icon { opacity: 1; } }
+
+	&.disabled
+	{
+		cursor: default;
+		.superuser-icon { opacity: 0.25; }
+		&:hover, &:active { background-color: transparent; }
+	}
+
+	&.hidden { display: none; }
+}

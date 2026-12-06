@@ -1,0 +1,118 @@
+// SuperuserTable: headers in mono capitals over the one line under a table header, rows of 28px on alternating tones,
+// hover a tone lighter, the selected row lighter still at full text. Imported by SuperuserControls.scss.
+
+.superuser-table
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-height: 0;
+
+	.table-header
+	{
+		flex-direction: row;
+		flex-shrink: 0;
+		height: $row;
+		border-bottom: 1px solid $line-header;
+	}
+
+	.header-cell
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: 4px;
+		min-width: 0;
+		padding: 0 8px;
+		overflow: hidden;
+
+		&.grow { flex-grow: 1; flex-basis: 0; }
+		&.right { justify-content: flex-end; }
+		&.sortable { cursor: pointer; }
+		&.sortable:hover { background-color: $tone-hover; .header-title { color: $text; } }
+
+		// Never shrunk: a title label shrunk once (a narrow window) kept that width after the window grew again
+		// ("N…"). A column narrower than its title clips it instead.
+		.header-title
+		{
+			flex-shrink: 0;
+			font-family: $font-ui;
+			font-size: $fs-kbd;
+			font-weight: 500;
+			letter-spacing: $track;
+			text-transform: uppercase;
+			color: $text-2;
+			white-space: nowrap;
+		}
+
+		.sort-mark { width: 10px; height: 10px; display: none; }
+
+		&.sorted .header-title { color: $text; }
+		&.sorted .sort-mark { display: flex; transform: rotate( 180deg ); }
+		&.sorted.descending .sort-mark { transform: rotate( 0deg ); }
+	}
+
+	// Rows scroll under the header when the page doesn't fit; the pager stays below them
+	.table-body { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow: scroll; }
+
+	.table-row
+	{
+		position: relative;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		height: $row;
+		cursor: pointer;
+		transition: background-color $t-hover $ease-out;
+
+		&.alt { background-color: $tone-alt; }
+		&:hover { background-color: $tone-hover; }
+		&.selected { background-color: $tone-active; .table-cell { color: $text; } }
+		&:active { background-color: $tone-press; }
+		&.hidden { display: none; }
+	}
+
+	.table-cell
+	{
+		min-width: 0;
+		padding: 0 8px;
+		font-family: $font-body;
+		font-size: $fs-body;
+		color: $text;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+
+		&.grow { flex-grow: 1; flex-basis: 0; }
+		&.right { text-align: right; font-family: $font-ui; font-size: $fs-label; font-variant-numeric: tabular-nums; }
+	}
+
+	// A player column: the avatar, then the name (clipped with an ellipsis)
+	.player-cell
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: 8px;
+
+		.player-name { flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	}
+
+	// A cell's status (SuperuserTableRow.Tones): the words themselves in the outcome's colour, kept on a selected row
+	.table-row .table-cell, .table-row .player-name
+	{
+		&.ok { color: $green; }
+		&.warn { color: $amber; }
+		&.error { color: $red-text; }
+		&.muted { color: $text-2; }
+	}
+
+	.table-empty
+	{
+		padding: 12px 8px;
+		font-size: $fs-body;
+		color: $text-2;
+
+		&.hidden { display: none; }
+	}
+
+	> .superuser-pager { margin-top: 4px; }
+}

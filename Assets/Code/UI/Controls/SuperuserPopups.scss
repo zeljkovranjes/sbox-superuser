@@ -1,0 +1,294 @@
+// Layers, popovers, dropdown lists, modals, context menus and toasts: raised neutral surfaces with the window's
+// outline, rows highlighted by tone. Popovers 100ms, modals 150ms (fade and 6px rise), toasts 150/200ms. Imported by
+// SuperuserControls.scss.
+
+.superuser-layer
+{
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 500;
+	pointer-events: all;
+
+	&.scrim
+	{
+		justify-content: center;
+		align-items: center;
+		background-color: $scrim;
+		animation: superuser-fade $t-open $ease-out 1;
+	}
+
+	&.submenu-layer { pointer-events: none; }
+
+	&.closing
+	{
+		opacity: 0;
+		transition: opacity $t-pop $ease-in;
+		pointer-events: none;
+	}
+
+	&.scrim.closing { transition: opacity $t-open $ease-in; }
+}
+
+.superuser-popover
+{
+	position: absolute;
+	flex-direction: column;
+	min-width: 220px;
+	max-height: 80%;
+	padding: 12px;
+	gap: 8px;
+	background-color: $bg-raised;
+	border: 1px solid $line-outline;
+	color: $text;
+	pointer-events: all;
+	opacity: 0;
+
+	&.placed { opacity: 1; animation: superuser-pop $t-pop $ease-out 1; }
+
+	&.dropdown-popover
+	{
+		min-width: 120px;
+		max-width: 480px;
+		max-height: 400px;
+		padding: 4px;
+		gap: 0px;
+	}
+
+	&.context-popover { min-width: 200px; max-width: 400px; padding: 4px; gap: 0px; }
+}
+
+.dropdown-popover > .superuser-search-field { margin: 0 0 4px 0; }
+
+.dropdown-list
+{
+	flex-direction: column;
+	flex-shrink: 1;
+
+	.list-heading
+	{
+		flex-shrink: 0;
+		height: 24px;
+		padding: 0 8px 2px 8px;
+		align-items: flex-end;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text-2;
+	}
+
+	.list-empty { padding: 6px 8px; font-size: $fs-body; color: $text-2; }
+
+	.option
+	{
+		flex-shrink: 0;
+		flex-direction: row;
+		gap: 12px;
+		height: $row;
+		padding: 0 8px;
+		align-items: center;
+		overflow: hidden;
+		cursor: pointer;
+		transition: background-color $t-hover $ease-out;
+
+		&:hover, &.highlight { background-color: $tone-hover; .option-text { color: $text; } }
+		&.selected { background-color: $tone-active; .option-text { color: $text; font-weight: 700; } }
+	}
+
+	.option-texts { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-width: 0; }
+
+	.option-text
+	{
+		font-family: $font-body;
+		font-size: $fs-body;
+		color: $text-2;
+		white-space: nowrap;
+		flex-shrink: 0;
+
+		&.match { color: $text; font-weight: 700; }
+		&:last-child { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+	}
+
+	.option-hint { flex-shrink: 0; margin-left: auto; font-family: $font-ui; font-size: $fs-kbd; color: $text-2; white-space: nowrap; }
+}
+
+.dropdown-popover.mono .dropdown-list .option-text { font-family: $font-ui; font-size: $fs-label; letter-spacing: 0.04em; }
+
+.superuser-modal
+{
+	flex-direction: column;
+	background-color: $bg-window;
+	border: 1px solid $line-outline;
+	color: $text;
+	max-width: 92%;
+	max-height: 90%;
+	animation: superuser-rise $t-open $ease-out 1;
+
+	&.size-m { width: 560px; min-height: 200px; }
+	&.size-l { width: 880px; height: 600px; }
+	&.size-sheet { position: absolute; top: 0; right: 0; bottom: 0; width: 480px; max-height: 100%; }
+	&.confirm.size-m { width: 420px; min-height: 0px; }
+
+	.modal-header { flex-shrink: 0; flex-direction: row; align-items: center; gap: 8px; height: $bar-h; padding: 0 4px 0 12px; }
+	.modal-titles { flex-grow: 1; flex-direction: column; overflow: hidden; }
+
+	.modal-title
+	{
+		font-family: $font-ui;
+		font-size: $fs-title;
+		font-weight: 500;
+		letter-spacing: $track-title;
+		text-transform: uppercase;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+
+	.modal-subtitle { font-size: $fs-body; color: $text-2; }
+	.modal-tools { flex-direction: row; }
+	.modal-body { flex-grow: 1; flex-direction: column; gap: 8px; padding: 4px 12px 12px 12px; }
+	.modal-text { font-size: $fs-body; line-height: 20px; color: $text; }
+
+	.modal-footer
+	{
+		flex-shrink: 0;
+		flex-direction: row;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 8px;
+		height: $footer-h;
+		padding: 0 12px;
+		background-color: $tone-alt;
+	}
+}
+
+.superuser-context
+{
+	flex-direction: column;
+	min-width: 200px;
+	color: $text;
+
+	.item
+	{
+		flex-shrink: 0;
+		flex-direction: row;
+		align-items: center;
+		gap: 10px;
+		height: $row;
+		padding: 0 8px;
+		cursor: pointer;
+		transition: background-color $t-hover $ease-out;
+
+		.superuser-icon { opacity: 0.6; }
+		.item-label { color: $text-2; }
+
+		&:hover, &.highlight, &.open { background-color: $tone-hover; .superuser-icon { opacity: 1; } .item-label { color: $text; } }
+		&:active { background-color: $tone-press; }
+		&.destructive { .superuser-icon { background-tint: $red-text; } .item-label { color: $red-text; } }
+
+		&.disabled
+		{
+			cursor: default;
+			&:hover { background-color: transparent; }
+			.superuser-icon { opacity: 0.25; }
+			.item-label { color: $text-3; }
+		}
+	}
+
+	.item-icon-slot { display: none; width: $icon; height: $icon; flex-shrink: 0; }
+	&.with-icons .item-icon-slot { display: flex; }
+
+	.item-label
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		font-size: $fs-body;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.submenu-mark { width: 12px; height: 12px; flex-shrink: 0; margin-left: 12px; }
+
+	.context-heading
+	{
+		flex-shrink: 0;
+		height: 24px;
+		padding: 0 8px 2px 8px;
+		align-items: flex-end;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text-2;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	// A heading naming a player: avatar, then the name in full text
+	.context-player
+	{
+		flex-shrink: 0;
+		flex-direction: row;
+		align-items: center;
+		gap: 8px;
+		height: 32px;
+		padding: 0 8px;
+
+		.player-name { min-width: 0; font-size: $fs-body; color: $text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	}
+
+	// A gap, not a line
+	.context-separator { flex-shrink: 0; height: 8px; }
+}
+
+.superuser-toasts
+{
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 24px;
+	flex-direction: column-reverse;
+	align-items: center;
+	gap: 8px;
+	z-index: 600;
+	pointer-events: none;
+}
+
+.superuser-toast
+{
+	width: 400px;
+	min-height: 36px;
+	flex-direction: row;
+	align-items: center;
+	gap: 10px;
+	padding: 0 4px 0 12px;
+	background-color: $bg-raised;
+	border: 1px solid $line-outline;
+	pointer-events: all;
+	animation: superuser-rise $t-toast-in $ease-out 1;
+
+	// The outcome colours the message itself (no dot, pill or stripe)
+	&.ok .toast-text { color: $green; }
+	&.warn .toast-text { color: $amber; }
+	&.error .toast-text { color: $red-text; }
+
+	.toast-text
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		max-height: 54px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-size: $fs-body;
+		line-height: 18px;
+		color: $text;
+	}
+
+	&.leaving { opacity: 0; transition: opacity $t-toast-out $ease-in; }
+}

@@ -1,0 +1,80 @@
+// The 'Feel' motion, started by classes (SuperuserMotion), never per frame. A root with `reduce-motion` turns movement
+// into short fades or nothing. Imported by SuperuserControls.scss.
+
+@keyframes superuser-fade
+{
+	0% { opacity: 0; }
+	100% { opacity: 1; }
+}
+
+// Opening: fade and a 6px rise (windows, modals, toasts)
+@keyframes superuser-rise
+{
+	0% { opacity: 0; transform: translateY( 6px ); }
+	100% { opacity: 1; transform: translateY( 0px ); }
+}
+
+// A popover from its anchor
+@keyframes superuser-pop
+{
+	0% { opacity: 0; transform: translateY( -4px ); }
+	100% { opacity: 1; transform: translateY( 0px ); }
+}
+
+// A pending status word breathing (never below 0.75: amber text stays over 4.5:1)
+@keyframes superuser-pulse
+{
+	0% { opacity: 1; }
+	100% { opacity: 0.75; }
+}
+
+// A changed row: a soft light that fades out (two names so a second change restarts it)
+@keyframes superuser-glow-a
+{
+	0% { background-color: rgba( #ffffff, 0.14 ); }
+	100% { background-color: rgba( #ffffff, 0 ); }
+}
+
+@keyframes superuser-glow-b
+{
+	0% { background-color: rgba( #ffffff, 0.14 ); }
+	100% { background-color: rgba( #ffffff, 0 ); }
+}
+
+.glow-a > .row-glow { animation: superuser-glow-a $t-glow $ease-out 1; }
+.glow-b > .row-glow { animation: superuser-glow-b $t-glow $ease-out 1; }
+
+// A section switching in (two names: the engine restarts an animation only when its name changes)
+@keyframes superuser-section-a
+{
+	0% { opacity: 0; }
+	100% { opacity: 1; }
+}
+
+@keyframes superuser-section-b
+{
+	0% { opacity: 0; }
+	100% { opacity: 1; }
+}
+
+.fade-in-a { animation: superuser-section-a $t-section $ease-out 1; }
+.fade-in-b { animation: superuser-section-b $t-section $ease-out 1; }
+
+.reduce-motion
+{
+	.superuser-popover.placed, .superuser-modal, .superuser-toast, .superuser-window { animation: superuser-fade 80ms linear 1; }
+	.glow-a > .row-glow, .glow-b > .row-glow { animation: none; }
+	.fade-in-a, .fade-in-b { animation: none; }
+	.superuser-chip.pending { animation: none; }
+	.superuser-toggle .knob { transition: none; }
+}
+
+.row-glow
+{
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	pointer-events: none;
+}

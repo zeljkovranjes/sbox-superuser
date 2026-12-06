@@ -1,0 +1,161 @@
+// Property rows and sections, and the pager. Sections are separated by space (no dividers); a row lifts its whole
+// tone under the mouse. Imported by SuperuserControls.scss.
+
+.superuser-section
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	margin-bottom: $s-3;
+
+	&:last-child { margin-bottom: 0px; }
+
+	.section-header
+	{
+		flex-direction: row;
+		align-items: center;
+		height: $row;
+		gap: 8px;
+		padding: 0 4px;
+		cursor: pointer;
+		transition: background-color $t-hover $ease-out;
+
+		&:hover { background-color: $tone-hover; .section-title { color: $text; } }
+	}
+
+	.section-chevron { width: 12px; height: 12px; opacity: 0.6; }
+
+	.section-title
+	{
+		flex-grow: 1;
+		min-width: 0;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		font-weight: 500;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text-2;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	.section-count { font-family: $font-ui; font-size: $fs-label; font-variant-numeric: tabular-nums; color: $text-2; }
+
+	.section-reset { display: none; &.shown { display: flex; } }
+
+	.section-rows { display: none; flex-direction: column; padding-top: 2px; }
+
+	// Row names start under the section title (header padding 4 + chevron 12 + gap 8); the row's tone stays full width
+	.section-rows > .superuser-row { padding-left: 24px; }
+
+	&.open
+	{
+		.section-title { color: $text; }
+		.section-chevron { transform: rotate( 90deg ); opacity: 1; }
+		.section-rows { display: flex; animation: superuser-fade $t-section $ease-out 1; }
+	}
+
+	&.searching .section-rows { display: flex; }
+	&.hidden { display: none; }
+}
+
+.superuser-row
+{
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	min-height: $row;
+	column-gap: 12px;
+	padding: 0 4px;
+	flex-shrink: 0;
+	transition: background-color $t-hover $ease-out;
+
+	.row-label
+	{
+		width: 40%;
+		min-height: $row;
+		flex-shrink: 0;
+		flex-direction: row;
+		align-items: center;
+		overflow: hidden;
+	}
+
+	.row-name
+	{
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text-2;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+
+	.row-hint
+	{
+		order: 10;
+		width: 100%;
+		padding-bottom: 6px;
+		font-family: $font-body;
+		font-size: $fs-body;
+		line-height: 18px;
+		color: $text-2;
+
+		&.hidden { display: none; }
+	}
+
+	&:hover { background-color: $tone-hover; .row-name { color: $text; } }
+	&.with-toggle { cursor: pointer; }
+	&.with-toggle .row-label { width: 75%; flex-shrink: 1; min-width: 0; }
+	&.hidden { display: none; }
+}
+
+.superuser-pager
+{
+	flex-direction: row;
+	justify-content: center;
+	align-items: center;
+	flex-shrink: 0;
+	height: $row;
+
+	.numbers { flex-direction: row; align-items: center; gap: 2px; }
+
+	.number, .gap
+	{
+		min-width: 28px;
+		height: 24px;
+		justify-content: center;
+		align-items: center;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		font-variant-numeric: tabular-nums;
+		color: $text-2;
+	}
+
+	.gap { flex-direction: row; gap: 3px; }
+	.gap .mark { width: 2px; height: 2px; flex-shrink: 0; background-color: $text-2; }
+
+	.number
+	{
+		cursor: pointer;
+		transition: background-color $t-hover $ease-out;
+
+		&:hover { background-color: $tone-hover; color: $text; }
+		&.current { background-color: $tone-active; color: $text; font-weight: 700; }
+	}
+
+	&.single { display: none; }
+}
+
+// Fields, dropdowns and sliders take what is left of a row's line; in a column (a window body, a form) they keep their
+// own height instead of growing down
+.superuser-row > .superuser-dropdown,
+.superuser-row > .superuser-slider,
+.superuser-row > .superuser-field,
+.superuser-row > .superuser-suggest,
+.superuser-row > .superuser-user-picker
+{
+	flex-grow: 1;
+	flex-basis: 0;
+}
