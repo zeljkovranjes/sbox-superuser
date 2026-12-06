@@ -31,6 +31,9 @@ public sealed class SuperuserMenuFakePlayers
 	/// <summary>Whether the last <see cref="Apply"/> was refused.</summary>
 	public bool Failed { get; private set; }
 
+	/// <summary>The id of the warning the last <see cref="Apply"/> made ("" for anything else): its Undo removes it.</summary>
+	public string Warned { get; private set; } = "";
+
 	/// <summary>After the feed listed who is connected: who left goes, the made-up online ones join, and every row is decorated.</summary>
 	public void Fill( SuperuserMenuData menu )
 	{
@@ -305,7 +308,7 @@ public sealed class SuperuserMenuFakePlayers
 		var records = _records[steamId];
 		var count = 0;
 		for ( int i = 0; i < records.Count; i++ )
-			if ( (records[i].Kind == kind) != other ) count++;
+			if ( (records[i].Kind == kind) != other && records[i].State != "lifted" ) count++;
 		return count;
 	}
 
@@ -326,6 +329,7 @@ public sealed class SuperuserMenuFakePlayers
 	public string Apply( SuperuserMenuData menu, string line )
 	{
 		Failed = false;
+		Warned = "";
 		var parts = line.Split( ' ' );
 		if ( parts.Length < 2 || !SuperuserSteamIdText.IsId( parts[1] ) ) return null;
 		if ( !_made ) Make( System.DateTime.UtcNow.Ticks );
@@ -403,9 +407,12 @@ public sealed class SuperuserMenuFakePlayers
 		if ( verb == "warn" )
 		{
 			if ( reason == "" ) return Refuse( "A warning needs a reason." );
-			Record( person.SteamId, "warn", reason, 0, now ).Points = 1;
+			var warning = Record( person.SteamId, "warn", reason, 0, now );
+			warning.Points = 1;
+			Warned = warning.Id;
 			return "Warned " + name + ".";
 		}
+		if ( verb == "unwarn" ) return Unwarn( person, name, reason );
 		if ( verb == "note" )
 		{
 			if ( reason == "" ) return Refuse( "A note needs some text." );
@@ -413,6 +420,22 @@ public sealed class SuperuserMenuFakePlayers
 			return "Note added to " + name + ".";
 		}
 		return null;
+	}
+
+	// "unwarn <steamid> <warning id> [reason]": the warning stops counting, its record stays
+	string Unwarn( SuperuserMenuProfile person, string name, string rest )
+	{
+		var space = rest.IndexOf( ' ' );
+		var id = space < 0 ? rest : rest.Substring( 0, space );
+		var records = _records.ContainsKey( person.SteamId ) ? _records[person.SteamId] : new List<SuperuserMenuRecord>();
+		for ( int i = 0; i < records.Count; i++ )
+		{
+			if ( records[i].Id != id || records[i].Kind != "warn" ) continue;
+			if ( records[i].State == "lifted" ) return Refuse( "That warning was already removed." );
+			records[i].State = "lifted";
+			return "Removed a warning from " + name + ".";
+		}
+		return Refuse( name + " has no warning " + id + "." );
 	}
 
 	string Refuse( string text )
