@@ -2,7 +2,8 @@
 /// The warned player's centre notice: a card in the middle of the screen with the reason, the points and what the next
 /// step does, one warning at a time ("1 of 3"), until they press Understood. A client-only object made on first use by
 /// <see cref="Show"/>. Styled in code (Superuser's skin: dark surface, Roboto Mono capitals, Gothic A1 text): joins of
-/// an editor-hosted game receive no stylesheets. Only the card takes the mouse, so the cursor shows while it is up.
+/// an editor-hosted game receive no stylesheets. While a warning is up the whole screen takes the mouse (as the menu
+/// does), so the cursor shows and a click can't fire a weapon; movement keys still work.
 /// </summary>
 public sealed class SuperuserWarningScreen : PanelComponent
 {
@@ -87,6 +88,7 @@ public sealed class SuperuserWarningScreen : PanelComponent
 		if ( _card is not null ) _card.Delete( true );
 		_card = null;
 		if ( _queue.Count > 0 ) _card = Card( _queue[0], _queue.Count );
+		Panel.Style.Set( "pointer-events", _queue.Count > 0 ? "all" : "none" );
 	}
 
 	Sandbox.UI.Panel Card( SuperuserWarningNotice notice, int count )
