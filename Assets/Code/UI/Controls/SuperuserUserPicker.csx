@@ -67,7 +67,10 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 	/// <summary>The highlighted row (probes), -1 for none.</summary>
 	public int Highlight => _highlight;
 
-	public void FocusField() => _field.Focus();
+	public void FocusField()
+	{
+		_field.Focus();
+	}
 
 	/// <summary>
 	/// The owner's answer for <paramref name="asked"/>: the players (at most 8 shown) or the refusal in words

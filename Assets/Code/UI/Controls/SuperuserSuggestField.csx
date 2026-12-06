@@ -86,7 +86,10 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 
 	public bool IsOpen => _popover is not null && _popover.IsOpen;
 
-	public void FocusField() => _field.Focus();
+	public void FocusField()
+	{
+		_field.Focus();
+	}
 
 	/// <summary>The owner's rows for <paramref name="asked"/> (at most 8 shown). An answer for text no longer typed is ignored.</summary>
 	public void Show( string asked, List<SuperuserSuggestion> items )
