@@ -1,0 +1,175 @@
+/// <summary>
+/// Settings. The Menu group is this admin's own (kept on their machine): the menu key, whether holding it peeks,
+/// freezing movement while the menu is open, and reduced motion. Then the server's settings the admin may see (the
+/// data's settings for this section), one group each, shown with <see cref="SuperuserMenuSettingRow"/>; a search field
+/// filters every group. Rebuilt only when the list of settings changes; new values from the host just update the rows.
+/// </summary>
+public sealed class SuperuserSettingsSection : SuperuserMenuSection
+{
+	const string PeekKey = "menu/peek";
+	const string FreezeKey = "menu/freeze";
+	const string ReduceMotionKey = "menu/reduce-motion";
+	const int MostSettings = 512;
+
+	Sandbox.UI.Panel _body;
+	Sandbox.UI.Panel _server;
+	SuperuserTextField _search;
+	SuperuserPropertySection _menu;
+	List<SuperuserPropertySection> _groups = new List<SuperuserPropertySection>();
+	List<SuperuserMenuSetting> _shown = new List<SuperuserMenuSetting>();
+	List<SuperuserPropertyRow> _rows = new List<SuperuserPropertyRow>();
+	string _shape = "";
+	string _query = "";
+	int _version = -1;
+
+	public override string Id() => "settings";
+	public override string Title() => "Settings";
+	public override string Icon() => "settings";
+	public override int Order() => 40;
+	public override float PopWidth() => 600f;
+	public override float PopHeight() => 520f;
+
+	public override void Build( Sandbox.UI.Panel body )
+	{
+		_body = body;
+		body.AddClass( "settings" );
+		_search = body.AddChild( new SuperuserTextField() );
+		_search.AddClass( "superuser-field" );
+		_search.AddClass( "settings-search" );
+		_search.Placeholder = "Search settings";
+		_search.MaxLength = 64;
+		var scroll = body.AddChild<Sandbox.UI.Panel>( "settings-scroll" );
+		_menu = scroll.AddChild( new SuperuserPropertySection( "Menu", true ) );
+		_menu.SetTip( "Yours alone: kept on this machine." );
+		var key = _menu.Add( new SuperuserPropertyRow( "Menu key", "key" ) );
+		key.AddControl( new SuperuserMenuKeyField() );
+		key.SetTip( "Tap it to open or close the menu. Function keys belong to the game." );
+		System.Action<bool> peek = on => { SuperuserUiMemory.SetFlag( PeekKey, on ); };
+		AddToggle( "Hold the key to peek", PeekKey, true, "Holding the menu key opens the menu until you let go.", peek );
+		System.Action<bool> freeze = on => { SuperuserUiMemory.SetFlag( FreezeKey, on ); };
+		AddToggle( "Freeze movement while open", FreezeKey, false, "Off: you can still walk with the menu open.", freeze );
+		System.Action<bool> calm = on =>
+		{
+			var root = SuperuserMenuSections.Root( _body );
+			if ( root is not null ) root.SetReduceMotion( on );
+		};
+		AddToggle( "Reduce motion", ReduceMotionKey, false, "Fades instead of movement; no glows or counting.", calm );
+		_server = scroll.AddChild<Sandbox.UI.Panel>( "settings-server" );
+	}
+
+	void AddToggle( string title, string memoryKey, bool fallback, string tip, System.Action<bool> changed )
+	{
+		var row = _menu.Add( new SuperuserPropertyRow( title, "toggle" ) );
+		row.SetTip( tip );
+		var toggle = row.AddToggle();
+		toggle.Default = fallback;
+		toggle.Set( SuperuserUiMemory.GetFlag( memoryKey, fallback ), false );
+		toggle.Changed = changed;
+	}
+
+	public override void Shown()
+	{
+		_version = -1;
+	}
+
+	public override void Update()
+	{
+		if ( _body is null ) return;
+		var query = (_search.Text ?? "").Trim().ToLowerInvariant();
+		if ( query != _query )
+		{
+			_query = query;
+			Filter();
+		}
+		var data = SuperuserMenuSections.Data( _body );
+		var version = data.Version();
+		if ( version == _version ) return;
+		_version = version;
+		var shape = Shape( data.Settings() );
+		if ( shape != _shape )
+		{
+			_shape = shape;
+			BuildServer( data.Settings() );
+			Filter();
+			return;
+		}
+		for ( int i = 0; i < _shown.Count; i++ ) Keeper( _rows[i] )?.Show( _shown[i].Value );
+	}
+
+	// Which settings there are, in order (their values aside): a change in it rebuilds the groups
+	static string Shape( List<SuperuserMenuSetting> settings )
+	{
+		var shape = "";
+		for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
+			if ( settings[i].Section == "settings" ) shape += settings[i].Key + "|" + settings[i].Group + "|" + settings[i].Kind + ";";
+		return shape;
+	}
+
+	void BuildServer( List<SuperuserMenuSetting> settings )
+	{
+		_server.DeleteChildren( true );
+		_groups.Clear();
+		_shown.Clear();
+		_rows.Clear();
+		for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
+		{
+			var setting = settings[i];
+			if ( setting.Section != "settings" ) continue;
+			var group = Group( setting.Group != "" ? setting.Group : "Server" );
+			_shown.Add( setting );
+			_rows.Add( SuperuserMenuSettingRow.Make( setting, group ) );
+		}
+	}
+
+	SuperuserPropertySection Group( string title )
+	{
+		for ( int i = 0; i < _groups.Count; i++ )
+			if ( _groups[i].Title == title ) return _groups[i];
+		var group = _server.AddChild( new SuperuserPropertySection( title, true ) );
+		_groups.Add( group );
+		return group;
+	}
+
+	void Filter()
+	{
+		_menu.Filter( _query );
+		for ( int i = 0; i < _groups.Count; i++ ) _groups[i].Filter( _query );
+	}
+
+	static SuperuserMenuSettingRow Keeper( SuperuserPropertyRow row )
+	{
+		var count = row.ChildrenCount;
+		for ( int i = 0; i < count; i++ )
+			if ( row.GetChild( i, false ) is SuperuserMenuSettingRow keeper ) return keeper;
+		return null;
+	}
+
+	/// <summary>Shows the row of setting <paramref name="key"/> (or the Menu row whose title holds its words), with a brief glow.</summary>
+	public override void Open( string key )
+	{
+		if ( _menu is null || (key ?? "") == "" ) return;
+		_search.Text = "";
+		for ( int i = 0; i < _shown.Count; i++ )
+		{
+			if ( _shown[i].Key != key ) continue;
+			SuperuserMotion.Glow( _rows[i] );
+			return;
+		}
+		var words = key.Replace( "menu.", "" ).Replace( '_', ' ' ).ToLowerInvariant();
+		for ( int i = 0; i < _menu.Rows.Count; i++ )
+		{
+			if ( !_menu.Rows[i].Title.ToLowerInvariant().Contains( words ) ) continue;
+			_menu.SetOpen( true );
+			SuperuserMotion.Glow( _menu.Rows[i] );
+			return;
+		}
+	}
+
+	/// <summary>Escape clears the search first.</summary>
+	public override bool Back()
+	{
+		if ( _search is null || (_search.Text ?? "") == "" ) return false;
+		_search.Text = "";
+		return true;
+	}
+}

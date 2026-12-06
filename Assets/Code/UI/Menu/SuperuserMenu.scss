@@ -1,0 +1,355 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// The admin menu's frame: the root over the screen (it takes the mouse only while open), the main window with the
+// mark and wordmark on its title bar, the section rail and the section area, popped-out windows, the palette and the
+// Home section. Separation by space and tone; the window outline is the only line. Sections switch with a 120ms fade
+// (SuperuserMotion.FadeIn); nothing here animates a moving panel.
+
+.superuser-menu-screen
+{
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	pointer-events: none;
+}
+
+.superuser-menu
+{
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	// Open, the root takes the mouse: set by SuperuserMenuRoot.SetOpen
+	pointer-events: none;
+}
+
+// The main window: its title is the SUPERUSER wordmark after the mark; it never pins (the menu is either open or closed)
+.superuser-window.menu-main
+{
+	.window-name { letter-spacing: $track-brand; font-weight: 600; }
+	.window-controls > .superuser-icon-button:first-child { display: none; }
+}
+
+.brand-mark
+{
+	flex-shrink: 0;
+	width: 20px;
+	height: 20px;
+	font-size: 20px;
+	margin-right: -2px;
+	color: $text;
+	pointer-events: none;
+}
+
+.menu-row
+{
+	flex-direction: row;
+	flex-grow: 1;
+	min-height: 0;
+}
+
+// The rail: entries told apart by tone, the current one lighter and in full white; no lines
+.menu-rail
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	width: 176px;
+	padding: $s-2 0;
+	background-color: $tone-alt;
+
+	.rail-entries { flex-direction: column; }
+	.rail-spacer { flex-grow: 1; }
+}
+
+.rail-entry
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: $row;
+	gap: $s-2;
+	padding: 0 $s-3;
+	color: $text-2;
+	cursor: pointer;
+	transition: background-color $t-hover $ease-out;
+
+	&:hover { background-color: $tone-hover; color: $text; }
+	&:active { background-color: $tone-press; }
+	&.current { background-color: $tone-active; color: $text; .rail-name { font-weight: 600; } }
+	&.hidden { display: none; }
+
+	.rail-icon { width: $icon; height: $icon; font-size: $icon; flex-shrink: 0; color: $text-2; }
+	&:hover .rail-icon, &.current .rail-icon { color: $text; }
+
+	.rail-name
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		text-transform: uppercase;
+	}
+
+	.rail-popped { display: none; width: 12px; height: 12px; font-size: 12px; flex-shrink: 0; color: $text-2; }
+	&.popped .rail-popped { display: flex; }
+
+	.rail-key
+	{
+		flex-shrink: 0;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text-2;
+	}
+}
+
+// Where the current section shows (one at a time; the others are out of the tree)
+.menu-area
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-width: 0;
+	min-height: 0;
+}
+
+.menu-section
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-width: 0;
+	min-height: 0;
+	padding: $s-4;
+	gap: $s-3;
+}
+
+// A section in its own window, said in the main window
+.menu-away, .menu-state
+{
+	flex-direction: column;
+	flex-grow: 1;
+	justify-content: center;
+	align-items: center;
+	gap: $s-3;
+	padding: $s-5;
+
+	.menu-away-text, .menu-state-title { font-family: $font-body; font-size: $fs-body; color: $text; }
+	.menu-state-text { font-family: $font-body; font-size: $fs-body; color: $text-2; max-width: 420px; text-align: center; }
+	.menu-away-actions { flex-direction: row; gap: $s-2; }
+}
+
+// The palette: a field at the top third of the screen over the scrim, the usage of a command being typed under it
+.superuser-menu .superuser-layer.scrim.palette-layer
+{
+	align-items: flex-start;
+	padding-top: 16%;
+}
+
+.menu-palette
+{
+	flex-direction: column;
+	width: 560px;
+	max-width: 92%;
+	gap: $s-2;
+	padding: $s-2;
+	background-color: $bg-window;
+	border: 1px solid $line-outline;
+	animation: superuser-rise $t-open $ease-out 1;
+
+	.palette-field { width: 100%; }
+
+	.palette-hint
+	{
+		padding: 0 $s-1;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		letter-spacing: $track;
+		color: $text-2;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+}
+
+.reduce-motion .menu-palette { animation: superuser-fade 80ms linear 1; }
+
+// The menu key's field: a well that reads as a key, waiting for one when focused
+.menu-key-field
+{
+	width: 160px;
+	font-family: $font-ui;
+	font-size: $fs-label;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	cursor: pointer;
+
+	&.waiting { color: $text-2; }
+}
+
+// Settings
+.settings-server
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: $s-4;
+}
+
+.settings-scroll
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	overflow-y: scroll;
+	gap: $s-4;
+}
+
+// Home: problems and activity on the left, the server at a glance on the right
+.home-columns
+{
+	flex-direction: row;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-5;
+}
+
+.home-main
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-width: 0;
+	gap: $s-2;
+}
+
+.home-side
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	width: 248px;
+	gap: 0;
+}
+
+.home-heading
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: $row;
+	margin-top: $s-2;
+
+	&:first-child { margin-top: 0; }
+
+	.home-heading-text
+	{
+		flex-grow: 1;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text-2;
+	}
+}
+
+.home-problems, .home-activity { flex-direction: column; flex-shrink: 0; }
+
+.home-problem
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-3;
+	min-height: 48px;
+	padding: $s-2 $s-3;
+	background-color: $bg-well;
+	margin-bottom: 2px;
+
+	.home-problem-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
+	.home-problem-title
+	{
+		font-family: $font-body;
+		font-size: $fs-body;
+		font-weight: 600;
+		color: $text;
+
+		&.red { color: $red-text; }
+		&.amber { color: $amber; }
+	}
+	.home-problem-detail { font-family: $font-body; font-size: $fs-body; color: $text-2; }
+	.home-problem-open { flex-shrink: 0; }
+}
+
+// Nothing to deal with: the mark, large and quiet
+.home-calm
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-4;
+	padding: $s-4 $s-3;
+
+	.home-calm-mark
+	{
+		width: 48px;
+		height: 48px;
+		flex-shrink: 0;
+		font-size: 48px;
+		color: rgba( #ffffff, 0.14 );
+	}
+
+	.home-calm-text { font-family: $font-body; font-size: $fs-body; color: $text-2; }
+}
+
+.home-entry
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-3;
+	min-height: $row;
+	padding: $s-1 $s-3;
+
+	&:nth-child( even ) { background-color: $tone-alt; }
+
+	.home-entry-ago
+	{
+		flex-shrink: 0;
+		width: 88px;
+		white-space: nowrap;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text-2;
+	}
+
+	.home-entry-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
+	.home-entry-line { flex-direction: row; min-width: 0; }
+	.home-entry-actor { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; flex-shrink: 0; margin-right: $s-1; }
+	.home-entry-text { font-family: $font-body; font-size: $fs-body; color: $text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
+	.home-entry-avatar { flex-shrink: 0; }
+	.home-entry-chip { flex-shrink: 0; }
+}
+
+.home-fact
+{
+	flex-direction: row;
+	align-items: center;
+	height: $row;
+	gap: $s-2;
+
+	.home-fact-name { flex-shrink: 0; width: 104px; font-family: $font-body; font-size: $fs-body; color: $text-2; }
+
+	.home-fact-value
+	{
+		flex-grow: 1;
+		min-width: 0;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text;
+	}
+}
+
+.home-quiet, .home-more-text { padding: $s-2 $s-3; font-family: $font-body; font-size: $fs-body; color: $text-2; }
