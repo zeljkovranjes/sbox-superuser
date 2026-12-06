@@ -113,9 +113,10 @@ public sealed class SuperuserMenuData
 	int _pageStamp;
 
 	/// <summary>
-	/// The page <paramref name="query"/> asks for: the one already kept for the same query (asked again: kept longer),
-	/// else a new pending one the feed answers. At most 32 pages are kept; the one asked for longest ago goes first.
-	/// Ask on a change of query or <see cref="Version"/>, not per frame. Null for a query without a list.
+	/// The page <paramref name="query"/> asks for: the one already kept for the same query (asked again: kept longer,
+	/// and fetched again when its list changed on the host since), else a new pending one the feed answers. At most 32
+	/// pages are kept; the one asked for longest ago goes first. Ask on a change of query or <see cref="Version"/>, not
+	/// per frame: only pages screens still ask for are fetched again. Null for a query without a list.
 	/// </summary>
 	public SuperuserMenuPage Page( SuperuserMenuQuery query )
 	{
@@ -124,6 +125,12 @@ public sealed class SuperuserMenuData
 		{
 			if ( !_pages[i].Query.Same( query ) ) continue;
 			_pages[i].AskedAt = RealTime.Now;
+			if ( _pages[i].Stale )
+			{
+				_pages[i].Stale = false;
+				_pages[i].Sent = false;
+			}
+
 			return _pages[i];
 		}
 
@@ -151,6 +158,14 @@ public sealed class SuperuserMenuData
 	{
 		if ( page is null ) return;
 		page.Stamp = ++_pageStamp;
+		_version++;
+	}
+
+	/// <summary>Feeds: <paramref name="list"/> changed on the host: its kept pages are fetched again when screens next ask for them (the old items show until then).</summary>
+	public void ListChanged( string list )
+	{
+		for ( int i = 0; i < _pages.Count; i++ )
+			if ( _pages[i].Query.List == list ) _pages[i].Stale = true;
 		_version++;
 	}
 
