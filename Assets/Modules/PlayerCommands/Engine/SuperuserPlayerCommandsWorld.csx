@@ -19,6 +19,7 @@ public sealed class SuperuserPlayerCommandsWorld
 	Dictionary<string, Vector3> _returns = new Dictionary<string, Vector3>();
 	Dictionary<string, float> _slays = new Dictionary<string, float>();
 	Dictionary<string, string> _watching = new Dictionary<string, string>();
+	Dictionary<string, float> _respawns = new Dictionary<string, float>();
 	string _slaying = "";
 	bool _heldChanged = true;
 	float _enforcedAt = -100f;
@@ -42,6 +43,7 @@ public sealed class SuperuserPlayerCommandsWorld
 			Enforce( net );
 			Fires.Update();
 			Slays();
+			Respawns( net );
 		}
 
 		if ( RealTime.Now - _scheduledAt >= ScheduleSeconds )
@@ -166,6 +168,37 @@ public sealed class SuperuserPlayerCommandsWorld
 			var body = SuperuserPlayerCommandsBodies.Body( SuperuserPlayerCommandsBodies.Find( steamId ) );
 			if ( RealTime.Now > _slays[steamId] || body is null ) _slays.Remove( steamId );
 			else if ( !body.IsSpawnProtected && Slay( body, steamId ) ) _slays.Remove( steamId );
+		}
+	}
+
+	/// <summary>
+	/// Respawns a living player: their body goes now and the new one comes once it is gone (Sandbox's own Respawn, called
+	/// while the old body still exists, finds it and spawns nothing). A slay waiting for them is dropped.
+	/// </summary>
+	public void RespawnSoon( Player body, string steamId )
+	{
+		_slays.Remove( steamId );
+		body.GameObject.Destroy();
+		_respawns[steamId] = RealTime.Now + 5f;
+	}
+
+	void Respawns( SuperuserPlayerCommandsNet net )
+	{
+		if ( _respawns.Count == 0 ) return;
+		var manager = net.Scene.GetSystem<GameManager>();
+		foreach ( var steamId in _respawns.Keys.ToList() )
+		{
+			var connection = SuperuserPlayerCommandsBodies.Find( steamId );
+			if ( connection is null || manager is null || RealTime.Now > _respawns[steamId] )
+			{
+				_respawns.Remove( steamId );
+				continue;
+			}
+
+			var old = Player.FindForConnection( connection );
+			if ( old is not null && old.IsValid() && !old.GameObject.IsDestroyed ) continue;
+			_respawns.Remove( steamId );
+			if ( manager.Respawn( connection ) is null ) Log.Warning( $"Superuser player commands: Sandbox didn't respawn {connection.DisplayName}." );
 		}
 	}
 

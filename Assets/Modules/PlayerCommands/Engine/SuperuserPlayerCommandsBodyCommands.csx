@@ -21,7 +21,7 @@ public static class SuperuserPlayerCommandsBodyCommands
 				else Superuser.Refuse( "nochange", $"{name} isn't burning." );
 				return;
 			case "respawn":
-				Respawn( target, name );
+				Respawn( world, target, id, name );
 				return;
 		}
 
@@ -131,8 +131,17 @@ public static class SuperuserPlayerCommandsBodyCommands
 		else Superuser.Reply( $"Took {weapons.Count} weapons from {name}." );
 	}
 
-	static void Respawn( Connection target, string name )
+	// A dead player spawns at once; a living one loses their body now and gets the new one next tick
+	static void Respawn( SuperuserPlayerCommandsWorld world, Connection target, string id, string name )
 	{
+		var body = SuperuserPlayerCommandsBodies.Body( target );
+		if ( body is not null )
+		{
+			world.RespawnSoon( body, id );
+			Superuser.Reply( $"Respawning {name} at a spawn point." );
+			return;
+		}
+
 		var manager = Game.ActiveScene.GetSystem<GameManager>();
 		var player = manager is null ? null : manager.Respawn( target );
 		if ( player is null ) Superuser.Refuse( "failed", $"Sandbox didn't respawn {name}." );

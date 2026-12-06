@@ -1,15 +1,20 @@
 /// <summary>
-/// Burning players on the host: the engine's ignite effect (/prefabs/engine/ignite.prefab, the one props use: flames
-/// and a <c>FireDamage</c> of 20 per second on the body it sits on) put on a player's body for a while, then put out.
+/// Burning players on the host: the engine's ignite effect (/prefabs/engine/ignite.prefab, the flames props get) on a
+/// player's body for a while, then put out. The prefab's own <c>FireDamage</c> is taken off: on a player it measured
+/// about 75 damage in half a second, a kill rather than a burn. Burning does <see cref="DamagePerSecond"/>, tagged
+/// fire and burn like the engine's, in steps of <see cref="DamageSeconds"/>.
 /// </summary>
 public sealed class SuperuserPlayerCommandsFires
 {
 	public const string Prefab = "/prefabs/engine/ignite.prefab";
 	public const int MaximumBurning = 64;
+	public const float DamagePerSecond = 10f;
+	public const float DamageSeconds = 0.5f;
 
 	List<string> _ids = new List<string>();
 	List<GameObject> _flames = new List<GameObject>();
 	List<float> _until = new List<float>();
+	List<float> _hurtAt = new List<float>();
 
 	public bool IsBurning( string steamId ) => Index( steamId ) >= 0;
 
@@ -32,12 +37,14 @@ public sealed class SuperuserPlayerCommandsFires
 		var flames = GameObject.Clone( Prefab, config );
 		if ( flames is null || !flames.IsValid() ) return "The fire effect couldn't be loaded.";
 		flames.Flags = flames.Flags | GameObjectFlags.NotSaved;
+		foreach ( var damage in flames.Components.GetAll<FireDamage>( FindMode.EverythingInSelfAndDescendants ).ToList() ) damage.Destroy();
 		foreach ( var emitter in flames.Components.GetAll<ParticleModelEmitter>( FindMode.EverythingInSelfAndDescendants ) )
 			emitter.Target = player.Body;
 		if ( Networking.IsActive ) flames.NetworkSpawn();
 		_ids.Add( steamId );
 		_flames.Add( flames );
 		_until.Add( until );
+		_hurtAt.Add( RealTime.Now );
 		return null;
 	}
 
@@ -50,11 +57,26 @@ public sealed class SuperuserPlayerCommandsFires
 		return true;
 	}
 
-	/// <summary>Puts out fires whose time is up or whose body is gone.</summary>
+	/// <summary>Burns, and puts out fires whose time is up or whose body is gone.</summary>
 	public void Update()
 	{
 		for ( var i = _ids.Count - 1; i >= 0; i-- )
-			if ( RealTime.Now >= _until[i] || !_flames[i].IsValid() ) RemoveAt( i );
+		{
+			if ( RealTime.Now >= _until[i] || !_flames[i].IsValid() )
+			{
+				RemoveAt( i );
+				continue;
+			}
+
+			if ( RealTime.Now - _hurtAt[i] < DamageSeconds ) continue;
+			_hurtAt[i] = RealTime.Now;
+			var body = _flames[i].Parent is null ? null : _flames[i].Parent.Components.Get<Player>();
+			if ( body is null ) continue;
+			var burn = new DamageInfo( DamagePerSecond * DamageSeconds, null, null );
+			burn.Tags.Add( "fire" );
+			burn.Tags.Add( "burn" );
+			body.OnDamage( burn );
+		}
 	}
 
 	public void Clear()
@@ -68,6 +90,7 @@ public sealed class SuperuserPlayerCommandsFires
 		_ids.RemoveAt( index );
 		_flames.RemoveAt( index );
 		_until.RemoveAt( index );
+		_hurtAt.RemoveAt( index );
 	}
 
 	int Index( string steamId )
