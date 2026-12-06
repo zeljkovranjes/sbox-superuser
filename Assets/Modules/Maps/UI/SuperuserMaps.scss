@@ -42,7 +42,11 @@
 		background-color: $bg-well-hover;
 		background-size: cover;
 		background-position: center;
+		justify-content: center;
+		align-items: center;
 	}
+
+	.maps-current-glyph { font-size: 24px; color: $text-3; &.hidden { display: none; } }
 
 	.maps-current-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
 
@@ -78,7 +82,7 @@
 	flex-shrink: 0;
 	gap: $s-2;
 
-	.maps-tabs { width: 300px; }
+	.maps-tabs { width: auto; .cell { flex-grow: 0; flex-basis: auto; padding: 0 12px; } }
 	.maps-search { flex-grow: 1; min-width: 0; }
 	.maps-sort { width: 270px; }
 }
@@ -190,7 +194,15 @@
 	.maps-confirm-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
 	.maps-confirm-title { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
 	.maps-confirm-ident { font-family: $font-ui; font-size: $fs-label; color: $text-2; }
-	.maps-confirm-countdown { flex-direction: row; align-items: center; gap: $s-3; }
+	.maps-confirm-countdown
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: $s-3;
+
+		.superuser-segmented { width: auto; flex-grow: 1; min-width: 0; }
+		.cell { flex-basis: auto; padding: 0 6px; }
+	}
 
 	.maps-confirm-label
 	{

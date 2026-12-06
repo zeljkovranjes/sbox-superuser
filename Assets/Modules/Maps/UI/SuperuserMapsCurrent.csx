@@ -6,6 +6,7 @@
 public sealed class SuperuserMapsCurrent : Sandbox.UI.Panel
 {
 	Sandbox.UI.Panel _thumb;
+	Sandbox.UI.Label _glyph;
 	Sandbox.UI.Label _title;
 	Sandbox.UI.Label _ident;
 	Sandbox.UI.Label _status;
@@ -18,6 +19,8 @@ public sealed class SuperuserMapsCurrent : Sandbox.UI.Panel
 	{
 		AddClass( "maps-current" );
 		_thumb = AddChild<Sandbox.UI.Panel>( "maps-current-thumb" );
+		_glyph = SuperuserIcons.Add( _thumb, "flag" );
+		_glyph.AddClass( "maps-current-glyph" );
 		var words = AddChild<Sandbox.UI.Panel>( "maps-current-words" );
 		words.AddChild( new Sandbox.UI.Label( "Playing now" ) ).AddClass( "maps-current-label" );
 		_title = SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( "" ) ) );
@@ -37,6 +40,7 @@ public sealed class SuperuserMapsCurrent : Sandbox.UI.Panel
 		_title.Text = map is null ? "Asking the server" : map.Title;
 		_ident.Text = map is null ? "" : map.Ident;
 		var thumb = map is null ? "" : map.Thumb;
+		_glyph.SetClass( "hidden", map is null || thumb != "" || !map.Known );
 		if ( thumb == _thumbShown ) return;
 		_thumbShown = thumb;
 		if ( thumb == "" ) _thumb.Style.BackgroundImage = null;

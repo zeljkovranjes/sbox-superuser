@@ -28,7 +28,15 @@ public sealed class SuperuserMapsInfo
 	{
 		var info = new SuperuserMapsInfo();
 		info.Ident = ident ?? "";
-		info.Title = info.Ident;
+		info.Title = Workshop( info.Ident ) ? "Workshop map " + info.Ident : info.Ident;
 		return info;
+	}
+
+	/// <summary>Whether the ident is a Workshop number (a map loaded by number, which sbox.game can't describe).</summary>
+	public static bool Workshop( string ident )
+	{
+		if ( string.IsNullOrEmpty( ident ) || ident.Length > 20 ) return false;
+		for ( int i = 0; i < ident.Length; i++ ) if ( ident[i] < '0' || ident[i] > '9' ) return false;
+		return true;
 	}
 }
