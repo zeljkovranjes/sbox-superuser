@@ -61,10 +61,10 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 		tag.Style.PaddingLeft = Sandbox.UI.Length.Pixels( 8f );
 		tag.Style.PaddingRight = Sandbox.UI.Length.Pixels( 8f );
 		_role = tag.AddChild<Sandbox.UI.Label>();
-		Font( _role, "Roboto Mono", 12f, 400, new Color( 0.553f, 0.565f, 0.596f, 1f ), 16f );
+		Font( _role, "Roboto Mono", 14f, 500, new Color( 0.74f, 0.75f, 0.78f, 1f ), 18f );
 		_role.Style.Set( "letter-spacing", "0.08em" );
 		_name = tag.AddChild<Sandbox.UI.Label>();
-		Font( _name, "Gothic A1", 17f, 600, new Color( 0.925f, 0.925f, 0.933f, 1f ), 22f );
+		Font( _name, "Gothic A1", 22f, 600, new Color( 0.925f, 0.925f, 0.933f, 1f ), 28f );
 	}
 
 	static Sandbox.UI.Panel Part( Sandbox.UI.Panel parent, float left, float top, float width, float height )
