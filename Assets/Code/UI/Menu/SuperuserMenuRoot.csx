@@ -174,6 +174,18 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		return false;
 	}
 
+	/// <summary>
+	/// A throwaway build that only compiles: the frame (sections, window, its contents, the rail) and every section the
+	/// data allows, without showing one, popping one out or remembering anything.
+	/// </summary>
+	public void Warm()
+	{
+		for ( int i = 0; i < 4 && _step < 4; i++ ) Step();
+		for ( int i = 0; i < MostSlots && Prewarm(); i++ )
+		{
+		}
+	}
+
 	// What the main window holds: the mark, the palette and pop-out icons, the rail and the section area
 	void BuildMain()
 	{
