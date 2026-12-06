@@ -61,6 +61,10 @@ public static class SuperuserRankResolverTests
 		Check( failures, "ranks are given below the giver's own", strict.MayChangeRank( AdminA, Mod, "moderator" ).IsAllowed
 			&& !strict.MayChangeRank( AdminA, Mod, "admin" ).IsAllowed && !strict.MayChangeRank( AdminA, Mod, SuperuserGroup.OwnerId ).IsAllowed
 			&& !strict.MayChangeRank( Mod, Player, "moderator" ).IsAllowed );
+		Check( failures, "only owners define ranks, admins with rank management don't", strict.MayEditRanks( Owner ).IsAllowed
+			&& !strict.MayEditRanks( AdminA ).IsAllowed && strict.Explain( AdminA, SuperuserPermissions.RanksManage ).IsAllowed );
+		Check( failures, "a group in use isn't deleted", ranks.RemoveGroup( "high" ) is not null && ranks.RemoveGroup( "reader" ) is not null
+			&& ranks.RemoveGroup( SuperuserRanks.PlayerGroup ) is not null && ranks.RemoveGroup( "helper" ) is null && ranks.Group( "helper" ) is null );
 		Check( failures, "a low rank inheriting a high one counts as high", !strict.MayChangeRank( AdminA, Mod, "trial-owner" ).IsAllowed );
 		Check( failures, "no rank that grants what the giver lacks", !strict.MayChangeRank( AdminA, Mod, "helper" ).IsAllowed
 			&& strict.MayChangeRank( Owner, Mod, "helper" ).IsAllowed );
