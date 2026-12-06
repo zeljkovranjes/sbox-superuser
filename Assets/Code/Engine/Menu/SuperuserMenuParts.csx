@@ -19,6 +19,9 @@ public static class SuperuserMenuParts
 		return message.ToJsonString();
 	}
 
+	// Settings a staff member may change, sent whole (the Settings section searches and groups them itself)
+	const int MostSettings = 256;
+
 	/// <summary>The parts that changed for <paramref name="subscriber"/> since they last got them; null when none did.</summary>
 	public static string Changes( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu, SuperuserMenuSubscriber subscriber )
 	{
@@ -31,6 +34,7 @@ public static class SuperuserMenuParts
 		if ( Add( message, subscriber, "activity", Activity( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "commands", SuperuserMenuCommandsJson.Catalog( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "modules", Modules( state, id ) ) ) any = true;
+		if ( Add( message, subscriber, "settings", SuperuserSettings.Visible( state, id, MostSettings ) ) ) any = true;
 		if ( Add( message, subscriber, "logs", Logs( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "versions", Versions( menu ) ) ) any = true;
 		if ( !any ) return null;

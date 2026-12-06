@@ -38,6 +38,7 @@ public sealed class SuperuserMenuHost
 	bool _changed = true;
 	float _pushedAt = -100f;
 	float _pingedAt = -100f;
+	int _settingsVersion = -1;
 	string _pushError = "";
 
 	/// <summary>When the host started (UTC Unix seconds).</summary>
@@ -253,6 +254,13 @@ public sealed class SuperuserMenuHost
 		{
 			_pingedAt = now;
 			Pings( state );
+		}
+
+		// A setting changed (a value, a rank's own value, a module's settings coming or going): everyone's copy is redone
+		if ( state.Settings.Version != _settingsVersion )
+		{
+			_settingsVersion = state.Settings.Version;
+			_changed = true;
 		}
 
 		if ( !_changed || now - _pushedAt < PushSeconds ) return;

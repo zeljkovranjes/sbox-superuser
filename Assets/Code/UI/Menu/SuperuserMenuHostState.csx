@@ -15,6 +15,7 @@ public static class SuperuserMenuHostState
 		if ( message["commands"] is JsonArray commands ) Commands( menu, commands );
 		if ( message["modules"] is JsonArray modules ) Modules( menu, modules );
 		if ( message["logs"] is JsonObject logs ) Logs( menu, logs );
+		if ( message["settings"] is JsonArray settings ) Settings( menu, settings );
 		if ( message["versions"] is JsonArray moved ) Versions( menu, moved, versions );
 		menu.Changed();
 	}
@@ -116,6 +117,31 @@ public static class SuperuserMenuHostState
 		modules.Clear();
 		for ( int i = 0; i < array.Count && i < MostRows; i++ )
 			if ( array[i] is JsonObject json ) modules.Add( SuperuserMenuHostRows.Module( json ) );
+	}
+
+	// The settings this admin may change, with their values ("integer" shows as a number, a "list" as its text)
+	static void Settings( SuperuserMenuData menu, JsonArray array )
+	{
+		var settings = menu.Settings();
+		settings.Clear();
+		for ( int i = 0; i < array.Count && i < MostRows; i++ )
+		{
+			if ( array[i] is not JsonObject json ) continue;
+			var setting = new SuperuserMenuSetting();
+			setting.Key = SuperuserMenuHostRows.Text( json, "key" );
+			setting.Title = SuperuserMenuHostRows.Text( json, "title" );
+			setting.Description = SuperuserMenuHostRows.Text( json, "description" );
+			setting.Group = SuperuserMenuHostRows.Text( json, "group" );
+			setting.Section = SuperuserMenuHostRows.Text( json, "section" );
+			string kind = SuperuserMenuHostRows.Text( json, "kind" );
+			setting.Kind = kind == "integer" ? "number" : kind == "list" ? "text" : kind;
+			setting.Min = SuperuserMenuHostRows.Float( json, "min" );
+			setting.Max = SuperuserMenuHostRows.Float( json, "max" );
+			setting.Choices = SuperuserMenuHostRows.Texts( json, "choices" );
+			setting.Value = SuperuserMenuHostRows.Text( json, "value" );
+			setting.Default = SuperuserMenuHostRows.Text( json, "default" );
+			settings.Add( setting );
+		}
 	}
 
 	// The logs this admin may read (tabs) and, for owners, the audit log's storage
