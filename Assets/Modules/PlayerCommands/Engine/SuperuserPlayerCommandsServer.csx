@@ -95,13 +95,21 @@ public sealed class SuperuserPlayerCommandsServer
 		}
 	}
 
-	/// <summary>The map being played (what a restart loads again), or "" when it can't be told.</summary>
+	/// <summary>
+	/// The map being played (what a restart loads again), or "" when it can't be told: the scene's map instance that
+	/// loads the launch map (as Sandbox's saves read it), else any map instance.
+	/// </summary>
 	public static string CurrentMap()
 	{
-		var map = LaunchArguments.Map;
-		if ( !string.IsNullOrEmpty( map ) ) return map;
-		var instance = Game.ActiveScene is null ? null : Game.ActiveScene.GetAllComponents<MapInstance>().FirstOrDefault();
-		return instance is null ? "" : instance.MapName ?? "";
+		if ( Game.ActiveScene is null ) return "";
+		MapInstance any = null;
+		foreach ( var instance in Game.ActiveScene.GetAllComponents<MapInstance>() )
+		{
+			if ( instance.UseMapFromLaunch && !string.IsNullOrEmpty( instance.MapName ) ) return instance.MapName;
+			if ( any is null ) any = instance;
+		}
+
+		return any is null ? "" : any.MapName ?? "";
 	}
 
 	/// <summary>Loads a map through Sandbox's own map change (its admin event and notice), which reloads the game.</summary>
