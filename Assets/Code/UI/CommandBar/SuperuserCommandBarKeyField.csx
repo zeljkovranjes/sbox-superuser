@@ -61,6 +61,7 @@ public sealed class SuperuserCommandBarKeyField : Sandbox.UI.TextEntry
 	protected override void OnEscape( Sandbox.UI.PanelEvent e )
 	{
 		e.StopPropagation();
+		SuperuserEscape.Take();
 		Blur();
 	}
 
