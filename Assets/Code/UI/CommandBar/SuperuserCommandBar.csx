@@ -15,6 +15,8 @@ public sealed class SuperuserCommandBar : PanelComponent
 	// How often a missing menu object is looked for
 	const float FindSeconds = 1f;
 	const int MostPending = 16;
+	// How often a closed bar checks that its panel's callbacks outlived a script reload
+	const float ReloadCheckSeconds = 1f;
 	const string ReduceMotionKey = "menu/reduce-motion";
 
 	SuperuserCommandBarPanel _bar;
@@ -25,6 +27,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 	string _key = SuperuserCommandBarKey.Default;
 	float _readAt = -100f;
 	float _foundAt = -100f;
+	float _checkedAt = -100f;
 	int _version = -1;
 	bool _open;
 	bool _closing;
@@ -74,6 +77,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 			_readAt = RealTime.Now;
 			_key = SuperuserCommandBarKey.Key();
 		}
+		if ( !_open ) CheckReload();
 		if ( !_open && Input.Keyboard.Pressed( _key ) ) OpenBar( "" );
 		if ( _open ) Frame();
 		else if ( _closing )
@@ -83,6 +87,17 @@ public sealed class SuperuserCommandBar : PanelComponent
 			Input.EscapePressed = false;
 		}
 		if ( _pending.Count > 0 ) Answers();
+	}
+
+	// After a script reload the closed bar's callbacks are stale: it gets a new panel (nothing in it outlives a close)
+	void CheckReload()
+	{
+		if ( RealTime.Now - _checkedAt < ReloadCheckSeconds ) return;
+		_checkedAt = RealTime.Now;
+		if ( _bar.CallbacksCurrent() ) return;
+		_bar.Delete( true );
+		_bar = new SuperuserCommandBarPanel();
+		Log.Info( "Superuser command bar: made again after a script reload" );
 	}
 
 	bool OpenBar( string text )

@@ -29,6 +29,9 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	/// <summary>Whether it asked to close (Escape, a click outside, or Enter).</summary>
 	public bool Done { get; private set; }
 
+	// A do-nothing callback made with the panel: a script reload makes every callback made before it throw, this one too
+	System.Action _canary;
+
 	public SuperuserCommandBarPanel()
 	{
 		AddClass( "command-bar-layer" );
@@ -53,6 +56,25 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		// The Escape that closes the bar is the bar's: an open menu behind it stays open
 		System.Action escape = () => { SuperuserEscape.Take(); Close(); };
 		AddEventListener( "onescape", escape );
+		_canary = () => { };
+	}
+
+	/// <summary>
+	/// False once a script reload has made this panel's callbacks stale (typing would throw "The script closure is no
+	/// longer current"): the bar then makes a new panel. Cheap; ask about once a second.
+	/// </summary>
+	public bool CallbacksCurrent()
+	{
+		try
+		{
+			var canary = _canary;
+			canary();
+			return true;
+		}
+		catch ( System.Exception )
+		{
+			return false;
+		}
 	}
 
 	/// <summary>Empties the line and takes the keyboard.</summary>
