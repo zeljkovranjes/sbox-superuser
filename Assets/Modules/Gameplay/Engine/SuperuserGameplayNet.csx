@@ -162,7 +162,7 @@ public sealed class SuperuserGameplayNet : Component
 		if ( host is null ) return false;
 		var problem = _ranks.Read( host.Ranks );
 		if ( problem is not null ) Log.Warning( "Superuser Gameplay: the ranks couldn't be read: " + problem );
-		var actorId = Id( actor );
+		var actorId = SteamIdText( actor );
 		return SuperuserGameplayImmunity.Refuses( _ranks.Immunity( actorId ), _ranks.Immunity( targetId ), equalRankMayAct );
 	}
 
@@ -171,11 +171,12 @@ public sealed class SuperuserGameplayNet : Component
 	{
 		var owner = FindOwner( target );
 		if ( owner is null || actor is null || owner == actor ) return null;
-		return Id( owner );
+		return SteamIdText( owner );
 	}
 
-	// Steam IDs as text, kept per connection so the toolgun's per-frame selection checks don't allocate
-	string Id( Connection connection )
+	// Steam IDs as text, kept per connection so the toolgun's per-frame selection checks don't allocate. Not "Id":
+	// a call to that name binds to Component.Id (a Guid) at run time
+	string SteamIdText( Connection connection )
 	{
 		if ( connection is null ) return null;
 		if ( _ids.ContainsKey( connection.Id ) ) return _ids[connection.Id];
