@@ -164,6 +164,8 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		{
 			_liveAt = RealTime.Now;
 			Live();
+			// A failed page is asked for again by the data once it is a few seconds old
+			if ( _page is not null && _page.State == "failed" ) Ask();
 		}
 	}
 
