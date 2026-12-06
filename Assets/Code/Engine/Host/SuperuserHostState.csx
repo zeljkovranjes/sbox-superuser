@@ -17,7 +17,8 @@ public sealed class SuperuserHostState
 	const int MaximumRefusalKeys = 2048;
 	const int StaffOnlyAuditParts = 10;
 	const int MaximumAwaiting = 64;
-	const int MaximumFlushSaves = 12;
+	// Calls to finish every save at shutdown: a full moderation ledger takes about 20, the audit log a few more
+	const int MaximumFlushSaves = 64;
 
 	SuperuserDataStore _store = new SuperuserDataStore();
 	SuperuserData _data = new SuperuserData();

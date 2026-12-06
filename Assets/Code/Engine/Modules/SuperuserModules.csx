@@ -161,8 +161,8 @@ public sealed class SuperuserModules
 		var index = Index( id );
 		if ( index < 0 ) return SuperuserCommandResult.Refused( "notfound", $"There is no module '{id}'. Type /modules for the list." );
 		if ( state.Data.Modules.IsEnabled( id ) == enabled ) return SuperuserCommandResult.Refused( "nochange", $"{Label( _entries[index] )} is already {(enabled ? "on" : "off")}." );
-		state.Data.Modules.Set( id, enabled );
-		state.Data.MarkModules();
+		var refused = state.Commit( SuperuserJournalChange.Module( id, enabled ) );
+		if ( refused is not null ) return refused;
 		_signature = null;
 		_scannedAt = -100f;
 		return SuperuserCommandResult.Success( $"Turned {Label( _entries[index] )} {(enabled ? "on" : "off")}." );
