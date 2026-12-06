@@ -1,6 +1,6 @@
 @import "/Code/UI/Controls/SuperuserPalette.scss";
 
-// SuperuserUserPicker: a field and the players under it (a 24px avatar circle, the name with the typed part in full
+// SuperuserUserPicker: a field and the players under it (a 20px square avatar, the name with the typed part in full
 // text and bold, the Steam id in mono, the rank in mono capitals; the highlighted row on a lighter tone).
 
 .superuser-user-picker
@@ -29,17 +29,6 @@
 
 		&:hover { background-color: $tone-hover; }
 		&.highlight { background-color: $tone-active; }
-	}
-
-	.user-picker-avatar
-	{
-		width: 24px;
-		height: 24px;
-		flex-shrink: 0;
-		border-radius: 12px;
-		background-color: $bg-well;
-		background-size: cover;
-		background-position: center;
 	}
 
 	.user-picker-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }

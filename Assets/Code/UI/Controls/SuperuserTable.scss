@@ -86,6 +86,16 @@
 		&.right { text-align: right; font-family: $font-ui; font-size: $fs-label; font-variant-numeric: tabular-nums; }
 	}
 
+	// A player column: the avatar, then the name (clipped with an ellipsis)
+	.player-cell
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: 8px;
+
+		.player-name { flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	}
+
 	.table-empty
 	{
 		padding: 12px 8px;

@@ -123,6 +123,14 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 		AddChild( new Sandbox.UI.Label( text ) ).AddClass( "context-heading" );
 	}
 
+	/// <summary>A heading naming a player: their avatar and name over the rows after it (a menu about that player).</summary>
+	public void AddPlayerHeading( string steamId, string name )
+	{
+		var heading = AddChild<Sandbox.UI.Panel>( "context-player" );
+		heading.AddChild( new SuperuserAvatar() ).Show( steamId );
+		heading.AddChild( new Sandbox.UI.Label( string.IsNullOrEmpty( name ) ? steamId ?? "" : name ) ).AddClass( "player-name" );
+	}
+
 	public void AddSeparator()
 	{
 		AddChild<Sandbox.UI.Panel>( "context-separator" );

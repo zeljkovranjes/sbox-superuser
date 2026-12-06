@@ -1,12 +1,15 @@
 /// <summary>
-/// One pooled row panel of a <see cref="SuperuserTable"/>: made once with a label per column and handed a new row's
-/// cells as pages turn and data changes. Each label's text is set only when it differs (no rebuild, nothing made per
-/// refresh). A click selects its row, a right-click asks the table for the row's menu, a double-click activates it.
+/// One pooled row panel of a <see cref="SuperuserTable"/>: made once with a label per column (a player column: an
+/// avatar and a label) and handed a new row's cells as pages turn and data changes. Each label's text and each avatar
+/// is set only when it differs (no rebuild, no reload, nothing made per refresh). A click selects its row, a
+/// right-click asks the table for the row's menu, a double-click activates it.
 /// </summary>
 public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 {
 	SuperuserTable _table;
 	List<Sandbox.UI.Label> _cells = new List<Sandbox.UI.Label>();
+	// Per column, the avatar of a player column (null for the others)
+	List<SuperuserAvatar> _avatars = new List<SuperuserAvatar>();
 
 	/// <summary>The key of the row it shows ("" while it shows none).</summary>
 	public string Key { get; private set; } = "";
@@ -17,13 +20,28 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		AddClass( "table-row" );
 	}
 
-	/// <summary>Adds a cell for a column: <paramref name="width"/> UI pixels (0: it shares what is left), right-aligned for numbers.</summary>
-	public void AddCell( float width, bool alignRight )
+	/// <summary>
+	/// Adds a cell for a column: <paramref name="width"/> UI pixels (0: it shares what is left), right-aligned for
+	/// numbers; a <paramref name="player"/> cell shows an avatar before its text.
+	/// </summary>
+	public void AddCell( float width, bool alignRight, bool player )
 	{
-		var cell = AddChild( new Sandbox.UI.Label( "" ) );
-		cell.AddClass( "table-cell" );
-		SuperuserTable.SizeCell( cell, width, alignRight );
-		_cells.Add( cell );
+		if ( !player )
+		{
+			var cell = AddChild( new Sandbox.UI.Label( "" ) );
+			cell.AddClass( "table-cell" );
+			SuperuserTable.SizeCell( cell, width, alignRight );
+			_cells.Add( cell );
+			_avatars.Add( null );
+			return;
+		}
+		var holder = AddChild<Sandbox.UI.Panel>( "table-cell" );
+		holder.AddClass( "player-cell" );
+		SuperuserTable.SizeCell( holder, width, false );
+		_avatars.Add( holder.AddChild( new SuperuserAvatar() ) );
+		var name = holder.AddChild( new Sandbox.UI.Label( "" ) );
+		name.AddClass( "player-name" );
+		_cells.Add( name );
 	}
 
 	/// <summary>Shows <paramref name="row"/> (null: none, the panel hides), on the alternate tone when <paramref name="alternate"/>.</summary>
@@ -39,6 +57,8 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		{
 			var text = row.CellAt( c );
 			if ( _cells[c].Text != text ) _cells[c].Text = text;
+			var avatar = _avatars[c];
+			if ( avatar is not null ) avatar.Show( row.SteamIdAt( c ) );
 		}
 	}
 

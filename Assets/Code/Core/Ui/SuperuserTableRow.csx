@@ -1,13 +1,16 @@
 /// <summary>
 /// One row a table shows (<c>SuperuserTable.SetRows</c>): a key unique in its table (a Steam id, a ban id), the text
-/// of each cell in column order and, optionally, a sort key per cell (a time as ticks, a size in bytes; empty: the
-/// cells sort by their text). Plain data, engine-free.
+/// of each cell in column order, optionally a sort key per cell (a time as ticks, a size in bytes; empty: the cells
+/// sort by their text) and, for player columns, the Steam id whose avatar sits before the name. Plain data, engine-free.
 /// </summary>
 public sealed class SuperuserTableRow
 {
 	public string Key { get; set; } = "";
 	public List<string> Cells { get; set; } = new List<string>();
 	public List<string> SortKeys { get; set; } = new List<string>();
+
+	/// <summary>Per cell, the Steam id of the player it names (null or "": none); read by player columns only.</summary>
+	public List<string> SteamIds { get; set; } = new List<string>();
 
 	/// <summary>The text cell <paramref name="column"/> sorts by: its sort key when it has one, else its text; "" past the end.</summary>
 	public string SortKeyAt( int column )
@@ -19,4 +22,7 @@ public sealed class SuperuserTableRow
 
 	/// <summary>The text of cell <paramref name="column"/>; "" past the end.</summary>
 	public string CellAt( int column ) => Cells is not null && column >= 0 && column < Cells.Count ? Cells[column] ?? "" : "";
+
+	/// <summary>The Steam id of the player cell <paramref name="column"/> names; "" for none or past the end.</summary>
+	public string SteamIdAt( int column ) => SteamIds is not null && column >= 0 && column < SteamIds.Count ? SteamIds[column] ?? "" : "";
 }

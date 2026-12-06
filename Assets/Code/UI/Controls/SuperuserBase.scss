@@ -145,3 +145,17 @@
 	&.error { color: $red-text; }
 	&.result { animation: superuser-fade 150ms $ease-out 1; }
 }
+
+// A player's avatar (SuperuserAvatar): a sharp square on a neutral well that shows while the image loads
+.superuser-avatar
+{
+	width: 20px;
+	height: 20px;
+	flex-shrink: 0;
+	background-color: $bg-well-hover;
+	background-size: cover;
+	background-position: center;
+	pointer-events: none;
+
+	&.large { width: 64px; height: 64px; }
+}

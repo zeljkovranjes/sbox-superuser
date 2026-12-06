@@ -5,7 +5,8 @@
 /// change (<see cref="SetRows"/>), and hears <see cref="SelectionChanged"/>, <see cref="RowMenu"/> (right-click: open a
 /// <see cref="SuperuserContextMenu"/> at the cursor) and <see cref="RowActivated"/> (double-click). It shows
 /// <see cref="PageSize"/> rows a page through a <see cref="SuperuserPager"/>, on a pool of row panels made once; a
-/// refresh only sets the text of cells that changed, and a row whose cells changed glows briefly (600ms).
+/// refresh only sets the text of cells that changed, and a row whose cells changed glows briefly (600ms). A player
+/// column (<see cref="AddPlayerColumn"/>) shows the player's avatar before the name.
 /// </summary>
 public sealed class SuperuserTable : Sandbox.UI.Panel
 {
@@ -19,11 +20,14 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	List<float> _widths = new List<float>();
 	List<bool> _rightAligned = new List<bool>();
 	List<bool> _sortable = new List<bool>();
+	List<bool> _players = new List<bool>();
 	List<SuperuserTableRowView> _pool = new List<SuperuserTableRowView>();
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
 	List<int> _order = new List<int>();
-	// What each key's cells read when last handed over (copies, updated in place), which keys came this time, and which changed
+	// What each key's cells and Steam ids read when last handed over (copies, updated in place), which keys came this
+	// time, and which changed
 	Dictionary<string, List<string>> _seen = new Dictionary<string, List<string>>();
+	Dictionary<string, List<string>> _seenIds = new Dictionary<string, List<string>>();
 	HashSet<string> _present = new HashSet<string>();
 	HashSet<string> _changed = new HashSet<string>();
 	List<string> _gone = new List<string>();
@@ -71,13 +75,22 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	/// Adds a column (before any rows): its title, its width in UI pixels (0: it shares what is left), whether a click
 	/// on its header sorts by it, and whether its cells are numbers (right-aligned). Returns its index.
 	/// </summary>
-	public int AddColumn( string title, float width, bool sortable, bool numbers )
+	public int AddColumn( string title, float width, bool sortable, bool numbers ) => Column( title, width, sortable, numbers, false );
+
+	/// <summary>
+	/// Adds a player column (before any rows): each cell is the player's name after their avatar (the row's
+	/// <c>SteamIds</c> entry for the column). Sorts and searches by the name. Returns its index.
+	/// </summary>
+	public int AddPlayerColumn( string title, float width, bool sortable ) => Column( title, width, sortable, false, true );
+
+	int Column( string title, float width, bool sortable, bool numbers, bool player )
 	{
 		var index = _headerCells.Count;
 		if ( index >= SuperuserUiLimits.MostColumns || _pool.Count > 0 ) return -1;
 		var cell = _header.AddChild<Sandbox.UI.Panel>( "header-cell" );
 		SizeCell( cell, width, numbers );
 		cell.SetClass( "sortable", sortable );
+		cell.SetClass( "player", player );
 		cell.AddChild( new Sandbox.UI.Label( title ?? "" ) ).AddClass( "header-title" );
 		SuperuserIcons.Add( cell, "chevron-down" ).AddClass( "sort-mark" );
 		System.Action sort = () => HeaderClicked( index );
@@ -86,6 +99,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		_widths.Add( width );
 		_rightAligned.Add( numbers );
 		_sortable.Add( sortable );
+		_players.Add( player );
 		return index;
 	}
 
@@ -133,13 +147,17 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 			if ( !_seen.ContainsKey( row.Key ) )
 			{
 				_seen[row.Key] = new List<string>( row.Cells ?? new List<string>() );
+				_seenIds[row.Key] = new List<string>( row.SteamIds ?? new List<string>() );
 				if ( _filled ) _changed.Add( row.Key );
 				continue;
 			}
 			var kept = _seen[row.Key];
-			if ( SuperuserTableView.SameCells( kept, row.Cells ) ) continue;
+			var keptIds = _seenIds[row.Key];
+			if ( SuperuserTableView.SameCells( kept, row.Cells ) && SuperuserTableView.SameCells( keptIds, row.SteamIds ) ) continue;
 			kept.Clear();
 			if ( row.Cells is not null ) kept.AddRange( row.Cells );
+			keptIds.Clear();
+			if ( row.SteamIds is not null ) keptIds.AddRange( row.SteamIds );
 			_changed.Add( row.Key );
 		}
 		Forget();
@@ -159,7 +177,11 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		if ( _seen.Count == _present.Count ) return;
 		_gone.Clear();
 		foreach ( var key in _seen.Keys ) if ( !_present.Contains( key ) ) _gone.Add( key );
-		for ( int i = 0; i < _gone.Count; i++ ) _seen.Remove( _gone[i] );
+		for ( int i = 0; i < _gone.Count; i++ )
+		{
+			_seen.Remove( _gone[i] );
+			_seenIds.Remove( _gone[i] );
+		}
 	}
 
 	/// <summary>Shows only the rows with a cell containing <paramref name="query"/> (ignoring case; "" shows all), from the first page.</summary>
@@ -226,7 +248,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		for ( int i = _pool.Count; i < PageSize; i++ )
 		{
 			var view = _body.AddChild( new SuperuserTableRowView( this ) );
-			for ( int c = 0; c < _widths.Count; c++ ) view.AddCell( _widths[c], _rightAligned[c] );
+			for ( int c = 0; c < _widths.Count; c++ ) view.AddCell( _widths[c], _rightAligned[c], _players[c] );
 			_pool.Add( view );
 		}
 	}

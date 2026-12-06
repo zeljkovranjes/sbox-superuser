@@ -157,8 +157,7 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 	Sandbox.UI.Panel AddRow( int index, SuperuserUserSuggestion user )
 	{
 		var row = _list.AddChild<Sandbox.UI.Panel>( "user-picker-row" );
-		var avatar = row.AddChild<Sandbox.UI.Panel>( "user-picker-avatar" );
-		avatar.Style.SetBackgroundImage( "avatar:" + user.SteamId );
+		row.AddChild( new SuperuserAvatar() ).Show( user.SteamId );
 		var words = row.AddChild<Sandbox.UI.Panel>( "user-picker-words" );
 		var name = words.AddChild<Sandbox.UI.Panel>( "user-picker-name" );
 		var text = string.IsNullOrEmpty( user.Name ) ? user.SteamId : user.Name;
