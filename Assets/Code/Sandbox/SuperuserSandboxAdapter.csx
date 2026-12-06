@@ -3,7 +3,7 @@
 /// player in Sandbox's voice mute list on every machine, and Sandbox's spawn, tool, physgun and carry events reach the
 /// modules. Lives on Superuser's object, so it exists on every machine.
 /// </summary>
-public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents
+public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents
 {
 	const float WatchSeconds = 1f;
 	const int MaximumGagged = 256;
@@ -11,6 +11,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	HashSet<string> _silenced = new HashSet<string>();
 	SuperuserSandboxGrabs _grabs = new SuperuserSandboxGrabs();
 	float _watchedAt = -100f;
+	SuperuserSandboxSettingsCache _settings = new SuperuserSandboxSettingsCache();
 
 	public override bool IsGameAdmin( Connection connection ) => Permissions.Has( connection, Permissions.Admin );
 
@@ -41,6 +42,23 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	}
 
 	public override void Watch( GameObject target ) => SuperuserSandboxGrabHook.Attach( target );
+
+	public override string GameSettings() => SuperuserSandboxSettings.List( _settings );
+
+	public override string ChangeGameSetting( Connection caller, string key, string value ) => SuperuserSandboxSettings.Change( _settings, key, value );
+
+	// A setting changed through Sandbox's own settings page (or its console) rather than Superuser: logged in the audit
+	public void OnAdminActionDone( AdminActionEvent e )
+	{
+		if ( e.Action != AdminAction.ChangeSetting || _settings.Applying ) return;
+		_settings.Text = null;
+		var state = State();
+		if ( state is null || !state.IsReady ) return;
+		var actor = e.Caller is null ? SuperuserRankResolver.Console : SuperuserHostState.PlayerId( e.Caller ) ?? SuperuserRankResolver.Console;
+		var name = e.Caller is null ? "Console" : e.Caller.DisplayName;
+		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, name, "set", $"{e.Setting} {e.Value}", null, "success",
+			$"{e.Setting} set to {e.Value} from Sandbox's settings page." );
+	}
 
 	// Every machine hooks every player's body (Sandbox asks the grabber's machine and the grabbed player's); the host
 	// also works out which player grabs the modules refuse
