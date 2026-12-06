@@ -1,12 +1,20 @@
 /// <summary>
 /// Every ban, mute, gag, warning, note and kick on the server, oldest first. A player has at most one active
-/// restriction of each kind. When full, the oldest record that isn't an active restriction makes room. Every
-/// method that changes it returns null on success or the reason it refused, in plain words.
+/// restriction of each kind. When full, the oldest record that isn't an active restriction makes room and waits in
+/// <see cref="TakePruned"/> for the store to archive it, so no history is lost. Active restrictions may fill all but
+/// <see cref="Headroom"/> places, so warnings, notes and kicks always find room. Every method that changes it returns
+/// null on success or the reason it refused, in plain words.
 /// </summary>
 public sealed class SuperuserModerationLedger
 {
 	public const int MaximumRecords = 5000;
 	public const int PageSize = 20;
+
+	/// <summary>Places kept free of active restrictions, for warnings, notes and kicks.</summary>
+	public const int Headroom = 500;
+
+	/// <summary>Pruned records waiting to be archived; past this, changes are refused until the store takes them.</summary>
+	public const int MaximumPruned = 1000;
 
 	List<SuperuserModerationRecord> _records = new List<SuperuserModerationRecord>();
 	HashSet<string> _ids = new HashSet<string>();
@@ -19,7 +27,20 @@ public sealed class SuperuserModerationLedger
 		new Dictionary<string, SuperuserModerationRecord>(),
 	};
 
+	List<SuperuserModerationRecord> _pruned = new List<SuperuserModerationRecord>();
+
 	public int Count => _records.Count;
+
+	/// <summary>
+	/// The records pruned to make room since the last call, oldest first; the store appends them to an archive day
+	/// file before saving the ledger.
+	/// </summary>
+	public List<SuperuserModerationRecord> TakePruned()
+	{
+		var pruned = _pruned;
+		_pruned = new List<SuperuserModerationRecord>();
+		return pruned;
+	}
 
 	/// <summary>
 	/// Bans, mutes or gags a player from <c>now</c> for <c>duration</c> (or permanently). <c>template</c> is the
@@ -36,6 +57,9 @@ public sealed class SuperuserModerationLedger
 
 		var current = Active( target, kind, now );
 		if ( current is not null ) return $"{target} is already {Verb( kind )} {Until( current )}.";
+		var active = ActiveCount( now );
+		if ( active >= MaximumRecords - Headroom )
+			return $"{active} bans, mutes and gags are in force, the most the history keeps; lift some or let them expire.";
 		var record = new SuperuserModerationRecord( id, kind, target, actor, reason, now, expires );
 		record.Classify( template, 0 );
 		return Append( record, now );
@@ -127,6 +151,8 @@ public sealed class SuperuserModerationLedger
 		var problem = record.Problem();
 		if ( problem is not null ) return problem;
 		if ( _ids.Contains( record.Id ) ) return $"Record {record.Id} already exists.";
+		if ( _records.Count >= MaximumRecords && _pruned.Count >= MaximumPruned )
+			return "The moderation history is full and its pruned records haven't been archived yet.";
 		if ( _records.Count >= MaximumRecords && !DropOldestInactive( now ) )
 			return $"The moderation history is full: {MaximumRecords} active restrictions.";
 		Add( record );
@@ -152,10 +178,19 @@ public sealed class SuperuserModerationLedger
 			_ids.Remove( record.Id );
 			if ( record.IsRestriction && _latest[(int)record.Kind].ContainsKey( record.Target ) && _latest[(int)record.Kind][record.Target].Id == record.Id )
 				_latest[(int)record.Kind].Remove( record.Target );
+			_pruned.Add( record );
 			return true;
 		}
 
 		return false;
+	}
+
+	int ActiveCount( long now )
+	{
+		var active = 0;
+		foreach ( var record in _records )
+			if ( record.IsActive( now ) ) active++;
+		return active;
 	}
 
 	static SuperuserModerationPage Paged( List<SuperuserModerationRecord> matches, int page )
