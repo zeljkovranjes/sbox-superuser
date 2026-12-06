@@ -31,7 +31,10 @@ public static class SuperuserModulesRules
 
 	public static string SourceWords( SuperuserMenuModule module ) => module.Source == "workshop" ? "Workshop" : "Bundled";
 
-	/// <summary>What it added, counted: "3 commands, 2 permissions, 1 section"; "Nothing" while it isn't running.</summary>
+	/// <summary>
+	/// What it added, counted: "3 commands, 2 permissions, 1 section", from its details when they are here, else the
+	/// host's count; "Nothing" only for a running module that added nothing, "" while it isn't running.
+	/// </summary>
 	public static string Added( SuperuserMenuModule module )
 	{
 		if ( !module.Running ) return "";
@@ -39,7 +42,8 @@ public static class SuperuserModulesRules
 		if ( module.Commands.Count > 0 ) parts.Add( Count( module.Commands.Count, "command" ) );
 		if ( module.Permissions.Count > 0 ) parts.Add( Count( module.Permissions.Count, "permission" ) );
 		if ( module.Sections.Count > 0 ) parts.Add( Count( module.Sections.Count, "section" ) );
-		return parts.Count == 0 ? "Nothing" : string.Join( ", ", parts );
+		if ( parts.Count > 0 ) return string.Join( ", ", parts );
+		return module.Added != "" ? module.Added : "Nothing";
 	}
 
 	static string Count( int amount, string noun ) => amount + " " + noun + (amount == 1 ? "" : "s");
