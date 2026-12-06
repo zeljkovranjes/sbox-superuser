@@ -1,0 +1,63 @@
+/// <summary>
+/// One online player's prefixed name on this machine: their prefix, the line that draws it frame by frame and its rich
+/// markup as of the last frame. A line whose keyframes loop or stand still is composed once per pair of keys and kept,
+/// so a looping effect stops allocating after its first loop. <see cref="Stamp"/> goes up when the markup changed.
+/// </summary>
+public sealed class SuperuserPrefixesEntry
+{
+	const int MostComposed = 512;
+
+	Dictionary<long, string> _composed = new Dictionary<long, string>();
+
+	/// <summary>A number of its own (script objects can't be compared), unique on this machine.</summary>
+	public int Serial { get; private set; }
+
+	public Guid Connection { get; private set; }
+	public string SteamId { get; private set; }
+
+	/// <summary>The player's name as the line draws it.</summary>
+	public string Name { get; private set; }
+
+	public SuperuserPrefix Prefix { get; private set; }
+	public SuperuserPrefixLine Line { get; private set; } = new SuperuserPrefixLine();
+
+	/// <summary>The type line of the body tag: the prefix's name in capitals.</summary>
+	public string Role { get; private set; }
+
+	/// <summary>The line's rich markup as of the last frame; "" until its first frame (<see cref="Stamp"/> 0).</summary>
+	public string Markup { get; private set; } = "";
+	public int Stamp { get; private set; }
+
+	public SuperuserPrefixesEntry( int serial, Guid connection, string steamId, string name, SuperuserPrefix prefix,
+		SuperuserPrefixKeyframes tag, SuperuserPrefixKeyframes nameFrames )
+	{
+		Serial = serial;
+		Connection = connection;
+		SteamId = steamId;
+		Name = name;
+		Prefix = prefix;
+		Role = prefix.Name.ToUpperInvariant();
+		Line.Set( prefix, tag, nameFrames, name );
+	}
+
+	/// <summary>The line looks different since the last frame: its markup is composed (or taken from those kept).</summary>
+	public void Compose()
+	{
+		var tag = Line.TagKey;
+		var name = Line.NameKey;
+		var kept = tag >= 0 && name >= 0 && tag < 65536 && name < 65536;
+		var key = tag * 65536 + name;
+		if ( kept && _composed.ContainsKey( key ) ) Markup = _composed[key];
+		else
+		{
+			Markup = Line.Markup();
+			if ( kept )
+			{
+				if ( _composed.Count >= MostComposed ) _composed.Clear();
+				_composed[key] = Markup;
+			}
+		}
+
+		Stamp++;
+	}
+}
