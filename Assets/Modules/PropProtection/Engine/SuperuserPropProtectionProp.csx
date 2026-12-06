@@ -31,6 +31,10 @@ public sealed class SuperuserPropProtectionProp
 	public float LastHealth { get; set; }
 	public bool IsOpen { get; set; }
 
+	/// <summary>Seen catching fire while open; <see cref="FireAllowed"/> when someone allowed lit it (then the fire's damage counts).</summary>
+	public bool Burning { get; set; }
+	public bool FireAllowed { get; set; }
+
 	/// <summary>Spawned inside a player: passes through players until nobody is inside it.</summary>
 	public bool Ghost { get; set; }
 

@@ -1,8 +1,9 @@
 /// <summary>
 /// The host's record of every owned object (and of unowned props while they matter for prop kills): who owns it, the
 /// damage shield, and the pass-through tag. The shield keeps a prop's health at 0, which Sandbox's props take as
-/// unbreakable (no damage, fire or explosion); a hit from someone allowed opens it for a few seconds with its real
-/// health, and hits from anyone else while it is open are undone.
+/// unbreakable (no damage, fire or explosion). Opened (an allowed player aims at it or hits it) it holds its real
+/// health plus <see cref="Buffer"/>, so no single hit breaks it: each frame an allowed player's damage is taken off the
+/// real health (breaking it at 0) and anyone else's is put back.
 /// </summary>
 public sealed class SuperuserPropProtectionProps
 {
@@ -10,6 +11,9 @@ public sealed class SuperuserPropProtectionProps
 	const int InspectionsPerFrame = 64;
 	const int MaximumOpen = 256;
 	const float OpenSeconds = 3f;
+
+	/// <summary>Health an open prop holds on top of its real health: above the inspector's Break (999999).</summary>
+	const float Buffer = 1000000f;
 
 	/// <summary>
 	/// The only tag Sandbox's collision rules (ProjectSettings/Collision.config) set to ignore players and nothing else
@@ -153,7 +157,7 @@ public sealed class SuperuserPropProtectionProps
 		record.Shielded = false;
 		Close( record );
 		var body = record.Body;
-		if ( body.IsValid() && body.Health <= 0f ) body.Health = record.RealHealth;
+		if ( body.IsValid() ) body.Health = record.RealHealth;
 	}
 
 	public void UnshieldAll()
@@ -189,7 +193,7 @@ public sealed class SuperuserPropProtectionProps
 		if ( state.MayDamage( attacker, record ) ) Open( record );
 	}
 
-	/// <summary>Gives a shielded prop its real health for a few seconds (longer while it is opened again); others' hits are undone meanwhile.</summary>
+	/// <summary>Opens a shielded prop for a few seconds (longer while it is opened again): see the class summary.</summary>
 	public void Open( SuperuserPropProtectionProp record )
 	{
 		var body = record.Body;
@@ -197,13 +201,14 @@ public sealed class SuperuserPropProtectionProps
 		record.OpenUntil = RealTime.Now + OpenSeconds;
 		if ( record.IsOpen || _open.Count >= MaximumOpen ) return;
 		body.LastAttacker = null;
-		body.Health = record.RealHealth;
-		record.LastHealth = record.RealHealth;
+		body.Health = record.RealHealth + Buffer;
+		record.LastHealth = body.Health;
+		if ( !record.FireAllowed ) record.Burning = body.IsOnFire;
 		record.IsOpen = true;
 		_open.Add( record );
 	}
 
-	// While open: an allowed hit keeps its damage and the prop open; anyone else's is undone
+	// While open: an allowed hit (or a fire one lit) comes off the real health, anyone else's is put back
 	void FollowOpen( SuperuserPropProtectionState state, SuperuserPropProtectionProp record )
 	{
 		var body = record.Body;
@@ -214,18 +219,52 @@ public sealed class SuperuserPropProtectionProps
 		}
 
 		var attacker = body.LastAttacker;
-		if ( attacker is not null )
+		body.LastAttacker = null;
+		var allowed = attacker is null ? record.FireAllowed : state.MayDamage( attacker, record );
+		var hurt = false;
+		if ( body.IsOnFire && !record.Burning ) Ignited( record, allowed );
+		else if ( body.Health < record.LastHealth )
 		{
-			body.LastAttacker = null;
-			if ( state.MayDamage( attacker, record ) ) record.OpenUntil = RealTime.Now + OpenSeconds;
-			else if ( body.Health < record.LastHealth ) body.Health = record.LastHealth;
+			if ( !allowed ) body.Health = record.LastHealth;
+			else
+			{
+				hurt = true;
+				record.RealHealth -= record.LastHealth - body.Health;
+				if ( record.RealHealth <= 0f )
+				{
+					Break( record, attacker );
+					return;
+				}
+			}
 		}
 
 		record.LastHealth = body.Health;
+		if ( hurt || (allowed && attacker is not null) ) record.OpenUntil = RealTime.Now + OpenSeconds;
 		if ( RealTime.Now < record.OpenUntil ) return;
-		if ( body.Health > 0f ) record.RealHealth = body.Health;
 		body.Health = 0f;
 		Close( record );
+	}
+
+	// Sandbox set it on fire (its health becomes its model's, about): lit by someone allowed it burns down as usual;
+	// lit by anyone else it burns harmlessly
+	static void Ignited( SuperuserPropProtectionProp record, bool allowed )
+	{
+		var body = record.Body;
+		record.Burning = true;
+		record.FireAllowed = allowed;
+		if ( allowed && body.Health > 0f ) record.RealHealth = body.Health;
+		body.Health = record.RealHealth + Buffer;
+	}
+
+	// An allowed player's damage used up the real health: it breaks as it would have (gibs, explosion)
+	void Break( SuperuserPropProtectionProp record, GameObject attacker )
+	{
+		var body = record.Body;
+		Close( record );
+		body.Health = 0f;
+		var damage = new DamageInfo();
+		damage.Attacker = attacker;
+		body.Kill( damage );
 	}
 
 	// Off the open list (found by id: script objects can't be compared)
