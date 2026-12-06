@@ -27,5 +27,8 @@ public sealed class SuperuserTestRelay : Component
 	}
 
 	[Rpc.Host]
-	public void Report( string text ) => Log.Info( $"[relay {Rpc.Caller?.DisplayName}] {text}" );
+	public void Report( string text )
+	{
+		Log.Info( $"[relay {Rpc.Caller?.DisplayName}] {text}" );
+	}
 }
