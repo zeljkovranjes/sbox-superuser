@@ -1,7 +1,7 @@
 /// <summary>
 /// The control for one argument of a command's form, chosen by its kind: a player picker (the picked player's avatar
 /// beside the name; a pasted Steam id or profile link counts too), a duration with presets, a number with its range
-/// as the placeholder, a toggle, a dropdown of the choices, or a text field. Its <see cref="Value"/> is the text the
+/// as the placeholder, a toggle, a dropdown of the choices, or a text field. Its <see cref="Typed"/> is the text the
 /// command line takes (a picked player's Steam id); <see cref="Keep"/> and <see cref="Restore"/> carry what was typed
 /// while the admin looks at other commands.
 /// </summary>
@@ -109,7 +109,7 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 	static string Number( double value ) => value == Math.Floor( value ) && Math.Abs( value ) < 1e15 ? ((long)value).ToString() : value.ToString();
 
 	/// <summary>The text the command line takes for it ("" when left empty; a toggle always gives true or false).</summary>
-	public string Value()
+	public string Typed()
 	{
 		if ( _toggle is not null ) return _toggle.Value ? "true" : "false";
 		if ( _choice is not null ) return _choice.Value ?? "";
@@ -125,7 +125,7 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 	public string Keep()
 	{
 		if ( _picker is not null ) return _pickedId + "\n" + _pickedName + "\n" + (_picker.Text ?? "");
-		return Value();
+		return Typed();
 	}
 
 	public void Restore( string kept )
