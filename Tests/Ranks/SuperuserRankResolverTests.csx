@@ -19,10 +19,17 @@ public static class SuperuserRankResolverTests
 		mod.Permissions.Set( "admin.players.ban", SuperuserPermissionEffect.Allow );
 		ranks.AddUser( mod );
 		ranks.Group( "admin" ).Allow( "admin.chat.read" );
+		var noclip = SuperuserPermissions.Setting( "sbox.noclip" );
+		ranks.Group( "moderator" ).Allow( noclip );
 		var owners = new SuperuserOwners();
 		owners.Add( Owner );
-		var known = new List<string> { "admin.players.kick", "admin.players.ban", "admin.chat.read" };
+		var known = new List<string> { "admin.players.kick", "admin.players.ban", "admin.chat.read", SuperuserPermissions.RanksManage };
+		known.Add( SuperuserPermissions.SettingsEdit );
+		known.AddRange( SuperuserPermissions.Settings( new List<string> { "sbox.noclip", "edit", "Bad Name" } ) );
 		var strict = new SuperuserRankResolver( ranks, owners, known, false );
+		Check( failures, "one setting's key, or all settings", noclip == "admin.settings.sbox.noclip" && known.Count == 6
+			&& strict.MayChangeSetting( Mod, "sbox.noclip" ).IsAllowed && !strict.MayChangeSetting( Mod, "sbox.gravity" ).IsAllowed
+			&& strict.MayChangeSetting( AdminA, "sbox.gravity" ).IsAllowed );
 
 		Check( failures, "inherited allow", strict.Explain( AdminA, "admin.players.kick" ).IsAllowed );
 		Check( failures, "a group deny beats another group's allow", !strict.Explain( Mod, "admin.chat.read" ).IsAllowed );
@@ -42,6 +49,13 @@ public static class SuperuserRankResolverTests
 		Check( failures, "console targets owners", strict.MayAct( SuperuserRankResolver.Console, "admin.players.kick", Owner ).IsAllowed );
 		Check( failures, "cached answers stay per target rank", strict.MayAct( AdminA, "admin.players.kick", Owner ).Outcome == SuperuserRankOutcome.OwnerProtected
 			&& strict.MayAct( AdminA, "admin.players.kick", Mod ).IsAllowed && strict.MayAct( AdminA, "admin.players.kick", AdminB ).Outcome == SuperuserRankOutcome.Immune );
+
+		Check( failures, "ranks are given below the giver's own", strict.MayChangeRank( AdminA, Mod, "moderator" ).IsAllowed
+			&& !strict.MayChangeRank( AdminA, Mod, "admin" ).IsAllowed && !strict.MayChangeRank( AdminA, Mod, SuperuserGroup.OwnerId ).IsAllowed
+			&& !strict.MayChangeRank( Mod, Player, "moderator" ).IsAllowed );
+		Check( failures, "an equal rank can't be demoted, even when equal ranks may act", !equal.MayChangeRank( AdminA, AdminB, SuperuserRanks.PlayerGroup ).IsAllowed );
+		Check( failures, "owners give any rank, ownership too", strict.MayChangeRank( Owner, AdminA, SuperuserGroup.OwnerId ).IsAllowed
+			&& strict.MayChangeRank( Owner, Mod, "admin" ).IsAllowed && !strict.MayChangeRank( Owner, Mod, "nonexistent" ).IsAllowed );
 
 		const string Promoted = "76561199000000006";
 		ranks.AddUser( new SuperuserRankUser( Promoted ).Join( "admin" ) );

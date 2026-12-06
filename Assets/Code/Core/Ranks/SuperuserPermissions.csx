@@ -32,9 +32,11 @@ public static class SuperuserPermissions
 	public const string AuditRead = "admin.audit.read";
 	public const string PermissionsExplain = "admin.permissions.explain";
 	public const string SecurityManage = "admin.security.manage";
-	public const string SettingsGet = "admin.settings.get";
-	public const string SettingsSet = "admin.settings.set";
-	public const string SettingsReset = "admin.settings.reset";
+
+	/// <summary>Change every gamemode server setting; one setting alone is <see cref="Setting"/>.</summary>
+	public const string SettingsEdit = "admin.settings.edit";
+
+	const string SettingPrefix = "admin.settings.";
 	public const string PrefixesManage = "admin.prefixes.manage";
 
 	/// <summary>Set a player's rank (groups); admins by default.</summary>
@@ -47,7 +49,32 @@ public static class SuperuserPermissions
 	public static List<string> All() => new List<string>
 	{
 		Help, ResultsOwn, Kick, Warn, Note, Gag, Ungag, Ban, Unban, History, Report, ReportsRead, ReportsHandle,
-		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsGet, SettingsSet,
-		SettingsReset, PrefixesManage, RanksManage, ModulesManage,
+		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit,
+		PrefixesManage, RanksManage, ModulesManage,
 	};
+
+	/// <summary>
+	/// The key to change one gamemode server setting: admin.settings.&lt;convar name&gt; (e.g. admin.settings.sbox.noclip).
+	/// Null when the name can't make a key (not a lowercase key, or "edit", which is <see cref="SettingsEdit"/>). Register
+	/// one per setting the server lists, alongside <see cref="All"/>.
+	/// </summary>
+	public static string Setting( string convar )
+	{
+		if ( convar is null || convar == "edit" ) return null;
+		var key = SettingPrefix + convar;
+		return SuperuserKey.IsValid( key ) ? key : null;
+	}
+
+	/// <summary>The keys for these settings (one per name that makes a key), for registering them with the resolver.</summary>
+	public static List<string> Settings( List<string> convars )
+	{
+		var keys = new List<string>();
+		foreach ( var convar in convars )
+		{
+			var key = Setting( convar );
+			if ( key is not null && !keys.Contains( key ) ) keys.Add( key );
+		}
+
+		return keys;
+	}
 }

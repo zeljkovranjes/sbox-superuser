@@ -186,6 +186,45 @@ public sealed class SuperuserRankResolver
 		_cachedDecisions = 0;
 	}
 
+	/// <summary>
+	/// May the actor give the target this rank, or take it away? They need <see cref="SuperuserPermissions.RanksManage"/>
+	/// and to outrank the target (<see cref="MayAct"/>, strictly, whatever the equal-rank setting), and the rank must sit
+	/// below their own immunity: nobody hands out or removes a rank at or above their own. Owners may grant or remove any rank; only owners grant or remove
+	/// <see cref="SuperuserGroup.OwnerId"/>. `player` (no rank) is always below.
+	/// </summary>
+	public SuperuserRankDecision MayChangeRank( string actor, string target, string groupId )
+	{
+		var decision = MayAct( actor, SuperuserPermissions.RanksManage, target );
+		if ( !decision.IsAllowed ) return decision;
+		var actorLevel = decision.ActorImmunity;
+		var owner = actor == Console || _owners.Contains( actor );
+		if ( groupId == SuperuserGroup.OwnerId )
+			return owner ? decision : Denied( "Only owners can make or unmake owners.", actorLevel );
+		if ( groupId is null || !_groupImmunity.ContainsKey( groupId ) ) return Denied( $"There is no rank '{groupId}'.", actorLevel );
+		if ( owner ) return decision;
+		if ( decision.TargetImmunity >= actorLevel )
+			return Denied( $"You can only change the rank of players below your own (theirs has immunity {decision.TargetImmunity}).", actorLevel );
+		if ( groupId == SuperuserRanks.PlayerGroup ) return decision;
+		var level = _groupImmunity[groupId];
+		if ( level >= actorLevel )
+			return Denied( $"You can only give or take ranks below your own ('{groupId}' has immunity {level}, yours {actorLevel}).", actorLevel );
+		return decision;
+	}
+
+	/// <summary>
+	/// May the actor change this gamemode server setting? Either <see cref="SuperuserPermissions.SettingsEdit"/> (every
+	/// setting) or the setting's own key (<see cref="SuperuserPermissions.Setting"/>, registered as a known permission).
+	/// </summary>
+	public SuperuserRankDecision MayChangeSetting( string actor, string convar )
+	{
+		var all = Explain( actor, SuperuserPermissions.SettingsEdit );
+		if ( all.IsAllowed ) return all;
+		var key = SuperuserPermissions.Setting( convar );
+		if ( key is null ) return Denied( $"'{convar}' isn't a setting name.", all.ActorImmunity );
+		var one = Explain( actor, key );
+		return one.IsAllowed ? one : Denied( $"Changing '{convar}' needs '{SuperuserPermissions.SettingsEdit}' or '{key}'.", one.ActorImmunity );
+	}
+
 	SuperuserRankDecision Decide( string actor, string permission )
 	{
 		var level = Immunity( actor );

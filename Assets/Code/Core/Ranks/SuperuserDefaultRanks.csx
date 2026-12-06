@@ -13,8 +13,8 @@ public static class SuperuserDefaultRanks
 			.Allow( SuperuserPermissions.ReportsHandle ) );
 		ranks.AddGroup( new SuperuserGroup( "admin", 50 ).Inherit( "moderator" )
 			.Allow( SuperuserPermissions.Ban ).Allow( SuperuserPermissions.Unban ).Allow( SuperuserPermissions.History )
-			.Allow( SuperuserPermissions.EvasionReview ).Allow( SuperuserPermissions.SettingsGet ).Allow( SuperuserPermissions.SettingsSet )
-			.Allow( SuperuserPermissions.SettingsReset ).Allow( SuperuserPermissions.PrefixesManage ).Allow( SuperuserPermissions.RanksManage ) );
+			.Allow( SuperuserPermissions.EvasionReview ).Allow( SuperuserPermissions.SettingsEdit )
+			.Allow( SuperuserPermissions.PrefixesManage ).Allow( SuperuserPermissions.RanksManage ) );
 		return ranks;
 	}
 }
