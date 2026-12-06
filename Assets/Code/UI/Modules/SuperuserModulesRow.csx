@@ -32,7 +32,7 @@ public sealed class SuperuserModulesRow : Sandbox.UI.Panel
 		var named = AddChild<Sandbox.UI.Panel>( "table-cell grow modules-named" );
 		_name = named.AddChild( new Sandbox.UI.Label( "" ) );
 		_name.AddClass( "modules-name" );
-		_description = SuperuserText.Clip( named.AddChild( new Sandbox.UI.Label( "" ) ) );
+		_description = named.AddChild( new Sandbox.UI.Label( "" ) );
 		_description.AddClass( "modules-description" );
 		_author = Cell( "modules-author" );
 		_version = Cell( "modules-version" );

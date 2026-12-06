@@ -40,29 +40,33 @@
 .modules-table
 {
 	.modules-switch { width: 56px; flex-shrink: 0; align-items: center; }
-	.modules-author { width: 100px; flex-shrink: 0; }
+	.modules-author { width: 90px; flex-shrink: 0; }
 	.modules-version { width: 72px; flex-shrink: 0; }
 	.modules-source { width: 88px; flex-shrink: 0; }
-	.modules-state { width: 160px; flex-shrink: 0; }
-	.modules-added { width: 130px; flex-shrink: 0; }
+	.modules-state { width: 120px; flex-shrink: 0; }
+	.modules-added { width: 110px; flex-shrink: 0; }
 	.header-cell.grow { flex-grow: 1; flex-basis: 0; }
 
 	.modules-version, .modules-source, .modules-added { color: $text-2; }
 	.modules-version { font-family: $font-ui; font-size: $fs-label; }
 }
 
+// A row is as tall as its module's description: the name, and under it what it does, whole
 .modules-row
 {
+	height: auto;
+	min-height: 28px;
+
 	.modules-named
 	{
-		flex-direction: row;
-		align-items: center;
-		gap: $s-2;
-		height: 100%;
+		flex-direction: column;
+		justify-content: center;
+		gap: 2px;
+		padding: 5px 0;
 	}
 
 	.modules-name { flex-shrink: 0; overflow: visible; text-overflow: clip; font-weight: 600; color: $text; }
-	.modules-description { flex-shrink: 1; min-width: 0; color: $text-2; }
+	.modules-description { min-width: 0; color: $text-2; white-space: normal; }
 
 	// The state: the words in the outcome's colour
 	.modules-state
