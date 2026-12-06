@@ -36,6 +36,28 @@ public static class SuperuserStorageRoundTripTests
 			&& archiveReader.Duplicates == 1 && archiveReader.Skipped == 1 );
 		Check( failures, "one archive file per pruning save", SuperuserStoragePaths.ModerationArchive( Now, 42 ) == "superuser/moderation-archive/2026-12-05.g42.json" );
 
+		var evasion = new SuperuserEvasionSettings();
+		evasion.SetWeight( SuperuserEvasionSignal.Subnet, 0 );
+		evasion.SetTiers( 30, 120, SuperuserEvasionAction.Kick );
+		evasion.SetWindows( 365, 10, 5, 48 );
+		evasion.Allow( Bob );
+		var evasionBack = SuperuserEvasionFormat.Read( Reload( SuperuserEvasionFormat.Write( evasion ), "evasion" ) );
+		Check( failures, "evasion settings and the allow-list survive", evasionBack.Weight( SuperuserEvasionSignal.Subnet ) == 0
+			&& evasionBack.Weight( SuperuserEvasionSignal.LowLevel ) == 10 && evasionBack.ActionThreshold == 120 && evasionBack.Action == SuperuserEvasionAction.Kick
+			&& evasionBack.IgnoreBansOlderThanDays == 365 && evasionBack.SoonAfterBanHours == 48 && evasionBack.IsAllowed( Bob ) );
+
+		var identities = new SuperuserEvasionIdentities( SuperuserNetworkHash.NewRandom() );
+		var seen = identities.Seen( Bob, Now );
+		seen.AddName( "Bobby" );
+		seen.AddIp( SuperuserNetworkHash.Hash( identities.Salt, "1.2.3.4" ) );
+		seen.AddFamilyOwner( Admin );
+		seen.Pin( true );
+		var identitiesReader = new SuperuserEvasionIdentitiesReader( Reload( SuperuserEvasionIdentitiesFormat.Write( identities ), "evasion-identities" ) );
+		Drain( identitiesReader );
+		var back = identitiesReader.Identities.Find( Bob );
+		Check( failures, "identities keep the salt and their hashes", identitiesReader.Identities.Salt == identities.Salt && back is not null && back.Pinned
+			&& back.HasIp( SuperuserNetworkHash.Hash( identities.Salt, "1.2.3.4" ) ) && back.HasFamilyOwner( Admin ) && back.LastSeen == Now );
+
 		var ranks = SuperuserDefaultRanks.Create();
 		ranks.AddUser( new SuperuserRankUser( Bob ).Join( "admin" ) );
 		ranks.User( Bob ).Permissions.Set( "admin.players.ban", SuperuserPermissionEffect.Deny );
