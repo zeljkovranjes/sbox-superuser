@@ -147,7 +147,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		try
 		{
 			var scene = Game.ActiveScene;
-			if ( _settings.On ) _players.Sample( scene, _evidence, this );
+			if ( _settings.On ) _players.Sample( scene, _evidence, this, _settings.HeldFloor );
 			var now = RealTime.Now;
 			if ( _settings.On && now - _tickedAt >= TickSeconds )
 			{
@@ -244,6 +244,15 @@ public sealed class CAnticheatModule : SuperuserModule
 	public override void OnTool( Connection player, GameObject target )
 	{
 		if ( _settings.On ) Each( Tooling, player, target, null );
+	}
+
+	// Held props aren't floors: the host moves what a player's physgun holds and asks again each physics step, so a
+	// grab of a prop the grabber stands on or just over is refused and the prop drops (no climbing on what you hold)
+	public override void OnPhysgunGrab( Connection grabber, GameObject target )
+	{
+		if ( !_running || !_settings.On || !_settings.HeldFloor || grabber is null || target is null || !target.IsValid() ) return;
+		if ( Superuser.Has( grabber, "canticheat.exempt" ) ) return;
+		if ( _players.StandsOver( Game.ActiveScene, grabber, target.Root ) ) Superuser.Cancel();
 	}
 
 	/// <summary>The scene's damage event (<see cref="CAnticheatTicker"/>): a hit claimed by a player goes in their history, then the checks look.</summary>
