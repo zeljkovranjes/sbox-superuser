@@ -1,0 +1,124 @@
+// VM only (not shipped): copied as Assets/AimVm/AimVmArena.csx. On the host: builds a small arena (networked wall
+// boxes), keeps the host's own player walking a patrol across the join player's view and behind the walls (the
+// target), makes it unkillable, gives the join player an M4A1 with ammo, and spawns their AimVmDriver.
+// Start it from run_csharp: Game.Scripting.Run<string>( "return AimVmArena.Setup();" ).
+public sealed class AimVmArena : Component
+{
+	[Property] public Vector3 Origin { get; set; }
+	[Property] public float Speed { get; set; } = 220;
+
+	int _leg;
+	double _pauseUntil;
+	double _refilledAt;
+	Random _random = new Random( 11 );
+
+	// Patrol relative to Origin (the target walks these; the shooter stands at (-900, 0))
+	static Vector3 Point( int i )
+	{
+		if ( i == 0 ) return new Vector3( 0, -420, 0 );
+		if ( i == 1 ) return new Vector3( 0, 420, 0 );
+		if ( i == 2 ) return new Vector3( 300, 700, 0 );    // behind the north wall
+		if ( i == 3 ) return new Vector3( 300, -700, 0 );   // along behind both walls
+		if ( i == 4 ) return new Vector3( -200, -300, 0 );
+		return new Vector3( 200, 250, 0 );
+	}
+
+	const int Points = 6;
+
+	public static string Setup()
+	{
+		var scene = Game.ActiveScene;
+		var host = HostPlayer( scene );
+		if ( host is null ) return "no host player";
+		Connection client = null;
+		foreach ( var c in Connection.All )
+			if ( !c.IsHost ) client = c;
+		if ( client is null ) return "no join player";
+		var origin = host.WorldPosition;
+		var arena = scene.CreateObject( true );
+		arena.Name = "AimVmArena";
+		var component = arena.Components.Create<AimVmArena>();
+		component.Origin = origin;
+		Wall( scene, origin + new Vector3( 300, 560, 0 ), new Vector3( 40, 320, 160 ) );
+		Wall( scene, origin + new Vector3( 300, -560, 0 ), new Vector3( 40, 320, 160 ) );
+		var driver = scene.CreateObject( true );
+		driver.Name = "AimVmDriver";
+		var d = driver.Components.Create<AimVmDriver>();
+		d.Seed = 7;
+		d.Spot = origin + new Vector3( -900, 0, 0 );
+		driver.NetworkSpawn( client );
+		Give( scene, client );
+		return $"arena at {origin}, driver for {client.DisplayName}";
+	}
+
+	static void Wall( Scene scene, Vector3 at, Vector3 size )
+	{
+		var wall = scene.CreateObject( true );
+		wall.Name = "AimVmWall";
+		wall.WorldPosition = at + Vector3.Up * (size.z / 2);
+		var box = wall.Components.Create<BoxCollider>();
+		box.Scale = size;
+		box.Static = true;
+		var model = wall.Components.Create<ModelRenderer>();
+		model.Model = Model.Load( "models/dev/box.vmdl" );
+		wall.WorldScale = size / 50f;
+		box.Scale = new Vector3( 50, 50, 50 );
+		wall.NetworkSpawn();
+	}
+
+	public static void Give( Scene scene, Connection client )
+	{
+		foreach ( var p in scene.GetAllComponents<PlayerController>() )
+		{
+			if ( p.GameObject.Network.Owner is null || p.GameObject.Network.Owner.Id != client.Id ) continue;
+			var inventory = p.GameObject.Components.Get<PlayerInventory>( FindMode.EverythingInSelfAndDescendants );
+			if ( inventory is null ) continue;
+			inventory.Pickup( "weapons/m4a1/m4a1.prefab", false );
+			var gun = inventory.Weapons.FirstOrDefault( w => w.GameObject.Name.ToLower().Contains( "m4a1" ) );
+			if ( gun is not null ) inventory.SwitchWeapon( gun, false );
+		}
+	}
+
+	static PlayerController HostPlayer( Scene scene )
+	{
+		foreach ( var p in scene.GetAllComponents<PlayerController>() )
+			if ( p.GameObject.Network.Owner is not null && p.GameObject.Network.Owner.IsHost ) return p;
+		return null;
+	}
+
+	protected override void OnUpdate()
+	{
+		var host = HostPlayer( Scene );
+		if ( host is null ) return;
+		var player = host.GameObject.Components.Get<Player>();
+		if ( player is not null )
+		{
+			player.IsGodMode = true;
+			player.Health = player.MaxHealth;
+		}
+
+		var now = (double)RealTime.Now;
+		// The shooter's ammo, topped up now and then (a duplicate pickup donates ammo)
+		if ( now - _refilledAt > 10 )
+		{
+			_refilledAt = now;
+			foreach ( var c in Connection.All )
+				if ( !c.IsHost ) Give( Scene, c );
+		}
+
+		if ( now < _pauseUntil ) return;
+		var target = Origin + Point( _leg );
+		var at = host.WorldPosition;
+		var flat = new Vector3( target.x - at.x, target.y - at.y, 0 );
+		var step = Speed * Time.Delta;
+		if ( flat.Length <= step )
+		{
+			host.WorldPosition = new Vector3( target.x, target.y, at.z );
+			_leg = (_leg + 1) % Points;
+			if ( _random.NextDouble() < 0.4 ) _pauseUntil = now + 0.3 + _random.NextDouble() * 1.2;
+			return;
+		}
+
+		host.WorldPosition = at + flat.Normal * step;
+	}
+}
