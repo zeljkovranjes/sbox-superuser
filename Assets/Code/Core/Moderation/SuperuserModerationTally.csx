@@ -5,6 +5,9 @@
 /// </summary>
 public sealed class SuperuserModerationTally
 {
+	/// <summary>Unique among the ledger's tallies: the pruned record's id (made unique by the ledger when taken).</summary>
+	public string Id { get; private set; }
+
 	public string Target { get; private set; }
 
 	/// <summary>The template the record was made from; empty for a warning typed by hand.</summary>
@@ -15,8 +18,9 @@ public sealed class SuperuserModerationTally
 
 	public long Created { get; private set; }
 
-	public SuperuserModerationTally( string target, string template, int points, long created )
+	public SuperuserModerationTally( string id, string target, string template, int points, long created )
 	{
+		Id = id ?? "";
 		Target = target;
 		Template = template ?? "";
 		Points = points;
@@ -26,6 +30,7 @@ public sealed class SuperuserModerationTally
 	/// <summary>Null when well formed, else what is wrong (for tallies read from storage).</summary>
 	public string Problem()
 	{
+		if ( !SuperuserModerationRecord.IsId( Id ) ) return "The tally id is missing or malformed.";
 		if ( !SuperuserSteamId.IsValid( Target ) ) return "The target isn't a valid Steam ID.";
 		if ( Template != "" && !SuperuserKey.IsValid( Template ) ) return "The template isn't a lowercase key.";
 		if ( Points < 0 || Points > SuperuserModerationRecord.MaximumPoints ) return $"Points must be 0-{SuperuserModerationRecord.MaximumPoints}.";

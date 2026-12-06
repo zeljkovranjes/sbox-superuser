@@ -1,33 +1,40 @@
 /// <summary>
-/// The moderation file's data (kind "moderation", schema 2): {"records":[{"id","kind","target","actor","reason",
-/// "template","points","created","expires","revoked","revokedBy","revokeReason"}],"tallies":[{"target","template",
-/// "points","created"}]}, oldest first. Schema 1 had no tallies. An archive file holds {"records":[…]} only. Times are
-/// UTC Unix seconds, so an expiry reads back exactly as it was made. Reading throws an Exception naming the bad record.
+/// The moderation data (kind "moderation", schema 3): a manifest whose "records" and "tallies" lists are sharded
+/// (<see cref="SuperuserShardedFile"/>). A record: {"id","kind","target","actor","reason","template","points",
+/// "created","expires","revoked","revokedBy","revokeReason"}; a tally: {"id","target","template","points","created"};
+/// both oldest first. Schemas 1 and 2 were one file, {"records":[…],"tallies":[…]} (schema 1 without tallies, tallies
+/// without ids), read by <see cref="SuperuserModerationReader"/> and saved sharded. An archive file holds
+/// {"records":[…]}. Times are UTC Unix seconds, so an expiry reads back exactly as it was made. Reading throws an
+/// Exception naming the bad record.
 /// </summary>
 public static class SuperuserModerationFormat
 {
 	public const string Kind = "moderation";
-	public const int Schema = 2;
-	const string Fields = "id,kind,target,actor,reason,template,points,created,expires,revoked,revokedBy,revokeReason";
-	const string TallyFields = "target,template,points,created";
+	public const int Schema = 3;
 
-	/// <summary>The ledger's file: its records and the tallies of pruned records that still count.</summary>
-	public static JsonObject Write( SuperuserModerationLedger ledger )
+	/// <summary>The first schema kept as a manifest and shards.</summary>
+	public const int FirstSharded = 3;
+
+	/// <summary>The sharded lists, in the order they load.</summary>
+	public const string Lists = "records,tallies";
+
+	const string Fields = "id,kind,target,actor,reason,template,points,created,expires,revoked,revokedBy,revokeReason";
+	const string TallyFields = "id,target,template,points,created";
+	const string OldTallyFields = "target,template,points,created";
+
+	/// <summary>The whole ledger in one file as schema 2 had it (to make old files in tests).</summary>
+	public static JsonObject WriteSingle( SuperuserModerationLedger ledger )
 	{
 		var data = WriteRecords( ledger.All() );
-		data["tallies"] = WriteTallies( ledger.Tallies() );
-		return data;
-	}
+		var tallies = new JsonArray();
+		foreach ( var tally in ledger.Tallies() )
+		{
+			var json = SuperuserJson.Parse( TallyText( tally ) );
+			json.Remove( "id" );
+			tallies.Add( json );
+		}
 
-	/// <summary>
-	/// The ledger's file with its records left to <see cref="SuperuserStagedText"/>: the tallies, then the records as
-	/// the last field (the file reads the same in either order).
-	/// </summary>
-	public static JsonObject Outline( List<SuperuserModerationTally> tallies )
-	{
-		var data = new JsonObject();
-		data["tallies"] = WriteTallies( tallies );
-		data["records"] = JsonValue.Create( SuperuserStagedText.Marker );
+		data["tallies"] = tallies;
 		return data;
 	}
 
@@ -70,20 +77,16 @@ public static class SuperuserModerationFormat
 		return json;
 	}
 
-	static JsonArray WriteTallies( List<SuperuserModerationTally> list )
+	/// <summary>One tally as a shard holds it.</summary>
+	public static string TallyText( SuperuserModerationTally tally )
 	{
-		var tallies = new JsonArray();
-		foreach ( var tally in list )
-		{
-			var json = new JsonObject();
-			json["target"] = JsonValue.Create( tally.Target );
-			json["template"] = JsonValue.Create( tally.Template );
-			json["points"] = JsonValue.Create( tally.Points );
-			json["created"] = JsonValue.Create( tally.Created );
-			tallies.Add( json );
-		}
-
-		return tallies;
+		var json = new JsonObject();
+		json["id"] = JsonValue.Create( tally.Id );
+		json["target"] = JsonValue.Create( tally.Target );
+		json["template"] = JsonValue.Create( tally.Template );
+		json["points"] = JsonValue.Create( tally.Points );
+		json["created"] = JsonValue.Create( tally.Created );
+		return json.ToJsonString();
 	}
 
 	/// <summary>Reads one record of the file (see <see cref="SuperuserModerationReader"/>); throws naming the bad field.</summary>
@@ -116,13 +119,17 @@ public static class SuperuserModerationFormat
 		return record;
 	}
 
-	/// <summary>Reads one tally of the ledger file; throws naming the bad field.</summary>
-	public static SuperuserModerationTally ReadTally( JsonObject json, string where )
+	/// <summary>
+	/// Reads one tally; throws naming the bad field. A tally from a single file (schema 2) has no id: it gets
+	/// <c>oldId</c> (unique among that file's tallies).
+	/// </summary>
+	public static SuperuserModerationTally ReadTally( JsonObject json, string where, string oldId )
 	{
-		SuperuserJson.Fields( json, TallyFields, where );
+		SuperuserJson.Fields( json, oldId is null ? TallyFields : OldTallyFields, where );
 		var points = SuperuserJson.Long( json, "points", where );
 		if ( points < 0 || points > SuperuserModerationRecord.MaximumPoints ) throw new Exception( $"{where}: points must be 0-{SuperuserModerationRecord.MaximumPoints}." );
-		return new SuperuserModerationTally( SuperuserJson.Text( json, "target", SuperuserKey.MaximumLength, where ),
+		var id = oldId ?? SuperuserJson.Text( json, "id", SuperuserModerationRecord.MaximumIdLength, where );
+		return new SuperuserModerationTally( id, SuperuserJson.Text( json, "target", SuperuserKey.MaximumLength, where ),
 			SuperuserJson.Text( json, "template", SuperuserKey.MaximumLength, where ), (int)points, SuperuserJson.Long( json, "created", where ) );
 	}
 
