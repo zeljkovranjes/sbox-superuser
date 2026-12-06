@@ -2,23 +2,34 @@
 /// One part of a prefix (a tag or a name, with its effect, palette and player inputs) sampled into keyframes, so the
 /// UI can play it without running the script every frame.
 /// <para>
-/// Preparing samples the effect every <see cref="SampleMilliseconds"/> over a window of <see cref="Window"/> samples
-/// (in steps, <see cref="Prepare"/>), keeps each distinct frame once and finds the shortest loop that reproduces the
-/// window: at most 5% of samples off, never more than <see cref="MaximumMissRun"/> in a row (so effects whose true
-/// period isn't a whole number of samples, like a cosine sweep, still loop). Effects that don't read <c>t</c> need one
-/// sample. Without a loop of at most half the window the part stays live: the script runs again only when the sample
-/// changes (at most 50 times a second), once for everyone sharing this object.
+/// Preparing (<see cref="Prepare"/>, a little each frame within a <see cref="SuperuserPrefixBudget"/>) samples the
+/// effect every <see cref="SampleMilliseconds"/> over a window of <see cref="Window"/> samples, keeps each distinct
+/// frame once and finds the shortest loop that reproduces the window: at most 5% of samples off, never more than
+/// <see cref="MaximumMissRun"/> in a row (so effects whose true period isn't a whole number of samples, like a cosine
+/// sweep, still loop). A loop is kept only if the effect, sampled at a few moments far beyond the window (up to six
+/// hours on), shows nothing the loop doesn't: an effect that changes slowly, or only later, isn't frozen. Effects
+/// that don't read <c>t</c> need one sample.
 /// </para>
-/// Callers compare <see cref="Key"/> between frames and copy the glyphs only when it changed.
+/// <para>
+/// Until it is ready a part draws as plain text. Without a loop it stays live: the script runs again at most every
+/// <see cref="LiveMilliseconds"/>, once for everyone sharing this object, and only when the frame's budget allows
+/// (otherwise the last drawing stays).
+/// </para>
+/// Callers compare <see cref="Key"/> between frames and redraw only when it changed.
 /// </summary>
 public sealed class SuperuserPrefixKeyframes
 {
 	public const double SampleMilliseconds = 20;
+	public const double LiveMilliseconds = 50;
 	public const int Window = 400;
 	public const int MaximumMissRun = 2;
+	public const int Probes = 8;
 
-	/// <summary>Loop-search comparisons that cost about as much as running one letter.</summary>
-	public const int ComparisonsPerLetter = 50;
+	/// <summary>The key of a part drawn as plain text (while it is prepared).</summary>
+	public const long PlainKey = -9000000000000000000L;
+
+	/// <summary>Loop-search comparisons that cost about one work unit.</summary>
+	public const int ComparisonsPerUnit = 8;
 
 	/// <summary>
 	/// The window starts at the UTC day's first sample, so every client that prepares an effect that day loops it in
@@ -41,7 +52,7 @@ public sealed class SuperuserPrefixKeyframes
 
 	// Per sample: its frame and that frame's signature; per frame: where its glyphs start and how many
 	int[] _sequence = new int[Window];
-	long[] _signature = new long[Window];
+	long[] _signature = new long[Window + Probes];
 	Dictionary<long, int> _frameOf = new Dictionary<long, int>();
 	List<int> _frameStart = new List<int>();
 	List<int> _frameCount = new List<int>();
@@ -49,15 +60,15 @@ public sealed class SuperuserPrefixKeyframes
 	List<double> _color = new List<double>();
 	List<double> _offset = new List<double>();
 	List<int> _style = new List<int>();
-	long _liveKey = long.MinValue;
+	long _liveKey = PlainKey;
 	SuperuserPrefixRuns _runs = new SuperuserPrefixRuns();
 	Dictionary<long, string> _markup = new Dictionary<long, string>();
 	Dictionary<long, string> _plain = new Dictionary<long, string>();
 
-	/// <summary>True once sampling finished: the part loops (or is still), or is live.</summary>
+	/// <summary>True once preparing finished: the part loops (or is still), or is live.</summary>
 	public bool Ready { get; private set; }
 
-	/// <summary>Ready but no loop was found: drawn by running the script once per sample.</summary>
+	/// <summary>Ready but no loop was found: drawn by running the script at most every <see cref="LiveMilliseconds"/>.</summary>
 	public bool Live { get; private set; }
 
 	/// <summary>Samples in the loop: 1 for a still part.</summary>
@@ -88,39 +99,45 @@ public sealed class SuperuserPrefixKeyframes
 	}
 
 	/// <summary>
-	/// One step of preparing; call it (a frame at a time) until <see cref="Ready"/>. Does at most <c>letterBudget</c>
-	/// letters' worth of work (a sample runs the script once per letter of the text; at least one sample or one loop
-	/// candidate per call) and returns the work done in letters. A letter costs about 600 + 150 × <c>Cost</c>
-	/// instructions; <see cref="ComparisonsPerLetter"/> loop-search comparisons cost about as much.
+	/// One step of preparing; call it once a frame until <see cref="Ready"/>. Spends at most what <c>budget</c> has
+	/// left: a sample that doesn't fit is dropped and run again next time.
 	/// </summary>
-	public int Prepare( int letterBudget )
+	public void Prepare( SuperuserPrefixBudget budget )
 	{
-		if ( Ready ) return 0;
+		if ( Ready ) return;
 		var animated = _program is not null && _program.IsAnimated;
-		var wanted = animated ? Window : 1;
-		var perSample = Math.Max( 1, _letters.Count );
-		var spent = 0;
-		while ( _samples < wanted && (spent == 0 || spent + perSample <= letterBudget) )
+		var wanted = animated ? Window + Probes : 1;
+		while ( _samples < wanted && budget.Remaining > 0 )
 		{
-			Record( _samples );
+			if ( !Draw( SampleTime( _samples ), _scratch, budget ) ) return;
+			if ( _samples < Window ) Record( _samples );
+			else _signature[_samples] = Signature( _scratch );
 			_samples++;
-			spent += perSample;
 		}
 
-		if ( spent > 0 && animated ) return spent;
+		if ( _samples < wanted ) return;
 		if ( !animated )
 		{
 			Period = 1;
 			Ready = true;
-			return spent;
+			return;
 		}
 
-		return FindPeriod( letterBudget );
+		FindPeriod( budget );
+	}
+
+	// The window's samples, then the probes: about 9 s, 17 s, 31 s, 1 min, 2 min, 10 min, 1 h and 6 h on
+	double SampleTime( int sample )
+	{
+		if ( sample < Window ) return (_first + sample) * SampleMilliseconds;
+		var offset = sample - Window;
+		var later = offset == 0 ? 451 : offset == 1 ? 852 : offset == 2 ? 1553 : offset == 3 ? 3057 : offset == 4 ? 6363
+			: offset == 5 ? 30065 : offset == 6 ? 180368 : 1080071;
+		return (_first + later) * SampleMilliseconds;
 	}
 
 	void Record( int sample )
 	{
-		Draw( (_first + sample) * SampleMilliseconds, _scratch );
 		var signature = Signature( _scratch );
 		_signature[sample] = signature;
 		if ( _frameOf.ContainsKey( signature ) )
@@ -143,38 +160,46 @@ public sealed class SuperuserPrefixKeyframes
 		}
 	}
 
-	void Draw( double time, SuperuserPrefixGlyphs output )
+	// Runs the script within the budget; false when it ran out (nothing drawn). A failing script draws plain.
+	bool Draw( double time, SuperuserPrefixGlyphs output, SuperuserPrefixBudget budget )
 	{
-		if ( _program is null || !_program.Render( _letters, _part, time, _seed, _palette, _name, _prefix, output ) ) output.Plain( _letters );
+		if ( _program is null )
+		{
+			budget.Spend( 1 );
+			output.Plain( _letters );
+			return true;
+		}
+
+		var drawn = _program.Render( _letters, _part, time, _seed, _palette, _name, _prefix, output, budget.Remaining );
+		budget.Spend( _program.LastWork );
+		if ( drawn ) return true;
+		if ( _program.OutOfWork ) return false;
+		output.Plain( _letters );
+		return true;
 	}
 
-	// Tries loop lengths from the shortest up until one matches the whole window closely enough; none at half the
-	// window means live. Continues where the last call stopped; returns the work done in letters.
-	int FindPeriod( int letterBudget )
+	// Tries loop lengths from the shortest up (continuing where the last call stopped) until one matches the window
+	// and the far probes; none up to half the window means live
+	void FindPeriod( SuperuserPrefixBudget budget )
 	{
-		var budget = Math.Max( 1, letterBudget ) * ComparisonsPerLetter;
-		var compares = 0;
-		while ( _candidate <= Window / 2 && (compares == 0 || compares < budget) )
+		while ( _candidate <= Window / 2 && budget.Remaining > 0 )
 		{
 			var tried = Matches( _candidate );
-			compares += Math.Abs( tried );
+			budget.Spend( 1 + Math.Abs( tried ) / ComparisonsPerUnit );
 			if ( tried > 0 )
 			{
 				Period = _candidate;
+				Live = !ProbesInLoop();
 				Ready = true;
-				return compares / ComparisonsPerLetter;
+				return;
 			}
 
 			_candidate++;
 		}
 
-		if ( _candidate > Window / 2 )
-		{
-			Live = true;
-			Ready = true;
-		}
-
-		return compares / ComparisonsPerLetter;
+		if ( _candidate <= Window / 2 ) return;
+		Live = true;
+		Ready = true;
 	}
 
 	// Compares every sample with the same moment of the first loop: the comparisons made, negative when it failed
@@ -197,6 +222,21 @@ public sealed class SuperuserPrefixKeyframes
 		}
 
 		return Window - period;
+	}
+
+	// Whether every far probe shows a frame the loop plays
+	bool ProbesInLoop()
+	{
+		for ( var probe = Window; probe < Window + Probes; probe++ )
+		{
+			if ( !_frameOf.ContainsKey( _signature[probe] ) ) return false;
+			var frame = _frameOf[_signature[probe]];
+			var found = false;
+			for ( var sample = 0; sample < Period && !found; sample++ ) found = _sequence[sample] == frame;
+			if ( !found ) return false;
+		}
+
+		return true;
 	}
 
 	// What the eye sees of a frame: colours to the byte, offsets to a hundredth of a letter, text, bold, italic
@@ -223,17 +263,31 @@ public sealed class SuperuserPrefixKeyframes
 	}
 
 	/// <summary>
-	/// What the part shows at <c>time</c>: the frame number while looping or still, otherwise a number that changes
-	/// with every sample. Equal keys draw equal glyphs.
+	/// What the part shows at <c>time</c>: <see cref="PlainKey"/> until ready, the frame number while looping or
+	/// still, otherwise a negative number that changes every <see cref="LiveMilliseconds"/>. Equal keys draw equal
+	/// letters. A live key may need <see cref="Ensure"/> before it is drawn.
 	/// </summary>
 	public long Key( double time )
 	{
-		var sample = Math.Floor( (double.IsFinite( time ) ? time : 0) / SampleMilliseconds );
-		if ( !Ready || Live ) return -1 - (long)Math.Max( sample, 0.0 );
-		return _sequence[(int)SuperuserPrefixEffectMath.Mod( sample - _first, Period )];
+		if ( !Ready ) return PlainKey;
+		time = double.IsFinite( time ) ? Math.Max( time, 0.0 ) : 0;
+		if ( Live ) return -1 - (long)Math.Floor( time / LiveMilliseconds );
+		return _sequence[(int)SuperuserPrefixEffectMath.Mod( Math.Floor( time / SampleMilliseconds ) - _first, Period )];
 	}
 
-	/// <summary>The part's letters for a key as rich-label markup, built once per frame (and once per sample while live).</summary>
+	/// <summary>
+	/// Makes a key drawable: for a live key, runs the script within <c>budget</c> (once, shared by every caller).
+	/// False when the budget ran out: keep drawing the previous key and try next frame.
+	/// </summary>
+	public bool Ensure( long key, SuperuserPrefixBudget budget )
+	{
+		if ( key >= 0 || key == PlainKey || key == _liveKey ) return true;
+		if ( !Draw( (-1 - key) * LiveMilliseconds, _live, budget ) ) return false;
+		_liveKey = key;
+		return true;
+	}
+
+	/// <summary>The part's letters for a key as rich-label markup, built once per frame (and once per live drawing).</summary>
 	public string Markup( long key )
 	{
 		if ( !_markup.ContainsKey( key ) ) _markup[Remember( _markup, key )] = _runs.Markup();
@@ -250,23 +304,28 @@ public sealed class SuperuserPrefixKeyframes
 	// Fills the scratch runs for a key about to be cached; live keys never come back, so only the latest is kept
 	long Remember( Dictionary<long, string> cache, long key )
 	{
-		if ( key < 0 || cache.Count > Window ) cache.Clear();
+		if ( (key < 0 && key != PlainKey) || cache.Count > Window ) cache.Clear();
 		_runs.Clear();
 		Append( key, _runs );
 		return key;
 	}
 
 	/// <summary>
-	/// Adds the part's letters for a key from <see cref="Key"/> to <c>runs</c>. An offset pushes its letter right and
-	/// every later letter along with it, like typing spaces before it.
+	/// Adds the part's letters for a key from <see cref="Key"/> to <c>runs</c>; never runs the script (a live key
+	/// draws what <see cref="Ensure"/> last made). An offset pushes its letter right and every later letter along
+	/// with it, like typing spaces before it.
 	/// </summary>
 	public void Append( long key, SuperuserPrefixRuns runs )
 	{
+		if ( key == PlainKey )
+		{
+			for ( var letter = 0; letter < _letters.Count; letter++ ) runs.Add( _letters.Letter( letter ), SuperuserPrefixColor.White, 0, false, false );
+			return;
+		}
+
 		var shift = 0.0;
 		if ( key < 0 )
 		{
-			if ( key != _liveKey ) Draw( (-1 - key) * SampleMilliseconds, _live );
-			_liveKey = key;
 			for ( var glyph = 0; glyph < _live.Count; glyph++ )
 			{
 				var target = Math.Max( shift, _live.Offset( glyph ) );

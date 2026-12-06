@@ -1,8 +1,9 @@
 /// <summary>
 /// One player's prefixed name, kept up to date frame by frame: the template's literal text plain, the tag and the
 /// name through their keyframes. A part whose effect is missing or failed draws plain white, so a broken script never
-/// hides a name. <see cref="Update"/> only compares keyframe keys; the text is put together when it changed, from
-/// markup each keyframe builds once (shared by every player wearing the same tag).
+/// hides a name, and a part whose keyframes aren't ready yet draws plain. <see cref="Update"/> compares keyframe keys;
+/// the text is put together when it changed, from markup each keyframe builds once (shared by every player wearing the
+/// same tag).
 /// </summary>
 public sealed class SuperuserPrefixLine
 {
@@ -39,15 +40,25 @@ public sealed class SuperuserPrefixLine
 		_nameKey = long.MaxValue;
 	}
 
-	/// <summary>Brings the line to <c>time</c>; true when it looks different from the last update.</summary>
-	public bool Update( double time )
+	/// <summary>
+	/// Brings the line to <c>time</c>; true when it looks different from the last update. A live part runs its script
+	/// only if <c>budget</c> allows, otherwise it keeps its last drawing until a later frame.
+	/// </summary>
+	public bool Update( double time, SuperuserPrefixBudget budget )
 	{
-		var tagKey = _tag.Key( time );
-		var nameKey = _name.Key( time );
+		var tagKey = Next( _tag, _tagKey, time, budget );
+		var nameKey = Next( _name, _nameKey, time, budget );
 		if ( tagKey == _tagKey && nameKey == _nameKey ) return false;
 		_tagKey = tagKey;
 		_nameKey = nameKey;
 		return true;
+	}
+
+	static long Next( SuperuserPrefixKeyframes frames, long current, double time, SuperuserPrefixBudget budget )
+	{
+		var key = frames.Key( time );
+		if ( key == current || frames.Ensure( key, budget ) ) return key;
+		return current == long.MaxValue ? SuperuserPrefixKeyframes.PlainKey : current;
 	}
 
 	/// <summary>The line as of the last update, as rich-label markup.</summary>

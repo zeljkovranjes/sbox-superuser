@@ -27,14 +27,15 @@ public static class SuperuserPrefixLineTests
 		var name = Frames( prefix.NameStyle, "Bob", "name", prefix );
 		var line = new SuperuserPrefixLine();
 		line.Set( prefix, tag, name, "Bob" );
-		Check( failures, "first update draws", line.Update( 250 ) && !line.Update( 251 ) );
+		var budget = new SuperuserPrefixBudget( SuperuserPrefixBudget.Frame );
+		Check( failures, "first update draws", line.Update( 250, budget ) && !line.Update( 251, budget ) );
 		var runs = new SuperuserPrefixRuns();
 		line.Fill( runs );
 		Check( failures, "tag letters cycle the palette: " + Describe( runs ), runs.Count == 6 && runs.Text( 0 ) == "[" && Hex( runs, 0 ) == "#0000FF"
 			&& Hex( runs, 1 ) == "#FF0000" && runs.Text( 3 ) == "D" && Hex( runs, 4 ) == "#FF0000" );
 		Check( failures, "a failing name draws plain", runs.Text( 5 ) == " | Bob" && Hex( runs, 5 ) == "#FFFFFF" && line.Plain() == "[MOD] | Bob" );
 		var program = SuperuserPrefixEffectCompiler.Compile( prefix.NameStyle.Source ).Program;
-		program.Render( new SuperuserPrefixLetters( "Bob" ), "name", 0, 0, prefix.Palette, "Bob", "[MOD]", new SuperuserPrefixGlyphs() );
+		program.Render( new SuperuserPrefixLetters( "Bob" ), "name", 0, 0, prefix.Palette, "Bob", "[MOD]", new SuperuserPrefixGlyphs(), SuperuserPrefixEffectProgram.MaximumWork );
 		Check( failures, "the run-time problem is explained", program.LastError is not null
 			&& program.LastError.Message == "color needs a color, like red, #ff8800 or rgb(255, 136, 0), but this is a number" );
 		Check( failures, "markup", line.Markup().StartsWith( "<span style=\"color: #0000FF\">[</span><span style=\"color: #FF0000\">M</span>" )
@@ -46,7 +47,8 @@ public static class SuperuserPrefixLineTests
 	{
 		var program = SuperuserPrefixEffectCompiler.Compile( style.Source ).Program;
 		var frames = new SuperuserPrefixKeyframes( program, new SuperuserPrefixLetters( text ), part, prefix.Palette, SuperuserPrefixSeed.Of( Bob ), "Bob", prefix.Tag, 0 );
-		for ( var step = 0; step < 4 && !frames.Ready; step++ ) frames.Prepare( 100000 );
+		var budget = new SuperuserPrefixBudget( 1000000 );
+		for ( var step = 0; step < 4 && !frames.Ready; step++ ) frames.Prepare( budget );
 		return frames;
 	}
 
