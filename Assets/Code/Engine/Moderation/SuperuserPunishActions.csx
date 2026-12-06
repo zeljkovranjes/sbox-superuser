@@ -14,10 +14,12 @@ public static class SuperuserPunishActions
 		if ( template is null ) return SuperuserCommandResult.Refused( "invalid", $"There is no template '{id}'. Templates: {TemplateList( settings )}." );
 		var now = SuperuserHostState.Now();
 		var decision = SuperuserPunishmentRules.FromTemplate( settings, id, state.Resolver, actor, state.Data.Ledger, target, now );
+		// The step's own permission first: a rank that can't ban at all is told that, not its length limit
+		var step = decision.Step ?? (decision.Offence > 0 ? template.StepFor( decision.Offence ) : null);
+		var permission = step is null ? "" : Permission( step.Kind );
+		if ( step is not null && !state.Has( actor, permission ) )
+			return SuperuserCommandResult.Refused( "denied", $"{SuperuserPunishmentRules.Ordinal( decision.Offence )} offence of '{template.Reason}': {step.Text()}. Your rank lacks {permission}." );
 		if ( !decision.IsAllowed ) return SuperuserCommandResult.Refused( "denied", decision.Reason );
-		var step = decision.Step;
-		var permission = Permission( step.Kind );
-		if ( !state.Has( actor, permission ) ) return SuperuserCommandResult.Refused( "denied", $"{decision.Reason} Your rank lacks {permission} for that step." );
 		var adapter = host.Adapter;
 		if ( step.Kind == SuperuserModerationKind.VoiceGag && (adapter is null || !adapter.CanGag()) )
 			return SuperuserCommandResult.Refused( "unsupported", "This game has no voice gag Superuser can enforce." );
