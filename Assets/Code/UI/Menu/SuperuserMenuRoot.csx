@@ -30,6 +30,8 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	SuperuserIconButton _popOut;
 	string _current = "";
 	int _dataVersion = -1;
+	// A do-nothing callback made with the frame: a script reload makes every callback made before it throw, this one too
+	System.Action _canary;
 
 	/// <summary>What the menu shows (<see cref="SuperuserMenu.Data"/>, set before the first frame; never null).</summary>
 	public SuperuserMenuData Data { get; set; } = new SuperuserMenuData();
@@ -55,6 +57,25 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		AddClass( "superuser-menu" );
 		System.Action back = () => { Back(); };
 		AddEventListener( "onescape", back );
+		_canary = () => { };
+	}
+
+	/// <summary>
+	/// False once a script reload has made the callbacks of this tree stale (clicks would throw "The script closure is
+	/// no longer current"): the owner then makes the menu again. Cheap; ask about once a second.
+	/// </summary>
+	public bool CallbacksCurrent()
+	{
+		try
+		{
+			var canary = _canary;
+			canary();
+			return true;
+		}
+		catch ( System.Exception )
+		{
+			return false;
+		}
 	}
 
 	/// <summary>
