@@ -45,7 +45,10 @@ public static class SuperuserModerationActions
 		return SuperuserCommandResult.Success( $"Lifted the {SuperuserPunishmentStep.Noun( kind )} on {state.Who( target )}: {reason}" );
 	}
 
-	/// <summary>A one-point warning, shown to the player; reaching a warning-points threshold applies its punishment.</summary>
+	/// <summary>
+	/// A one-point warning, shown to the player in chat and as a centre notice (now, or on their next join); reaching a
+	/// warning-points threshold applies its punishment.
+	/// </summary>
 	public static SuperuserCommandResult Warn( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments )
 	{
 		return WarnFor( state, host, actor, arguments.Player( "target" ), Reason( arguments, "reason" ), "", 1 );
@@ -58,11 +61,22 @@ public static class SuperuserModerationActions
 	public static SuperuserCommandResult WarnFor( SuperuserHostState state, SuperuserHost host, string actor, string target, string reason, string template, int points )
 	{
 		var now = SuperuserHostState.Now();
-		var refused = Record( state, SuperuserModerationKind.Warn, target, actor, reason, template, points );
-		if ( refused is not null ) return refused;
-		state.Notify( host, state.FindPlayer( target ), "Warning from staff: " + reason );
+		SuperuserModerationRecord record;
+		try
+		{
+			record = state.Data.Ledger.DraftLog( Id(), SuperuserModerationKind.Warn, target, actor, reason, template, points, now );
+		}
+		catch ( Exception e )
+		{
+			return SuperuserCommandResult.Refused( "conflict", e.Message );
+		}
 
-		var message = $"Warned {state.Who( target )}: {reason}";
+		var refused = state.Commit( SuperuserJournalChange.Record( record ) );
+		if ( refused is not null ) return refused;
+		// Shown to the player now, or kept for their next join (also for /punish warning steps)
+		var delivered = state.Warnings.Issued( state, host, record );
+		var active = SuperuserWarningNotice.PointsText( state.Data.Punishment.Warnings.ActivePoints( state.Data.Ledger, target, now ) );
+		var message = $"Warned {state.Who( target )}: {reason} ({active} now). {delivered}";
 		var escalation = SuperuserPunishmentRules.Escalation( state.Data.Punishment, state.Resolver, actor, state.Data.Ledger, target, points, now );
 		if ( escalation is null ) return SuperuserCommandResult.Success( message );
 		if ( !escalation.IsAllowed ) return SuperuserCommandResult.Success( message + "\n" + escalation.Reason );
