@@ -1,9 +1,9 @@
 /// <summary>
-/// Sandbox's spawn and tool events for one CAnticheat check (<see cref="CAnticheatSandboxSpawnCheck"/>): a component on
+/// Sandbox's spawn events for one CAnticheat check (<see cref="CAnticheatSandboxSpawnCheck"/>): a component on
 /// CAnticheat's host-only object, made by the check and gone when CAnticheat stops. A check that throws is logged once
 /// in a while and the event goes on.
 /// </summary>
-public sealed class CAnticheatSpawnHook : Component, Global.ISpawnEvents, IToolActionEvents
+public sealed class CAnticheatSpawnHook : Component, Global.ISpawnEvents
 {
 	const double FaultSeconds = 10;
 
@@ -32,20 +32,6 @@ public sealed class CAnticheatSpawnHook : Component, Global.ISpawnEvents, IToolA
 		try
 		{
 			check.Spawned( e );
-		}
-		catch ( Exception ex )
-		{
-			Fault( check, ex );
-		}
-	}
-
-	public void OnPostToolAction( IToolActionEvents.PostActionData e )
-	{
-		var check = Check;
-		if ( check is null || e.Player is null || e.CreatedObjects is null || e.CreatedObjects.Count == 0 ) return;
-		try
-		{
-			check.Made( e.Player, e.CreatedObjects );
 		}
 		catch ( Exception ex )
 		{

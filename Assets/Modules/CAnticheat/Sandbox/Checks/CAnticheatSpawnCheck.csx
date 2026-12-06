@@ -2,22 +2,31 @@
 /// Spawn and dupe guard: what players bring into the world. Before a spawn: cloud packages off the allowed list, dupes
 /// too big or too many in a minute. After it: objects scaled out of all proportion or at broken coordinates, and, in
 /// dupes and cloud packages, components that change what everyone sees (outlines through walls, lights, sky, fog,
-/// post-processing, cameras). Blocking stops the spawn, or removes what was flagged once it is in.
+/// post-processing, cameras) as they arrive. Blocking stops the spawn, or removes what was flagged once it is in. Only
+/// what the player brought is judged: what the game, installed addons or modules add to it later is never touched.
 /// </summary>
 public sealed class CAnticheatSpawnCheck : CAnticheatSandboxSpawnCheck
 {
 	const int MostLooked = 4096;
 	const double DupeWindow = 60;
 
+	const int MostGroups = 256;
+	const int MostPending = 4096;
+
 	CAnticheatRate _dupes = new CAnticheatRate();
 	List<Component> _found = new List<Component>();
+	List<Connection> _groups = new List<Connection>();
+	List<CAnticheatFacts> _groupFacts = new List<CAnticheatFacts>();
+	List<string> _groupSources = new List<string>();
+	List<Component> _pending = new List<Component>();
+	List<int> _pendingGroups = new List<int>();
 	HashSet<string> _kinds = new HashSet<string>();
 
 	public override string Id() => "spawn";
 	public override string Title() => "Spawn and dupe guard";
 	public override string Description() => "Spawns that break or blind the server: cloud packages off the allowed list, huge or rapid dupes, objects scaled out of all proportion, and dupes or packages carrying outlines, lights, sky, fog, post-processing or cameras.";
 	public override string DefaultAction() => "block";
-	public override string Blind() => "The game's own entities (its lamps, fog and cameras are allowed), components hidden inside a prefab a dupe brings along, and anything made by tools (see visual tampering).";
+	public override string Blind() => "The game's own spawn menu entries, components inside a prefab a dupe brings along, and whatever the server adds later (tools, the game, installed addons and modules are trusted).";
 
 	public override void Define()
 	{
@@ -107,14 +116,51 @@ public sealed class CAnticheatSpawnCheck : CAnticheatSandboxSpawnCheck
 		return false;
 	}
 
-	// Outlines, lights, sky, fog, post-processing or cameras a dupe or package brought in: removed when blocking
+	// Outlines, lights, sky, fog, post-processing or cameras a dupe or package brought in, as it arrived: judged on the
+	// next tick (allowed types are read there, never inside the engine's event), so what the server adds later is never
+	// among them
 	void Visuals( Connection player, GameObject root, ISpawner spawner, string source )
 	{
+		if ( _groups.Count >= MostGroups ) return;
 		Kinds();
 		CAnticheatVisuals.Find( root, _kinds, source == "dupe", MostLooked, _found );
 		if ( _found.Count == 0 ) return;
+		var group = _groups.Count;
+		_groups.Add( player );
+		_groupFacts.Add( new CAnticheatFacts().Text( "spawning", spawner.DisplayName ?? "" ).Text( "source", source ) );
+		_groupSources.Add( source );
+		for ( int i = 0; i < _found.Count && _pending.Count < MostPending; i++ )
+		{
+			_pending.Add( _found[i] );
+			_pendingGroups.Add( group );
+		}
+	}
+
+	public override void Scan( int budget )
+	{
+		for ( int group = 0; group < _groups.Count; group++ ) Judge( group );
+		_groups.Clear();
+		_groupFacts.Clear();
+		_groupSources.Clear();
+		_pending.Clear();
+		_pendingGroups.Clear();
+	}
+
+	void Judge( int group )
+	{
+		_found.Clear();
+		for ( int i = 0; i < _pending.Count; i++ )
+		{
+			var component = _pending[i];
+			if ( _pendingGroups[i] != group || component is null || !component.IsValid() || ComponentAllowed( component ) ) continue;
+			_found.Add( component );
+		}
+
+		var player = _groups[group];
+		if ( _found.Count == 0 || player is null || !Watching( player ) ) return;
 		var kinds = CAnticheatVisuals.Names( _found );
-		var facts = new CAnticheatFacts().Text( "spawning", spawner.DisplayName ?? "" ).Text( "source", source ).Text( "kinds", kinds ).Add( "components", _found.Count ).Text( "first on", _found[0].GameObject.Name );
+		var source = _groupSources[group];
+		var facts = _groupFacts[group].Text( "kinds", kinds ).Add( "components", _found.Count ).Text( "first on", _found[0].GameObject.Name );
 		if ( !FlagWith( player, $"spawned a {source} carrying {kinds} ({_found.Count} components)", facts.Json() ) ) return;
 		for ( int i = 0; i < _found.Count; i++ )
 			if ( _found[i].IsValid() ) _found[i].Destroy();

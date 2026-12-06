@@ -83,6 +83,21 @@ public class CAnticheatCheck
 		return !module.Config.ExemptWeapons.Contains( key ) && module.Config.JudgedWeapons.Contains( key );
 	}
 
+	/// <summary>
+	/// Whether the owner allowed this component's type on what players bring in (CAnticheat's allowed components, by
+	/// class name). Call it from a tick, never from inside an engine event.
+	/// </summary>
+	public virtual bool ComponentAllowed( Component component )
+	{
+		var module = Runtime as CAnticheatModule;
+		if ( module is null || component is null || !component.IsValid() ) return false;
+		var types = module.Config.AllowedTypes;
+		for ( int i = 0; i < types.Count; i++ )
+			foreach ( var same in component.GameObject.Components.GetAll( types[i], FindMode.EverythingInSelf ) )
+				if ( same == component ) return true;
+		return false;
+	}
+
 	/// <summary>Declares its settings with <see cref="Setting"/>; called once when CAnticheat starts.</summary>
 	public virtual void Define()
 	{
