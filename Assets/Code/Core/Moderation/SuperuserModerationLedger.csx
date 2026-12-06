@@ -229,14 +229,8 @@ public sealed class SuperuserModerationLedger
 	/// <summary>The player's warning with this id, removed or not; null when there is none.</summary>
 	public SuperuserModerationRecord Warning( string target, string id )
 	{
-		if ( target is null || id is null || !_ids.Contains( id ) ) return null;
-		for ( var i = _records.Count - 1; i >= 0; i-- )
-		{
-			var record = _records[i];
-			if ( record.Id == id ) return record.Target == target && record.Kind == SuperuserModerationKind.Warn ? record : null;
-		}
-
-		return null;
+		var record = target is null || id is null ? null : ById( id );
+		return record is not null && record.Target == target && record.Kind == SuperuserModerationKind.Warn ? record : null;
 	}
 
 	/// <summary>Adds a record read from storage, as it was (no "already active" check; the newest one counts).</summary>
