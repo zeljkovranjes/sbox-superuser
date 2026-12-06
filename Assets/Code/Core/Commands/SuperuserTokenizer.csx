@@ -55,7 +55,8 @@ public static class SuperuserTokenizer
 					index++;
 				}
 
-				token.Append( character );
+				// A tab inside quotes becomes a space, so no token carries a control character
+				token.Append( character == '\t' ? ' ' : character );
 				tokenLength++;
 				if ( tokenLength > MaximumTokenLength ) return Failed( "A command token is too long." );
 			}
@@ -65,6 +66,26 @@ public static class SuperuserTokenizer
 		}
 
 		return new SuperuserTokenization( tokens, null );
+	}
+
+	/// <summary>
+	/// Checks tokens that didn't come from <see cref="Tokenize"/> (menu forms send them as a list): count, length,
+	/// no control characters, and the same total as one line. Null when fine, else the reason.
+	/// </summary>
+	public static string Validate( List<string> tokens )
+	{
+		if ( tokens is null || tokens.Count > MaximumTokens ) return "Command tokens are missing or too many.";
+		var length = 0;
+		foreach ( var token in tokens )
+		{
+			if ( token is null || token.Length > MaximumTokenLength ) return "A command token is missing or too long.";
+			foreach ( var character in token )
+				if ( char.IsControl( character ) ) return "A command token contains control characters.";
+			length += token.Length + 1;
+			if ( length > MaximumTextLength ) return "Command tokens are longer than one command line may be.";
+		}
+
+		return null;
 	}
 
 	static bool HasControl( string text )

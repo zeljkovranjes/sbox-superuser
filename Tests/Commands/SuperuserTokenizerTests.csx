@@ -4,7 +4,7 @@ public static class SuperuserTokenizerTests
 	public static List<string> Run()
 	{
 		var failures = new List<string>();
-		var split = SuperuserTokenizer.Tokenize( "ban  \"Mr \\\"Big\\\" Man\" 2h 'it\\'s spam' \"\" a\\b" );
+		var split = SuperuserTokenizer.Tokenize( "ban  \"Mr \\\"Big\\\" Man\" 2h 'it\\'s\tspam' \"\" a\\b" );
 		Check( failures, "quotes and escapes", split.IsSuccess && string.Join( "|", split.Tokens ) == "ban|Mr \"Big\" Man|2h|it's spam||a\\b" );
 		Check( failures, "unterminated quote", Error( "kick \"Bob" ) == "Unterminated quoted token." );
 		Check( failures, "quote inside a token", Error( "kick Bo\"b" ) == "Quotes must surround a complete token." );
