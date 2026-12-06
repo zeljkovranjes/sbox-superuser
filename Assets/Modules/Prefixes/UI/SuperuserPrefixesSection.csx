@@ -2,7 +2,9 @@
 /// Prefixes: the module's section, for staff with prefixes.manage or prefixes.assign while Prefixes runs. Three tabs:
 /// Prefixes (a list of 20 a page, each drawn live with its effects, and the editor with its live preview and the
 /// effect code editor), Ranks (which rank wears which) and Players (each online player's own prefix). The host sends
-/// the state when the section shows and again on every change; every change is a command with Undo.
+/// the state when the section shows and again on every change; every change is a command with Undo. The editor is
+/// built the first time the section shows and the Ranks and Players tabs the first time they are picked, so building
+/// the section ahead (prewarm) stays light.
 /// </summary>
 public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 {
@@ -58,8 +60,6 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		_stateText = _state.AddChild( new Sandbox.UI.Label( "Loading the prefixes…" ) );
 		_stateText.AddClass( "prefixes-quiet" );
 		BuildPrefixes( body );
-		_ranks = body.AddChild( new SuperuserPrefixesAssignments( false ) );
-		_players = body.AddChild( new SuperuserPrefixesAssignments( true ) );
 		Tab( "prefixes" );
 	}
 
@@ -75,6 +75,12 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		_pager = main.AddChild( new SuperuserPager() );
 		System.Action<int> turned = Turned;
 		_pager.Changed = turned;
+	}
+
+	// The editor, the first time the section shows
+	void BuildEditor()
+	{
+		if ( _editor is not null ) return;
 		_editor = _prefixesPane.AddChild( new SuperuserPrefixesEditor() );
 		System.Action<string> save = Save;
 		_editor.SaveAsked = save;
@@ -83,6 +89,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		System.Action<string> code = OpenCode;
 		_editor.CodeAsked = code;
 		_editor.Load( null, false );
+		_loadedOnce = false;
 	}
 
 	SuperuserPrefixesRow Row( SuperuserPrefixesRow row )
@@ -95,9 +102,18 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 
 	void Tab( string value )
 	{
+		if ( value == "ranks" && _ranks is null ) _ranks = Assignments( false );
+		if ( value == "players" && _players is null ) _players = Assignments( true );
 		_prefixesPane.SetClass( "hidden", value != "prefixes" );
-		_ranks.SetClass( "hidden", value != "ranks" );
-		_players.SetClass( "hidden", value != "players" );
+		if ( _ranks is not null ) _ranks.SetClass( "hidden", value != "ranks" );
+		if ( _players is not null ) _players.SetClass( "hidden", value != "players" );
+	}
+
+	// A Ranks or Players tab, the first time it is picked; the next update fills it
+	SuperuserPrefixesAssignments Assignments( bool players )
+	{
+		_shownVersion = -1;
+		return _body.AddChild( new SuperuserPrefixesAssignments( players ) );
 	}
 
 	SuperuserPrefixesNet Net()
@@ -119,6 +135,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 
 	public override void Shown()
 	{
+		BuildEditor();
 		_shownVersion = -1;
 		_askedAt = -100f;
 	}
@@ -127,12 +144,13 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	{
 		var view = View();
 		foreach ( var row in _rows ) row.Release( view );
-		_editor.Release( view );
+		if ( _editor is not null ) _editor.Release( view );
 		_shownVersion = -1;
 	}
 
 	public override void Update()
 	{
+		BuildEditor();
 		var net = Net();
 		if ( net is null )
 		{
@@ -180,8 +198,8 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 
 		_pager.Set( seen.Page, seen.Pages );
 		_new.SetEnabled( seen.Manage, "Making prefixes needs prefixes.manage." );
-		_ranks.Show( seen );
-		_players.Show( seen );
+		if ( _ranks is not null ) _ranks.Show( seen );
+		if ( _players is not null ) _players.Show( seen );
 		if ( !_loadedOnce || (_picked != "" && Find( seen, _picked ) is null && !seen.Ids.Contains( _picked )) )
 		{
 			_loadedOnce = true;
@@ -201,7 +219,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		_picked = prefix is null ? "" : prefix.Id;
 		foreach ( var row in _rows ) row.Pick( row.Prefix is not null && row.Prefix.Id == _picked );
 		var net = Net();
-		_editor.Load( prefix, net is not null && net.Seen.Manage );
+		if ( _editor is not null ) _editor.Load( prefix, net is not null && net.Seen.Manage );
 		if ( _code is not null && _code.IsValid() ) _code.Close();
 	}
 
