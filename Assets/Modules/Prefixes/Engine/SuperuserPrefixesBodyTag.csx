@@ -38,7 +38,7 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 
 	void Build( Sandbox.UI.Panel at )
 	{
-		var reticle = Box( at, -5f, -5f, 10f, 10f );
+		var reticle = Part( at, -5f, -5f, 10f, 10f );
 		reticle.Style.BorderWidth = Sandbox.UI.Length.Pixels( 1.5f );
 		reticle.Style.BorderColor = new Color( 0.925f, 0.925f, 0.933f, 1f );
 		reticle.Style.BorderTopLeftRadius = Sandbox.UI.Length.Pixels( 5f );
@@ -47,11 +47,11 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 		reticle.Style.BorderBottomRightRadius = Sandbox.UI.Length.Pixels( 5f );
 		reticle.Style.BackgroundColor = new Color( 0.071f, 0.075f, 0.086f, 0.85f );
 		// The leg: from just outside the ring, 45 degrees up and out; then a short flat tail to the label
-		var leg = Box( at, 5f, -5.5f, 34f, 1f );
+		var leg = Part( at, 5f, -5.5f, 34f, 1f );
 		leg.Style.BackgroundColor = new Color( 1f, 1f, 1f, 0.7f );
 		leg.Style.Set( "transform-origin", "0% 50%" );
 		leg.Style.Set( "transform", "rotate( -45deg )" );
-		var tail = Box( at, 29f, -30f, 16f, 1f );
+		var tail = Part( at, 29f, -30f, 16f, 1f );
 		tail.Style.BackgroundColor = new Color( 1f, 1f, 1f, 0.7f );
 		var tag = at.AddChild<Sandbox.UI.Panel>();
 		tag.Style.Position = Sandbox.UI.PositionMode.Absolute;
@@ -61,13 +61,13 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 		tag.Style.PaddingLeft = Sandbox.UI.Length.Pixels( 8f );
 		tag.Style.PaddingRight = Sandbox.UI.Length.Pixels( 8f );
 		_role = tag.AddChild<Sandbox.UI.Label>();
-		Font( _role, "Roboto Mono", 11f, 400, new Color( 0.553f, 0.565f, 0.596f, 1f ), 16f );
+		Font( _role, "Roboto Mono", 12f, 400, new Color( 0.553f, 0.565f, 0.596f, 1f ), 16f );
 		_role.Style.Set( "letter-spacing", "0.08em" );
 		_name = tag.AddChild<Sandbox.UI.Label>();
-		Font( _name, "Gothic A1", 15f, 500, new Color( 0.925f, 0.925f, 0.933f, 1f ), 20f );
+		Font( _name, "Gothic A1", 17f, 600, new Color( 0.925f, 0.925f, 0.933f, 1f ), 22f );
 	}
 
-	static Sandbox.UI.Panel Box( Sandbox.UI.Panel parent, float left, float top, float width, float height )
+	static Sandbox.UI.Panel Part( Sandbox.UI.Panel parent, float left, float top, float width, float height )
 	{
 		var box = parent.AddChild<Sandbox.UI.Panel>();
 		box.Style.Position = Sandbox.UI.PositionMode.Absolute;
