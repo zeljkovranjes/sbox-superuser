@@ -423,8 +423,10 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		return Find( _current );
 	}
 
+	// A popped-out window is out of the tree while the menu is closed (unless pinned): nothing to bring forward then
 	void Front( Sandbox.UI.Panel window )
 	{
+		if ( window is null || window.Parent is null ) return;
 		SetChildIndex( window, ChildrenCount - 1 );
 	}
 
