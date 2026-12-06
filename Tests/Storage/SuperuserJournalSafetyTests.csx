@@ -14,6 +14,7 @@ public static class SuperuserJournalSafetyTests
 		KeepsWhatCantBeSaved( failures );
 		AppliesDespiteAudit( failures );
 		LeftoverDoesntReturn( failures );
+		LeftoverDoesntReturnPastKept( failures );
 		return failures;
 	}
 
@@ -27,7 +28,7 @@ public static class SuperuserJournalSafetyTests
 		var data = Load( store );
 		journal = Replay( store, data );
 		for ( var call = 0; call < 20 && data.IsDirty; call++ ) data.SaveNext( store, Noon );
-		for ( var call = 0; call < 5; call++ ) journal.Drain( store );
+		for ( var call = 0; call < 5; call++ ) journal.Drain( store, Noon );
 		Check( failures, "a change into data a newer Superuser wrote stays in the journal", journal.Kept == 1 && data.Ledger.Count == 0
 			&& store.Files( SuperuserJournal.Folder ).Count == 1 && Replay( store, Load( store ) ).Kept == 1 );
 	}
@@ -62,12 +63,30 @@ public static class SuperuserJournalSafetyTests
 			&& store.Files( SuperuserJournal.Folder ).Count == 1 && (user is null || user.Groups().Count == 0) );
 	}
 
+	// The same while a file from a newer Superuser is kept: the mark still covers the later files and lists the kept one
+	static void LeftoverDoesntReturnPastKept( List<string> failures )
+	{
+		var store = new SuperuserMemoryStore();
+		store.Write( SuperuserJournal.Folder + "/000000000001.json", "{\"kind\":\"journal\",\"schema\":99,\"generation\":1,\"data\":{}}" );
+		var data = Load( store );
+		var journal = new SuperuserJournal();
+		journal.Open( store, Noon );
+		for ( var call = 0; call < 20 && !journal.Replay( store, data, Noon ); call++ ) { }
+		store.RefuseDelete = SuperuserJournal.Folder + "/000000000002.json";
+		var applied = journal.Kept == 1 && Rank( store, data, journal, "admin" ) && Rank( store, data, journal, SuperuserRanks.PlayerGroup );
+		var restarted = Load( store );
+		var replayed = Replay( store, restarted );
+		var user = restarted.Ranks.User( Player );
+		Check( failures, "an undeletable file past a kept one doesn't undo a later rank", applied && replayed.Kept == 1
+			&& store.Files( SuperuserJournal.Folder ).Count == 2 && (user is null || user.Groups().Count == 0) );
+	}
+
 	static bool Rank( SuperuserStore store, SuperuserData data, SuperuserJournal journal, string rank )
 	{
 		var change = SuperuserJournalChange.Rank( Player, rank );
 		var ok = journal.Commit( store, change ) is null && change.Apply( data, Noon ) is null;
 		for ( var call = 0; call < 20 && data.IsDirty; call++ ) data.SaveNext( store, Noon );
-		journal.Drain( store );
+		journal.Drain( store, Noon );
 		return ok && !data.IsDirty;
 	}
 
