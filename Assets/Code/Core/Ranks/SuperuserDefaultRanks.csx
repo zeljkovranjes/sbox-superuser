@@ -1,4 +1,7 @@
-/// <summary>The ranks a new server starts with: player, moderator (immunity 10) and admin (immunity 50).</summary>
+/// <summary>
+/// The ranks a new server starts with: player, moderator (immunity 10) and admin (immunity 50). Staff hold
+/// admin.evasion.bypass: a moderator sharing a PC or network with a banned player isn't scored on every join.
+/// </summary>
 public static class SuperuserDefaultRanks
 {
 	public static SuperuserRanks Create()
@@ -8,7 +11,7 @@ public static class SuperuserDefaultRanks
 			.Allow( SuperuserPermissions.Help ).Allow( SuperuserPermissions.ResultsOwn ).Allow( SuperuserPermissions.Report ) );
 		ranks.AddGroup( new SuperuserGroup( "moderator", 10 ).Inherit( SuperuserRanks.PlayerGroup )
 			.Allow( SuperuserPermissions.Kick ).Allow( SuperuserPermissions.Warn ).Allow( SuperuserPermissions.Note )
-			.Allow( SuperuserPermissions.Gag )
+			.Allow( SuperuserPermissions.Gag ).Allow( SuperuserPermissions.Punish ).Allow( SuperuserPermissions.EvasionBypass )
 			.Allow( SuperuserPermissions.Ungag ).Allow( SuperuserPermissions.ChatRead ).Allow( SuperuserPermissions.ReportsRead )
 			.Allow( SuperuserPermissions.ReportsHandle ).Allow( SuperuserPermissions.Screenshot ) );
 		ranks.AddGroup( new SuperuserGroup( "admin", 50 ).Inherit( "moderator" )

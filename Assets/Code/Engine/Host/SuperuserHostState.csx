@@ -68,6 +68,7 @@ public sealed class SuperuserHostState
 	string _saveError = "";
 	string _backupError = "";
 	string _pruneError = "";
+	string _observeError = "";
 	Dictionary<string, float> _refusedAt = new Dictionary<string, float>();
 	Dictionary<string, int> _refusedSince = new Dictionary<string, int>();
 	List<Connection> _awaiting = new List<Connection>();
@@ -80,6 +81,7 @@ public sealed class SuperuserHostState
 	public SuperuserModules Modules { get; private set; } = new SuperuserModules();
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
 	public SuperuserSettings Settings { get; private set; } = new SuperuserSettings();
+	public SuperuserEvasionHost Evasion { get; private set; } = new SuperuserEvasionHost();
 	public SuperuserData Data => _data;
 	public SuperuserStore Store => _store;
 	public SuperuserJournal Journal => _journal;
@@ -137,6 +139,8 @@ public sealed class SuperuserHostState
 			Backup( host );
 		}
 
+		// After the drain and the backup: ban evasion never holds up durability
+		Evasion.Update( this, host );
 		if ( _data.HasWarnings )
 			foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
 		if ( _journal.HasWarnings )
@@ -218,10 +222,12 @@ public sealed class SuperuserHostState
 		if ( ban is not null && !connection.IsHost )
 		{
 			AuditRefusal( "join|" + id, id, connection.DisplayName, "join", "", new List<string> { id }, BanText( ban ) );
+			Evasion.Refused( this, connection, id );
 			connection.Kick( BanText( ban ) );
 			return;
 		}
 
+		Evasion.Joined( this, connection, id );
 		var gag = _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, Now() );
 		if ( gag is not null ) Notify( host, connection, "You are gagged " + Until( gag ) + ": " + gag.Reason + ". Other players can't hear your voice." );
 		if ( Has( id, SuperuserPermissions.AuditRead ) )
@@ -258,6 +264,7 @@ public sealed class SuperuserHostState
 		Screenshots.Left( this, host, connection );
 		_catalogsDirty = true;
 		Settings.Left( connection );
+		Evasion.Left( connection );
 		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
 		if ( _joined.Remove( key ) ) Modules.Leave( this, connection );
 	}
@@ -628,6 +635,7 @@ public sealed class SuperuserHostState
 		if ( ban is null ) return null;
 		var reason = BanText( ban );
 		AuditRefusal( "join|" + id, id, client.DisplayName, "join", "", new List<string> { id }, reason );
+		Evasion.Refused( this, client, id );
 		return reason;
 	}
 
@@ -775,6 +783,32 @@ public sealed class SuperuserHostState
 	{
 		Log.Info( "Superuser: " + text );
 		TellStaff( host, text );
+	}
+
+	/// <summary>A line for every online player holding <c>permission</c> (staff alerts), logged as information.</summary>
+	public void TellHolders( SuperuserHost host, string permission, string text )
+	{
+		Log.Info( "Superuser: " + text );
+		foreach ( var connection in _online.Values )
+		{
+			var id = PlayerId( connection );
+			if ( id is not null && Has( id, permission ) ) host.SendNotice( connection, "Superuser: " + text );
+		}
+	}
+
+	/// <summary>
+	/// Records what a join showed for ban evasion (<see cref="SuperuserEvasionChanges.Identity"/>): journaled like
+	/// every change while the journal has room left for staff changes; past that (a join flood), or when the journal
+	/// can't be written, kept in memory and saved with the next save.
+	/// </summary>
+	public void Observe( JsonObject change )
+	{
+		var made = SuperuserJournalChange.Evasion( change );
+		if ( _journal.Live < SuperuserJournal.MaximumFiles - JournalStaffReserve && Commit( made ) is null ) return;
+		var now = Now();
+		var problem = made.Check( _data, now ) ?? made.Apply( _data, now ) ?? "";
+		if ( problem != "" && problem != _observeError ) Log.Warning( "Superuser: a join's ban-evasion identifiers weren't kept: " + problem );
+		_observeError = problem;
 	}
 
 	void TellStaff( SuperuserHost host, string text )

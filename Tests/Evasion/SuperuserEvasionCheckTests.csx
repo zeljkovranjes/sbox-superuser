@@ -29,9 +29,9 @@ public static class SuperuserEvasionCheckTests
 		var settings = new SuperuserEvasionSettings();
 
 		var result = Score( robert, banned, settings, false );
-		Check( failures, "token and name link to Bob, account signals add weight", result.Score == 140 && result.BannedSteamId == Bob
-			&& result.Tier == SuperuserEvasionTier.Action && result.Action == SuperuserEvasionAction.FlagOnly && result.Evidence.Count == 5 );
-		Check( failures, "evidence in plain words", result.Evidence[0].Text == $"Same client token as banned {Bob}."
+		Check( failures, "token and name link to Bob, account signals add weight; without a host signal it only alerts", result.Score == 140
+			&& result.BannedSteamId == Bob && result.Tier == SuperuserEvasionTier.Review && result.Action == SuperuserEvasionAction.FlagOnly && result.Evidence.Count == 5 );
+		Check( failures, "evidence in plain words", result.Evidence[0].Text == $"Same client token as banned {Bob} (reported by the player's client)."
 			&& result.Evidence[1].Text == $"Name 'bobby' and banned name 'B0bby_': the same name once symbols and look-alike characters are ignored (banned {Bob})." );
 
 		var stranger = new SuperuserEvasionProfile( "76561199000000010", "Dave" );
@@ -50,6 +50,7 @@ public static class SuperuserEvasionCheckTests
 			&& Score( robert, banned, settings, false ).Summary == "On the evasion allow-list: not scored." );
 
 		Names( failures );
+		Rules( failures );
 		return failures;
 	}
 
@@ -78,6 +79,33 @@ public static class SuperuserEvasionCheckTests
 		Check( failures, "Cyrillic, Greek and fullwidth look-alikes read as Latin", SuperuserNameSimilarity.Normalize( "Воbby" ) == plain
 			&& SuperuserNameSimilarity.Normalize( "Βοbby" ) == plain && SuperuserNameSimilarity.Normalize( "Ｂｏｂｂｙ" ) == plain );
 		Check( failures, "other scripts are kept, not dropped", SuperuserNameSimilarity.Normalize( "Жора" ) == "жopa" && SuperuserNameSimilarity.Normalize( "太郎" ) == "太郎" );
+	}
+
+	// What the player can choose (token, name, timing) never reaches the action tier alone; one weak link never alerts
+	static void Rules( List<string> failures )
+	{
+		var settings = new SuperuserEvasionSettings();
+		var bob = new SuperuserEvasionBannedAccount( new SuperuserEvasionIdentity( Bob ), "Cheating", Now - 3600 );
+		bob.Identity.AddName( "Bobby" );
+		bob.Identity.AddToken( Hex( 1 ) );
+		bob.Identity.AddIp( Hex( 2 ) );
+		bob.Identity.AddSubnet( Hex( 3 ) );
+		var banned = new SuperuserEvasionBanList();
+		banned.Add( bob );
+
+		Check( failures, "token, name and the host's IP match reach the action tier", Tier( banned, settings, "Bobby", Hex( 1 ), Hex( 2 ), "" ) == SuperuserEvasionTier.Action );
+		Check( failures, "a shared IP alone, soon after the ban, never alerts", Tier( banned, settings, "Dave", "", Hex( 2 ), "" ) == SuperuserEvasionTier.None );
+		Check( failures, "a name alone, soon after the ban, never alerts", Tier( banned, settings, "Bobby", "", "", "" ) == SuperuserEvasionTier.None );
+		Check( failures, "a subnet only adds: with a name it still doesn't alert", Tier( banned, settings, "Bobby", "", "", Hex( 3 ) ) == SuperuserEvasionTier.None );
+		Check( failures, "an IP and a name together alert", Tier( banned, settings, "Bobby", "", Hex( 2 ), "" ) == SuperuserEvasionTier.Review );
+		Check( failures, "a token alone alerts", Tier( banned, settings, "Dave", Hex( 1 ), "", "" ) == SuperuserEvasionTier.Review );
+	}
+
+	static SuperuserEvasionTier Tier( SuperuserEvasionBanList banned, SuperuserEvasionSettings settings, string name, string token, string ip, string subnet )
+	{
+		var player = new SuperuserEvasionProfile( Robert, name );
+		player.Identify( "", token, ip, subnet );
+		return Score( player, banned, settings, false ).Tier;
 	}
 
 	static SuperuserEvasionResult Score( SuperuserEvasionProfile player, SuperuserEvasionBanList banned, SuperuserEvasionSettings settings, bool exempt )

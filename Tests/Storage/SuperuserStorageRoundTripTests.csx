@@ -52,7 +52,7 @@ public static class SuperuserStorageRoundTripTests
 		seen.AddIp( SuperuserNetworkHash.Hash( identities.Salt, "1.2.3.4" ) );
 		seen.AddFamilyOwner( Admin );
 		seen.Pin( true );
-		var identitiesReader = new SuperuserEvasionIdentitiesReader( Reload( SuperuserEvasionIdentitiesFormat.Write( identities ), "evasion-identities" ) );
+		var identitiesReader = new SuperuserEvasionIdentitiesReader( Reload( SuperuserEvasionIdentitiesFormat.WriteSingle( identities ), "evasion-identities" ) );
 		Drain( identitiesReader );
 		var back = identitiesReader.Identities.Find( Bob );
 		Check( failures, "identities keep the salt and their hashes", identitiesReader.Identities.Salt == identities.Salt && back is not null && back.Pinned

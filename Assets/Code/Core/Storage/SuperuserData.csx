@@ -9,16 +9,20 @@
 /// </summary>
 public sealed class SuperuserData
 {
-	const int Done = 11;
+	const int Done = 13;
 	const int MaximumRejects = 40;
-	// Save turns: the five single kinds (moderation, owners, ranks, punishment, modules), the modules' settings and files, the audit log
-	const int Kinds = 7;
+	// Save turns: the five single kinds (moderation, owners, ranks, punishment, modules), the modules' settings and files, the audit log, the evasion identities
+	const int Kinds = 8;
 	const int DocumentKinds = 5;
 	const int SettingsKind = 5;
 	const int AuditKind = 6;
+	const int IdentitiesKind = 7;
+
+	// Shard files of the evasion identities at their cap: 2000 accounts of worst-case text, a few per shard file
+	const int IdentitiesSaveCalls = 64;
 
 	/// <summary>Calls that finish every save at shutdown, whatever is left: every shard of both sharded kinds at their caps, plus their walks and archives.</summary>
-	public const int MaximumSaveCalls = 4 * SuperuserShardList.MaximumShards + 200;
+	public const int MaximumSaveCalls = 4 * SuperuserShardList.MaximumShards + 200 + IdentitiesSaveCalls;
 
 	SuperuserDocumentFile _ownersFile = SuperuserDocumentFile.OfKind( SuperuserOwnersFormat.Kind, SuperuserOwnersFormat.Schema );
 	SuperuserShardedFile _ranksFile = new SuperuserShardedFile( SuperuserRanksFormat.Kind, SuperuserRanksFormat.Schema, SuperuserRanksFormat.FirstSharded,
@@ -29,7 +33,14 @@ public sealed class SuperuserData
 	SuperuserDocumentFile _modulesFile = SuperuserDocumentFile.OfKind( SuperuserModulesFormat.Kind, SuperuserModulesFormat.Schema );
 	SuperuserRanksReader _ranksReader;
 	SuperuserModerationReader _moderationReader;
+	SuperuserShardedFile _identitiesFile = new SuperuserShardedFile( SuperuserEvasionIdentitiesFormat.Kind, SuperuserEvasionIdentitiesFormat.Schema,
+		SuperuserEvasionIdentitiesFormat.FirstSharded, SuperuserEvasionIdentitiesFormat.Lists );
+	SuperuserEvasionIdentitiesReader _identitiesReader;
+	SuperuserEvasionIdentitiesSave _identitiesSave;
+	long _identitiesStarted;
+	bool _identitiesDirty;
 	List<string> _warnings = new List<string>();
+	bool _identitiesFullSaid;
 	int _stage;
 	int _cursor;
 	long _archiveTime;
@@ -55,6 +66,9 @@ public sealed class SuperuserData
 	public SuperuserOwners Owners { get; private set; } = new SuperuserOwners();
 	public SuperuserRanks Ranks { get; private set; } = SuperuserDefaultRanks.Create();
 	public SuperuserModerationLedger Ledger { get; private set; } = new SuperuserModerationLedger();
+
+	/// <summary>What was seen of each account for ban-evasion matching, with this server's salt (sharded, journaled).</summary>
+	public SuperuserEvasionIdentities Identities { get; private set; } = new SuperuserEvasionIdentities( SuperuserNetworkHash.NewRandom() );
 	public SuperuserPunishmentSettings Punishment { get; private set; } = SuperuserDefaultPunishment.Create();
 	public SuperuserModuleSwitches Modules { get; private set; } = new SuperuserModuleSwitches();
 	public SuperuserAuditLog Audit { get; private set; } = new SuperuserAuditLog();
@@ -68,18 +82,39 @@ public sealed class SuperuserData
 	public bool IsLoaded => _stage >= Done;
 
 	public bool IsDirty => _ownersDirty || _ranksDirty || _ranksSave is not null || _moderationDirty || _moderationSave is not null || _punishmentDirty
-		|| _modulesDirty || Settings.IsDirty || ModuleData.IsDirty || Audit.IsDirty;
+		|| _modulesDirty || _identitiesDirty || _identitiesSave is not null || Settings.IsDirty || ModuleData.IsDirty || Audit.IsDirty;
 
 	public void MarkOwners() => _ownersDirty = true;
 	public void MarkRanks() => _ranksDirty = true;
 	public void MarkModeration() => _moderationDirty = true;
 	public void MarkPunishment() => _punishmentDirty = true;
 	public void MarkModules() => _modulesDirty = true;
+	public void MarkIdentities() => _identitiesDirty = true;
+
+	/// <summary>
+	/// Whether a join found every identity place held by a banned account or a staff decision (true) or found room
+	/// (false); staff hear it once each time it fills.
+	/// </summary>
+	public void IdentitiesFull( bool full )
+	{
+		if ( full && !_identitiesFullSaid )
+			_warnings.Add( $"All {SuperuserEvasionIdentities.MaximumAccounts} ban-evasion identities belong to banned accounts or hold staff decisions: new joins aren't recorded for matching until some are unbanned or reset." );
+		_identitiesFullSaid = full;
+	}
+
+	/// <summary>The punishment rules become <c>settings</c>: the ledger counts by their windows, and they are saved.</summary>
+	public void UsePunishment( SuperuserPunishmentSettings settings )
+	{
+		if ( settings is null ) throw new Exception( "The punishment settings are required." );
+		Punishment = settings;
+		Ledger.UseWindows( settings );
+		_punishmentDirty = true;
+	}
 	public void MarkSettings( string module ) => Settings.Mark( module );
 
 	/// <summary>Whether <see cref="TakeWarnings"/> has anything (checked every frame without allocating).</summary>
 	public bool HasWarnings => _warnings.Count > 0 || _ownersFile.HasWarnings || _ranksFile.HasWarnings || _moderationFile.HasWarnings
-		|| _punishmentFile.HasWarnings || _modulesFile.HasWarnings || Settings.HasWarnings || ModuleData.HasWarnings || Audit.HasWarnings;
+		|| _punishmentFile.HasWarnings || _modulesFile.HasWarnings || _identitiesFile.HasWarnings || Settings.HasWarnings || ModuleData.HasWarnings || Audit.HasWarnings;
 
 	/// <summary>Everything that fell back or can't be saved since the last call, for a staff notice.</summary>
 	public List<string> TakeWarnings()
@@ -89,6 +124,7 @@ public sealed class SuperuserData
 		foreach ( var file in Files() ) warnings.AddRange( file.TakeWarnings() );
 		warnings.AddRange( _ranksFile.TakeWarnings() );
 		warnings.AddRange( _moderationFile.TakeWarnings() );
+		warnings.AddRange( _identitiesFile.TakeWarnings() );
 		warnings.AddRange( ModuleData.TakeWarnings() );
 		warnings.AddRange( Audit.TakeWarnings() );
 		return warnings;
@@ -105,12 +141,14 @@ public sealed class SuperuserData
 			case 2: if ( !StepRanks( store, now ) ) return false; break;
 			case 3: _moderationFile.Open( store, now ); _moderationReader = ModerationReader(); break;
 			case 4: if ( !StepModeration( store, now ) ) return false; break;
-			case 5: LoadPunishment( store, now ); Ledger.UseWindows( Punishment ); break;
-			case 6: LoadModules( store, now ); break;
-			case 7: Settings.Begin( store ); break;
-			case 8: if ( !Settings.Step( store, now ) ) return false; break;
-			case 9: Audit.Open( store, now ); break;
-			case 10: if ( !Audit.Step( store, now ) ) return false; Unsaveable(); break;
+			case 5: _identitiesFile.Open( store, now ); _identitiesReader = IdentitiesReader(); break;
+			case 6: if ( !StepIdentities( store, now ) ) return false; break;
+			case 7: LoadPunishment( store, now ); Ledger.UseWindows( Punishment ); break;
+			case 8: LoadModules( store, now ); break;
+			case 9: Settings.Begin( store ); break;
+			case 10: if ( !Settings.Step( store, now ) ) return false; break;
+			case 11: Audit.Open( store, now ); break;
+			case 12: if ( !Audit.Step( store, now ) ) return false; Unsaveable(); break;
 			default: return true;
 		}
 
@@ -141,13 +179,14 @@ public sealed class SuperuserData
 		return null;
 	}
 
-	/// <summary>The kinds with unsaved changes, the audit log aside: moderation, owners, ranks, punishment, modules, settings.</summary>
+	/// <summary>The kinds with unsaved changes, the audit log aside: moderation, owners, ranks, punishment, modules, settings, evasion identities.</summary>
 	public List<string> ChangedKinds()
 	{
 		var kinds = new List<string>();
 		for ( var kind = 0; kind < DocumentKinds; kind++ )
 			if ( IsMarked( kind ) ) kinds.Add( KindName( kind ) );
 		if ( Settings.IsDirty ) kinds.Add( SuperuserSettingsFormat.Kind );
+		if ( _identitiesDirty ) kinds.Add( SuperuserEvasionIdentitiesFormat.Kind );
 		return kinds;
 	}
 
@@ -168,6 +207,7 @@ public sealed class SuperuserData
 	{
 		if ( kind == 0 ) return _moderationDirty || _moderationSave is not null;
 		if ( kind == 2 ) return _ranksDirty || _ranksSave is not null;
+		if ( kind == IdentitiesKind ) return _identitiesDirty || _identitiesSave is not null;
 		return IsMarked( kind );
 	}
 
@@ -209,12 +249,14 @@ public sealed class SuperuserData
 			Clear( KindName( kind ) );
 			if ( kind == 0 ) _moderationSave = null;
 			if ( kind == 2 ) _ranksSave = null;
+			if ( kind == IdentitiesKind ) _identitiesSave = null;
 			_warnings.Add( $"A change to the {KindName( kind )} data wasn't saved: Superuser won't write it ({ErrorOf( kind )})" );
 			return null;
 		}
 
 		if ( kind == 0 ) return SaveModeration( store, now );
 		if ( kind == 2 ) return SaveRanks( store );
+		if ( kind == IdentitiesKind ) return SaveIdentities( store );
 		Ended( KindName( kind ), ++_savesStarted );
 		switch ( kind )
 		{
@@ -231,11 +273,12 @@ public sealed class SuperuserData
 		LastSaveStarted = started;
 	}
 
-	/// <summary>Why a change to this kind (moderation, owners, ranks, punishment, modules) couldn't be saved, or null.</summary>
+	/// <summary>Why a change to this kind (moderation, owners, ranks, punishment, modules, evasion identities) couldn't be saved, or null.</summary>
 	public string WriteProblem( string kind )
 	{
 		for ( var index = 0; index < DocumentKinds; index++ )
 			if ( KindName( index ) == kind ) return CanWrite( index ) ? null : $"Superuser won't write the {kind} data ({ErrorOf( index )})";
+		if ( kind == SuperuserEvasionIdentitiesFormat.Kind ) return CanWrite( IdentitiesKind ) ? null : $"Superuser won't write the {kind} data ({ErrorOf( IdentitiesKind )})";
 		return $"There is no '{kind}' data.";
 	}
 
@@ -247,6 +290,7 @@ public sealed class SuperuserData
 			case 1: return SuperuserOwnersFormat.Kind;
 			case 2: return SuperuserRanksFormat.Kind;
 			case 3: return SuperuserPunishmentFormat.Kind;
+			case 7: return SuperuserEvasionIdentitiesFormat.Kind;
 		}
 
 		return SuperuserModulesFormat.Kind;
@@ -256,6 +300,7 @@ public sealed class SuperuserData
 	{
 		if ( kind == 0 ) return _moderationFile.CanWrite;
 		if ( kind == 2 ) return _ranksFile.CanWrite;
+		if ( kind == IdentitiesKind ) return _identitiesFile.CanWrite;
 		return PlainFile( kind ).CanWrite;
 	}
 
@@ -263,6 +308,7 @@ public sealed class SuperuserData
 	{
 		if ( kind == 0 ) return _moderationFile.Error;
 		if ( kind == 2 ) return _ranksFile.Error;
+		if ( kind == IdentitiesKind ) return _identitiesFile.Error;
 		return PlainFile( kind ).Error;
 	}
 
@@ -347,6 +393,7 @@ public sealed class SuperuserData
 			if ( file.Text is not null ) AddBackup( file.Name, file.Text, null );
 		BackupSharded( store, day, _ranksFile );
 		BackupSharded( store, day, _moderationFile );
+		// Ban-evasion identities stay out: their salt and hashes would make every backup a copy of pseudonymous IP data
 	}
 
 	// A day whose manifest backup reads is complete; else its shards are (re)written, then the manifest. A kind whose
@@ -452,6 +499,35 @@ public sealed class SuperuserData
 		return failed;
 	}
 
+	// One step of the identities' save (see SuperuserEvasionIdentitiesSave), flagged like the ledger's
+	string SaveIdentities( SuperuserStore store )
+	{
+		if ( _identitiesSave is null )
+		{
+			_identitiesDirty = false;
+			_identitiesStarted = ++_savesStarted;
+			try
+			{
+				_identitiesSave = new SuperuserEvasionIdentitiesSave( Identities, _identitiesFile );
+			}
+			catch ( Exception e )
+			{
+				_identitiesDirty = true;
+				Ended( SuperuserEvasionIdentitiesFormat.Kind, _identitiesStarted );
+				return "Couldn't save the evasion identities: " + e.Message;
+			}
+		}
+
+		var save = _identitiesSave;
+		var failed = save.Step( store );
+		if ( failed is null && !save.IsDone ) return null;
+		_identitiesSave = null;
+		Ended( SuperuserEvasionIdentitiesFormat.Kind, _identitiesStarted );
+		if ( failed is null ) return null;
+		_identitiesDirty = true;
+		return failed;
+	}
+
 	string SaveOwners( SuperuserStore store )
 	{
 		var failed = Save( store, _ownersFile, SuperuserOwnersFormat.Write( Owners ), "owners" );
@@ -477,6 +553,7 @@ public sealed class SuperuserData
 			case "ranks": _ranksDirty = false; break;
 			case "punishment": _punishmentDirty = false; break;
 			case "modules": _modulesDirty = false; break;
+			case "evasion-identities": _identitiesDirty = false; break;
 		}
 	}
 
@@ -529,6 +606,34 @@ public sealed class SuperuserData
 	SuperuserRanksReader RanksReader() => _ranksFile.Data is null ? null : new SuperuserRanksReader( _ranksFile );
 
 	SuperuserModerationReader ModerationReader() => _moderationFile.Data is null ? null : new SuperuserModerationReader( _moderationFile );
+
+	SuperuserEvasionIdentitiesReader IdentitiesReader() => _identitiesFile.Data is null ? null : new SuperuserEvasionIdentitiesReader( _identitiesFile );
+
+	// No file yet: the new salt is saved right away, so hashes made from now on keep matching after a restart
+	bool StepIdentities( SuperuserStore store, long now )
+	{
+		if ( _identitiesReader is null )
+		{
+			_identitiesDirty = _identitiesFile.CanWrite;
+			return true;
+		}
+
+		if ( !_identitiesReader.Step() ) return false;
+		if ( _identitiesReader.Error is null )
+		{
+			Identities = _identitiesReader.Identities;
+			_identitiesDirty = _identitiesFile.NeedsSave;
+		}
+		else if ( _identitiesFile.Reject( store, _identitiesReader.Error, now ) )
+		{
+			_identitiesReader = IdentitiesReader();
+			return false;
+		}
+
+		_identitiesReader = null;
+		_identitiesFile.Loaded();
+		return true;
+	}
 
 	bool StepRanks( SuperuserStore store, long now )
 	{
@@ -609,6 +714,7 @@ public sealed class SuperuserData
 	{
 		for ( var kind = 0; kind < DocumentKinds; kind++ )
 			if ( !CanWrite( kind ) ) _warnings.Add( $"Superuser is running without saved {KindName( kind )} data and won't save it: {ErrorOf( kind )}" );
+		if ( !CanWrite( IdentitiesKind ) ) _warnings.Add( $"Superuser is running without saved {KindName( IdentitiesKind )} data and won't save it: {ErrorOf( IdentitiesKind )}" );
 		foreach ( var file in Settings.Files() )
 			if ( !file.CanWrite ) _warnings.Add( $"Superuser is running without the saved {file.Name} and won't save it: {file.Error}" );
 	}

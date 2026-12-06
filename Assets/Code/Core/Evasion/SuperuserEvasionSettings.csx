@@ -28,7 +28,8 @@ public sealed class SuperuserEvasionSettings
 	int[] _weights = new int[SignalCount];
 	HashSet<string> _allowed = new HashSet<string>();
 
-	/// <summary>Defaults: links weigh most, review from 40, action from 100 but flag only, so staff decide.</summary>
+	/// <summary>Defaults: links weigh most, review from 50 (a shared IP alone, 40, never alerts), action from 100
+	/// but flag only, so staff decide.</summary>
 	public SuperuserEvasionSettings()
 	{
 		SetWeight( SuperuserEvasionSignal.FamilyShareOwner, 90 );
@@ -42,7 +43,7 @@ public sealed class SuperuserEvasionSettings
 		SetWeight( SuperuserEvasionSignal.FreshAccount, 15 );
 		SetWeight( SuperuserEvasionSignal.PrivateProfile, 10 );
 		SetWeight( SuperuserEvasionSignal.LowLevel, 10 );
-		SetTiers( 40, 100, SuperuserEvasionAction.FlagOnly );
+		SetTiers( 50, 100, SuperuserEvasionAction.FlagOnly );
 		SetWindows( 0, 30, 2, 24 );
 	}
 

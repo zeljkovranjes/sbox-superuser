@@ -32,6 +32,10 @@ public static class SuperuserCommands
 			case "warn": return SuperuserModerationActions.Warn( state, host, actor, arguments );
 			case "note": return SuperuserModerationActions.Note( state, actor, arguments );
 			case "history": return SuperuserModerationActions.History( state, arguments );
+			case "punish": return SuperuserPunishActions.Punish( state, host, actor, arguments );
+			case "punishments": return SuperuserPunishActions.Rules( state );
+			case "punishment": return SuperuserPunishActions.Edit( state, arguments );
+			case "evasion": return SuperuserEvasionActions.Run( state, actor, dispatch );
 			case "screenshot": return Screenshot( state, host, caller, arguments );
 			case "screenshots": return Screenshots( state, host, caller, arguments );
 			case "modules": return state.Modules.List();
@@ -73,6 +77,21 @@ public static class SuperuserCommands
 			Read( "history", SuperuserPermissions.History, "A player's bans, gags, warnings, notes and kicks, newest first." )
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose history.", SuperuserTargetPolicy.AnyPlayer ) )
 				.Argument( SuperuserArgumentDescriptor.Integer( "page", "The page, from 1." ).Between( 1, 1000 ).Optional() ),
+			Change( "punish", SuperuserPermissions.Punish, "Punish a player by a template: their next step on its ladder, within your rank's limits.", anyone )
+				.Argument( SuperuserArgumentDescriptor.Text( "template", "The template, e.g. harassment (see /punishments)." ) )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "note", "Added to the template's reason." ).Optional() ),
+			Read( "punishments", SuperuserPermissions.Punish, "List the punishment templates and their ladders, rank limits and warning-points rules." ),
+			new SuperuserCommandDescriptor( "punishment", SuperuserPermissions.PunishmentManage, "Change a rank's limit, when warning points expire, or a warning-points escalation.",
+					SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "limit, expiry or escalation.", new List<string> { "limit", "expiry", "escalation" } ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "first", "limit: the rank. expiry: days. escalation: points." ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "second", "limit: ban or gag. escalation: kick, ban, gag or none." ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Text( "third", "limit: a length (30m, 7d, perm) or none. escalation: the ban or gag length." ).Optional() ),
+			new SuperuserCommandDescriptor( "evasion", SuperuserPermissions.EvasionReview, "Show a player's ban-evasion score and evidence, or link, unlink (dismiss) or reset a match.",
+					SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Text( "what", "A player (name or Steam ID), or link, unlink or reset." ) )
+				.Argument( SuperuserArgumentDescriptor.Player( "player", "After link, unlink or reset: the player.", anyone ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Player( "account", "After link, unlink or reset: the banned account (default: the one their score points to).", anyone ).Optional() ),
 			Read( "modules", SuperuserPermissions.ModulesManage, "List the installed modules and why any isn't running." ),
 			new SuperuserCommandDescriptor( "module", SuperuserPermissions.ModulesManage, "Turn a module on or off.", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Text( "id", "The module's id." ) )
