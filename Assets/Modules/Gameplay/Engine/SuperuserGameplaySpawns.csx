@@ -4,7 +4,8 @@
 /// </summary>
 public static class SuperuserGameplaySpawns
 {
-	const int MaximumDupeTypes = 4096;
+	// Objects, components and values a dupe may hold for its contents check
+	const int MaximumDupeNodes = 65536;
 
 	/// <summary>Why the player may not spawn this, or null when they may.</summary>
 	public static string Refusal( Connection player, ISpawner spawner )
@@ -20,6 +21,7 @@ public static class SuperuserGameplaySpawns
 		else if ( !Superuser.SettingBoolFor( Key( kind ), player ) ) return $"You can't spawn {Plural( kind )} here.";
 		var dupe = spawner as DuplicatorSpawner;
 		var inside = dupe is null || kind != "dupe" ? null : DupeRefusal( player, dupe );
+		if ( inside == "large" ) return "That dupe is too large to check here.";
 		if ( inside is not null ) return $"That dupe holds {Plural( inside )}, which you can't spawn here.";
 
 		if ( IsCloud( spawner ) && !Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnCloud, player ) )
@@ -56,55 +58,62 @@ public static class SuperuserGameplaySpawns
 		return !string.IsNullOrEmpty( spawner.FullIdent );
 	}
 
-	// A dupe brings what it holds: each component type its objects carry ("__type" in the saved objects) is checked
-	// against the switch of its kind, and so is each prefab its objects are instances of. Null when every kind is
-	// allowed, else the first refused kind.
+	// A dupe brings what it holds: each component type its objects carry ("__type") is checked against the switch of
+	// its kind, and so is each prefab its objects are instances of ("__Prefab"). Read from the parsed objects, so escaped
+	// names can't hide them. Null when every kind is allowed, else the first refused kind ("large" past the bound)
 	static string DupeRefusal( Connection player, DuplicatorSpawner dupe )
 	{
-		var json = dupe.Json ?? "";
-		return TypeRefusal( player, json ) ?? PrefabRefusal( player, json );
-	}
-
-	static string TypeRefusal( Connection player, string json )
-	{
-		var at = 0;
-		for ( var i = 0; i < MaximumDupeTypes; i++ )
-		{
-			at = json.IndexOf( "\"__type\"", at );
-			if ( at < 0 ) return null;
-			var open = json.IndexOf( '"', json.IndexOf( ':', at ) + 1 );
-			var close = open < 0 ? -1 : json.IndexOf( '"', open + 1 );
-			if ( close < 0 ) return null;
-			var kind = DupeKind( json.Substring( open + 1, close - open - 1 ) );
-			at = close + 1;
-			if ( kind is not null && !Superuser.SettingBoolFor( Key( kind ), player ) ) return kind;
-		}
-
-		return null;
-	}
-
-	// Prefab instances (a buggy, a scientist) are saved as their prefab's path ("__Prefab": {"Path": …}) plus changes,
-	// not as their components: each distinct prefab is looked up and judged like a spawned one
-	static string PrefabRefusal( Connection player, string json )
-	{
+		var objects = dupe.Dupe is null ? null : dupe.Dupe.Objects;
+		if ( objects is null ) return null;
+		var stack = new List<JsonNode>();
 		var seen = new HashSet<string>();
-		var at = 0;
-		for ( var i = 0; i < MaximumDupeTypes; i++ )
+		stack.Add( objects );
+		var pushed = 1;
+		while ( stack.Count > 0 )
 		{
-			at = json.IndexOf( "\"__Prefab\"", at );
-			if ( at < 0 ) return null;
-			var field = json.IndexOf( "\"Path\"", at );
-			var open = field < 0 ? -1 : json.IndexOf( '"', json.IndexOf( ':', field ) + 1 );
-			var close = open < 0 ? -1 : json.IndexOf( '"', open + 1 );
-			if ( close < 0 ) return null;
-			var path = json.Substring( open + 1, close - open - 1 );
-			at = close + 1;
-			if ( !seen.Add( path ) ) continue;
-			var kind = PrefabKind( GameObject.GetPrefab( path ) );
-			if ( kind is not null && kind != "weapon" && !Superuser.SettingBoolFor( Key( kind ), player ) ) return kind;
+			var node = stack[stack.Count - 1];
+			stack.RemoveAt( stack.Count - 1 );
+			var array = node as JsonArray;
+			if ( array is not null )
+			{
+				foreach ( var item in array )
+				{
+					if ( item is null ) continue;
+					if ( ++pushed > MaximumDupeNodes ) return "large";
+					stack.Add( item );
+				}
+
+				continue;
+			}
+
+			var obj = node as JsonObject;
+			if ( obj is null ) continue;
+			var kind = DupeKind( Text( obj["__type"] ) ?? "" );
+			if ( kind is not null && !Superuser.SettingBoolFor( Key( kind ), player ) ) return kind;
+			var prefab = obj["__Prefab"];
+			var path = prefab is JsonObject ? Text( prefab["Path"] ) : Text( prefab );
+			if ( path is not null && seen.Add( path ) )
+			{
+				kind = PrefabKind( GameObject.GetPrefab( path ) );
+				if ( kind is not null && kind != "weapon" && !Superuser.SettingBoolFor( Key( kind ), player ) ) return kind;
+			}
+
+			foreach ( var field in obj )
+			{
+				if ( field.Value is null || field.Value is JsonValue ) continue;
+				if ( ++pushed > MaximumDupeNodes ) return "large";
+				stack.Add( field.Value );
+			}
 		}
 
 		return null;
+	}
+
+	// A JSON value's text (a string's without quotes or escapes), or null for objects, arrays and missing names
+	static string Text( JsonNode node )
+	{
+		var value = node as JsonValue;
+		return value is null ? null : value.ToString();
 	}
 
 	static string DupeKind( string type )
