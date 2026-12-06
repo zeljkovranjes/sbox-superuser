@@ -28,12 +28,12 @@ public sealed class SuperuserReport
 	/// <summary>Null when well formed, else what is wrong.</summary>
 	public string Problem()
 	{
-		if ( string.IsNullOrEmpty( Id ) || Id.Length > SuperuserModerationRecord.MaximumIdLength ) return "The report id is missing or too long.";
+		if ( !SuperuserModerationRecord.IsId( Id ) ) return "The report id is missing or malformed.";
 		if ( !SuperuserSteamId.IsValid( Reporter ) || !SuperuserSteamId.IsValid( Target ) ) return "Reporter and target must be valid Steam IDs.";
 		if ( Reporter == Target ) return "Players can't report themselves.";
 		if ( !SuperuserModerationRecord.IsReason( Text ) ) return $"Say what happened in 1-{SuperuserModerationRecord.MaximumReasonLength} characters.";
 		if ( Created <= 0 || Created > SuperuserUtc.MaximumSeconds ) return "The report time is out of range.";
-		if ( IsOpen ) return Closed == 0 ? null : "An open report can't have a closing time.";
+		if ( IsOpen ) return Closed == 0 && ClosedBy == "" ? null : "An open report can't have been closed by anyone.";
 		if ( ClosedBy != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( ClosedBy ) ) return "Whoever closed it isn't a valid Steam ID.";
 		return Closed >= Created && Closed <= SuperuserUtc.MaximumSeconds ? null : "The closing time is out of range.";
 	}

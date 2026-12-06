@@ -8,6 +8,7 @@ public sealed class SuperuserReportBook
 	public const int MaximumOpenPerReporter = 3;
 
 	List<SuperuserReport> _reports = new List<SuperuserReport>();
+	Dictionary<string, SuperuserReport> _byId = new Dictionary<string, SuperuserReport>();
 
 	public int Count => _reports.Count;
 
@@ -29,7 +30,7 @@ public sealed class SuperuserReportBook
 
 		if ( open >= MaximumOpenPerReporter ) return $"You have {open} open reports; wait until staff look at them.";
 		if ( _reports.Count >= MaximumReports && !DropOldestClosed() ) return "Too many open reports; try again later.";
-		_reports.Add( report );
+		Add( report );
 		return null;
 	}
 
@@ -53,7 +54,7 @@ public sealed class SuperuserReportBook
 		if ( problem is not null ) return $"Report {report.Id}: {problem}";
 		if ( Find( report.Id ) is not null ) return $"Report {report.Id} appears twice.";
 		if ( _reports.Count >= MaximumReports ) return $"More than {MaximumReports} reports.";
-		_reports.Add( report );
+		Add( report );
 		return null;
 	}
 
@@ -72,13 +73,20 @@ public sealed class SuperuserReportBook
 	/// <summary>Every report, oldest first (a copy, for saving).</summary>
 	public List<SuperuserReport> All() => _reports.ToList();
 
-	SuperuserReport Find( string id ) => _reports.FirstOrDefault( report => report.Id == id );
+	SuperuserReport Find( string id ) => id is not null && _byId.ContainsKey( id ) ? _byId[id] : null;
+
+	void Add( SuperuserReport report )
+	{
+		_reports.Add( report );
+		_byId[report.Id] = report;
+	}
 
 	bool DropOldestClosed()
 	{
 		for ( var i = 0; i < _reports.Count; i++ )
 		{
 			if ( _reports[i].IsOpen ) continue;
+			_byId.Remove( _reports[i].Id );
 			_reports.RemoveAt( i );
 			return true;
 		}
