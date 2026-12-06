@@ -1,8 +1,9 @@
 /// <summary>
 /// The base of every Superuser module: a class with a public parameterless constructor, found in the loaded scripts and
-/// started on the host. Register commands and permissions in <see cref="Start"/> (Superuser.Command,
-/// Superuser.Permission); everything a module registered goes away when it stops. Events run on the host; cancel
-/// one with Superuser.Cancel(). Members name only engine types, so a module in any addon can derive from it.
+/// started on the host. Register commands, permissions and settings in <see cref="Start"/> (Superuser.Command,
+/// Superuser.Permission, Superuser.Setting); everything a module registered goes away when it stops (saved setting
+/// values stay). Events run on the host; cancel one with Superuser.Cancel(). Members name only engine types, so a
+/// module in any addon can derive from it.
 /// </summary>
 public class SuperuserModule
 {
@@ -20,7 +21,7 @@ public class SuperuserModule
 	/// <summary>The module API it was written for; a module asking for a newer one than Superuser offers is skipped.</summary>
 	public virtual int ApiVersion() => 1;
 
-	/// <summary>Registers commands and permissions. Throwing here stops the module and undoes what it registered.</summary>
+	/// <summary>Registers commands, permissions and settings. Throwing here stops the module and undoes what it registered.</summary>
 	public virtual void Start()
 	{
 	}
@@ -73,6 +74,11 @@ public class SuperuserModule
 	{
 	}
 
-	/// <summary>An object with [Property] members for the module's settings page; null for none.</summary>
-	public virtual object Settings() => null;
+	/// <summary>
+	/// One of the module's settings changed (a value, a rank's own value, a reset or a preset load), on the host, after
+	/// it was saved in memory: read it again with Superuser.SettingValue / SettingFor.
+	/// </summary>
+	public virtual void OnSettingChanged( string key )
+	{
+	}
 }

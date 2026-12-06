@@ -3,11 +3,15 @@ public static class SuperuserCommands
 {
 	public static void Register( SuperuserHostState state )
 	{
-		foreach ( var command in Descriptors() )
-		{
-			var problem = state.Dispatcher.Register( command, SuperuserDispatcher.SuperuserOwner, false );
-			if ( problem is not null ) Log.Warning( "Superuser: " + problem );
-		}
+		foreach ( var command in Descriptors() ) Add( state, command, false );
+		// Anyone may try these: the setting's own key (admin.settings.<key>) or admin.settings.edit decides, on the host
+		foreach ( var command in SettingDescriptors() ) Add( state, command, true );
+	}
+
+	static void Add( SuperuserHostState state, SuperuserCommandDescriptor command, bool open )
+	{
+		var problem = state.Dispatcher.Register( command, SuperuserDispatcher.SuperuserOwner, open );
+		if ( problem is not null ) Log.Warning( "Superuser: " + problem );
 	}
 
 	public static SuperuserCommandResult Run( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, SuperuserDispatch dispatch )
@@ -29,6 +33,9 @@ public static class SuperuserCommands
 			case "history": return SuperuserModerationActions.History( state, arguments );
 			case "modules": return state.Modules.List();
 			case "module": return state.Modules.Toggle( state, host, arguments.Text( "id" ), arguments.Text( "state" ) == "on" );
+			case "set": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, false );
+			case "reset": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, true );
+			case "preset": return SuperuserSettingActions.Preset( state, arguments );
 		}
 
 		return SuperuserCommandResult.Refused( "unsupported", $"/{name} has no handler." );
@@ -57,8 +64,32 @@ public static class SuperuserCommands
 			new SuperuserCommandDescriptor( "module", SuperuserPermissions.ModulesManage, "Turn a module on or off.", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Text( "id", "The module's id." ) )
 				.Argument( SuperuserArgumentDescriptor.Choice( "state", "on or off.", new List<string> { "on", "off" } ) ),
+			new SuperuserCommandDescriptor( "preset", SuperuserPermissions.SettingsPresets, "List, save, load or delete a module's setting presets.", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "list, save, load or delete.", new List<string> { "list", "save", "load", "delete" } ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "module", "The module's id." ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "name", "The preset's name." ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Text( "group", "Load only this settings group." ).Optional() ),
 		};
 	}
+
+	static List<SuperuserCommandDescriptor> SettingDescriptors()
+	{
+		return new List<SuperuserCommandDescriptor>
+		{
+			new SuperuserCommandDescriptor( "set", SuperuserPermissions.SettingsEdit, "Change a setting, or one rank's own value of it.", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "value", "The new value (quote text with spaces)." ) )
+				.Argument( RankFlag() ).Argument( Rank() ),
+			new SuperuserCommandDescriptor( "reset", SuperuserPermissions.SettingsEdit, "Put a setting back to its default, or drop one rank's own value.", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
+				.Argument( RankFlag() ).Argument( Rank() ),
+		};
+	}
+
+	static SuperuserArgumentDescriptor RankFlag()
+		=> SuperuserArgumentDescriptor.Choice( "for", "--rank, to change one rank's own value.", new List<string> { SuperuserSettingActions.RankFlag } ).Optional();
+
+	static SuperuserArgumentDescriptor Rank() => SuperuserArgumentDescriptor.Text( "rank", "The rank (after --rank)." ).Optional();
 
 	static SuperuserCommandDescriptor Read( string name, string permission, string description )
 		=> new SuperuserCommandDescriptor( name, permission, description, SuperuserExecutionPolicy.ReadOnly );

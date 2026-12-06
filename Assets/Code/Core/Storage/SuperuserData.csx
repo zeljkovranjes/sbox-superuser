@@ -9,9 +9,13 @@
 /// </summary>
 public sealed class SuperuserData
 {
-	const int Done = 9;
+	const int Done = 11;
 	const int MaximumRejects = 40;
-	const int Kinds = 6;
+	// Save turns: the five single kinds (moderation, owners, ranks, punishment, modules), the modules' settings and files, the audit log
+	const int Kinds = 7;
+	const int DocumentKinds = 5;
+	const int SettingsKind = 5;
+	const int AuditKind = 6;
 
 	/// <summary>Calls that finish every save at shutdown, whatever is left: every shard of both sharded kinds at their caps, plus their walks and archives.</summary>
 	public const int MaximumSaveCalls = 4 * SuperuserShardList.MaximumShards + 200;
@@ -55,20 +59,27 @@ public sealed class SuperuserData
 	public SuperuserModuleSwitches Modules { get; private set; } = new SuperuserModuleSwitches();
 	public SuperuserAuditLog Audit { get; private set; } = new SuperuserAuditLog();
 
+	/// <summary>Every module's saved settings (superuser/modules/&lt;id&gt;/settings).</summary>
+	public SuperuserSettingsFiles Settings { get; private set; } = new SuperuserSettingsFiles();
+
+	/// <summary>Modules' own files (superuser/modules/&lt;id&gt;/&lt;name&gt;), written as they are asked to.</summary>
+	public SuperuserModuleData ModuleData { get; private set; } = new SuperuserModuleData();
+
 	public bool IsLoaded => _stage >= Done;
 
 	public bool IsDirty => _ownersDirty || _ranksDirty || _ranksSave is not null || _moderationDirty || _moderationSave is not null || _punishmentDirty
-		|| _modulesDirty || Audit.IsDirty;
+		|| _modulesDirty || Settings.IsDirty || ModuleData.IsDirty || Audit.IsDirty;
 
 	public void MarkOwners() => _ownersDirty = true;
 	public void MarkRanks() => _ranksDirty = true;
 	public void MarkModeration() => _moderationDirty = true;
 	public void MarkPunishment() => _punishmentDirty = true;
 	public void MarkModules() => _modulesDirty = true;
+	public void MarkSettings( string module ) => Settings.Mark( module );
 
 	/// <summary>Whether <see cref="TakeWarnings"/> has anything (checked every frame without allocating).</summary>
 	public bool HasWarnings => _warnings.Count > 0 || _ownersFile.HasWarnings || _ranksFile.HasWarnings || _moderationFile.HasWarnings
-		|| _punishmentFile.HasWarnings || _modulesFile.HasWarnings || Audit.HasWarnings;
+		|| _punishmentFile.HasWarnings || _modulesFile.HasWarnings || Settings.HasWarnings || ModuleData.HasWarnings || Audit.HasWarnings;
 
 	/// <summary>Everything that fell back or can't be saved since the last call, for a staff notice.</summary>
 	public List<string> TakeWarnings()
@@ -78,6 +89,7 @@ public sealed class SuperuserData
 		foreach ( var file in Files() ) warnings.AddRange( file.TakeWarnings() );
 		warnings.AddRange( _ranksFile.TakeWarnings() );
 		warnings.AddRange( _moderationFile.TakeWarnings() );
+		warnings.AddRange( ModuleData.TakeWarnings() );
 		warnings.AddRange( Audit.TakeWarnings() );
 		return warnings;
 	}
@@ -85,6 +97,7 @@ public sealed class SuperuserData
 	/// <summary>Loads a little more; true once everything is loaded.</summary>
 	public bool Step( SuperuserStore store, long now )
 	{
+		ModuleData.Attach( store, now );
 		switch ( _stage )
 		{
 			case 0: LoadOwners( store, now ); break;
@@ -94,8 +107,10 @@ public sealed class SuperuserData
 			case 4: if ( !StepModeration( store, now ) ) return false; break;
 			case 5: LoadPunishment( store, now ); Ledger.UseWindows( Punishment ); break;
 			case 6: LoadModules( store, now ); break;
-			case 7: Audit.Open( store, now ); break;
-			case 8: if ( !Audit.Step( store, now ) ) return false; Unsaveable(); break;
+			case 7: Settings.Begin( store ); break;
+			case 8: if ( !Settings.Step( store, now ) ) return false; break;
+			case 9: Audit.Open( store, now ); break;
+			case 10: if ( !Audit.Step( store, now ) ) return false; Unsaveable(); break;
 			default: return true;
 		}
 
@@ -114,6 +129,7 @@ public sealed class SuperuserData
 	{
 		LastKind = "";
 		if ( !IsLoaded ) return null;
+		ModuleData.Attach( store, now );
 		for ( var turn = 0; turn < Kinds; turn++ )
 		{
 			var kind = (_cursor + turn) % Kinds;
@@ -125,18 +141,19 @@ public sealed class SuperuserData
 		return null;
 	}
 
-	/// <summary>The kinds with unsaved changes, the audit log aside: moderation, owners, ranks, punishment, modules.</summary>
+	/// <summary>The kinds with unsaved changes, the audit log aside: moderation, owners, ranks, punishment, modules, settings.</summary>
 	public List<string> ChangedKinds()
 	{
 		var kinds = new List<string>();
-		for ( var kind = 0; kind < Kinds - 1; kind++ )
+		for ( var kind = 0; kind < DocumentKinds; kind++ )
 			if ( IsMarked( kind ) ) kinds.Add( KindName( kind ) );
+		if ( Settings.IsDirty ) kinds.Add( SuperuserSettingsFormat.Kind );
 		return kinds;
 	}
 
 	/// <summary>
 	/// The kind whose save ended (written and read back, or failed) in the last <see cref="SaveNext"/>: moderation,
-	/// owners, ranks, punishment, modules or audit; "" when that call only moved a save along, or nothing needed saving.
+	/// owners, ranks, punishment, modules, settings or audit; "" when that call only moved a save along, or nothing needed saving.
 	/// </summary>
 	public string LastKind { get; private set; } = "";
 
@@ -163,6 +180,7 @@ public sealed class SuperuserData
 			case 2: return _ranksDirty;
 			case 3: return _punishmentDirty;
 			case 4: return _modulesDirty;
+			case 5: return Settings.IsDirty || ModuleData.IsDirty;
 		}
 
 		return Audit.IsDirty;
@@ -170,11 +188,19 @@ public sealed class SuperuserData
 
 	string SaveKind( SuperuserStore store, int kind, long now )
 	{
-		if ( kind == 5 )
+		if ( kind == AuditKind )
 		{
 			LastKind = "audit";
 			var failed = Audit.SaveStep( store );
 			return failed is null ? null : "Couldn't save the audit log: " + failed;
+		}
+
+		if ( kind == SettingsKind )
+		{
+			Ended( SuperuserSettingsFormat.Kind, ++_savesStarted );
+			var unsaved = Settings.Save( store, now, _warnings );
+			var waiting = ModuleData.Retry( store, now );
+			return unsaved ?? waiting;
 		}
 
 		if ( !CanWrite( kind ) )
@@ -208,7 +234,7 @@ public sealed class SuperuserData
 	/// <summary>Why a change to this kind (moderation, owners, ranks, punishment, modules) couldn't be saved, or null.</summary>
 	public string WriteProblem( string kind )
 	{
-		for ( var index = 0; index < Kinds - 1; index++ )
+		for ( var index = 0; index < DocumentKinds; index++ )
 			if ( KindName( index ) == kind ) return CanWrite( index ) ? null : $"Superuser won't write the {kind} data ({ErrorOf( index )})";
 		return $"There is no '{kind}' data.";
 	}
@@ -348,7 +374,12 @@ public sealed class SuperuserData
 		_backupOf.Add( file );
 	}
 
-	List<SuperuserDocumentFile> Files() => new List<SuperuserDocumentFile> { _ownersFile, _punishmentFile, _modulesFile };
+	List<SuperuserDocumentFile> Files()
+	{
+		var files = new List<SuperuserDocumentFile> { _ownersFile, _punishmentFile, _modulesFile };
+		files.AddRange( Settings.Files() );
+		return files;
+	}
 
 	// One step of the ledger's save (see SuperuserModerationSave); its flag is cleared when the save begins, so a change
 	// made during it is saved by the next one. Pruned records go first to archive files named after the generation
@@ -574,7 +605,9 @@ public sealed class SuperuserData
 	// A kind left without a good copy runs on its defaults and refuses every save: say so once
 	void Unsaveable()
 	{
-		for ( var kind = 0; kind < Kinds - 1; kind++ )
+		for ( var kind = 0; kind < DocumentKinds; kind++ )
 			if ( !CanWrite( kind ) ) _warnings.Add( $"Superuser is running without saved {KindName( kind )} data and won't save it: {ErrorOf( kind )}" );
+		foreach ( var file in Settings.Files() )
+			if ( !file.CanWrite ) _warnings.Add( $"Superuser is running without the saved {file.Name} and won't save it: {file.Error}" );
 	}
 }

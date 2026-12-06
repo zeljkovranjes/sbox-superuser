@@ -61,6 +61,9 @@ public sealed class SuperuserDocumentFile
 	/// <summary>False when saving would overwrite something that must be kept (a newer schema, or only damaged copies).</summary>
 	public bool CanWrite => _choice is not null && _choice.CanWrite;
 
+	/// <summary>Whether a copy was written by a newer Superuser (never to be overwritten, unlike a damaged one).</summary>
+	public bool IsNewer => (_a is not null && _a.IsNewer) || (_b is not null && _b.IsNewer);
+
 	/// <summary>The generation the next save writes; 0 when nothing can be saved.</summary>
 	public long NextGeneration => _choice is null || !_choice.CanWrite ? 0 : _choice.NextGeneration;
 

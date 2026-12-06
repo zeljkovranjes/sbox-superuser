@@ -1,7 +1,8 @@
 /// <summary>
-/// The ranks data (kind "ranks", schema 3): a manifest {"revision":3,"groups":…,"users":…} whose two lists are sharded
+/// The ranks data (kind "ranks", schema 3): a manifest {"revision":3,"defaulted":[…],"groups":…,"users":…} whose two lists are sharded
 /// (<see cref="SuperuserShardedFile"/>). A group: {"id","immunity","parents":[],"allow":[],"deny":[]}; a stored player:
-/// {"steamId","groups":[],"allow":[],"deny":[]}. Schemas 1 and 2 were one file with both lists as arrays, read by
+/// {"steamId","groups":[],"allow":[],"deny":[]}. "defaulted" lists the module permissions whose default grant was applied
+/// once (schema 2 files may have it too; older manifests and files lack it). Schemas 1 and 2 were one file with both lists as arrays, read by
 /// <see cref="SuperuserRanksReader"/> and saved sharded. Reading throws an Exception naming the bad field; the result
 /// is validated.
 /// </summary>
@@ -27,15 +28,27 @@ public static class SuperuserRanksFormat
 		data["revision"] = JsonValue.Create( ranks.Revision );
 		data["groups"] = groupArray;
 		data["users"] = userArray;
+		if ( ranks.DefaultedCount > 0 ) data["defaulted"] = SuperuserJson.TextArray( ranks.Defaulted() );
 		return data;
 	}
 
-	/// <summary>The manifest's own field: {"revision"} (the lists are added by the sharded file).</summary>
-	public static JsonObject Head( long revision )
+	/// <summary>The manifest's own fields: {"revision","defaulted"} (the lists are added by the sharded file).</summary>
+	public static JsonObject Head( long revision, List<string> defaulted )
 	{
 		var data = new JsonObject();
 		data["revision"] = JsonValue.Create( revision );
+		data["defaulted"] = SuperuserJson.TextArray( defaulted );
 		return data;
+	}
+
+	/// <summary>The fields a manifest or single file has besides its lists, as listed in it (with "defaulted" or without).</summary>
+	public static string HeadFields( JsonObject data, string lists ) => data.ContainsKey( "defaulted" ) ? "revision,defaulted," + lists : "revision," + lists;
+
+	/// <summary>Remembers the default grants the data lists (none when it has no "defaulted").</summary>
+	public static void ReadDefaulted( JsonObject data, SuperuserRanks ranks )
+	{
+		if ( !data.ContainsKey( "defaulted" ) ) return;
+		foreach ( var key in SuperuserJson.Texts( data, "defaulted", SuperuserRanks.MaximumDefaulted, SuperuserKey.MaximumLength, "ranks" ) ) ranks.MarkDefaulted( key );
 	}
 
 	/// <summary>One group as a shard holds it.</summary>

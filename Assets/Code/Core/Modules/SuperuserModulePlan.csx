@@ -48,7 +48,8 @@ public static class SuperuserModulePlan
 
 	static string Problem( SuperuserModuleEntry entry, HashSet<string> ids, int count )
 	{
-		if ( !SuperuserKey.IsValid( entry.Id ) || entry.Id == SuperuserDispatcher.SuperuserOwner || entry.Id.StartsWith( SuperuserDispatcher.SuperuserOwner + "." ) ) return $"Its id '{entry.Id}' isn't a lowercase key (or is reserved).";
+		if ( !SuperuserKey.IsValid( entry.Id ) || entry.Id == SuperuserDispatcher.SuperuserOwner || entry.Id.StartsWith( SuperuserDispatcher.SuperuserOwner + "." )
+			|| entry.Id == "admin" || entry.Id.StartsWith( "admin." ) ) return $"Its id '{entry.Id}' isn't a lowercase key (or is reserved).";
 		if ( ids.Contains( entry.Id ) ) return $"Another module already uses the id '{entry.Id}'.";
 		if ( entry.ApiVersion > CurrentApi ) return $"It needs module API {entry.ApiVersion}; this Superuser offers {CurrentApi}. Update Superuser.";
 		if ( entry.ApiVersion < MinimumApi ) return $"It was made for module API {entry.ApiVersion}, which this Superuser no longer offers.";

@@ -156,6 +156,8 @@ public sealed class SuperuserModules
 	{
 		state.Dispatcher.Unregister( id );
 		state.UnregisterPermissions( id );
+		state.Settings.Registry.Unregister( id );
+		state.Settings.Changed();
 	}
 
 	/// <summary>An owner switched a module: saved, and the modules restart on the next scan.</summary>
@@ -320,6 +322,24 @@ public sealed class SuperuserModules
 			}
 		}
 	}
+
+	/// <summary>Tells a running module one of its settings changed.</summary>
+	public void SettingChanged( string id, string key )
+	{
+		var index = Index( id );
+		if ( index < 0 || !_entries[index].IsRunning ) return;
+		try
+		{
+			_instances[index].OnSettingChanged( key );
+		}
+		catch ( Exception ex )
+		{
+			Fault( index, "OnSettingChanged", ex );
+		}
+	}
+
+	/// <summary>Whether a module with this id is installed (running or not).</summary>
+	public bool Has( string id ) => id is not null && Index( id ) >= 0;
 
 	/// <summary>Whether any module is running (nothing to ask otherwise).</summary>
 	public bool AnyRunning()

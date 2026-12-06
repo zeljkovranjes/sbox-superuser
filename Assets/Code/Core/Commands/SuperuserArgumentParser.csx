@@ -156,13 +156,13 @@ public static class SuperuserArgumentParser
 	// Numeric order for canonical decimal IDs: shorter is smaller, same length compares by text
 	static int CompareSteamIds( string a, string b ) => a.Length != b.Length ? a.Length - b.Length : string.CompareOrdinal( a, b );
 
-	static bool IsInteger( string text )
+	public static bool IsInteger( string text )
 	{
 		var digits = text.StartsWith( "-" ) || text.StartsWith( "+" ) ? text.Substring( 1 ) : text;
 		return digits.Length <= MaximumIntegerDigits && SuperuserSteamId.IsDigits( digits );
 	}
 
-	static long ReadInteger( string text )
+	public static long ReadInteger( string text )
 	{
 		long value = 0;
 		var start = text[0] == '-' || text[0] == '+' ? 1 : 0;
@@ -171,7 +171,7 @@ public static class SuperuserArgumentParser
 	}
 
 	// Plain decimals only (no exponent, no thousands separators), the same in every culture: 2, -0.5, .25, 3.
-	static bool IsNumber( string text )
+	public static bool IsNumber( string text )
 	{
 		if ( text.Length == 0 || text.Length > MaximumNumberLength ) return false;
 		var start = text[0] == '-' || text[0] == '+' ? 1 : 0;
@@ -187,7 +187,7 @@ public static class SuperuserArgumentParser
 		return digits > 0 && dots <= 1;
 	}
 
-	static double ReadNumber( string text )
+	public static double ReadNumber( string text )
 	{
 		double value = 0;
 		double scale = 1;
@@ -230,10 +230,50 @@ public static class SuperuserArgumentParser
 		return argument.HasBounds ? " from " + Format( argument.Minimum ) + " to " + Format( argument.Maximum ) : "";
 	}
 
-	static string Format( double value )
+	/// <summary>Decimal places <see cref="Format"/> keeps.</summary>
+	public const int FormatPlaces = 12;
+
+	/// <summary>The largest magnitude <see cref="Format"/> writes with a fraction; larger ones are written whole (and capped there).</summary>
+	public const double MaximumMagnitude = 1e15;
+
+	const double PlacesScale = 1e12;
+
+	/// <summary>
+	/// A number as plain decimal text that <see cref="IsNumber"/> reads back: no exponent and no culture (a '-' sign and
+	/// a '.' point), at most <see cref="FormatPlaces"/> decimal places with trailing zeros trimmed.
+	/// </summary>
+	public static string Format( double value )
 	{
-		var whole = Math.Floor( value ) == value && Math.Abs( value ) < 1e15;
-		return whole ? ((long)value).ToString() : value.ToString();
+		if ( !double.IsFinite( value ) ) return "0";
+		var magnitude = Math.Min( Math.Abs( value ), MaximumMagnitude );
+		var whole = (long)Math.Floor( magnitude );
+		var fraction = (long)Math.Round( (magnitude - whole) * PlacesScale );
+		if ( fraction >= (long)PlacesScale )
+		{
+			whole++;
+			fraction = 0;
+		}
+
+		var text = Digits( whole );
+		if ( fraction > 0 ) text += "." + Digits( fraction ).PadLeft( FormatPlaces, '0' ).TrimEnd( '0' );
+		return value < 0 && (whole > 0 || fraction > 0) ? "-" + text : text;
+	}
+
+	/// <summary>A whole number as plain decimal text, without culture.</summary>
+	public static string Whole( long value ) => value < 0 ? "-" + Digits( -value ) : Digits( value );
+
+	// The digits of a number from 0 (a long's minimum can't be negated; the parser never reads one)
+	static string Digits( long value )
+	{
+		if ( value <= 0 ) return "0";
+		var text = "";
+		for ( var i = 0; i < 20 && value > 0; i++ )
+		{
+			text = (char)('0' + (int)(value % 10)) + text;
+			value /= 10;
+		}
+
+		return text;
 	}
 
 	static SuperuserParseResult Failed( string error, List<SuperuserPlayerCandidate> choices ) => new SuperuserParseResult( null, error, choices );

@@ -33,8 +33,11 @@ public static class SuperuserPermissions
 	public const string PermissionsExplain = "admin.permissions.explain";
 	public const string SecurityManage = "admin.security.manage";
 
-	/// <summary>Change every gamemode server setting; one setting alone is <see cref="Setting"/>.</summary>
+	/// <summary>Change every setting (the game's and the modules'); one setting alone is <see cref="Setting"/>.</summary>
 	public const string SettingsEdit = "admin.settings.edit";
+
+	/// <summary>Save, load and delete modules' setting presets; owners only (no group has it by default).</summary>
+	public const string SettingsPresets = "admin.settings.presets";
 
 	const string SettingPrefix = "admin.settings.";
 	public const string PrefixesManage = "admin.prefixes.manage";
@@ -49,18 +52,19 @@ public static class SuperuserPermissions
 	public static List<string> All() => new List<string>
 	{
 		Help, ResultsOwn, Kick, Warn, Note, Gag, Ungag, Ban, Unban, History, Report, ReportsRead, ReportsHandle,
-		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit,
+		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
 		PrefixesManage, RanksManage, ModulesManage,
 	};
 
 	/// <summary>
-	/// The key to change one gamemode server setting: admin.settings.&lt;convar name&gt; (e.g. admin.settings.sbox.noclip).
-	/// Null when the name can't make a key (not a lowercase key, or "edit", which is <see cref="SettingsEdit"/>). Register
-	/// one per setting the server lists, alongside <see cref="All"/>.
+	/// The key to change one setting: admin.settings.&lt;setting key&gt; (e.g. admin.settings.sbox.noclip,
+	/// admin.settings.canticheat.floods.spawns). Null when the name can't make a key (not a lowercase key, or "edit" or
+	/// "presets", which are <see cref="SettingsEdit"/> and <see cref="SettingsPresets"/>). Register one per setting,
+	/// alongside <see cref="All"/>.
 	/// </summary>
 	public static string Setting( string convar )
 	{
-		if ( convar is null || convar == "edit" ) return null;
+		if ( convar is null || convar == "edit" || convar == "presets" ) return null;
 		var key = SettingPrefix + convar;
 		return SuperuserKey.IsValid( key ) ? key : null;
 	}

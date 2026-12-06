@@ -16,6 +16,10 @@ public sealed class SuperuserHostState
 	const int KeptNotices = 20;
 	const int NoticesOnJoin = 5;
 	const int MaximumModulePermissions = 2048;
+	const int MaximumPermissionTitle = 128;
+	const int MaximumPermissionDescription = 512;
+	// Journal files module writes leave free, so staff changes (bans, ranks, settings) always have room
+	const int JournalStaffReserve = 64;
 	const float RefusalAuditSeconds = 60f;
 	const int MaximumRefusalKeys = 2048;
 	const int StaffOnlyAuditParts = 10;
@@ -30,6 +34,9 @@ public sealed class SuperuserHostState
 	SuperuserRankResolver _resolver;
 	List<string> _modulePermissions = new List<string>();
 	List<string> _modulePermissionOwners = new List<string>();
+	Dictionary<string, string> _permissionTitles = new Dictionary<string, string>();
+	bool _settingKeysDropped;
+	Dictionary<string, string> _permissionDescriptions = new Dictionary<string, string>();
 	HashSet<string> _runtimeOwners = new HashSet<string>();
 	Dictionary<string, Connection> _online = new Dictionary<string, Connection>();
 	// Connections the modules were told joined (OnJoin), so each gets exactly one OnLeave
@@ -68,6 +75,7 @@ public sealed class SuperuserHostState
 
 	public SuperuserModules Modules { get; private set; } = new SuperuserModules();
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
+	public SuperuserSettings Settings { get; private set; } = new SuperuserSettings();
 	public SuperuserData Data => _data;
 	public SuperuserStore Store => _store;
 	public SuperuserJournal Journal => _journal;
@@ -187,6 +195,7 @@ public sealed class SuperuserHostState
 		_catalogsDirty = true;
 		var id = PlayerId( connection );
 		if ( id is null ) return;
+		Settings.Joined( connection, id );
 		var ban = _data.Ledger.Active( id, SuperuserModerationKind.Ban, Now() );
 		if ( ban is not null && !connection.IsHost )
 		{
@@ -229,6 +238,7 @@ public sealed class SuperuserHostState
 		ForgetCatalog( key );
 		_slowNoticed.Remove( key );
 		_catalogsDirty = true;
+		Settings.Left( connection );
 		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
 		if ( _joined.Remove( key ) ) Modules.Leave( this, connection );
 	}
@@ -303,6 +313,16 @@ public sealed class SuperuserHostState
 		var known = SuperuserPermissions.All();
 		foreach ( var key in _modulePermissions )
 			if ( !known.Contains( key ) ) known.Add( key );
+		var dropped = 0;
+		foreach ( var key in SuperuserPermissions.Settings( Settings.Keys( host ) ) )
+		{
+			if ( known.Contains( key ) ) continue;
+			if ( known.Count < SuperuserRankResolver.MaximumPermissions ) known.Add( key );
+			else dropped++;
+		}
+
+		if ( dropped > 0 && !_settingKeysDropped ) NotifyStaff( host, $"{dropped} setting permission key(s) (admin.settings.<key>) don't fit in the {SuperuserRankResolver.MaximumPermissions} permissions Superuser knows; grant admin.settings.edit for those settings." );
+		_settingKeysDropped = dropped > 0;
 
 		try
 		{
@@ -319,16 +339,55 @@ public sealed class SuperuserHostState
 
 	public bool Has( string actor, string permission ) => _resolver is not null && _resolver.Explain( actor, permission ).IsAllowed;
 
-	/// <summary>Registers a module's permission key. Null when registered, else why not.</summary>
-	public string RegisterPermission( string owner, string key )
+	/// <summary>
+	/// Registers a module's permission key with its title and help, and applies its default grant ("" nobody, or player,
+	/// moderator, admin) the first time this server ever sees the key; never again, so an owner's later change sticks.
+	/// Null when registered, else why not.
+	/// </summary>
+	public string RegisterPermission( string owner, string key, string title, string description, string defaultRank )
 	{
 		if ( !SuperuserKey.IsValid( key ) || !key.StartsWith( owner + "." ) ) return $"Permission '{key}' must be a lowercase key starting with '{owner}.'.";
-		if ( _modulePermissions.Contains( key ) ) return null;
-		if ( _modulePermissions.Count >= MaximumModulePermissions ) return $"At most {MaximumModulePermissions} module permissions.";
-		_modulePermissions.Add( key );
-		_modulePermissionOwners.Add( owner );
+		if ( key.StartsWith( "admin." ) || SuperuserPermissions.All().Contains( key ) ) return $"Permission '{key}' is Superuser's own; a module registers keys of its own only.";
+		var rank = defaultRank ?? "";
+		if ( rank != "" && rank != SuperuserRanks.PlayerGroup && rank != "moderator" && rank != "admin" )
+			return $"Permission '{key}': its default rank is \"\" (nobody), player, moderator or admin, not '{rank}'.";
+		var label = (title ?? "").Trim();
+		var help = (description ?? "").Trim();
+		if ( label == "" || label.Length > MaximumPermissionTitle || help.Length > MaximumPermissionDescription )
+			return $"Permission '{key}' needs a title of 1-{MaximumPermissionTitle} characters and a description of at most {MaximumPermissionDescription}.";
+		if ( !_modulePermissions.Contains( key ) )
+		{
+			if ( _modulePermissions.Count >= MaximumModulePermissions ) return $"At most {MaximumModulePermissions} module permissions.";
+			_modulePermissions.Add( key );
+			_modulePermissionOwners.Add( owner );
+		}
+
+		_permissionTitles[key] = label;
+		_permissionDescriptions[key] = help;
+		if ( !_data.Ranks.IsDefaulted( key ) ) GrantDefault( owner, key, rank );
 		return null;
 	}
+
+	// Journaled and audited as the module's default grant; a failure is retried at the module's next start
+	void GrantDefault( string owner, string key, string rank )
+	{
+		var refused = Commit( SuperuserJournalChange.DefaultGrant( key, rank ) );
+		if ( refused is not null )
+		{
+			Log.Warning( $"Superuser: the default grant of {key} wasn't applied yet: {refused.Message}" );
+			return;
+		}
+
+		if ( rank == "" ) return;
+		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Module " + owner, "grant", $"{key} {rank}", null, "success",
+			$"Default grant by {owner}: {rank} may use {key}." );
+	}
+
+	/// <summary>A module permission's title, or "" for one no module registered.</summary>
+	public string PermissionTitle( string key ) => _permissionTitles.ContainsKey( key ) ? _permissionTitles[key] : "";
+
+	/// <summary>A module permission's description, or "".</summary>
+	public string PermissionDescription( string key ) => _permissionDescriptions.ContainsKey( key ) ? _permissionDescriptions[key] : "";
 
 	public bool IsPermission( string key ) => SuperuserPermissions.All().Contains( key ) || _modulePermissions.Contains( key );
 
@@ -337,6 +396,8 @@ public sealed class SuperuserHostState
 		for ( var i = _modulePermissions.Count - 1; i >= 0; i-- )
 		{
 			if ( _modulePermissionOwners[i] != owner ) continue;
+			_permissionTitles.Remove( _modulePermissions[i] );
+			_permissionDescriptions.Remove( _modulePermissions[i] );
 			_modulePermissions.RemoveAt( i );
 			_modulePermissionOwners.RemoveAt( i );
 		}
@@ -372,7 +433,7 @@ public sealed class SuperuserHostState
 	{
 		var id = PlayerId( connection );
 		if ( id is null ) return;
-		var json = SuperuserCatalog.Write( _resolver, _dispatcher, id );
+		var json = SuperuserCatalog.Write( _resolver, _dispatcher, id, SuperuserSettingActions.MayChangeAny( this, id ) );
 		var key = connection.Id.ToString();
 		if ( _catalogs.ContainsKey( key ) && _catalogs[key] == json )
 		{
@@ -558,6 +619,38 @@ public sealed class SuperuserHostState
 		if ( unsaved is not null ) return SuperuserCommandResult.Refused( "failed", "Not saved: " + unsaved );
 		problem = change.Apply( _data, now );
 		return problem is null ? null : SuperuserCommandResult.Refused( "failed", problem );
+	}
+
+	/// <summary>
+	/// Writes a module file (<c>json</c> null deletes it): checked, journaled and read back, then written over the older
+	/// copy and read back. When the journal has it but the copy can't be written yet, it is kept and tried again with
+	/// the other saves (staff hear why), reads see it meanwhile, and the journal holds it through a crash. Null when
+	/// saved, else why not in plain words (nothing changed).
+	/// </summary>
+	public string WriteModuleData( string module, string name, string json )
+	{
+		var files = _data.ModuleData;
+		var now = Now();
+		var problem = files.Check( _store, module, name, json, now );
+		if ( problem is not null ) return problem;
+		if ( _journal.Live >= SuperuserJournal.MaximumFiles - JournalStaffReserve )
+			return "Not saved: Superuser is still saving earlier changes; try again in a moment.";
+		var generation = files.NextGeneration( _store, module, name, now );
+		var unsaved = _journal.Commit( _store, SuperuserJournalChange.ModuleState( SuperuserModuleChanges.Data( module, name, generation, json ) ) );
+		if ( unsaved is not null ) return "Not saved: " + unsaved;
+		problem = files.Apply( _store, module, name, json, generation, now );
+		if ( problem is null ) files.Settled( module, name );
+		else if ( files.WriteProblem( module, name ) is null ) files.Defer( module, name, json, generation );
+		else return "Not saved: " + problem;
+		return null;
+	}
+
+	/// <summary>A module file's JSON, or null when it was never written. Throws in plain words when no good copy is left.</summary>
+	public string ReadModuleData( string module, string name )
+	{
+		var problem = SuperuserModuleData.NameProblem( module, name );
+		if ( problem is not null ) throw new Exception( problem );
+		return _data.ModuleData.Read( _store, module, name, Now() );
 	}
 
 	/// <summary>Adds an audit entry (returned, or null when it couldn't be); a failure becomes a warning, never a failed command.</summary>

@@ -1,7 +1,8 @@
 /// <summary>
-/// Superuser for module code. On the host: register commands and permissions (in Start), read a command's arguments
-/// and reply (in OnCommand), cancel the event being handled, check ranks, run commands and message players. On a
-/// player's machine only <see cref="Run"/> works: it asks the host, which checks everything again.
+/// Superuser for module code. On the host: register commands, permissions and settings (in Start), read a command's
+/// arguments and reply (in OnCommand), read settings, keep the module's own files, cancel the event being handled,
+/// check ranks, run commands and message players. On a player's machine only <see cref="Run"/> works: it asks the
+/// host, which checks everything again.
 /// </summary>
 public static class Superuser
 {
@@ -33,14 +34,126 @@ public static class Superuser
 		if ( problem is not null ) throw new Exception( problem );
 	}
 
-	/// <summary>Registers a permission key of the module being started: &lt;module id&gt;.&lt;name&gt;, denied until a rank grants it.</summary>
-	public static void Permission( string key )
+	/// <summary>
+	/// Registers a permission key of the module being started: &lt;module id&gt;.&lt;name&gt;, with a title and one line
+	/// of help for the permissions page. <c>defaultRank</c> ("" for nobody, "player", "moderator" or "admin") is granted
+	/// the key the first time this server ever sees it, and never again: owners change it like any grant afterwards.
+	/// </summary>
+	public static void Permission( string key, string title, string description, string defaultRank )
 	{
 		var state = State();
 		var owner = state.Modules.Registering;
 		if ( owner == "" ) throw new Exception( "Register permissions in your module's Start()." );
-		var problem = state.RegisterPermission( owner, key );
+		var problem = state.RegisterPermission( owner, key, title, description, defaultRank );
 		if ( problem is not null ) throw new Exception( problem );
+	}
+
+	// ---- Settings: declared in Start, changed only by staff (set, reset, preset), read here
+
+	/// <summary>
+	/// Declares a setting of the module being started. <c>key</c>: &lt;module id&gt;.&lt;name&gt;. <c>kind</c>: bool,
+	/// number, integer, choice (<c>choices</c> comma separated), text (at most 256 characters) or list (comma separated,
+	/// at most 64 items). <c>min</c>/<c>max</c> bound numbers and integers. <c>group</c> heads it on the settings page;
+	/// <c>section</c> "" shows it in the module's own section, "settings" on the shared page. Advanced ones are folded.
+	/// Staff may change it with admin.settings.edit or admin.settings.&lt;key&gt;; saved values outlive restarts.
+	/// </summary>
+	public static void Setting( string key, string kind, string defaultValue, double min, double max, string choices, string group, string section,
+		string title, string description, bool advanced )
+	{
+		var state = State();
+		var owner = state.Modules.Registering;
+		if ( owner == "" ) throw new Exception( "Declare settings in your module's Start()." );
+		state.Settings.Registry.Declare( new SuperuserSettingDefinition( owner, key, kind, defaultValue, min, max, choices, group, section, title, description, advanced ),
+			state.Data.Settings );
+	}
+
+	/// <summary>A value of one of the module's settings in a built-in preset (lenient, standard, strict...), in Start after the setting.</summary>
+	public static void SettingPreset( string preset, string key, string value )
+	{
+		var state = State();
+		var owner = state.Modules.Registering;
+		if ( owner == "" ) throw new Exception( "Declare presets in your module's Start()." );
+		state.Settings.Registry.DeclarePreset( owner, preset, key, value );
+	}
+
+	/// <summary>The server's value of a setting as text ("true"/"false", a plain decimal, a choice, text, a comma-separated list).</summary>
+	public static string SettingValue( string key ) => State().Settings.Registry.Value( key );
+
+	public static bool SettingBool( string key ) => State().Settings.Registry.Value( key ) == "true";
+
+	/// <summary>A number or integer setting (a bool reads 1 or 0).</summary>
+	public static double SettingNumber( string key ) => State().Settings.Registry.Number( key );
+
+	/// <summary>
+	/// The value for this player: "owner" for owners, then the groups they are in themself (highest immunity first;
+	/// "player" for those in none), the first with a value of its own; else the server's. Inherited groups don't count.
+	/// </summary>
+	public static string SettingFor( string key, Connection player )
+	{
+		var state = State();
+		return state.Settings.Registry.ValueFor( key, state.Settings.Ranks( state, player ) );
+	}
+
+	public static bool SettingBoolFor( string key, Connection player ) => SettingFor( key, player ) == "true";
+
+	public static double SettingNumberFor( string key, Connection player )
+	{
+		var state = State();
+		return state.Settings.Registry.NumberFor( key, state.Settings.Ranks( state, player ) );
+	}
+
+	/// <summary>
+	/// The module's first preset (built-in, then saved) that the current values in <c>group</c> ("" for all) match, or
+	/// "" when none does (custom). Settings a preset leaves out don't count.
+	/// </summary>
+	public static string SettingPresetOf( string module, string group )
+	{
+		var state = State();
+		return state.Settings.Registry.PresetOf( module, group, state.Data.Settings );
+	}
+
+	// ---- Module files: "<module id>.<name>", a JSON object of at most 512 KB, at most 256 files a module
+
+	/// <summary>A module file's JSON object, or null when it was never written. Throws in plain words when it can't be read.</summary>
+	public static string ModuleRead( string name )
+	{
+		var state = State();
+		var parts = ModuleFile( state, name );
+		return state.ReadModuleData( parts[0], parts[1] );
+	}
+
+	/// <summary>Saves a module file (journaled, A/B copies, read back). Null when saved, else why not in plain words.</summary>
+	public static string ModuleWrite( string name, string json )
+	{
+		if ( json is null ) return "Nothing to write: use ModuleDelete to remove a file.";
+		var state = State();
+		var parts = SuperuserModuleData.Split( name );
+		if ( parts is null || !state.Modules.Has( parts[0] ) ) return $"'{name}' must be <module id>.<file name> of an installed module.";
+		return state.WriteModuleData( parts[0], parts[1], json );
+	}
+
+	/// <summary>Removes a module file. Null when it is gone, else why not.</summary>
+	public static string ModuleDelete( string name )
+	{
+		var state = State();
+		var parts = SuperuserModuleData.Split( name );
+		if ( parts is null || !state.Modules.Has( parts[0] ) ) return $"'{name}' must be <module id>.<file name> of an installed module.";
+		return state.WriteModuleData( parts[0], parts[1], null );
+	}
+
+	/// <summary>The names of a module's files (without the module id), sorted.</summary>
+	public static List<string> ModuleFiles( string module )
+	{
+		var state = State();
+		if ( !state.Modules.Has( module ) ) throw new Exception( $"There is no module '{module}'." );
+		return state.Data.ModuleData.Names( state.Store, module );
+	}
+
+	static List<string> ModuleFile( SuperuserHostState state, string name )
+	{
+		var parts = SuperuserModuleData.Split( name );
+		if ( parts is null || !state.Modules.Has( parts[0] ) ) throw new Exception( $"'{name}' must be <module id>.<file name> of an installed module." );
+		return parts;
 	}
 
 	/// <summary>Adds a line to the answer of the command being run.</summary>
