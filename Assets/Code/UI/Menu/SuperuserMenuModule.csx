@@ -14,4 +14,27 @@ public sealed class SuperuserMenuModule
 
 	/// <summary>Why it isn't running ("needs canticheat 2.0"); "" when it runs or was turned off.</summary>
 	public string Problem { get; set; } = "";
+
+	/// <summary>One sentence: what it does.</summary>
+	public string Description { get; set; } = "";
+
+	/// <summary>"bundled" (comes with Superuser) or "workshop" (another addon carries it).</summary>
+	public string Source { get; set; } = "bundled";
+
+	/// <summary>Whether it is switched on (it may still have failed to start: see <see cref="Problem"/>).</summary>
+	public bool Enabled { get; set; }
+
+	/// <summary>The ids of the modules it needs.</summary>
+	public List<string> Requires { get; set; } = new List<string>();
+
+	/// <summary>What it added while running: command names, permission keys, and the ids of its menu sections.</summary>
+	public List<string> Commands { get; set; } = new List<string>();
+	public List<string> Permissions { get; set; } = new List<string>();
+	public List<string> Sections { get; set; } = new List<string>();
+
+	/// <summary>Errors from its last start or run, newest first (at most 16).</summary>
+	public List<string> Errors { get; set; } = new List<string>();
+
+	/// <summary>Where its author documents it ("" for none).</summary>
+	public string Website { get; set; } = "";
 }
