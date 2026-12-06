@@ -1,6 +1,6 @@
 /// <summary>
-/// Setting a player's rank: a group below the caller's own rank, "player" (no group), or "owner" (owners only). The
-/// dispatcher already checked that the caller outranks the player.
+/// Setting a player's rank: a group below the caller's own rank, "player" (no group), or "owner" (owners only), as the
+/// resolver's rank rule decides.
 /// </summary>
 public static class SuperuserRankActions
 {
@@ -9,15 +9,16 @@ public static class SuperuserRankActions
 		var target = arguments.Player( "target" );
 		var rank = arguments.Text( "rank" ).ToLowerInvariant();
 		var data = state.Data;
-		if ( rank == SuperuserGroup.OwnerId ) return MakeOwner( state, host, actor, target );
+		var decision = state.Resolver.MayChangeRank( actor, target, rank );
+		if ( !decision.IsAllowed )
+		{
+			var unknown = rank != SuperuserGroup.OwnerId && data.Ranks.Group( rank ) is null;
+			return SuperuserCommandResult.Refused( unknown ? "invalid" : "denied", unknown ? $"There is no rank '{rank}'. Ranks: {RankList( data.Ranks )}." : decision.Reason );
+		}
 
-		var group = data.Ranks.Group( rank );
-		if ( group is null ) return SuperuserCommandResult.Refused( "invalid", $"There is no rank '{rank}'. Ranks: {RankList( data.Ranks )}." );
-		if ( rank != SuperuserRanks.PlayerGroup && !state.IsOwner( actor ) && group.Immunity >= state.Resolver.Immunity( actor ) )
-			return SuperuserCommandResult.Refused( "denied", $"You can only give ranks below your own ('{rank}' has immunity {group.Immunity})." );
+		if ( rank == SuperuserGroup.OwnerId ) return MakeOwner( state, host, target );
 		if ( data.Owners.Contains( target ) )
 		{
-			if ( !state.IsOwner( actor ) ) return SuperuserCommandResult.Refused( "denied", "Only owners can take ownership away." );
 			try
 			{
 				data.Owners.Remove( target );
@@ -38,9 +39,8 @@ public static class SuperuserRankActions
 		return SuperuserCommandResult.Success( $"{state.Who( target )} is now {rank}." );
 	}
 
-	static SuperuserCommandResult MakeOwner( SuperuserHostState state, SuperuserHost host, string actor, string target )
+	static SuperuserCommandResult MakeOwner( SuperuserHostState state, SuperuserHost host, string target )
 	{
-		if ( !state.IsOwner( actor ) ) return SuperuserCommandResult.Refused( "denied", "Only owners can make owners." );
 		if ( state.Data.Owners.Contains( target ) ) return SuperuserCommandResult.Refused( "nochange", $"{state.Who( target )} is already an owner." );
 		try
 		{
