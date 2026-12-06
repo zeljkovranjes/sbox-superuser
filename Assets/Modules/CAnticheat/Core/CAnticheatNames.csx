@@ -1,17 +1,14 @@
 /// <summary>
 /// What is wrong with a player's name, if anything: too short or too long (in visible characters), stacked combining
-/// marks or invisible characters (zalgo, blank names), or posing as staff: a staff rank's word on its own ("[Admin]
-/// Bob", "M0DERATOR") or a name that reads like an online staff member's ("Hoar" → "H0ar"). Letters are compared
-/// folded: lower case, look-alike digits and symbols turned into letters, everything else dropped.
+/// marks or invisible characters (zalgo, blank names), or posing as staff: a staff rank's word as a whole word of the
+/// name ("[Admin] Bob", "M0DERATOR", "ServerAdmin"; never inside another word, as in "Badminton") or a name that reads
+/// the same as an online staff member's ("Hoar" → "H0ar", "Lisa" → "Iisa"). Letters are compared folded: lower case,
+/// look-alike digits and symbols turned into letters, everything else dropped.
 /// </summary>
 public static class CAnticheatNames
 {
 	const int MostName = 256;
 	const int MostWords = 64;
-	// A word this long also counts inside a longer one ("serveradmin"); shorter ones only on their own ("mod")
-	const int EmbeddedWord = 5;
-	// Staff names this long (folded) also count one edit away
-	const int NearName = 5;
 
 	/// <summary>The problem in words ("" when the name is fine).</summary>
 	public static string Problem( string name, int shortest, int longest, int mostMarks, List<string> words, List<string> staffNames )
@@ -55,7 +52,7 @@ public static class CAnticheatNames
 			|| code == 0x00AD || code == 0x034F || code == 0x115F || code == 0x1160 || code == 0x3164 || code == 0xFEFF || code == 0xFFA0;
 	}
 
-	/// <summary>The staff word the name carries on its own, or inside a longer word for long staff words; "" for none.</summary>
+	/// <summary>The staff word that is one of the name's words (see <see cref="Tokens"/>), or ""; never part of a longer word.</summary>
 	public static string StaffWord( string text, List<string> words )
 	{
 		if ( words is null ) return "";
@@ -65,28 +62,32 @@ public static class CAnticheatNames
 			var word = Fold( words[w] );
 			if ( word == "" ) continue;
 			for ( int t = 0; t < tokens.Count; t++ )
-				if ( tokens[t] == word || (word.Length >= EmbeddedWord && tokens[t].Contains( word )) ) return words[w];
-			if ( word.Length >= EmbeddedWord && Fold( text ).Contains( word ) ) return words[w];
+				if ( tokens[t] == word ) return words[w];
 		}
 
 		return "";
 	}
 
-	/// <summary>The online staff member whose name this one reads like (the same folded, or one edit away for longer names); "" for none.</summary>
+	/// <summary>
+	/// The online staff member whose name this one reads the same as, or ""; folded, and with letters that look alike
+	/// in most fonts made one (l and I, rn and m, vv and w). Any other difference ("Mason" for "Jason") is another name.
+	/// </summary>
 	public static string StaffName( string text, List<string> staffNames )
 	{
 		if ( staffNames is null ) return "";
-		var folded = Fold( text );
+		var folded = Blur( Fold( text ) );
 		if ( folded == "" ) return "";
 		for ( int i = 0; i < staffNames.Count && i < MostWords; i++ )
 		{
-			var staff = Fold( staffNames[i] );
-			if ( staff == "" ) continue;
-			if ( folded == staff || (staff.Length >= NearName && OneEditApart( folded, staff )) ) return staffNames[i];
+			var staff = Blur( Fold( staffNames[i] ) );
+			if ( staff != "" && folded == staff ) return staffNames[i];
 		}
 
 		return "";
 	}
+
+	// Letters that pass for others at a glance (after folding: I is already i)
+	static string Blur( string folded ) => folded.Replace( "rn", "m" ).Replace( "vv", "w" ).Replace( 'l', 'i' );
 
 	/// <summary>Lower case letters and digits that don't stand for letters; look-alikes become the letter they imitate.</summary>
 	public static string Fold( string text )
@@ -102,23 +103,41 @@ public static class CAnticheatNames
 		return folded;
 	}
 
-	// The words of a name: runs of letters and look-alikes, folded
-	static List<string> Tokens( string text )
+	/// <summary>
+	/// The words of a name, folded: runs of letters and look-alikes, split at anything else (spaces, brackets, digits
+	/// that stand for no letter), where a capital follows a small letter ("ServerAdmin": "server", "admin") and before
+	/// the last capital of a run followed by a small letter ("xXAdminXx": "x", "x", "admin", "xx").
+	/// </summary>
+	public static List<string> Tokens( string text )
 	{
 		var tokens = new List<string>();
 		var current = "";
+		var lower = false;
+		var upper = false;
 		for ( int i = 0; i < text.Length && i < MostName; i++ )
 		{
+			if ( IsMark( text[i] ) ) continue;
 			var c = Look( char.ToLowerInvariant( text[i] ) );
-			if ( (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') )
+			if ( c >= 'a' && c <= 'z' )
 			{
+				var capital = char.IsUpper( text[i] );
+				var next = i + 1 < text.Length && char.IsLower( text[i + 1] );
+				if ( capital && current != "" && (lower || (upper && next)) )
+				{
+					tokens.Add( current );
+					current = "";
+				}
+
 				current += c;
+				lower = char.IsLower( text[i] );
+				upper = capital;
 				continue;
 			}
 
-			if ( IsMark( text[i] ) ) continue;
 			if ( current != "" ) tokens.Add( current );
 			current = "";
+			lower = false;
+			upper = false;
 		}
 
 		if ( current != "" ) tokens.Add( current );
@@ -135,34 +154,5 @@ public static class CAnticheatNames
 		if ( c == '7' ) return 't';
 		if ( c == '8' ) return 'b';
 		return c;
-	}
-
-	// One insertion, deletion or substitution at most
-	static bool OneEditApart( string a, string b )
-	{
-		if ( Math.Abs( a.Length - b.Length ) > 1 ) return false;
-		var i = 0;
-		var j = 0;
-		var edits = 0;
-		while ( i < a.Length && j < b.Length )
-		{
-			if ( a[i] == b[j] )
-			{
-				i++;
-				j++;
-				continue;
-			}
-
-			if ( ++edits > 1 ) return false;
-			if ( a.Length > b.Length ) i++;
-			else if ( b.Length > a.Length ) j++;
-			else
-			{
-				i++;
-				j++;
-			}
-		}
-
-		return edits + (a.Length - i) + (b.Length - j) <= 1;
 	}
 }
