@@ -12,6 +12,7 @@ public sealed class CAnticheatPropKillCheck : CAnticheatCheck
 	// PropProtection's prop-kill rule: "off" lets prop kills through on purpose
 	const string PropKillSetting = "propprotection.prop_kill";
 	const double ReadSeconds = 5;
+	const int MostJoints = 8;
 
 	CAnticheatRate _hits = new CAnticheatRate();
 	bool _killsAllowed;
@@ -39,7 +40,7 @@ public sealed class CAnticheatPropKillCheck : CAnticheatCheck
 		if ( target is null || attacker is null || !attacker.IsValid() ) return;
 		var prop = attacker.Root;
 		// Only props a player handled in the last seconds (Sandbox's throw memory), never one a blast flung
-		if ( prop.Components.Get<Player>() is not null || prop.Tags.Has( FlungTag ) || !DamageBlame.GetThrownVelocity( prop ).HasValue ) return;
+		if ( prop.Components.Get<Player>() is not null || prop.Tags.Has( FlungTag ) || !Handled( prop ) ) return;
 		var by = e.Instigator;
 		var thrower = by is null || !by.IsValid() ? null : by.Components.Get<Player>();
 		var who = thrower is null ? null : thrower.Network.Owner;
@@ -57,6 +58,23 @@ public sealed class CAnticheatPropKillCheck : CAnticheatCheck
 			.Text( "victim", victimName )
 			.Add( "damage", Math.Round( info.Damage, 1 ) );
 		if ( FlagWith( who, $"hit players with props they threw or held {count} times in {window} s (latest: {name} into {victimName})", facts.Json() ) ) e.Cancelled = true;
+	}
+
+	// Handled by a player in the last seconds (Sandbox's throw memory), or welded directly to one
+	static bool Handled( GameObject prop )
+	{
+		if ( DamageBlame.GetThrownVelocity( prop ).HasValue ) return true;
+		var joints = 0;
+		foreach ( var joint in prop.Components.GetAll<Joint>( FindMode.EverythingInSelfAndDescendants ) )
+		{
+			if ( ++joints > MostJoints ) break;
+			var other = joint.Body;
+			if ( other is null || !other.IsValid() ) continue;
+			var root = other.Root;
+			if ( !root.Tags.Has( FlungTag ) && DamageBlame.GetThrownVelocity( root ).HasValue ) return true;
+		}
+
+		return false;
 	}
 
 	// PvP off (nobody can be hurt) or prop protection letting prop kills through: the server allows it
