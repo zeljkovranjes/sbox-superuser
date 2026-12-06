@@ -43,6 +43,7 @@ public sealed class SuperuserPropProtectionHooks
 		_roots.RemoveRange( _roots.Count - count, count );
 	}
 
+	// The host skips roots it already owns (hooked when they were owned); other machines hook every owned root
 	void ListOwned( Scene scene, SuperuserPropProtectionState state, bool running )
 	{
 		_ownedAt = RealTime.Now;
@@ -51,7 +52,9 @@ public sealed class SuperuserPropProtectionHooks
 		{
 			if ( _owned.Count >= SuperuserPropProtectionProps.MaximumProps ) return;
 			var root = ownable.GameObject;
-			if ( root.Root.Id == root.Id ) _owned.Add( ownable );
+			if ( root.Root.Id != root.Id ) continue;
+			var record = running ? state.Props.Get( root ) : null;
+			if ( record is null || !record.IsOwned ) _owned.Add( ownable );
 		}
 	}
 
