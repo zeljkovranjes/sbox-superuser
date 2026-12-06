@@ -18,6 +18,11 @@ public sealed class SuperuserAuditLog
 	/// <summary>Entries waiting for <see cref="Flush"/>.</summary>
 	public bool IsDirty => _dirty;
 
+	/// <summary>The part being written (0-99); staff actions keep the last ones to themselves.</summary>
+	public int Part => _part;
+
+	public bool HasWarnings => _warnings.Count > 0 || (_file is not null && _file.HasWarnings);
+
 	/// <summary>What went wrong reading or rolling over since the last call, for a staff notice.</summary>
 	public List<string> TakeWarnings()
 	{

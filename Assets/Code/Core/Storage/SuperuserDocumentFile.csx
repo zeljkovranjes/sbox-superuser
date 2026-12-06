@@ -65,6 +65,8 @@ public sealed class SuperuserDocumentFile
 	/// <summary>The text of the document as loaded or last saved (for the daily backup); null when there is none.</summary>
 	public string Text { get; private set; }
 
+	public bool HasWarnings => _warnings.Count > 0;
+
 	/// <summary>What fell back since the last call, for a staff notice.</summary>
 	public List<string> TakeWarnings()
 	{

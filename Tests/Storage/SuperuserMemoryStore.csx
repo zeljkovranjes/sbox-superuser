@@ -5,10 +5,14 @@ public sealed class SuperuserMemoryStore : SuperuserStore
 
 	public bool CutWrites { get; set; }
 
+	/// <summary>Writes to paths starting with this fail (a disk refusing one file); "" for none.</summary>
+	public string RefusePrefix { get; set; } = "";
+
 	public override string Read( string path ) => _files.ContainsKey( path ) ? _files[path] : null;
 
 	public override string Write( string path, string text )
 	{
+		if ( RefusePrefix != "" && path.StartsWith( RefusePrefix ) ) return "Refused.";
 		if ( !CutWrites )
 		{
 			_files[path] = text;

@@ -9,6 +9,7 @@ public sealed class SuperuserData
 {
 	const int Done = 9;
 	const int MaximumRejects = 40;
+	const int Kinds = 6;
 
 	SuperuserDocumentFile _ownersFile = SuperuserDocumentFile.OfKind( SuperuserOwnersFormat.Kind, SuperuserOwnersFormat.Schema );
 	SuperuserDocumentFile _ranksFile = SuperuserDocumentFile.OfKind( SuperuserRanksFormat.Kind, SuperuserRanksFormat.Schema );
@@ -19,6 +20,8 @@ public sealed class SuperuserData
 	SuperuserModerationReader _moderationReader;
 	List<string> _warnings = new List<string>();
 	int _stage;
+	int _cursor;
+	string _archivePath;
 	bool _ownersDirty;
 	bool _ranksDirty;
 	bool _moderationDirty;
@@ -42,6 +45,10 @@ public sealed class SuperuserData
 	public void MarkModeration() => _moderationDirty = true;
 	public void MarkPunishment() => _punishmentDirty = true;
 	public void MarkModules() => _modulesDirty = true;
+
+	/// <summary>Whether <see cref="TakeWarnings"/> has anything (checked every frame without allocating).</summary>
+	public bool HasWarnings => _warnings.Count > 0 || _ownersFile.HasWarnings || _ranksFile.HasWarnings || _moderationFile.HasWarnings
+		|| _punishmentFile.HasWarnings || _modulesFile.HasWarnings || Audit.HasWarnings;
 
 	/// <summary>Everything that fell back or can't be saved since the last call, for a staff notice.</summary>
 	public List<string> TakeWarnings()
@@ -75,19 +82,83 @@ public sealed class SuperuserData
 	}
 
 	/// <summary>
-	/// Saves the next changed kind (the audit log last). Null when it saved or nothing
-	/// needed saving, else why it failed: the kind stays changed and is tried again on a later call.
+	/// Saves the next changed kind, taking turns so one that keeps failing never holds back the others (the audit log
+	/// included). A kind that can't be written at all (no good copy, or a newer Superuser's) isn't tried: its change is
+	/// dropped with a warning. Null when it saved or nothing needed saving, else why it failed: the kind stays changed
+	/// and is tried again on a later turn. <see cref="LastKind"/> names the kind tried.
 	/// </summary>
 	public string SaveNext( SuperuserStore store, long now )
 	{
+		LastKind = "";
 		if ( !IsLoaded ) return null;
-		if ( _moderationDirty ) return SaveModeration( store, now );
-		if ( _ownersDirty ) return SaveOwners( store );
-		if ( _ranksDirty ) return Save( store, _ranksFile, SuperuserRanksFormat.Write( Ranks ), "ranks" );
-		if ( _punishmentDirty ) return Save( store, _punishmentFile, SuperuserPunishmentFormat.Write( Punishment ), "punishment settings" );
-		if ( _modulesDirty ) return Save( store, _modulesFile, SuperuserModulesFormat.Write( Modules ), "module switches" );
-		var failed = Audit.Flush( store );
-		return failed is null ? null : "Couldn't save the audit log: " + failed;
+		for ( var turn = 0; turn < Kinds; turn++ )
+		{
+			var kind = (_cursor + turn) % Kinds;
+			if ( !IsChanged( kind ) ) continue;
+			_cursor = (kind + 1) % Kinds;
+			return SaveKind( store, kind, now );
+		}
+
+		return null;
+	}
+
+	/// <summary>The kind <see cref="SaveNext"/> last tried: moderation, owners, ranks, punishment, modules, audit, or "".</summary>
+	public string LastKind { get; private set; } = "";
+
+	bool IsChanged( int kind )
+	{
+		switch ( kind )
+		{
+			case 0: return _moderationDirty;
+			case 1: return _ownersDirty;
+			case 2: return _ranksDirty;
+			case 3: return _punishmentDirty;
+			case 4: return _modulesDirty;
+		}
+
+		return Audit.IsDirty;
+	}
+
+	string SaveKind( SuperuserStore store, int kind, long now )
+	{
+		if ( kind == 5 )
+		{
+			LastKind = "audit";
+			var failed = Audit.Flush( store );
+			return failed is null ? null : "Couldn't save the audit log: " + failed;
+		}
+
+		var file = FileOf( kind );
+		LastKind = file.Kind;
+		if ( !file.CanWrite )
+		{
+			Clear( file.Kind );
+			_warnings.Add( $"A change to the {file.Kind} data wasn't saved: Superuser won't write it ({file.Error})" );
+			return null;
+		}
+
+		switch ( kind )
+		{
+			case 0: return SaveModeration( store, now );
+			case 1: return SaveOwners( store );
+			case 2: return Save( store, _ranksFile, SuperuserRanksFormat.Write( Ranks ), "ranks" );
+			case 3: return Save( store, _punishmentFile, SuperuserPunishmentFormat.Write( Punishment ), "punishment settings" );
+		}
+
+		return Save( store, _modulesFile, SuperuserModulesFormat.Write( Modules ), "module switches" );
+	}
+
+	SuperuserDocumentFile FileOf( int kind )
+	{
+		switch ( kind )
+		{
+			case 0: return _moderationFile;
+			case 1: return _ownersFile;
+			case 2: return _ranksFile;
+			case 3: return _punishmentFile;
+		}
+
+		return _modulesFile;
 	}
 
 	/// <summary>Writes the day's backup of every loaded kind and drops backups past their retention. Null when done, else the first problem.</summary>
@@ -119,14 +190,17 @@ public sealed class SuperuserData
 
 		var failed = Save( store, _moderationFile, SuperuserModerationFormat.Write( Ledger ), "moderation" );
 		if ( failed is not null || pending.Count == 0 ) return failed;
+		_archivePath = null;
 		var refused = Ledger.ConfirmArchived( pending.Count );
 		return refused is null ? null : "The moderation archive couldn't be confirmed: " + refused;
 	}
 
 	string Archive( SuperuserStore store, long now, List<SuperuserModerationRecord> pending )
 	{
+		// The path is fixed when the records are first written, so a retry after midnight rewrites the same file
 		var generation = _moderationFile.NextGeneration;
-		var path = SuperuserStoragePaths.ModerationArchive( now, generation );
+		_archivePath ??= SuperuserStoragePaths.ModerationArchive( now, generation );
+		var path = _archivePath;
 		string text;
 		try
 		{
@@ -155,7 +229,12 @@ public sealed class SuperuserData
 	{
 		var failed = file.Save( store, data );
 		if ( failed is not null ) return $"Couldn't save the {what}: {failed}";
-		string kind = file.Kind;
+		Clear( file.Kind );
+		return null;
+	}
+
+	void Clear( string kind )
+	{
 		switch ( kind )
 		{
 			case "moderation": _moderationDirty = false; break;
@@ -164,8 +243,6 @@ public sealed class SuperuserData
 			case "punishment": _punishmentDirty = false; break;
 			case "modules": _modulesDirty = false; break;
 		}
-
-		return null;
 	}
 
 	void LoadOwners( SuperuserStore store, long now )
