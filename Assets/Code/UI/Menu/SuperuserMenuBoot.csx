@@ -11,6 +11,17 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 
 	public SuperuserMenuBoot( Scene scene ) : base( scene )
 	{
+		// Under the loading screen (scene systems are made there): the menu's heaviest types compile now on machines
+		// that had the menu before, so the first build in play is short. Players who never had it pay nothing
+		if ( scene.IsEditor || !FileSystem.Data.FileExists( "superuser/ui.json" ) ) return;
+		var started = System.DateTime.UtcNow.Ticks;
+		var holder = new Sandbox.UI.Panel();
+		holder.AddChild( new SuperuserWindow( "", "superuser/windows/prewarm.json", 100f, 100f, 100f, 100f, true ) );
+		holder.AddChild( new SuperuserMenuRail( null ) );
+		holder.AddChild( new SuperuserPropertySection( "", false ) );
+		holder.AddChild( new SuperuserMenuRoot() );
+		holder.Delete( true );
+		Log.Info( "Superuser menu: prewarmed while loading in " + ((System.DateTime.UtcNow.Ticks - started) / 10000.0).ToString( "0" ) + " ms" );
 	}
 
 	public void Start()
