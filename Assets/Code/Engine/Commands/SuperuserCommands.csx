@@ -47,6 +47,8 @@ public static class SuperuserCommands
 			case "amend": return SuperuserPunishmentEditActions.Amend( state, actor, arguments );
 			case "banip": return SuperuserPunishmentEditActions.BanIp( state, host, actor, arguments );
 			case "rollback": return SuperuserRollbackActions.Run( state, host, actor, arguments );
+			case "recent": return SuperuserCommandResult.Success( string.Join( "\n", state.Departures.Page( arguments.Has( "page" ) ? (int)arguments.Integer( "page" ) - 1 : 0, SuperuserHostState.Now() ) ) );
+			case "alerts": return Alerts( state, arguments );
 			case "punish": return SuperuserPunishActions.Punish( state, host, actor, arguments );
 			case "punishments": return SuperuserPunishActions.Rules( state );
 			case "punishment": return SuperuserPunishActions.Edit( state, arguments );
@@ -110,6 +112,11 @@ public static class SuperuserCommands
 				.Argument( SuperuserArgumentDescriptor.Player( "staff", "The staff member whose actions are undone.", SuperuserTargetPolicy.AnyPlayer ) )
 				.Argument( SuperuserArgumentDescriptor.Duration( "period", "How far back: 2h, 7d." ) )
 				.Argument( SuperuserArgumentDescriptor.Choice( "confirm", "confirm, to apply the plan you previewed.", new List<string> { "confirm" } ).Optional() ),
+			Read( "recent", SuperuserPermissions.History, "Players who left this session, newest first: name them in offline actions." )
+				.Argument( SuperuserArgumentDescriptor.Integer( "page", "The page, from 1." ).Between( 1, 1000 ).Optional() ),
+			Read( "alerts", SuperuserPermissions.History, "Join alerts of players online now (returning offenders, flagged accounts), or dismiss one." )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "dismiss, to take a player's alert away.", new List<string> { "dismiss" } ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Player( "target", "After dismiss: whose alert.", SuperuserTargetPolicy.AnyPlayer ).Optional() ),
 			Change( "punish", SuperuserPermissions.Punish, "Punish a player by a template: their next step on its ladder, within your rank's limits.", anyone )
 				.Argument( SuperuserArgumentDescriptor.Text( "template", "The template, e.g. harassment (see /punishments)." ) )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "note", "Added to the template's reason." ).Optional() ),
@@ -186,6 +193,26 @@ public static class SuperuserCommands
 		var target = arguments.Player( "target" );
 		state.Screenshots.Open( host, caller, target );
 		return SuperuserCommandResult.Success( $"Opening the kept screenshots of {target}." );
+	}
+
+	static SuperuserCommandResult Alerts( SuperuserHostState state, SuperuserArguments arguments )
+	{
+		if ( arguments.Has( "action" ) )
+		{
+			if ( !arguments.Has( "target" ) ) return SuperuserCommandResult.Refused( "invalid", "Name whose alert to dismiss: /alerts dismiss <player>." );
+			var target = arguments.Player( "target" );
+			return state.JoinWatch.Dismiss( target )
+				? SuperuserCommandResult.Success( $"Dismissed the join alert on {state.Who( target )}." )
+				: SuperuserCommandResult.Refused( "notfound", $"{state.Who( target )} has no join alert." );
+		}
+
+		var alerts = state.JoinWatch.Current();
+		if ( alerts.Count == 0 ) return SuperuserCommandResult.Success( "No join alerts." );
+		var now = SuperuserHostState.Now();
+		var lines = new List<string> { $"Join alerts: {alerts.Count}" };
+		foreach ( var alert in alerts )
+			lines.Add( $"{alert.Name} ({alert.SteamId}), joined {SuperuserDuration.Span( now - alert.Since )} ago: {string.Join( " ", alert.Lines() )}" );
+		return SuperuserCommandResult.Success( string.Join( "\n", lines ) );
 	}
 
 	static SuperuserCommandResult Help( SuperuserHostState state, string actor, SuperuserArguments arguments )

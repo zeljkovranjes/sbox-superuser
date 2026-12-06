@@ -1,9 +1,8 @@
 /// <summary>
 /// Superuser's own settings, declared at start like a module's: the audit log's under superuser/modules/audit/settings,
-/// ban evasion's under superuser/modules/evasion/settings and moderation's under superuser/modules/moderation/settings.
-/// Only owners change them (set audit.retention_days 365, set evasion.action kick, set moderation.appeal "discord.gg/x").
-/// ban evasion's under superuser/modules/evasion/settings and join alerts' under superuser/modules/alerts/settings.
-/// Only owners change them (set audit.retention_days 365, set evasion.action kick).
+/// ban evasion's under superuser/modules/evasion/settings, moderation's under superuser/modules/moderation/settings and
+/// join alerts' under superuser/modules/alerts/settings. Only owners change them (set audit.retention_days 365, set
+/// evasion.action kick, set moderation.appeal "discord.gg/x").
 /// </summary>
 public static class SuperuserCoreSettings
 {
