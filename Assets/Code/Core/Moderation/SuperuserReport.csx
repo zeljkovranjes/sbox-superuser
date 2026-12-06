@@ -38,12 +38,16 @@ public sealed class SuperuserReport
 		return Closed >= Created && Closed <= SuperuserUtc.MaximumSeconds ? null : "The closing time is out of range.";
 	}
 
-	/// <summary>Marks it handled or dismissed. Throws when it is already closed or the state is Open.</summary>
+	/// <summary>
+	/// Marks it handled or dismissed; a clock that stepped back can't put the close before the report. Throws when it
+	/// is already closed, the state is Open, or the staff member is invalid.
+	/// </summary>
 	public void Close( string staff, SuperuserReportState state, long now )
 	{
 		if ( !IsOpen || state == SuperuserReportState.Open ) throw new Exception( "Only an open report can be closed, as handled or dismissed." );
+		if ( staff != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( staff ) ) throw new Exception( "Whoever closes it must be a valid Steam ID or the console." );
 		State = state;
 		ClosedBy = staff;
-		Closed = now;
+		Closed = Math.Max( now, Created );
 	}
 }
