@@ -161,7 +161,7 @@ public sealed class SuperuserMenuFakeModeration
 		{
 			var page = pages[i];
 			if ( page.State != "pending" || RealTime.Now - page.AskedAt < AnswerSeconds ) continue;
-			Fill( page );
+			FillLogPage( page );
 			menu.LogAnswered( page );
 			answered = true;
 		}
@@ -198,7 +198,7 @@ public sealed class SuperuserMenuFakeModeration
 			|| restriction.Reason.IndexOf( search, ignore ) >= 0 || restriction.ActorName.IndexOf( search, ignore ) >= 0;
 	}
 
-	void Fill( SuperuserMenuLogPage page )
+	void FillLogPage( SuperuserMenuLogPage page )
 	{
 		var query = page.Query;
 		var source = Source( query.Kind );
@@ -213,7 +213,7 @@ public sealed class SuperuserMenuFakeModeration
 		var matched = 0;
 		for ( int i = 0; i < source.Count; i++ )
 		{
-			if ( !Matches( source[i], query ) ) continue;
+			if ( !MatchesLog( source[i], query ) ) continue;
 			if ( matched >= first && page.Entries.Count < SuperuserMenuLogPage.PageSize ) page.Entries.Add( source[i] );
 			matched++;
 		}
@@ -234,7 +234,7 @@ public sealed class SuperuserMenuFakeModeration
 		return null;
 	}
 
-	static bool Matches( SuperuserMenuLogEntry entry, SuperuserMenuLogQuery query )
+	static bool MatchesLog( SuperuserMenuLogEntry entry, SuperuserMenuLogQuery query )
 	{
 		if ( query.Command != "" && entry.Command != query.Command ) return false;
 		if ( query.Outcome != "" && SuperuserMenuLogQuery.OutcomeGroup( entry.Outcome ) != query.Outcome ) return false;
