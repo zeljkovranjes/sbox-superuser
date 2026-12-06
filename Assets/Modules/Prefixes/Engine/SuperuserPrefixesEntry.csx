@@ -24,7 +24,7 @@ public sealed class SuperuserPrefixesEntry
 	/// <summary>The type line of the body tag: the prefix's name in capitals.</summary>
 	public string Role { get; private set; }
 
-	/// <summary>The line's rich markup as of the last frame; "" until its first frame (<see cref="Stamp"/> 0).</summary>
+	/// <summary>The line's rich markup as of the last frame (plain white left to the surrounding colour); "" until its first frame (<see cref="Stamp"/> 0).</summary>
 	public string Markup { get; private set; } = "";
 	public int Stamp { get; private set; }
 
@@ -50,7 +50,7 @@ public sealed class SuperuserPrefixesEntry
 		if ( kept && _composed.ContainsKey( key ) ) Markup = _composed[key];
 		else
 		{
-			Markup = Line.Markup();
+			Markup = Inherit( Line.Markup() );
 			if ( kept )
 			{
 				if ( _composed.Count >= MostComposed ) _composed.Clear();
@@ -60,4 +60,8 @@ public sealed class SuperuserPrefixesEntry
 
 		Stamp++;
 	}
+
+	// Plain white letters take the colour of the text around them (dark on Sandbox's light scoreboard, the accent on a
+	// nameplate), so a plain part or an effect's white reads like the game's own name
+	static string Inherit( string markup ) => markup.Replace( "<span style=\"color: #FFFFFF\">", "<span>" ).Replace( "color: #FFFFFF; ", "" );
 }
