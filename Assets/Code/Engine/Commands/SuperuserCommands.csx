@@ -34,7 +34,7 @@ public static class SuperuserCommands
 			case "punish": return SuperuserPunishActions.Punish( state, host, actor, arguments );
 			case "punishments": return SuperuserPunishActions.Rules( state );
 			case "punishment": return SuperuserPunishActions.Edit( state, arguments );
-			case "evasion": return SuperuserEvasionActions.Run( state, arguments );
+			case "evasion": return SuperuserEvasionActions.Run( state, actor, dispatch );
 			case "modules": return state.Modules.List();
 			case "module": return state.Modules.Toggle( state, host, arguments.Text( "id" ), arguments.Text( "state" ) == "on" );
 			case "set": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, false );
@@ -77,8 +77,8 @@ public static class SuperuserCommands
 			new SuperuserCommandDescriptor( "evasion", SuperuserPermissions.EvasionReview, "Show a player's ban-evasion score and evidence, or link, unlink (dismiss) or reset a match.",
 					SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Text( "what", "A player (name or Steam ID), or link, unlink or reset." ) )
-				.Argument( SuperuserArgumentDescriptor.Text( "player", "After link, unlink or reset: the player." ).Optional() )
-				.Argument( SuperuserArgumentDescriptor.Text( "account", "After link, unlink or reset: the banned account (default: the one their score points to)." ).Optional() ),
+				.Argument( SuperuserArgumentDescriptor.Player( "player", "After link, unlink or reset: the player.", anyone ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Player( "account", "After link, unlink or reset: the banned account (default: the one their score points to).", anyone ).Optional() ),
 			Read( "modules", SuperuserPermissions.ModulesManage, "List the installed modules and why any isn't running." ),
 			new SuperuserCommandDescriptor( "module", SuperuserPermissions.ModulesManage, "Turn a module on or off.", SuperuserExecutionPolicy.ChangesState )
 				.Argument( SuperuserArgumentDescriptor.Text( "id", "The module's id." ) )

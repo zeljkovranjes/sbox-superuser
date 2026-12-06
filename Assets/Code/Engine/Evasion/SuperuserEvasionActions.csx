@@ -8,33 +8,40 @@ public static class SuperuserEvasionActions
 {
 	const int ListedValues = 8;
 
-	public static SuperuserCommandResult Run( SuperuserHostState state, SuperuserArguments arguments )
+	/// <summary>
+	/// The dispatcher already checked that <c>actor</c> may act on the named player and account (rank and immunity);
+	/// a banned account taken from the player's score is checked here and added to the audited targets.
+	/// </summary>
+	public static SuperuserCommandResult Run( SuperuserHostState state, string actor, SuperuserDispatch dispatch )
 	{
+		var arguments = dispatch.Arguments;
 		var what = arguments.Text( "what" ).Trim();
 		var verb = what.ToLowerInvariant();
-		var decision = verb == "link" || verb == "unlink" || verb == "reset";
-		var tokens = new List<string>();
-		if ( !decision ) tokens.Add( what );
-		if ( arguments.Has( "player" ) ) tokens.Add( arguments.Text( "player" ) );
-		if ( arguments.Has( "account" ) ) tokens.Add( arguments.Text( "account" ) );
-		var parsed = SuperuserArgumentParser.Parse( Shape( decision ), tokens, state.Candidates() );
-		if ( !parsed.IsSuccess ) return SuperuserCommandResult.Refused( "invalid", parsed.Error + Choices( parsed ) );
-		var player = parsed.Arguments.Player( "player" );
-		if ( !decision ) return Show( state, player );
-		var account = parsed.Arguments.Has( "account" ) ? parsed.Arguments.Player( "account" ) : Pointed( state, player );
+		if ( verb != "link" && verb != "unlink" && verb != "reset" ) return Show( state, what, arguments.Has( "player" ) );
+		if ( !arguments.Has( "player" ) ) return SuperuserCommandResult.Refused( "invalid", $"Name the player: /evasion {verb} <player> [banned account]." );
+		var player = arguments.Player( "player" );
+		var account = arguments.Has( "account" ) ? arguments.Player( "account" ) : Pointed( state, player );
 		if ( account == "" ) return SuperuserCommandResult.Refused( "invalid", $"{state.Who( player )} has no score pointing to a banned account; name it: /evasion {verb} <player> <banned account>." );
 		if ( account == player ) return SuperuserCommandResult.Refused( "invalid", "An account can't be linked to itself." );
+		if ( !arguments.Has( "account" ) )
+		{
+			var decision = state.Resolver.MayAct( actor, SuperuserPermissions.EvasionReview, account );
+			if ( !decision.IsAllowed ) return SuperuserCommandResult.Refused( "denied", decision.Reason );
+			dispatch.Targets.Add( account );
+		}
+
 		return Decide( state, verb, player, account );
 	}
 
-	// "show": one player; a decision: the player, then optionally the banned account
-	static SuperuserCommandDescriptor Shape( bool decision )
+	// "/evasion <player>": the player by name or Steam ID, read-only (no immunity check)
+	static SuperuserCommandResult Show( SuperuserHostState state, string what, bool extra )
 	{
-		var policy = SuperuserTargetPolicy.AnyPlayer;
+		if ( extra ) return SuperuserCommandResult.Refused( "invalid", "Use /evasion <player>, or /evasion link|unlink|reset <player> [banned account]." );
 		var shape = new SuperuserCommandDescriptor( "evasion", SuperuserPermissions.EvasionReview, "Ban evasion.", SuperuserExecutionPolicy.ReadOnly )
-			.Argument( SuperuserArgumentDescriptor.Player( "player", "The player: their exact name, or a Steam ID.", policy ) );
-		if ( decision ) shape.Argument( SuperuserArgumentDescriptor.Player( "account", "The banned account (a Steam ID).", policy ).Optional() );
-		return shape;
+			.Argument( SuperuserArgumentDescriptor.Player( "player", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) );
+		var parsed = SuperuserArgumentParser.Parse( shape, new List<string> { what }, state.Candidates() );
+		if ( !parsed.IsSuccess ) return SuperuserCommandResult.Refused( "invalid", parsed.Error + Choices( parsed ) );
+		return Shown( state, parsed.Arguments.Player( "player" ) );
 	}
 
 	static SuperuserCommandResult Decide( SuperuserHostState state, string verb, string player, string account )
@@ -53,7 +60,7 @@ public static class SuperuserEvasionActions
 		return SuperuserCommandResult.Undoable( $"{Pair( state, player, account )} is now {Decided( verb )}.{Effect( verb )}", undo );
 	}
 
-	static SuperuserCommandResult Show( SuperuserHostState state, string player )
+	static SuperuserCommandResult Shown( SuperuserHostState state, string player )
 	{
 		var lines = new List<string>();
 		var result = state.Evasion.Result( player );
