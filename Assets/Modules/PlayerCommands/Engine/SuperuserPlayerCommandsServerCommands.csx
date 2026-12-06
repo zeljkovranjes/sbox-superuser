@@ -26,7 +26,14 @@ public static class SuperuserPlayerCommandsServerCommands
 	{
 		if ( !Superuser.HasArg( "target" ) )
 		{
-			ConsoleSystem.Run( "cleanup" );
+			var cleanup = net.Scene.GetSystem<CleanupSystem>();
+			if ( cleanup is null || !cleanup.HasBaseline )
+			{
+				Superuser.Refuse( "unsupported", "Sandbox's cleanup isn't ready on this map yet." );
+				return;
+			}
+
+			cleanup.Cleanup();
 			Superuser.Reply( "Cleaned up the map: everything players spawned is gone and broken map props are back." );
 			return;
 		}
