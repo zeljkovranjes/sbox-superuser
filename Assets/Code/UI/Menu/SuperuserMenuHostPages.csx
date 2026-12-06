@@ -39,6 +39,8 @@ public static class SuperuserMenuHostPages
 			case "profile": return SuperuserMenuHostRows.Profile( json );
 			case "history":
 			case "notes": return SuperuserMenuHostRows.Record( json );
+			case "linked": return SuperuserMenuHostRows.Linked( json );
+			case "evidence": return SuperuserMenuHostRows.Evidence( json );
 			case "ranks":
 			case "rank": return SuperuserMenuHostRows.Rank( json );
 			case "members":

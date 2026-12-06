@@ -154,6 +154,8 @@ public static class SuperuserMenuHostRows
 		profile.RankEndsTicks = Long( json, "rankEnds" );
 		profile.Online = Bool( json, "online" );
 		profile.Ping = Int( json, "ping" );
+		profile.FamilyOwner = Text( json, "familyOwner" );
+		profile.FamilyOwnerName = Text( json, "familyOwnerName" );
 		profile.FirstSeenTicks = Long( json, "firstSeen" );
 		profile.LastSeenTicks = Long( json, "lastSeen" );
 		profile.Sessions = Int( json, "sessions" );
@@ -170,6 +172,25 @@ public static class SuperuserMenuHostRows
 		profile.Actions = Texts( json, "actions" );
 		profile.Refused = Text( json, "refused" );
 		return profile;
+	}
+
+	public static SuperuserMenuLinked Linked( JsonObject json )
+	{
+		var linked = new SuperuserMenuLinked();
+		linked.SteamId = Text( json, "steamId" );
+		linked.Name = Text( json, "name" );
+		linked.Why = Text( json, "why" );
+		linked.Banned = Bool( json, "banned" );
+		return linked;
+	}
+
+	public static SuperuserMenuEvidence Evidence( JsonObject json )
+	{
+		var evidence = new SuperuserMenuEvidence();
+		evidence.Signal = Text( json, "signal" );
+		evidence.Points = Int( json, "points" );
+		evidence.Detail = Text( json, "detail" );
+		return evidence;
 	}
 
 	public static SuperuserMenuRank Rank( JsonObject json )

@@ -193,6 +193,9 @@ public sealed class SuperuserEvasionHost
 		_check = null;
 		_checking = null;
 		Remember( join.SteamId, result );
+		state.Menu.Bump( "profile" );
+		state.Menu.Bump( "linked" );
+		state.Menu.Bump( "evidence" );
 		if ( join.Quiet || result.Tier == SuperuserEvasionTier.None ) return;
 		var mark = result.BannedSteamId + "|" + result.Score;
 		if ( _alerted.ContainsKey( join.Key ) && _alerted[join.Key] == mark ) return;

@@ -20,8 +20,8 @@ public static class SuperuserMenuLists
 			case "history": return Records( state, actor, request, false );
 			case "notes": return Records( state, actor, request, true );
 			case "addresses": return Addresses( state, actor, request );
-			case "linked":
-			case "evidence": return Failed( "Ban evasion isn't running on this server yet." );
+			case "linked": return Linked( state, actor, request );
+			case "evidence": return Evidence( state, actor, request );
 			case "ranks":
 			case "rank":
 			case "members":
@@ -118,5 +118,55 @@ public static class SuperuserMenuLists
 		var first = SuperuserMenuJson.First( addresses.Count, request.Page );
 		for ( var i = first; i < addresses.Count && i < first + SuperuserMenuHost.PageSize; i++ ) items.Add( JsonValue.Create( addresses[i] ) );
 		return SuperuserMenuJson.Page( items, addresses.Count );
+	}
+
+	// Linked accounts for a player (staff links, family sharing, shared tokens/IPs/networks, flagged matches): only for admin.evasion.review; never raw IPs or hashes
+	static JsonObject Linked( SuperuserHostState state, string actor, SuperuserMenuRequest request )
+	{
+		if ( !SuperuserSteamId.IsValid( request.Key ) ) return Failed( "Name a player by Steam ID." );
+		if ( !state.Has( actor, SuperuserPermissions.EvasionReview ) ) return Failed( "You can't review ban evasion." );
+		var now = SuperuserHostState.Now();
+		var linked = SuperuserEvasionMenu.Linked( state.Data.Identities, state.Evasion.Result( request.Key ), request.Key );
+		var banned = new HashSet<string>();
+		for ( var i = 0; i < linked.Count && i < SuperuserEvasionMenu.MaximumLinked; i++ )
+			if ( state.Data.Ledger.Active( linked[i].SteamId, SuperuserModerationKind.Ban, now ) is not null ) banned.Add( linked[i].SteamId );
+		linked.Sort( ( a, b ) => a.Priority != b.Priority ? a.Priority.CompareTo( b.Priority )
+			: banned.Contains( b.SteamId ).CompareTo( banned.Contains( a.SteamId ) ) != 0 ? banned.Contains( b.SteamId ).CompareTo( banned.Contains( a.SteamId ) )
+			: string.CompareOrdinal( a.SteamId, b.SteamId ) );
+		var items = new JsonArray();
+		var first = SuperuserMenuJson.First( linked.Count, request.Page );
+		for ( var i = first; i < linked.Count && i < first + SuperuserMenuHost.PageSize; i++ )
+		{
+			var entry = linked[i];
+			var row = new JsonObject();
+			row["steamId"] = JsonValue.Create( entry.SteamId );
+			row["name"] = JsonValue.Create( SuperuserMenuJson.Name( state, entry.SteamId ) );
+			row["why"] = JsonValue.Create( entry.Why );
+			row["banned"] = JsonValue.Create( banned.Contains( entry.SteamId ) );
+			items.Add( row );
+		}
+
+		return SuperuserMenuJson.Page( items, linked.Count );
+	}
+
+	// Evidence rows behind a player's latest ban-evasion score: only for admin.evasion.review; never raw IPs or hashes
+	static JsonObject Evidence( SuperuserHostState state, string actor, SuperuserMenuRequest request )
+	{
+		if ( !SuperuserSteamId.IsValid( request.Key ) ) return Failed( "Name a player by Steam ID." );
+		if ( !state.Has( actor, SuperuserPermissions.EvasionReview ) ) return Failed( "You can't review ban evasion." );
+		var rows = SuperuserEvasionMenu.Evidence( state.Evasion.Result( request.Key ) );
+		var items = new JsonArray();
+		var first = SuperuserMenuJson.First( rows.Count, request.Page );
+		for ( var i = first; i < rows.Count && i < first + SuperuserMenuHost.PageSize; i++ )
+		{
+			var entry = rows[i];
+			var row = new JsonObject();
+			row["signal"] = JsonValue.Create( SuperuserEvasionMenu.SignalTitle( entry.Signal ) );
+			row["points"] = JsonValue.Create( entry.Points );
+			row["detail"] = JsonValue.Create( entry.Text );
+			items.Add( row );
+		}
+
+		return SuperuserMenuJson.Page( items, rows.Count );
 	}
 }

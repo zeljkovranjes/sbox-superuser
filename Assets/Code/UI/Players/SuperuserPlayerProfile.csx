@@ -100,6 +100,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	void BuildLinked( System.Action again )
 	{
 		_linkedSection = Section( "Linked accounts", true, again );
+		_linkedSection.SetTip( "Only staff with admin.evasion.review see this." );
 		var into = _linkedSection.Content;
 		_score = Line( into, "Ban-evasion score", "" );
 		_evidence = into.AddChild( new SuperuserPlayerList( "evidence", "" ) );
@@ -218,7 +219,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_moderation.Refresh( _data );
 		var linked = _linkedSection.IsOpen;
 		_evidence.Refresh( _data, linked && _head.EvasionScore >= 0 );
-		_linked.Refresh( _data, linked );
+		_linked.Refresh( _data, linked && _head.LinkedCount >= 0 );
 		var flagged = FlagsShown();
 		_flagsSection.SetClass( "hidden", !flagged );
 		_flags.Refresh( _data, _flagsSection.IsOpen && flagged );
@@ -235,7 +236,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_head = head;
 		_loading.SetClass( "hidden", true );
 		_sections.SetClass( "hidden", false );
-		_name.Text = head.Known ? head.Name : "Unknown player";
+		_name.Text = head.Name != "" ? head.Name : "Unknown player";
 		_rank.Text = SuperuserPlayersText.Rank( head.Prefix, head.RankTitle, head.RankEndsTicks, System.DateTime.UtcNow.Ticks );
 		_rank.Tooltip = SuperuserPlayersText.RankTip( head.RankEndsTicks );
 		_rank.TooltipClass = "superuser-tooltip";
@@ -245,9 +246,10 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_actions.SetClass( "hidden", false );
 		_moderation.Fill( head );
 		Score( head );
+		_linkedSection.SetClass( "hidden", head.LinkedCount < 0 && head.EvasionScore < 0 );
 		Activity( head );
 		_connectionSection.SetClass( "hidden", head.AddressCount < 0 );
-		Title( head.Known ? head.Name : head.SteamId );
+		Title( head.Name != "" ? head.Name : head.SteamId );
 	}
 
 	// Their states as icons (banned, gagged, flagged, offline) and, beside them, ping or when last seen; twice a minute
@@ -308,7 +310,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_score.Parent.SetClass( "hidden", !scored );
 		if ( !scored ) return;
 		var alert = AlertScore();
-		_score.Text = head.EvasionScore + " of 100";
+		_score.Text = head.EvasionScore <= 100 ? head.EvasionScore + " of 100" : head.EvasionScore.ToString();
 		_score.SetClass( "error", head.EvasionScore >= alert );
 		_score.SetClass( "warn", head.EvasionScore > 0 && head.EvasionScore < alert );
 		_score.SetClass( "ok", head.EvasionScore == 0 );
@@ -317,16 +319,17 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 
 	int AlertScore()
 	{
+		const int DefaultThreshold = 50;
 		var settings = _data is null ? null : _data.Settings();
 		for ( int i = 0; settings is not null && i < settings.Count; i++ )
 		{
-			if ( settings[i].Key != "evasion.alert_score" ) continue;
+			if ( settings[i].Key != SuperuserCoreSettings.EvasionThreshold ) continue;
 			var value = 0;
 			var text = settings[i].Value ?? "";
 			for ( int c = 0; c < text.Length && c < 4 && text[c] >= '0' && text[c] <= '9'; c++ ) value = value * 10 + (text[c] - '0');
-			return value > 0 ? value : 40;
+			return value > 0 ? value : DefaultThreshold;
 		}
-		return 40;
+		return DefaultThreshold;
 	}
 
 	void Evidence( SuperuserMenuPage page )
@@ -434,7 +437,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	{
 		var into = _activity.Content;
 		into.DeleteChildren( true );
-		if ( !head.Known )
+		if ( head.FirstSeenTicks == 0 && head.Sessions == 0 )
 		{
 			Quiet( into, "Never seen on this server. You can still ban, warn or add a note by Steam ID." );
 			return;

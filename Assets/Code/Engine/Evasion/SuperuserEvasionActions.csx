@@ -56,6 +56,7 @@ public static class SuperuserEvasionActions
 		var refused = state.Commit( SuperuserJournalChange.Evasion( SuperuserEvasionChanges.Link( player, account, verb ) ) );
 		if ( refused is not null ) return refused;
 		state.Evasion.Rescore( state, player );
+		state.Evasion.Rescore( state, account );
 		var undo = $"evasion {before} {player} {account}";
 		return SuperuserCommandResult.Undoable( $"{Pair( state, player, account )} are now {Decided( verb )}.{Effect( verb )}", undo );
 	}
