@@ -27,6 +27,8 @@ public static class SuperuserCommands
 			case "warn": return SuperuserModerationActions.Warn( state, host, actor, arguments );
 			case "note": return SuperuserModerationActions.Note( state, actor, arguments );
 			case "history": return SuperuserModerationActions.History( state, arguments );
+			case "modules": return state.Modules.List();
+			case "module": return state.Modules.Toggle( state, host, arguments.Text( "id" ), arguments.Text( "state" ) == "on" );
 		}
 
 		return SuperuserCommandResult.Refused( "unsupported", $"/{name} has no handler." );
@@ -51,6 +53,10 @@ public static class SuperuserCommands
 			Read( "history", SuperuserPermissions.History, "A player's bans, gags, warnings, notes and kicks, newest first." )
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose history.", SuperuserTargetPolicy.AnyPlayer ) )
 				.Argument( SuperuserArgumentDescriptor.Integer( "page", "The page, from 1." ).Between( 1, 1000 ).Optional() ),
+			Read( "modules", SuperuserPermissions.ModulesManage, "List the installed modules and why any isn't running." ),
+			new SuperuserCommandDescriptor( "module", SuperuserPermissions.ModulesManage, "Turn a module on or off.", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Text( "id", "The module's id." ) )
+				.Argument( SuperuserArgumentDescriptor.Choice( "state", "on or off.", new List<string> { "on", "off" } ) ),
 		};
 	}
 

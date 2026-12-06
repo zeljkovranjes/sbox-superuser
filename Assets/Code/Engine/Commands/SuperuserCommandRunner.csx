@@ -1,7 +1,6 @@
 /// <summary>
 /// Runs a command line for a caller on the host: the dispatcher's checks (permission, arguments, rank and immunity
-/// against every target), then the audit intent, the command itself and the audit outcome. The intent reaches the
-/// journal on disk with the command's first change, before anything changes (see <see cref="SuperuserHostState.Commit"/>).
+/// against every target), then the audit intent, the command itself (Superuser's or a module's) and the audit outcome.
 /// Read-only commands aren't audited; refusals for lack of rank are.
 /// </summary>
 public static class SuperuserCommandRunner
@@ -41,7 +40,8 @@ public static class SuperuserCommandRunner
 	{
 		try
 		{
-			return SuperuserCommands.Run( state, host, caller, actor, dispatch );
+			var builtIn = dispatch.Owner == SuperuserDispatcher.SuperuserOwner || dispatch.Owner == SuperuserClaim.Owner;
+			result = builtIn ? SuperuserCommands.Run( state, host, caller, actor, dispatch ) : state.Modules.Command( state, caller, dispatch );
 		}
 		catch ( Exception e )
 		{

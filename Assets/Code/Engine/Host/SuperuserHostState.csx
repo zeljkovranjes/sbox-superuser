@@ -1,6 +1,6 @@
 /// <summary>
 /// Everything Superuser knows on the host: the saved data (loaded across frames at start), who is online, the rank
-/// resolver, the commands and the staff notices. Lives in <see cref="SuperuserHost"/>'s field on the
+/// resolver, the commands, the modules and the staff notices. Lives in <see cref="SuperuserHost"/>'s field on the
 /// host only; every request and event reaches it through that component.
 /// </summary>
 public sealed class SuperuserHostState
@@ -12,12 +12,7 @@ public sealed class SuperuserHostState
 	const float SlowNoticeSeconds = 5f;
 	const int KeptNotices = 20;
 	const int NoticesOnJoin = 5;
-	const float RefusalAuditSeconds = 60f;
-	const int MaximumRefusalKeys = 2048;
-	const int StaffOnlyAuditParts = 10;
-	const int MaximumAwaiting = 64;
-	// Calls to finish every save at shutdown: a full moderation ledger takes about 20, the audit log a few more
-	const int MaximumFlushSaves = 64;
+	const int MaximumModulePermissions = 2048;
 
 	SuperuserDataStore _store = new SuperuserDataStore();
 	SuperuserData _data = new SuperuserData();
@@ -26,6 +21,8 @@ public sealed class SuperuserHostState
 	SuperuserAnsweredRequests _answered = new SuperuserAnsweredRequests();
 	SuperuserDispatcher _dispatcher = new SuperuserDispatcher();
 	SuperuserRankResolver _resolver;
+	List<string> _modulePermissions = new List<string>();
+	List<string> _modulePermissionOwners = new List<string>();
 	HashSet<string> _runtimeOwners = new HashSet<string>();
 	Dictionary<string, Connection> _online = new Dictionary<string, Connection>();
 	Dictionary<string, string> _catalogs = new Dictionary<string, string>();
@@ -33,6 +30,8 @@ public sealed class SuperuserHostState
 	SuperuserRateLimiter _limiter = new SuperuserRateLimiter( 8, 1 );
 	HashSet<string> _gagged = new HashSet<string>();
 	List<string> _notices = new List<string>();
+	SuperuserInvocation _invocation;
+	bool _cancelled;
 	bool _ready;
 	bool _catalogsDirty = true;
 	float _trackedAt = -100f;
@@ -49,6 +48,7 @@ public sealed class SuperuserHostState
 	List<long> _awaitingSince = new List<long>();
 	List<bool> _awaitingTold = new List<bool>();
 
+	public SuperuserModules Modules { get; private set; } = new SuperuserModules();
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
 	public SuperuserData Data => _data;
 	public SuperuserStore Store => _store;
@@ -79,6 +79,7 @@ public sealed class SuperuserHostState
 		{
 			_syncedAt = now;
 			Sync( host );
+			Modules.Scan( this, host );
 		}
 
 		Save( host, now );
@@ -114,6 +115,7 @@ public sealed class SuperuserHostState
 		SuperuserCommands.Register( this );
 		Claim.Begin( this );
 		Track( host );
+		Modules.Scan( this, host );
 		Log.Info( $"Superuser: ready ({_data.Ranks.Users().Count} ranked players, {_data.Ledger.Count} moderation records, {_data.Owners.Count} saved owners)." );
 		foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
 		foreach ( var warning in _journal.TakeWarnings() ) NotifyStaff( host, warning );
@@ -152,6 +154,7 @@ public sealed class SuperuserHostState
 			Rebuild( host );
 		}
 
+		Modules.WatchPlayers( host );
 	}
 
 	void Joined( SuperuserHost host, Connection connection )
@@ -171,6 +174,7 @@ public sealed class SuperuserHostState
 		if ( gag is not null ) Notify( host, connection, "You are gagged " + Until( gag ) + ": " + gag.Reason + ". Other players can't hear your voice." );
 		if ( Has( id, SuperuserPermissions.AuditRead ) )
 			foreach ( var notice in _notices.Skip( Math.Max( 0, _notices.Count - NoticesOnJoin ) ) ) host.SendNotice( connection, "Superuser: " + notice );
+		Modules.Join( this, connection );
 	}
 
 	void Left( Connection connection )
@@ -181,6 +185,7 @@ public sealed class SuperuserHostState
 		_catalogs.Remove( key );
 		_slowNoticed.Remove( key );
 		_catalogsDirty = true;
+		if ( PlayerId( connection ) is not null ) Modules.Leave( this, connection );
 	}
 
 	// The host of a listen server and everyone the game counts as an admin are owners while online
@@ -243,7 +248,7 @@ public sealed class SuperuserHostState
 
 	// ---- Ranks
 
-	/// <summary>Makes a new resolver over the current ranks and the saved and runtime owners.</summary>
+	/// <summary>Makes a new resolver over the current ranks, saved and runtime owners and every registered permission.</summary>
 	public void Rebuild( SuperuserHost host )
 	{
 		var owners = new SuperuserOwners();
@@ -251,6 +256,8 @@ public sealed class SuperuserHostState
 		foreach ( var id in _runtimeOwners )
 			if ( owners.Count < SuperuserOwners.MaximumOwners ) owners.Add( id );
 		var known = SuperuserPermissions.All();
+		foreach ( var key in _modulePermissions )
+			if ( !known.Contains( key ) ) known.Add( key );
 
 		try
 		{
@@ -266,6 +273,32 @@ public sealed class SuperuserHostState
 	}
 
 	public bool Has( string actor, string permission ) => _resolver is not null && _resolver.Explain( actor, permission ).IsAllowed;
+
+	/// <summary>Whether the actor is an owner (saved, or the host or a Sandbox admin while online) or the console.</summary>
+	public bool IsOwner( string actor ) => actor == SuperuserRankResolver.Console || (_resolver is not null && _resolver.RankGroup( actor ) == SuperuserGroup.OwnerId);
+
+	/// <summary>Registers a module's permission key. Null when registered, else why not.</summary>
+	public string RegisterPermission( string owner, string key )
+	{
+		if ( !SuperuserKey.IsValid( key ) || !key.StartsWith( owner + "." ) ) return $"Permission '{key}' must be a lowercase key starting with '{owner}.'.";
+		if ( _modulePermissions.Contains( key ) ) return null;
+		if ( _modulePermissions.Count >= MaximumModulePermissions ) return $"At most {MaximumModulePermissions} module permissions.";
+		_modulePermissions.Add( key );
+		_modulePermissionOwners.Add( owner );
+		return null;
+	}
+
+	public bool IsPermission( string key ) => SuperuserPermissions.All().Contains( key ) || _modulePermissions.Contains( key );
+
+	public void UnregisterPermissions( string owner )
+	{
+		for ( var i = _modulePermissions.Count - 1; i >= 0; i-- )
+		{
+			if ( _modulePermissionOwners[i] != owner ) continue;
+			_modulePermissions.RemoveAt( i );
+			_modulePermissionOwners.RemoveAt( i );
+		}
+	}
 
 	/// <summary>The commands or ranks changed: every player's catalog is sent again where it differs.</summary>
 	public void CatalogsChanged() => _catalogsDirty = true;
@@ -390,6 +423,21 @@ public sealed class SuperuserHostState
 
 	/// <summary>"permanently" or "until 2026-12-06 14:00 UTC".</summary>
 	public static string Until( SuperuserModerationRecord record ) => record.Expires == 0 ? "permanently" : "until " + SuperuserUtc.Text( record.Expires );
+
+	// ---- Module calls: the command being run, and the event being forwarded
+
+	public SuperuserInvocation Invocation => _invocation;
+
+	public void BeginInvocation( SuperuserInvocation invocation ) => _invocation = invocation;
+
+	public void EndInvocation() => _invocation = null;
+
+	public void BeginEvent() => _cancelled = false;
+
+	/// <summary>Whether a module cancelled the event since <see cref="BeginEvent"/>.</summary>
+	public bool Cancelled => _cancelled;
+
+	public void Cancel() => _cancelled = true;
 
 	// ---- Audit, notices, saving
 

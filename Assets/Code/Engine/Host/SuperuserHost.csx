@@ -1,10 +1,10 @@
 /// <summary>
 /// Superuser on the network: one object the host spawns and owns. Players ask the host to run commands
 /// (<see cref="Ask"/>, a JSON request) and get private answers back; the host holds every bit of state in
-/// <see cref="SuperuserHostState"/> (only on the host) and shares what every machine needs as synced strings. A component,
-/// not a system: it survives scripts republishing mid-play.
+/// <see cref="SuperuserHostState"/> (only on the host), shares what every machine needs as synced strings, and
+/// forwards Sandbox's events to the modules. A component, not a system: it survives scripts republishing mid-play.
 /// </summary>
-public sealed class SuperuserHost : Component, Global.IConnectionEvents
+public sealed class SuperuserHost : Component, Global.IConnectionEvents, Component.IDamageable.IEvents, Global.ISpawnEvents, IToolActionEvents
 {
 	/// <summary>Online players' ranks: {"players":[{"steamId","rank","immunity"}]}.</summary>
 	[Sync( SyncFlags.FromHost )] public string Ranks { get; set; } = "";
@@ -97,6 +97,21 @@ public sealed class SuperuserHost : Component, Global.IConnectionEvents
 	public void OnConnecting( ConnectingEvent e )
 	{
 		if ( _state is not null ) _state.Connecting( this, e );
+	}
+
+	public void OnDamaging( Component.IDamageable.DamageEvent e )
+	{
+		if ( _state is not null ) _state.Modules.Damaging( _state, e );
+	}
+
+	public void OnSpawn( Global.ISpawnEvents.SpawnData e )
+	{
+		if ( _state is not null ) _state.Modules.Spawning( _state, e );
+	}
+
+	public void OnToolAction( IToolActionEvents.ActionData e )
+	{
+		if ( _state is not null ) _state.Modules.Tooling( _state, e );
 	}
 
 	/// <summary>The Superuser object in a scene, or null.</summary>
