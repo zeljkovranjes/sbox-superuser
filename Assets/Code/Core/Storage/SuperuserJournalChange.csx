@@ -16,6 +16,7 @@ public sealed class SuperuserJournalChange
 	const string ModuleType = "module";
 	const string GrantType = "grant";
 	const string RankEndType = "rankend";
+	const string EditType = "edit";
 
 	string _type;
 	SuperuserModerationRecord _record;
@@ -32,6 +33,7 @@ public sealed class SuperuserJournalChange
 	// The groups a temporary rank goes back to (_time is when it ends)
 	List<string> _restore = new List<string>();
 	JsonObject _moderationChange;
+	SuperuserRankEdit _edit;
 
 	SuperuserJournalChange( string type, SuperuserModerationRecord record, string target, SuperuserModerationKind kind, string recordId, string actor,
 		string reason, long time, string value, bool enabled )
@@ -116,6 +118,14 @@ public sealed class SuperuserJournalChange
 		return made;
 	}
 
+	/// <summary>A change to the rank definitions (owners): a group's definition, a player's direct entry, a rank limit.</summary>
+	public static SuperuserJournalChange Edit( SuperuserRankEdit edit )
+	{
+		var change = new SuperuserJournalChange( EditType, null, "", SuperuserModerationKind.Note, "", "", "", 0, "", false );
+		change._edit = edit;
+		return change;
+	}
+
 	/// <summary>Why <see cref="Apply"/> would refuse in <c>data</c> now, or null; changes nothing.</summary>
 	public string Check( SuperuserData data, long now )
 	{
@@ -133,6 +143,7 @@ public sealed class SuperuserJournalChange
 			case RankType: return WriteProblem( data ) ?? CheckRank( data );
 			case GrantType: return WriteProblem( data ) ?? CheckGrant( data );
 			case RankEndType: return WriteProblem( data ) ?? CheckRankEnd( data );
+			case EditType: return _edit.Check( data );
 		}
 
 		return WriteProblem( data ) ?? (SuperuserKey.IsValid( _value ) ? null : $"Module id '{_value}' must be a lowercase key.");
@@ -155,6 +166,7 @@ public sealed class SuperuserJournalChange
 			case GrantType:
 			case RankEndType:
 				return data.WriteProblem( SuperuserRanksFormat.Kind );
+			case EditType: return _edit.WriteProblem( data );
 		}
 
 		if ( _moduleChange is not null )
@@ -192,6 +204,7 @@ public sealed class SuperuserJournalChange
 				case RankType: return ApplyRank( data );
 				case GrantType: return ApplyGrant( data );
 				case RankEndType: return ApplyRankEnd( data );
+				case EditType: return _edit.Apply( data );
 			}
 
 			data.Modules.Set( _value, _enabled );
@@ -406,6 +419,7 @@ public sealed class SuperuserJournalChange
 		if ( _type == RankEndType || (_type == RankType && _time > 0) ) json["until"] = JsonValue.Create( _time );
 		if ( _type == RankType && _time > 0 ) json["restore"] = SuperuserJson.TextArray( _restore );
 		if ( _type == ModuleType ) json["enabled"] = JsonValue.Create( _enabled ? 1 : 0 );
+		if ( _type == EditType ) json["edit"] = _edit.Write();
 		return json;
 	}
 
@@ -435,6 +449,7 @@ public sealed class SuperuserJournalChange
 			case "amend":
 			case "revoke":
 			case "rollback": return Moderation( SuperuserModerationChanges.Read( json, where ) );
+			case EditType: return Edit( SuperuserRankEdit.Read( SuperuserJson.Object( json, "edit", where ), where ) );
 		}
 
 		throw new Exception( $"{where}: unknown change '{type}'." );
