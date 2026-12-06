@@ -127,7 +127,7 @@ public static class SuperuserGameplaySettings
 	public static int Whole( string key, Connection player, int maximum )
 	{
 		var value = Superuser.SettingNumberFor( key, player );
-		return double.IsNaN( value ) ? 0 : (int)Math.Clamp( Math.Round( value ), 0, maximum );
+		return double.IsNaN( value ) ? 0 : (int)Math.Clamp( Math.Round( value ), 0.0, (double)maximum );
 	}
 
 	public static float Number( string key, Connection player )

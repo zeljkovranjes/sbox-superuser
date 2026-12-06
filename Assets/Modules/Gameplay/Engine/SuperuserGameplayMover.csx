@@ -22,7 +22,7 @@ public sealed class SuperuserGameplayMover
 		values[SuperuserGameplayMovement.Deceleration] = Milliseconds( SuperuserGameplaySettings.Deceleration, player );
 	}
 
-	static int Milliseconds( string key, Connection player ) => (int)Math.Clamp( Math.Round( SuperuserGameplaySettings.Number( key, player ) * 1000f ), 0, 5000 );
+	static int Milliseconds( string key, Connection player ) => (int)Math.Clamp( Math.Round( (double)SuperuserGameplaySettings.Number( key, player ) * 1000.0 ), 0.0, 5000.0 );
 
 	/// <summary>Every frame on every machine: the local player's controller follows their entry in <c>text</c>.</summary>
 	public void Apply( string text )
