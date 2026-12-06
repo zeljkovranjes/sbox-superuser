@@ -31,6 +31,9 @@ public static class CAnticheatPages
 		item["preset"] = JsonValue.Create( Superuser.SettingPresetOf( CAnticheatSettings.Module, "" ) ?? "" );
 		item["flags24h"] = JsonValue.Create( module.Flags.CountSince( "", "", since ) );
 		item["checks"] = JsonValue.Create( module.Checks.Count );
+		var last = module.Flags.Last( "" );
+		item["lastId"] = JsonValue.Create( last is null ? "" : last.Id );
+		item["lastText"] = JsonValue.Create( last is null ? "" : $"{last.Name} {CAnticheatUi.Outcome( last.Action, last.DryRun )} by {Title( module, last.Check )}: {last.Reason}" );
 		return item;
 	}
 
