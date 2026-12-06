@@ -43,6 +43,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 
 	public override string Id() => "players";
 	public override string Title() => "Players";
+	public override string Permission() => string.Join( "|", SuperuserPermissions.PlayerViewers() );
 	public override string Icon() => "person";
 	public override int Order() => 10;
 	public override float PopWidth() => 880f;

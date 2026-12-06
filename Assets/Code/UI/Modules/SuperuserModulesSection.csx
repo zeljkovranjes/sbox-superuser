@@ -29,7 +29,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 	public override string Title() => "Modules";
 	public override string Icon() => "module";
 	public override int Order() => 60;
-	public override string Permission() => SuperuserPermissions.ModulesManage;
+	public override string Permission() => SuperuserPermissions.ModulesManage + "|" + SuperuserPermissions.ModulesView;
 	public override float PopWidth() => 900f;
 	public override float PopHeight() => 520f;
 
