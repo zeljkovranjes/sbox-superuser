@@ -57,6 +57,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	{
 		if ( Built ) return;
 		Built = true;
+		var started = System.DateTime.UtcNow.Ticks;
 		SetClass( "reduce-motion", SuperuserUiMemory.GetFlag( ReduceMotionKey, false ) );
 		_slots = SuperuserMenuDiscovery.Sections( MostSlots );
 		BuildMain();
@@ -67,6 +68,8 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			if ( popped[i] != "" ) PopOut( popped[i] );
 		var wanted = SuperuserUiMemory.Get( SectionKey, "home" );
 		Show( Allowed( wanted ) ? wanted : FirstInMain() );
+		var ms = (System.DateTime.UtcNow.Ticks - started) / 10000.0;
+		Log.Info( "Superuser menu: built in " + ms.ToString( "0.0" ) + " ms (" + _slots.Count + " sections)" );
 	}
 
 	void BuildMain()

@@ -2,13 +2,16 @@
 /// A stand-in for the host while the host side is being built: fills the menu's data with the players actually
 /// connected plus a few made up, a fixed set of problems, activity, commands, settings and modules, and answers
 /// requests after a moment (an unknown command fails, as the host would refuse it). The listen host is an admin with
-/// every permission, everyone else isn't (as on a fresh server). The host-backed feed outranks it (<see cref="Priority"/>).
+/// every permission, everyone else isn't (as on a fresh server), unless this machine's data folder holds
+/// <c>superuser/fake-admin</c> (testing the menu from a joined client). The host-backed feed outranks it
+/// (<see cref="Priority"/>).
 /// </summary>
 public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 {
 	const float AnswerSeconds = 0.35f;
 	const float PlayersSeconds = 1f;
 	const long TicksPerMinute = 600000000L;
+	const string AdminFile = "superuser/fake-admin";
 
 	List<SuperuserMenuPlayer> _madeUp = new List<SuperuserMenuPlayer>();
 	bool _filled;
@@ -43,7 +46,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 	void Fill( SuperuserMenuData menu )
 	{
 		var now = System.DateTime.UtcNow.Ticks;
-		menu.SetAccess( !Networking.IsActive || Networking.IsHost, true, null );
+		menu.SetAccess( !Networking.IsActive || Networking.IsHost || FileSystem.Data.FileExists( AdminFile ), true, null );
 		var server = menu.Server();
 		server.Name = "Superuser test server";
 		server.Map = Game.ActiveScene is null ? "" : Game.ActiveScene.Name;
