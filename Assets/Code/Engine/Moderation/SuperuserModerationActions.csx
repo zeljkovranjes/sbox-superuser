@@ -87,14 +87,29 @@ public static class SuperuserModerationActions
 		var active = SuperuserWarningNotice.PointsText( state.Data.Punishment.Warnings.ActivePoints( state.Data.Ledger, target, now ) );
 		var message = $"Warned {state.Who( target )}: {reason} ({active} now). {delivered}";
 		var escalation = SuperuserPunishmentRules.Escalation( state.Data.Punishment, state.Resolver, actor, state.Data.Ledger, target, points, now );
-		if ( escalation is null ) return SuperuserCommandResult.Success( message );
-		if ( !escalation.IsAllowed ) return SuperuserCommandResult.Success( message + "\n" + escalation.Reason );
+		var undo = $"unwarn {target} {record.Id}";
+		if ( escalation is null ) return SuperuserCommandResult.Undoable( message, undo );
+		if ( !escalation.IsAllowed ) return SuperuserCommandResult.Undoable( message + "\n" + escalation.Reason, undo );
 
 		// The server's warning policy acts, not the warner: recorded and audited as such
 		var policy = $"Policy escalation triggered by {state.Who( actor )}: {escalation.Reason}";
 		var applied = Applied( state, host, actor, target, escalation.Step, Fit( policy ), "", true );
 		state.Audit( Id(), SuperuserAuditStage.Outcome, actor, Name( state, actor ), "escalate", "", new List<string> { target }, applied.Outcome, policy + " " + applied.Message );
 		return new SuperuserCommandResult( applied.Outcome == "success" ? "success" : "failed", message + "\n" + policy + " " + applied.Message );
+	}
+
+	/// <summary>Removes one warning by its id (its points stop counting); the record stays in the player's history.</summary>
+	public static SuperuserCommandResult Unwarn( SuperuserHostState state, string actor, SuperuserArguments arguments )
+	{
+		var target = arguments.Player( "target" );
+		var id = arguments.Text( "warning" ).Trim();
+		var reason = Reason( arguments, "reason" );
+		var now = SuperuserHostState.Now();
+		var problem = state.Data.Ledger.CheckUnwarn( target, id, actor, reason );
+		if ( problem is not null ) return SuperuserCommandResult.Refused( "nochange", problem );
+		var refused = state.Commit( SuperuserJournalChange.Unwarn( target, id, actor, reason, now ) );
+		if ( refused is not null ) return refused;
+		return SuperuserCommandResult.Success( $"Removed a warning from {state.Who( target )}: {reason}" );
 	}
 
 	public static SuperuserCommandResult Note( SuperuserHostState state, string actor, SuperuserArguments arguments )
