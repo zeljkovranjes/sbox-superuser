@@ -1,8 +1,8 @@
 /// <summary>
-/// Ammo: a gun's magazine is the host's (the shooter's machine takes each round out and tells the host), but the shots
-/// come from the shooter's machine. This check counts each shot of the guns statistics judge (Sandbox's own; addon guns
-/// may spend ammo their own way) against the rounds the host's magazine gave up, so a game that fires without spending,
-/// or fires an empty gun, is caught. Blocking refuses that gun's hits until its magazine is reloaded.
+/// Ammo: a gun's magazine and reserve are the host's (the shooter's machine takes each round out and tells the host),
+/// but the shots come from the shooter's machine. This check counts each shot of the guns statistics judge (Sandbox's
+/// own; addon guns may spend ammo their own way) against the rounds the host's magazine or reserve gave up, so a game
+/// that fires without spending, or fires an empty gun, is caught. Blocking refuses that gun's hits until it reloads.
 /// </summary>
 public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 {
@@ -18,8 +18,8 @@ public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 
 	public override string Id() => "ammo";
 	public override string Title() => "Ammo";
-	public override string Description() => "Shots without the rounds for them: firing more than the magazine held, or with an empty magazine. Judges the guns statistics judge (Sandbox's own); blocking refuses that gun's hits until it is reloaded.";
-	public override string Blind() => "Addon guns (they may spend ammo their own way), guns without a magazine, alternate fire such as grenades, and a few shots within the slack.";
+	public override string Description() => "Shots without the rounds for them: firing more than the magazine or reserve held, or with an empty gun. Judges the guns statistics judge (Sandbox's own); blocking refuses that gun's hits until it is reloaded.";
+	public override string Blind() => "Addon guns (they may spend ammo their own way), guns without ammo, alternate fire such as grenades, and a few shots within the slack.";
 
 	public override void Define()
 	{
@@ -45,23 +45,26 @@ public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 
 	public override void OnAttack( Connection player, BaseCombatWeapon weapon )
 	{
-		// A magazine the host hasn't filled yet reads -1: nothing to count against
-		if ( weapon is null || !weapon.UsesAmmo || !weapon.UsesPrimaryClip || weapon.Clip1 < 0 || !WeaponJudged( weapon.GameObject ) || !Watching( player ) ) return;
+		var pool = Pool( weapon );
+		if ( pool < 0 || !WeaponJudged( weapon.GameObject ) || !Watching( player ) ) return;
 		var i = Follow( weapon, player );
 		if ( i < 0 ) return;
 		var ledger = _ledgers[i];
-		if ( ledger.Seen( weapon.Clip1 ) ) _blocked[i] = false;
-		ledger.Shot();
+		// First shot of a gun we just started following sets the baseline: its round already left before the shot arrived
+		var fresh = ledger.Clip < 0;
+		if ( ledger.Seen( pool ) ) _blocked[i] = false;
+		if ( !fresh ) ledger.Shot();
 		_firedAt[i] = RealTime.Now;
 		if ( !ledger.Owes( (int)Number( "slack" ) ) ) return;
 		var name = WeaponKey( weapon.GameObject );
+		var kind = weapon.UsesPrimaryClip ? "magazine" : "reserve";
 		var facts = new CAnticheatFacts()
 			.Text( "weapon", name )
 			.Add( "shots", ledger.Shots )
 			.Add( "rounds given up", ledger.Spent )
-			.Add( "magazine now", ledger.Clip )
-			.Add( "magazine size", weapon.ClipMaxSize );
-		if ( FlagWith( player, $"fired {ledger.Shots} shots from the {name} while its magazine gave up {ledger.Spent} rounds", facts.Json() ) ) _blocked[i] = true;
+			.Add( kind + " now", ledger.Clip );
+		if ( weapon.UsesPrimaryClip ) facts.Add( "magazine size", weapon.ClipMaxSize );
+		if ( FlagWith( player, $"fired {ledger.Shots} shots from the {name} while its {kind} gave up {ledger.Spent} rounds", facts.Json() ) ) _blocked[i] = true;
 	}
 
 	/// <summary>Once a frame (<see cref="CAnticheatAmmoHook"/>): every followed magazine looked at.</summary>
@@ -70,8 +73,16 @@ public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 		for ( int i = 0; i < _guns.Count; i++ )
 		{
 			var gun = _guns[i];
-			if ( gun is not null && gun.IsValid() && _ledgers[i].Seen( gun.Clip1 ) ) _blocked[i] = false;
+			if ( gun is not null && gun.IsValid() && _ledgers[i].Seen( Pool( gun ) ) ) _blocked[i] = false;
 		}
+	}
+
+	// Rounds left in what primary fire spends (magazine, else reserve); -1 when the weapon uses no ammo or isn't filled yet
+	static int Pool( BaseCombatWeapon weapon )
+	{
+		if ( weapon is null || !weapon.UsesAmmo ) return -1;
+		if ( weapon.UsesPrimaryClip ) return weapon.Clip1;
+		return weapon.PrimaryAmmoType is null ? -1 : weapon.Ammo1;
 	}
 
 	// A refused gun's hits don't land until it is reloaded
