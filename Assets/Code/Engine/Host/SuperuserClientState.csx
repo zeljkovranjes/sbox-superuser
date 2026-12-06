@@ -58,14 +58,19 @@ public sealed class SuperuserClientState
 		if ( adapter is not null ) adapter.Silence( host.Gagged ?? "" );
 	}
 
-	// Once per connection, a joined player's machine tells the host its client token (made once, kept in its data
-	// folder), one of the ban-evasion signals. The host itself has nothing to report.
+	// Once per connection, a joined player's machine tells the host its client token, one of the ban-evasion signals:
+	// a hash of the machine's own secret (made once, kept in its data folder, never sent) and the server's Steam ID,
+	// so each server gets a different value that is useless on any other. No server ID, no token. The host itself
+	// has nothing to report.
 	void Identify( SuperuserHost host )
 	{
 		if ( !Networking.IsActive || Networking.IsHost ) return;
 		_identified = true;
-		var token = ClientToken();
-		if ( token != "" ) host.Identify( token );
+		var server = Connection.Host;
+		var serverId = server is null ? "" : server.SteamId.ToString();
+		if ( serverId == "" || serverId == "0" ) return;
+		var secret = ClientToken();
+		if ( secret != "" ) host.Identify( SuperuserNetworkHash.Hash( secret, "server|" + serverId ) );
 	}
 
 	static string ClientToken()
