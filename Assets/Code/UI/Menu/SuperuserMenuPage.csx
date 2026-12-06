@@ -39,4 +39,7 @@ public sealed class SuperuserMenuPage
 
 	/// <summary>Feeds: the host's version of the list this answer was cut from.</summary>
 	public int Version { get; set; }
+
+	/// <summary>Feeds: the list changed on the host since this answer; the next <see cref="SuperuserMenuData.Page"/> for it fetches it again.</summary>
+	public bool Stale { get; set; }
 }
