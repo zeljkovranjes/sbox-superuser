@@ -43,6 +43,9 @@ public sealed class SuperuserDocumentFile
 
 	public string Kind => _kind;
 
+	/// <summary>The schema this Superuser writes (and the newest it reads).</summary>
+	public int Schema => _schema;
+
 	/// <summary>The data path of one copy ("a" or "b").</summary>
 	public string PathOf( string copy ) => $"{_base}.{copy}.json";
 
