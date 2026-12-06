@@ -61,8 +61,9 @@ public static class SuperuserSandboxSettings
 		if ( known.Step > 0 ) item["step"] = JsonValue.Create( known.Step );
 		item["choices"] = SuperuserJson.TextArray( known.Choices == "" ? new List<string>() : known.Choices.Split( ',' ).ToList() );
 		item["default"] = JsonValue.Create( known.Default );
-		var value = SuperuserSandboxSettingTable.Read( known.Key ) ?? (cache.Seen.ContainsKey( known.Key ) ? cache.Seen[known.Key] : null);
+		var value = SuperuserSandboxSettingTable.Read( known.Key );
 		if ( value is not null ) item["value"] = JsonValue.Create( value );
+		else if ( cache.Seen.ContainsKey( known.Key ) ) item["last"] = JsonValue.Create( cache.Seen[known.Key] );
 		return item;
 	}
 
@@ -103,8 +104,8 @@ public static class SuperuserSandboxSettings
 
 	/// <summary>
 	/// On the host, when Sandbox applied a change through ServerSettings.Set (its admin event: from Superuser or Sandbox's
-	/// settings page): remembers the value of a table setting scripts can't read, so it can be shown and undone. A
-	/// change typed as a bare ConVar in the console raises no event and isn't seen.
+	/// settings page): remembers the value of a table setting scripts can't read, listed as its last seen value (the
+	/// Undo goes back to it). A change typed as a bare ConVar in the console raises no event and isn't seen.
 	/// </summary>
 	public static void Saw( SuperuserSandboxSettingsCache cache, string key, string value )
 	{
@@ -115,10 +116,16 @@ public static class SuperuserSandboxSettings
 		if ( kind == "integer" && SuperuserArgumentParser.IsInteger( text ) ) cache.Seen[key] = SuperuserArgumentParser.Whole( SuperuserArgumentParser.ReadInteger( text ) );
 	}
 
+	// Bounded as List is: a setting past the ones listed isn't offered, so it isn't changed either
 	static bool Listed( string key )
 	{
+		var seen = 0;
 		foreach ( var setting in ServerSettings.All )
+		{
+			if ( ++seen > MaximumSettings ) break;
 			if ( setting.Name == key ) return true;
+		}
+
 		return false;
 	}
 
