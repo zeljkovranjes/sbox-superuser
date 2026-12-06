@@ -95,7 +95,7 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 			facts.Add( "physgun range + slack (units)", Math.Round( limit ) );
 			reason = $"grabbed {name} {Math.Round( distance )} units away with the physgun, beyond its reach of {Math.Round( limit )}";
 		}
-		else if ( !state.Pulling && Number( "walls" ) >= 0.5 && !CAnticheatReach.Sees( player, point, root, (float)Number( "walls.slack" ) ) )
+		else if ( Number( "walls" ) >= 0.5 && !Visible( player, point, state.Body, root, (float)Number( "walls.slack" ) ) )
 		{
 			var wall = CAnticheatReach.Wall( player, point, root );
 			facts.Text( "wall", wall );
@@ -107,6 +107,12 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 		_blocked[grabber.Id] = root.Id;
 		_blockedSeen[grabber.Id] = now;
 		e.Cancelled = true;
+	}
+
+	static bool Visible( Player player, Vector3 point, Rigidbody body, GameObject root, float slack )
+	{
+		if ( CAnticheatReach.Sees( player, point, root, slack ) ) return true;
+		return body is not null && body.IsValid() && CAnticheatReach.Sees( player, body.FindClosestPoint( player.EyeTransform.Position ), root, slack );
 	}
 
 	/// <summary>The host checks a hand pickup before moving the object (once, at the pickup): judged in <see cref="Settle"/>.</summary>
