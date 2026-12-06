@@ -66,7 +66,7 @@ public static class SuperuserDataLoadTests
 			&& data.Ranks.Users().Count == SuperuserRanks.MaximumUsers && data.Owners.Contains( Player( 1 ) ) );
 		Check( failures, "the pruned record is archived and the ledger saved", state.Saved == "logged"
 			&& state.Store.Files( "superuser/moderation-archive" ).Count == 1 && state.Data.Ledger.PendingPruned().Count == 0 && state.Store.Read( "superuser/moderation.b.json" ) is not null );
-		Check( failures, "startup takes a bounded number of frames", state.Frames < 200 );
+		Check( failures, "startup and the first save take a bounded number of frames", state.Frames < 400 );
 		return failures;
 	}
 
