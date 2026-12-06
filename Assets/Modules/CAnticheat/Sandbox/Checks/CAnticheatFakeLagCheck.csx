@@ -39,7 +39,9 @@ public sealed class CAnticheatFakeLagCheck : CAnticheatMotionCheck
 		}
 
 		var stall = Number( "stall" ) / 1000.0;
-		var oldest = Math.Min( history.Ticks - 1, MostSteps );
+		// Only ticks after the last look, not the whole ring (VM 2026-12-06: 318 us a tick, 2 players)
+		var since = history.TickAt( seen );
+		var oldest = Math.Min( since < 0 ? history.Ticks - 1 : since - 1, MostSteps );
 		for ( int back = oldest; back >= 0; back-- )
 		{
 			if ( history.TickTime( back ) <= seen ) continue;

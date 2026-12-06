@@ -343,7 +343,8 @@ public sealed class CAnticheatModule : SuperuserModule
 	/// <summary>Whether a check looks at the player: CAnticheat and the check on, the player not exempt.</summary>
 	public bool Watching( CAnticheatCheck check, Connection player )
 	{
-		if ( !_running || !_settings.On || player is null || player.IsDedicatedServer ) return false;
+		// The host runs the game (its moves and hits are the server's own); VM 2026-12-06: Names flagged the editor host
+		if ( !_running || !_settings.On || player is null || player.IsDedicatedServer || player.IsHost ) return false;
 		var id = check.Id();
 		if ( !_settings.CheckOn( id ) || Superuser.Has( player, "canticheat.exempt" ) ) return false;
 		var steamId = player.SteamId.ToString();

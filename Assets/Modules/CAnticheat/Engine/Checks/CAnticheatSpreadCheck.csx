@@ -1,7 +1,10 @@
 /// <summary>
 /// No spread: every gun scatters its bullets in a cone, and a player's machine rolls that scatter itself before it
-/// claims a hit. A shotgun whose pellets all fly the same line, or a spray of single bullets that never wanders off a
-/// smooth line, had its scatter removed. Statistical: it flags for review and never stops a single shot.
+/// claims a hit. A shotgun that lands every pellet of a volley on one player from so far that its cone is wider than a
+/// body, again and again, or a spray of single bullets that never wanders off a smooth line, had its scatter removed.
+/// The engine sums the pellets of a volley that hit one player into one hit (VM, 2026-12-06), so a volley is judged
+/// by its damage: claimed damage / the gun's damage = pellets that landed. Statistical: it flags for review and never
+/// stops a single shot.
 /// </summary>
 public sealed class CAnticheatSpreadCheck : CAnticheatCheck
 {
@@ -19,7 +22,7 @@ public sealed class CAnticheatSpreadCheck : CAnticheatCheck
 
 	public override string Id() => "spread";
 	public override string Title() => "No spread";
-	public override string Description() => "Hits that show the gun's scatter was removed: shotgun pellets all on one line, or sprays that never wander.";
+	public override string Description() => "Hits that show the gun's scatter was removed: every shotgun pellet on one player from far away, or sprays that never wander.";
 	public override string Blind() => "Single shots, short bursts, misses (only hits are claimed), guns with almost no scatter, and a cheat that keeps a little scatter.";
 	public override string Actions() => "log,kick,ban";
 	public override string DefaultAction() => "log";
@@ -27,7 +30,7 @@ public sealed class CAnticheatSpreadCheck : CAnticheatCheck
 
 	public override void Define()
 	{
-		Setting( "volley.width", "number", "Tightest volley (degrees)", "A shotgun volley whose pellets all fall within this angle of each other counts as scatter-free.", 0.001, 2, "0.02", "0.05", "0.1", false );
+		Setting( "volley.reach", "integer", "Shotgun cone wider than (units)", "A volley that lands every pellet on one player counts as scatter-free when the gun's cone is at least this wide (radius) where it hit; nearer volleys aren't judged.", 4, 128, "24", "16", "12", false );
 		Setting( "volleys", "integer", "Scatter-free volleys", "Volleys in a row that must be scatter-free before a flag.", 1, 20, "3", "2", "2", false );
 		Setting( "wander", "number", "Least spray wander (degrees)", "A spray whose hits wander less than this from a smooth line counts as scatter-free.", 0.001, 2, "0.03", "0.06", "0.1", false );
 		Setting( "hits", "integer", "Spray hits judged", "Single-bullet hits in one spray needed before it is judged.", 6, 64, "24", "16", "12", true );
@@ -53,8 +56,36 @@ public sealed class CAnticheatSpreadCheck : CAnticheatCheck
 			_keys.Add( key );
 		}
 
+		if ( weapon.Ballistics.Pellets >= 3 )
+		{
+			Volley( key, weapon, shooter, info );
+			return;
+		}
+
 		var angles = Rotation.LookAt( (info.Position - info.Origin).Normal ).Angles();
 		_tracks[key].Hit( RealTime.Now, angles.yaw, angles.pitch );
+	}
+
+	// A shotgun volley's pellets on this player, from its damage, where the settled cone is wider than a body
+	void Volley( string key, BaseCombatWeapon weapon, Connection shooter, DamageInfo info )
+	{
+		var config = weapon.Ballistics;
+		if ( config.Damage <= 0 ) return;
+		var distance = info.Origin.Distance( info.Position );
+		var reach = distance * Math.Tan( config.SpreadBase.x * Math.PI / 180.0 );
+		if ( reach < Number( "volley.reach" ) ) return;
+		var landed = (int)Math.Round( info.Damage / config.Damage );
+		_tight[key] = landed >= config.Pellets ? _tight[key] + 1 : 0;
+		if ( _tight[key] < (int)Number( "volleys" ) ) return;
+		var facts = new CAnticheatFacts()
+			.Text( "weapon", weapon.GameObject.Name )
+			.Add( "pellets landed", landed )
+			.Add( "pellets a shot", config.Pellets )
+			.Add( "distance (units)", Math.Round( distance ) )
+			.Add( "cone radius there (units)", Math.Round( reach ) )
+			.Add( "full volleys in a row", _tight[key] );
+		FlagWith( shooter, $"{_tight[key]} shotgun volleys in a row with all {config.Pellets} pellets on one player from {Math.Round( distance )} units (the cone is {Math.Round( reach )} units wide there)", facts.Json() );
+		_tight[key] = 0;
 	}
 
 	// Judges each claim once its frame is over (all its pellets are in), a few tracks a tick
@@ -74,32 +105,18 @@ public sealed class CAnticheatSpreadCheck : CAnticheatCheck
 		}
 	}
 
+	// Sprays of single bullets (shotguns are judged a volley at a time as they land, see Volley)
 	void Judge( string key, CAnticheatShotTrack track, BaseCombatWeapon weapon, Connection shooter )
 	{
 		var config = weapon.Ballistics;
 		var cone = config.SpreadBase.x + config.SpreadGrowth.x;
 		if ( cone < LeastCone ) return;
-		var facts = new CAnticheatFacts();
-		facts.Text( "weapon", weapon.GameObject.Name );
-		facts.Add( "gun's cone (degrees)", Math.Round( cone * 100.0 ) / 100.0 );
-		if ( config.Pellets >= 3 )
-		{
-			track.Volley();
-			if ( track.VolleyPellets < 3 ) return;
-			var tight = track.VolleyWidth < Number( "volley.width" );
-			_tight[key] = tight ? _tight[key] + 1 : 0;
-			if ( _tight[key] < (int)Number( "volleys" ) ) return;
-			facts.Add( "pellets in the volley", track.VolleyPellets );
-			facts.Add( "widest gap (degrees)", Math.Round( track.VolleyWidth * 10000.0 ) / 10000.0 );
-			facts.Add( "scatter-free volleys in a row", _tight[key] );
-			FlagWith( shooter, $"{_tight[key]} shotgun volleys in a row with every pellet on one line (within {Math.Round( track.VolleyWidth, 4 )} degrees)", facts.Json() );
-			_tight[key] = 0;
-			return;
-		}
-
 		var gap = Math.Max( weapon.PrimaryDelay * 3.0, 0.35 );
 		var wander = track.SprayJitter( gap );
 		if ( track.SprayHits < (int)Number( "hits" ) || wander < 0 || wander >= Number( "wander" ) ) return;
+		var facts = new CAnticheatFacts();
+		facts.Text( "weapon", weapon.GameObject.Name );
+		facts.Add( "gun's cone (degrees)", Math.Round( cone * 100.0 ) / 100.0 );
 		facts.Add( "hits in the spray", track.SprayHits );
 		facts.Add( "wander (degrees)", Math.Round( wander * 10000.0 ) / 10000.0 );
 		facts.Add( "least honest wander (degrees)", Number( "wander" ) );

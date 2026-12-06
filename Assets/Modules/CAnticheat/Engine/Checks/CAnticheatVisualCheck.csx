@@ -59,7 +59,7 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 	}
 
 	// Networked objects a client may have created: the engine names the owner as creator of what the host spawns for
-	// them too, so only players the game lets create objects are judged
+	// them too, so only players the game lets create objects are judged, and never a body (a PlayerController root)
 	void Created()
 	{
 		var scene = Game.ActiveScene;
@@ -71,6 +71,7 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 			if ( root is null || !root.Network.Active || _known.Contains( root.Id.ToString() ) ) continue;
 			var creator = Connection.Find( root.Network.CreatorId );
 			if ( creator is null || creator.IsHost || !creator.CanSpawnObjects ) continue;
+			if ( root.Components.Get<PlayerController>( FindMode.EverythingInSelf ) is not null ) continue;
 			_known.Add( root.Id.ToString() );
 			_roots.Add( root );
 			_owners.Add( creator );
