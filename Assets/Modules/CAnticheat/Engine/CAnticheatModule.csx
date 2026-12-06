@@ -1,0 +1,332 @@
+/// <summary>
+/// CAnticheat: finds the checks (every <see cref="CAnticheatCheck"/> among the loaded scripts), declares their settings
+/// with Superuser's, hands them the game's events while it is on, and turns their flags into records with evidence,
+/// strikes, staff alerts and the chosen action. Its menu section reads the checks, flags and evidence a page at a time.
+/// </summary>
+public sealed class CAnticheatModule : SuperuserModule
+{
+	const int MostChecks = 64;
+	const double TickSeconds = 0.1;
+	const int TickBudget = 8;
+	const double PushSeconds = 0.5;
+	const double FaultSeconds = 10;
+
+	List<CAnticheatCheck> _checks = new List<CAnticheatCheck>();
+	CAnticheatSettings _settings = new CAnticheatSettings();
+	CAnticheatFlagLog _log = new CAnticheatFlagLog();
+	CAnticheatFlagStore _store = new CAnticheatFlagStore();
+	CAnticheatStrikes _strikes = new CAnticheatStrikes();
+	CAnticheatEvidence _evidence = new CAnticheatEvidence();
+	CAnticheatPlayers _players = new CAnticheatPlayers();
+	CAnticheatEnforcer _enforcer = new CAnticheatEnforcer();
+	Dictionary<string, double> _flaggedAt = new Dictionary<string, double>();
+	Dictionary<string, bool> _enforced = new Dictionary<string, bool>();
+	GameObject _ticker;
+	bool _running;
+	bool _changed;
+	double _tickedAt = -100;
+	double _pushedAt = -100;
+	double _faultedAt = -100;
+
+	public override string Id() => CAnticheatSettings.Module;
+	public override string Title() => "CAnticheat";
+	public override string Description() => "Catches cheating and abuse with checks you tune, and keeps the evidence.";
+	public override string Author() => "chomnr";
+	public override string Version() => "1.0";
+
+	public CAnticheatSettings Config => _settings;
+	public CAnticheatFlagLog Flags => _log;
+	public CAnticheatFlagStore Store => _store;
+	public List<CAnticheatCheck> Checks => _checks;
+
+	public override void Start()
+	{
+		Superuser.Permission( "canticheat.view" );
+		Superuser.Permission( "canticheat.manage" );
+		Superuser.Permission( "canticheat.alerts" );
+		Superuser.Permission( "canticheat.exempt" );
+		Superuser.Command( new SuperuserCommandDescriptor( "ac", "canticheat.view", "CAnticheat's state and the last day's flags.", SuperuserExecutionPolicy.ReadOnly ) );
+		Superuser.Command( new SuperuserCommandDescriptor( "acforgive", "canticheat.manage", "Clear a player's CAnticheat strikes.", SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) ) );
+		foreach ( var list in new List<string> { "summary", "checks", "flags", "evidence" } ) Superuser.MenuList( "canticheat." + list, "canticheat.view" );
+		_settings.DeclareGlobal();
+		Find();
+		foreach ( var check in _checks )
+		{
+			_settings.DeclareCommon( check );
+			check.Define();
+		}
+
+		_settings.Read( _checks );
+		_log = _store.Load();
+		_running = true;
+		EnsureTicker();
+		Log.Info( $"CAnticheat: {_checks.Count} checks, {_log.Count} flags kept." );
+	}
+
+	public override void Stop()
+	{
+		_running = false;
+		_store.Save( _log, true );
+		if ( _ticker is not null && _ticker.IsValid() ) _ticker.Destroy();
+		_ticker = null;
+	}
+
+	// Every check among the loaded scripts, made by name; a bad or duplicate one is skipped and said so
+	void Find()
+	{
+		var seen = new HashSet<string>();
+		foreach ( var type in TypeLibrary.GetTypes<CAnticheatCheck>() )
+		{
+			var name = type.ToString();
+			if ( name == "CAnticheatCheck" || _checks.Count >= MostChecks ) continue;
+			try
+			{
+				var check = TypeLibrary.Create<CAnticheatCheck>( name );
+				var id = check.Id();
+				if ( !SuperuserKey.IsValid( id ) || id.Contains( "." ) || !seen.Add( id ) ) throw new Exception( $"its id '{id}' is missing, not one lowercase word, or taken." );
+				check.Bind( this );
+				_checks.Add( check );
+			}
+			catch ( Exception e )
+			{
+				Log.Warning( $"CAnticheat: the check {name} was skipped: {e.Message}" );
+			}
+		}
+	}
+
+	/// <summary>Declares a check's own setting (from <see cref="CAnticheatCheck.Setting"/>).</summary>
+	public void Declare( CAnticheatCheck check, string name, string kind, string title, string description, double min, double max, string lenient, string standard, string strict, bool advanced )
+	{
+		_settings.Declare( check, name, kind, title, description, min, max, lenient, standard, strict, advanced );
+	}
+
+	public override void OnSettingChanged( string key )
+	{
+		if ( !_running || key is null || !key.StartsWith( "canticheat." ) ) return;
+		_settings.Read( _checks );
+		_changed = true;
+	}
+
+	// The ticker: a host-only object whose update drives sampling, checks' ticks and the queued actions
+	void EnsureTicker()
+	{
+		if ( !_running || (_ticker is not null && _ticker.IsValid()) ) return;
+		var scene = Game.ActiveScene;
+		if ( scene is null ) return;
+		_ticker = scene.CreateObject( true );
+		_ticker.Name = "CAnticheat";
+		_ticker.Flags = _ticker.Flags | GameObjectFlags.NotSaved;
+		_ticker.Components.Create<CAnticheatTicker>().Module = this;
+	}
+
+	/// <summary>Once a frame on the host (<see cref="CAnticheatTicker"/>).</summary>
+	public void Tick()
+	{
+		if ( !_running ) return;
+		try
+		{
+			var scene = Game.ActiveScene;
+			if ( _settings.On ) _players.Sample( scene, _evidence );
+			var now = RealTime.Now;
+			if ( _settings.On && now - _tickedAt >= TickSeconds )
+			{
+				_tickedAt = now;
+				Each( Ticking, null, null, null );
+			}
+
+			_enforcer.Run( _settings );
+			_store.Save( _log, false );
+			Push( now );
+		}
+		catch ( Exception e )
+		{
+			if ( RealTime.Now - _faultedAt < FaultSeconds ) return;
+			_faultedAt = RealTime.Now;
+			Log.Warning( "CAnticheat: a tick failed: " + e.Message );
+		}
+	}
+
+	// Staff with the menu open hear the lists changed, at most twice a second
+	void Push( double now )
+	{
+		if ( !_changed || now - _pushedAt < PushSeconds ) return;
+		_pushedAt = now;
+		_changed = false;
+		Superuser.MenuChanged( "canticheat.summary" );
+		Superuser.MenuChanged( "canticheat.checks" );
+		Superuser.MenuChanged( "canticheat.flags" );
+	}
+
+	// ---- Events: each check that is on hears them; a check that throws is logged and the others still run
+
+	const int Ticking = 0;
+	const int Requesting = 1;
+	const int Spawning = 2;
+	const int Tooling = 3;
+	const int Damaging = 4;
+	const int Joining = 5;
+	const int Leaving = 6;
+
+	void Each( int what, Connection player, GameObject first, GameObject second )
+	{
+		for ( int i = 0; i < _checks.Count; i++ )
+		{
+			var check = _checks[i];
+			if ( what != Leaving && !_settings.CheckOn( check.Id() ) ) continue;
+			try
+			{
+				if ( what == Ticking ) check.OnTick( TickBudget );
+				else if ( what == Requesting ) check.OnRequest( player );
+				else if ( what == Spawning ) check.OnSpawn( player );
+				else if ( what == Tooling ) check.OnTool( player, first );
+				else if ( what == Damaging ) check.OnDamage( first, second );
+				else if ( what == Joining ) check.OnJoin( player );
+				else check.OnLeave( player );
+			}
+			catch ( Exception e )
+			{
+				Fault( check, e );
+			}
+		}
+	}
+
+	void Fault( CAnticheatCheck check, Exception e )
+	{
+		if ( RealTime.Now - _faultedAt < FaultSeconds ) return;
+		_faultedAt = RealTime.Now;
+		Log.Warning( $"CAnticheat: the check {check.Id()} failed: {e.Message}" );
+	}
+
+	public override void OnRequest( Connection player )
+	{
+		if ( _settings.On ) Each( Requesting, player, null, null );
+	}
+
+	public override void OnSpawn( Connection player )
+	{
+		EnsureTicker();
+		if ( _settings.On ) Each( Spawning, player, null, null );
+	}
+
+	public override void OnTool( Connection player, GameObject target )
+	{
+		if ( _settings.On ) Each( Tooling, player, target, null );
+	}
+
+	public override void OnDamage( GameObject victim, GameObject attacker )
+	{
+		if ( !_settings.On ) return;
+		_players.Shot( _evidence, victim, attacker );
+		Each( Damaging, null, victim, attacker );
+	}
+
+	public override void OnJoin( Connection player )
+	{
+		EnsureTicker();
+		if ( _settings.On ) Each( Joining, player, null, null );
+	}
+
+	public override void OnLeave( Connection player )
+	{
+		var id = player.SteamId.ToString();
+		_evidence.Forget( id );
+		for ( int i = 0; i < _checks.Count; i++ )
+		{
+			_flaggedAt.Remove( id + "|" + _checks[i].Id() );
+			_enforced.Remove( id + "|" + _checks[i].Id() );
+		}
+
+		Each( Leaving, player, null, null );
+	}
+
+	/// <summary>Whether a check looks at the player: CAnticheat and the check on, the player not exempt.</summary>
+	public bool Watching( CAnticheatCheck check, Connection player )
+	{
+		if ( !_running || !_settings.On || player is null || player.IsDedicatedServer ) return false;
+		var id = check.Id();
+		if ( !_settings.CheckOn( id ) || Superuser.Has( player, "canticheat.exempt" ) ) return false;
+		var steamId = player.SteamId.ToString();
+		return !_settings.Exempt( id, steamId, _players.Rank( Game.ActiveScene, steamId ) );
+	}
+
+	/// <summary>The staff online but for the player, for the name check.</summary>
+	public List<string> StaffNames( Connection except ) => _players.StaffNames( Game.ActiveScene, except is null ? "" : except.SteamId.ToString() );
+
+	public bool IsStaff( Connection player ) => player is not null && _players.IsStaff( Game.ActiveScene, player.SteamId.ToString() );
+
+	/// <summary>A check's flag (<see cref="CAnticheatCheck.Flag"/>): true when what was flagged is to be stopped.</summary>
+	public bool Raise( CAnticheatCheck check, Connection player, string reason )
+	{
+		if ( !Watching( check, player ) ) return false;
+		var steamId = player.SteamId.ToString();
+		var key = steamId + "|" + check.Id();
+		var now = RealTime.Now;
+		if ( _flaggedAt.ContainsKey( key ) && now - _flaggedAt[key] < _settings.Cooldown ) return _enforced.ContainsKey( key ) && _enforced[key];
+		var strikes = _strikes.Add( steamId, _settings.CheckStrikes( check.Id() ), now, _settings.Decay );
+		var decision = CAnticheatActions.Decide( _settings.CheckAction( check.Id() ), _settings.Action, check.Actions(), strikes, _settings.KickAt, _settings.BanAt, _settings.DryRun );
+		var flag = Record( check, player, reason, strikes, decision );
+		_flaggedAt[key] = now;
+		_enforced[key] = decision.Enforced;
+		Act( check, player, flag, decision );
+		return decision.Enforced;
+	}
+
+	CAnticheatFlag Record( CAnticheatCheck check, Connection player, string reason, double strikes, CAnticheatDecision decision )
+	{
+		var flag = new CAnticheatFlag();
+		flag.Id = Guid.NewGuid().ToString().Replace( "-", "" ).Substring( 0, 16 );
+		flag.Check = check.Id();
+		flag.SteamId = player.SteamId.ToString();
+		flag.Name = Cut( player.DisplayName ?? "", CAnticheatFlag.MostName );
+		flag.At = UnixNow();
+		flag.Reason = Cut( reason ?? "", CAnticheatFlag.MostReason );
+		flag.Strikes = strikes;
+		flag.Action = decision.Action;
+		flag.DryRun = decision.DryRun;
+		var bundle = _evidence.Bundle( flag.SteamId, RealTime.Now, flag.At, flag.Check, $"{flag.Name}: {flag.Reason}. {decision.Why}." );
+		flag.HasEvidence = _store.WriteEvidence( flag.Id, bundle );
+		_store.DeleteEvidence( _log.Add( flag ) );
+		_changed = true;
+		return flag;
+	}
+
+	void Act( CAnticheatCheck check, Connection player, CAnticheatFlag flag, CAnticheatDecision decision )
+	{
+		var outcome = decision.Outcome();
+		var line = $"CAnticheat: {flag.Name} {outcome} by {check.Title()}: {flag.Reason} ({Strikes( flag.Strikes )} strikes).";
+		Log.Info( line );
+		_enforcer.Alert( _settings, flag.SteamId + "|" + flag.Check, line );
+		if ( !decision.Enforced ) return;
+		if ( decision.Action == CAnticheatActions.Block ) _enforcer.Tell( _settings, player, $"CAnticheat stopped that: {flag.Reason}." );
+		else _enforcer.Queue( flag.SteamId, decision.Action, $"CAnticheat ({check.Title()}): {flag.Reason}" );
+	}
+
+	public override void OnCommand( string command, Connection caller )
+	{
+		if ( command == "acforgive" )
+		{
+			var target = Superuser.ArgPlayer( "target" );
+			if ( _strikes.Current( target, RealTime.Now, _settings.Decay ) <= 0 )
+			{
+				Superuser.Refuse( "nochange", "They have no CAnticheat strikes." );
+				return;
+			}
+
+			_strikes.Forgive( target );
+			Superuser.Reply( "Their CAnticheat strikes are cleared." );
+			return;
+		}
+
+		Superuser.Reply( CAnticheatPages.Status( this ) );
+	}
+
+	/// <summary>The checks, flags and evidence for the menu, a page at a time (the host checked canticheat.view).</summary>
+	public override string MenuPage( Connection caller, string list, string key, string search, int page ) => CAnticheatPages.Page( this, list, key, search, page );
+
+	public static long UnixNow() => (DateTime.UtcNow.Ticks - 621355968000000000L) / 10000000L;
+
+	static string Cut( string text, int most ) => text.Length > most ? text.Substring( 0, most ) : text;
+
+	public static string Strikes( double value ) => (Math.Round( value * 10.0 ) / 10.0).ToString();
+}
