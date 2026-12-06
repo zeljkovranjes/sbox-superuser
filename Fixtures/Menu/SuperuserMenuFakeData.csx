@@ -16,6 +16,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 	bool _filled;
 	int _connections = -1;
 	float _playersAt = -100f;
+	string _gravity = "800";
 
 	public override int Priority() => 1;
 
@@ -80,6 +81,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		MakeCommands( menu.Commands() );
 		MakeSettings( menu.Settings() );
 		MakeModules( menu.Modules() );
+		MakeCommandInfo( menu );
 		menu.Changed();
 	}
 
@@ -95,9 +97,16 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			var line = request.Command;
 			var space = line.IndexOf( ' ' );
 			var name = (space < 0 ? line : line.Substring( 0, space )).ToLowerInvariant();
-			var known = Known( menu, name ) && (name != "set" || Set( menu, line ));
+			var command = Find( menu, name );
+			if ( command is not null ) name = command.Name;
+			var parsed = command is null ? null : Parse( menu, command, line );
+			var error = parsed is null ? "Unknown command: " + name : parsed.IsSuccess ? "" : parsed.Error;
+			request.Undo = error == "" ? UndoFor( menu, name, parsed.Arguments ) : "";
+			var known = error == "" && (name != "set" || Set( menu, line ));
+			if ( error == "" && !known ) error = "No setting has that key.";
+			if ( known ) Effect( menu, request, name, parsed.Arguments );
 			AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", known ? "ran /" + line : "tried /" + line, "/" + line, known ? "ok" : "failed", true );
-			menu.Answer( request.Request, known, known ? "Done: /" + line : "Unknown command: " + name );
+			menu.Answer( request.Request, known, known ? "Done: /" + line : error );
 		}
 	}
 
@@ -118,12 +127,111 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		return false;
 	}
 
-	static bool Known( SuperuserMenuData menu, string name )
+	static SuperuserCommandDescriptor Find( SuperuserMenuData menu, string name )
 	{
 		var commands = menu.Commands();
 		for ( int i = 0; i < commands.Count; i++ )
-			if ( commands[i].Answers( name ) ) return true;
-		return false;
+			if ( commands[i].Answers( name ) ) return commands[i];
+		return null;
+	}
+
+	// The arguments read as the host reads them: bad arguments, unknown and offline players fail the same way
+	static SuperuserParseResult Parse( SuperuserMenuData menu, SuperuserCommandDescriptor command, string line )
+	{
+		var tokens = SuperuserTokenizer.Tokenize( line );
+		if ( !tokens.IsSuccess ) return new SuperuserParseResult( null, tokens.Error, new List<SuperuserPlayerCandidate>() );
+		var arguments = tokens.Tokens;
+		arguments.RemoveAt( 0 );
+		var candidates = new List<SuperuserPlayerCandidate>();
+		var players = menu.Players();
+		for ( int i = 0; i < players.Count; i++ ) candidates.Add( new SuperuserPlayerCandidate( players[i].SteamId, players[i].Name ) );
+		return SuperuserArgumentParser.Parse( command, arguments, candidates );
+	}
+
+	// What would put it back, as the host will say: the opposite command, or the value it replaced
+	string UndoFor( SuperuserMenuData menu, string name, SuperuserArguments values )
+	{
+		var target = values.Has( "target" ) ? values.Player( "target" ) : "";
+		var player = FindPlayer( menu, target );
+		switch ( name )
+		{
+			case "ban": return "unban " + target;
+			case "gag": return "ungag " + target;
+			case "ungag": return "gag " + target;
+			case "rank": return player is null ? "" : "rank " + target + " " + player.Rank;
+			case "noclip": return "noclip " + target + (values.Boolean( "on" ) ? " false" : " true");
+			case "gravity": return "gravity " + _gravity;
+			case "set": return SettingUndo( menu, values.Text( "key" ) );
+		}
+		return "";
+	}
+
+	static string SettingUndo( SuperuserMenuData menu, string key )
+	{
+		var settings = menu.Settings();
+		for ( int i = 0; i < settings.Count; i++ )
+			if ( settings[i].Key == key ) return "set " + key + " " + settings[i].Value;
+		return "";
+	}
+
+	static SuperuserMenuPlayer FindPlayer( SuperuserMenuData menu, string steamId )
+	{
+		var players = menu.Players();
+		for ( int i = 0; i < players.Count; i++ )
+			if ( players[i].SteamId == steamId ) return players[i];
+		return null;
+	}
+
+	// What the command changes here, and the tables listings answer with
+	void Effect( SuperuserMenuData menu, SuperuserMenuResult request, string name, SuperuserArguments values )
+	{
+		var player = values.Has( "target" ) ? FindPlayer( menu, values.Player( "target" ) ) : null;
+		if ( name == "gag" && player is not null ) player.Gagged = true;
+		if ( name == "ungag" && player is not null ) player.Gagged = false;
+		if ( name == "gravity" ) _gravity = values.Number( "value" ).ToString();
+		if ( name == "rank" && player is not null )
+		{
+			player.Rank = values.Text( "rank" );
+			player.RankTitle = player.Rank.Substring( 0, 1 ).ToUpperInvariant() + player.Rank.Substring( 1 );
+		}
+		if ( name == "who" ) ListPlayers( menu, request );
+		if ( name == "flags" ) ListFlags( menu, request, values.Has( "target" ) ? values.Player( "target" ) : "" );
+	}
+
+	static void ListPlayers( SuperuserMenuData menu, SuperuserMenuResult request )
+	{
+		request.Columns = new List<string> { "Player", "Rank", "Ping", "Voice" };
+		var players = menu.Players();
+		for ( int i = 0; i < players.Count; i++ )
+		{
+			var player = players[i];
+			var row = new SuperuserTableRow();
+			row.Key = player.SteamId;
+			row.Cells = new List<string> { player.Name, player.RankTitle, player.Ping + " ms", player.Gagged ? "Gagged" : "Speaking" };
+			row.SteamIds = new List<string> { player.SteamId, "", "", "" };
+			row.Tones = new List<string> { "", "", player.Ping > 120 ? "warn" : "", player.Gagged ? "error" : "muted" };
+			row.SortKeys = new List<string> { "", "", $"{player.Ping:00000}", "" };
+			request.Rows.Add( row );
+		}
+	}
+
+	static void ListFlags( SuperuserMenuData menu, SuperuserMenuResult request, string steamId )
+	{
+		request.Columns = new List<string> { "Player", "Check", "Action", "When" };
+		AddFlag( request, steamId, "76561198000000104", "Moe", "Aim statistics", "Alert", "warn", "4 min ago" );
+		AddFlag( request, steamId, "76561198000000102", "Milhouse", "Spawn flood", "Blocked", "error", "11 min ago" );
+		AddFlag( request, steamId, "76561198000000104", "Moe", "Movement", "Dry run", "muted", "38 min ago" );
+	}
+
+	static void AddFlag( SuperuserMenuResult request, string only, string steamId, string name, string check, string action, string tone, string when )
+	{
+		if ( only != "" && only != steamId ) return;
+		var row = new SuperuserTableRow();
+		row.Key = steamId + check;
+		row.Cells = new List<string> { name, check, action, when };
+		row.SteamIds = new List<string> { steamId, "", "", "" };
+		row.Tones = new List<string> { "", "", tone, "muted" };
+		request.Rows.Add( row );
 	}
 
 	// The connected players first (the local one an owner when hosting), then the made-up ones
@@ -247,6 +355,35 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "value", "Its new value." ) ) );
 		commands.Add( new SuperuserCommandDescriptor( "who", "admin.players.view", "Lists the players online with their ranks.", SuperuserExecutionPolicy.ReadOnly ) );
+		commands.Add( new SuperuserCommandDescriptor( "flags", "canticheat.flags.view", "Lists recent CAnticheat flags, for everyone or one player.", SuperuserExecutionPolicy.ReadOnly )
+			.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose flags (everyone's when left out).", SuperuserTargetPolicy.AnyPlayer ).Optional() ) );
+		commands.Add( new SuperuserCommandDescriptor( "gravity", "gameplay.gravity", "Sets the world's gravity.", change )
+			.Argument( SuperuserArgumentDescriptor.Number( "value", "Downward pull in units per second squared." ).Between( -2000, 4000 ) ) );
+		commands.Add( new SuperuserCommandDescriptor( "noclip", "gameplay.noclip", "Lets a player fly through walls, or stops it.", change )
+			.Argument( SuperuserArgumentDescriptor.Player( "target", "Who.", SuperuserTargetPolicy.OnlinePlayer ) )
+			.Argument( SuperuserArgumentDescriptor.Boolean( "on", "On or off." ) ) );
+		commands.Add( new SuperuserCommandDescriptor( "slots", "gameplay.slots", "Sets how many players may join.", change )
+			.Argument( SuperuserArgumentDescriptor.Integer( "count", "Most players at once." ).Between( 1, 128 ) ) );
+	}
+
+	// Which module each command comes from, and which ones the menu asks about first (they can't be undone)
+	static void MakeCommandInfo( SuperuserMenuData menu )
+	{
+		AddInfo( menu, "kick", "", "always" );
+		AddInfo( menu, "ban", "", "perm" );
+		AddInfo( menu, "flags", "canticheat", "" );
+		AddInfo( menu, "gravity", "gameplay", "" );
+		AddInfo( menu, "noclip", "gameplay", "" );
+		AddInfo( menu, "slots", "gameplay", "" );
+	}
+
+	static void AddInfo( SuperuserMenuData menu, string name, string module, string confirm )
+	{
+		var info = new SuperuserMenuCommandInfo();
+		info.Name = name;
+		info.Module = module;
+		info.Confirm = confirm;
+		menu.SetCommandInfo( info );
 	}
 
 	static void MakeSettings( List<SuperuserMenuSetting> settings )
