@@ -231,16 +231,17 @@ public sealed class SuperuserMenuFakePlayers
 	{
 		var now = System.DateTime.UtcNow.Ticks;
 		var found = new List<SuperuserMenuRestriction>();
-		foreach ( var pair in _records )
+		// By key: Breen can't read a KeyValuePair
+		foreach ( var steamId in _records.Keys.ToList() )
 		{
-			var records = pair.Value;
+			var records = _records[steamId];
 			for ( int i = 0; i < records.Count; i++ )
 			{
 				var record = records[i];
 				if ( record.Kind != "ban" && record.Kind != "gag" ) continue;
 				Refresh( record, now );
 				if ( record.State != "active" || (query.Key != "" && record.Kind != query.Key) ) continue;
-				var restriction = Restriction( _people[pair.Key], record );
+				var restriction = Restriction( _people[steamId], record );
 				if ( Shows( restriction, query.Search ) ) found.Add( restriction );
 			}
 		}
