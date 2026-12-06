@@ -12,18 +12,18 @@ public static class SuperuserPunishmentRulesTests
 		var failures = new List<string>();
 		var settings = SuperuserDefaultPunishment.Create();
 		var ledger = new SuperuserModerationLedger();
-		var spam = settings.Template( "spam" );
+		var spam = settings.Template( "mic-spam" );
 
 		var first = SuperuserPunishmentRules.FromTemplate( spam, ledger, Bob, Now );
-		Check( failures, "first offence", first.Offence == 1 && first.Reason == "1st offence of 'Spamming chat' in the last 30 days: mute for 10m." );
-		ledger.Restrict( "a1", SuperuserModerationKind.TextMute, Bob, Mod, spam.Reason, "spam", first.Step.Duration, Now );
-		ledger.Restrict( "a2", SuperuserModerationKind.TextMute, Bob, Mod, spam.Reason, "spam", SuperuserDuration.Parse( "1h" ), Now + Day );
-		ledger.Restrict( "a3", SuperuserModerationKind.TextMute, Bob, Mod, spam.Reason, "spam", SuperuserDuration.Parse( "1d" ), Now + 2 * Day );
-		ledger.Lift( Bob, SuperuserModerationKind.TextMute, Admin, "Wrong player", Now + 2 * Day + 60 );
+		Check( failures, "first offence", first.Offence == 1 && first.Reason == "1st offence of 'Spamming voice chat' in the last 30 days: gag for 10m." );
+		ledger.Restrict( "a1", SuperuserModerationKind.VoiceGag, Bob, Mod, spam.Reason, "mic-spam", first.Step.Duration, Now );
+		ledger.Restrict( "a2", SuperuserModerationKind.VoiceGag, Bob, Mod, spam.Reason, "mic-spam", SuperuserDuration.Parse( "1h" ), Now + Day );
+		ledger.Restrict( "a3", SuperuserModerationKind.VoiceGag, Bob, Mod, spam.Reason, "mic-spam", SuperuserDuration.Parse( "1d" ), Now + 2 * Day );
+		ledger.Lift( Bob, SuperuserModerationKind.VoiceGag, Admin, "Wrong player", Now + 2 * Day + 60 );
 		Check( failures, "lifted offences don't count", SuperuserPunishmentRules.FromTemplate( spam, ledger, Bob, Now + 3 * Day ).Offence == 3 );
 		var later = SuperuserPunishmentRules.FromTemplate( spam, ledger, Bob, Now + 3 * Day );
-		ledger.Restrict( "a4", SuperuserModerationKind.TextMute, Bob, Mod, spam.Reason, "spam", later.Step.Duration, Now + 3 * Day );
-		Check( failures, "past the ladder stays on its last step", SuperuserPunishmentRules.FromTemplate( spam, ledger, Bob, Now + 4 * Day ).Step.Text() == "mute for 1d" );
+		ledger.Restrict( "a4", SuperuserModerationKind.VoiceGag, Bob, Mod, spam.Reason, "mic-spam", later.Step.Duration, Now + 3 * Day );
+		Check( failures, "past the ladder stays on its last step", SuperuserPunishmentRules.FromTemplate( spam, ledger, Bob, Now + 4 * Day ).Step.Text() == "gag for 1d" );
 		Check( failures, "offences older than the window are forgotten", SuperuserPunishmentRules.FromTemplate( spam, ledger, Bob, Now + 33 * Day + 1 ).Offence == 1 );
 
 		var ranks = SuperuserDefaultRanks.Create();
@@ -33,7 +33,7 @@ public static class SuperuserPunishmentRulesTests
 		var week = SuperuserPunishmentStep.Restrict( SuperuserModerationKind.Ban, SuperuserDuration.Parse( "7d" ) );
 		Check( failures, "moderator capped", settings.Limits.Check( resolver, Mod, week ).Reason == "Rank 'moderator' can ban for at most 1d; ask a higher rank." );
 		Check( failures, "moderator within the cap", settings.Limits.Check( resolver, Mod, SuperuserPunishmentStep.Restrict( SuperuserModerationKind.Ban, SuperuserDuration.Parse( "24h" ) ) ).IsAllowed );
-		Check( failures, "perm exceeds a cap", !settings.Limits.Check( resolver, Mod, SuperuserPunishmentStep.Restrict( SuperuserModerationKind.TextMute, SuperuserDuration.Permanent() ) ).IsAllowed );
+		Check( failures, "perm exceeds a cap", !settings.Limits.Check( resolver, Mod, SuperuserPunishmentStep.Restrict( SuperuserModerationKind.VoiceGag, SuperuserDuration.Permanent() ) ).IsAllowed );
 		Check( failures, "the cap isn't inherited by admin", settings.Limits.Check( resolver, Admin, week ).IsAllowed );
 
 		var policy = settings.Warnings;

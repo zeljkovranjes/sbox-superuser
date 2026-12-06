@@ -13,7 +13,7 @@ public static class SuperuserModerationLedgerTests
 		Check( failures, "ban", ledger.Restrict( "a1", SuperuserModerationKind.Ban, Bob, Admin, "Cheating", "", twoHours, Now ) is null );
 		Check( failures, "active until the last second", ledger.Active( Bob, SuperuserModerationKind.Ban, Now + 7199 ) is not null
 			&& ledger.Active( Bob, SuperuserModerationKind.Ban, Now + 7200 ) is null );
-		Check( failures, "a ban doesn't mute", ledger.Active( Bob, SuperuserModerationKind.TextMute, Now ) is null );
+		Check( failures, "a ban doesn't gag", ledger.Active( Bob, SuperuserModerationKind.VoiceGag, Now ) is null );
 		Check( failures, "no second ban while active",
 			ledger.Restrict( "a2", SuperuserModerationKind.Ban, Bob, Admin, "Again", "", twoHours, Now + 60 ) == $"{Bob} is already banned until {SuperuserUtc.Text( Now + 7200 )}." );
 		Check( failures, "a new ban once expired", ledger.Restrict( "a3", SuperuserModerationKind.Ban, Bob, Admin, "Again", "", SuperuserDuration.Permanent(), Now + 7200 ) is null );
@@ -21,7 +21,7 @@ public static class SuperuserModerationLedgerTests
 		Check( failures, "lift", ledger.Lift( Bob, SuperuserModerationKind.Ban, Admin, "Appeal accepted", Now + 9000 ) is null
 			&& ledger.Active( Bob, SuperuserModerationKind.Ban, Now + 9000 ) is null && ledger.History( Bob, 0 ).Total == 2 );
 		Check( failures, "past the year 9999 refused",
-			ledger.Restrict( "a4", SuperuserModerationKind.TextMute, Bob, Admin, "Spam", "", SuperuserDuration.OfSeconds( SuperuserUtc.MaximumSeconds ), Now ) == "That duration is too long; use perm." );
+			ledger.Restrict( "a4", SuperuserModerationKind.VoiceGag, Bob, Admin, "Spam", "", SuperuserDuration.OfSeconds( SuperuserUtc.MaximumSeconds ), Now ) == "That duration is too long; use perm." );
 
 		const string Carol = "76561199000000003";
 		ledger.Restrict( "c1", SuperuserModerationKind.VoiceGag, Carol, Admin, "Mic spam", "", twoHours, Now + 20000 );

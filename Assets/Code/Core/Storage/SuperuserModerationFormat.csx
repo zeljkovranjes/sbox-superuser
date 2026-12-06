@@ -61,7 +61,6 @@ public static class SuperuserModerationFormat
 		switch ( kind )
 		{
 			case SuperuserModerationKind.Ban: return "ban";
-			case SuperuserModerationKind.TextMute: return "mute";
 			case SuperuserModerationKind.VoiceGag: return "gag";
 			case SuperuserModerationKind.Warn: return "warn";
 			case SuperuserModerationKind.Note: return "note";
@@ -75,7 +74,6 @@ public static class SuperuserModerationFormat
 		switch ( name )
 		{
 			case "ban": return SuperuserModerationKind.Ban;
-			case "mute": return SuperuserModerationKind.TextMute;
 			case "gag": return SuperuserModerationKind.VoiceGag;
 			case "warn": return SuperuserModerationKind.Warn;
 			case "note": return SuperuserModerationKind.Note;

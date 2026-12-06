@@ -26,7 +26,7 @@ public static class SuperuserLedgerFullTests
 	{
 		var failures = new List<string>();
 		var refused = ledger.Restrict( "ffff0001", SuperuserModerationKind.Ban, Player( 9999 ), Admin, "Cheating", "", SuperuserDuration.Permanent(), Now + 9000 );
-		Check( failures, "bans stop at the headroom", refused == "4500 bans, mutes and gags are in force, the most the history keeps; lift some or let them expire." );
+		Check( failures, "bans stop at the headroom", refused == "4500 bans and gags are in force, the most the history keeps; lift some or let them expire." );
 		Check( failures, "a warning still fits", ledger.Log( "ffff0002", SuperuserModerationKind.Warn, Player( 9999 ), Admin, "Rude", "", 1, Now + 9001 ) is null
 			&& ledger.Count == SuperuserModerationLedger.MaximumRecords );
 		var pruned = ledger.TakePruned();

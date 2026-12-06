@@ -7,7 +7,7 @@ public sealed class SuperuserEscalationStep
 	public SuperuserEscalationStep( int threshold, SuperuserPunishmentStep punishment )
 	{
 		if ( threshold < 1 || threshold > SuperuserWarningPolicy.MaximumThreshold ) throw new Exception( $"A threshold is 1-{SuperuserWarningPolicy.MaximumThreshold} points." );
-		if ( punishment is null || punishment.Kind == SuperuserModerationKind.Warn ) throw new Exception( "An escalation step bans, mutes, gags or kicks." );
+		if ( punishment is null || punishment.Kind == SuperuserModerationKind.Warn ) throw new Exception( "An escalation step bans, gags or kicks." );
 		Threshold = threshold;
 		Punishment = punishment;
 	}

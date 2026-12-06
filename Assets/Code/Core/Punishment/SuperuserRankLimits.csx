@@ -1,5 +1,5 @@
 /// <summary>
-/// The longest ban, mute or gag each rank may give (e.g. moderators ban at most 1d). A limit belongs to one group and
+/// The longest ban or gag each rank may give (e.g. moderators ban at most 1d). A limit belongs to one group and
 /// isn't inherited: the caller's rank is their highest-immunity group. No limit set means no limit. Owners, the
 /// console and holders of <see cref="SuperuserPermissions.LimitsBypass"/> have none.
 /// </summary>
@@ -12,7 +12,7 @@ public sealed class SuperuserRankLimits
 	public void Set( string group, SuperuserModerationKind kind, SuperuserDuration longest )
 	{
 		if ( !SuperuserKey.IsValid( group ) || !SuperuserModerationRecord.IsRestrictionKind( kind ) || longest is null )
-			throw new Exception( "A limit needs a group, a ban, mute or gag, and a length." );
+			throw new Exception( "A limit needs a group, a ban or gag, and a length." );
 		var key = Key( group, kind );
 		if ( !_limits.ContainsKey( key ) && _limits.Count >= MaximumLimits ) throw new Exception( $"At most {MaximumLimits} rank limits." );
 		_limits[key] = longest;

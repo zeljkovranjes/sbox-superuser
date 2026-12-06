@@ -1,5 +1,5 @@
 /// <summary>
-/// Every ban, mute, gag, warning, note and kick on the server, oldest first. A player has at most one active
+/// Every ban, gag, warning, note and kick on the server, oldest first. A player has at most one active
 /// restriction of each kind. When full, the oldest record that isn't an active restriction makes room and waits in
 /// <see cref="TakePruned"/> for the store to archive it, so no history is lost. Active restrictions may fill all but
 /// <see cref="Headroom"/> places, so warnings, notes and kicks always find room. Every method that changes it returns
@@ -19,10 +19,9 @@ public sealed class SuperuserModerationLedger
 	List<SuperuserModerationRecord> _records = new List<SuperuserModerationRecord>();
 	HashSet<string> _ids = new HashSet<string>();
 
-	// Newest restriction per player, one table per restriction kind (Ban, TextMute, VoiceGag): lookups don't allocate
+	// Newest restriction per player, one table per restriction kind (Ban, VoiceGag): lookups don't allocate
 	List<Dictionary<string, SuperuserModerationRecord>> _latest = new List<Dictionary<string, SuperuserModerationRecord>>
 	{
-		new Dictionary<string, SuperuserModerationRecord>(),
 		new Dictionary<string, SuperuserModerationRecord>(),
 		new Dictionary<string, SuperuserModerationRecord>(),
 	};
@@ -43,13 +42,13 @@ public sealed class SuperuserModerationLedger
 	}
 
 	/// <summary>
-	/// Bans, mutes or gags a player from <c>now</c> for <c>duration</c> (or permanently). <c>template</c> is the
+	/// Bans or gags a player from <c>now</c> for <c>duration</c> (or permanently). <c>template</c> is the
 	/// punishment template it came from, or empty.
 	/// </summary>
 	public string Restrict( string id, SuperuserModerationKind kind, string target, string actor, string reason, string template,
 		SuperuserDuration duration, long now )
 	{
-		if ( !SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Only bans, mutes and gags take a duration.";
+		if ( !SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Only bans and gags take a duration.";
 		if ( duration is null ) return "A duration is required.";
 		var expires = duration.IsPermanent ? 0 : now + duration.Seconds;
 		if ( !duration.IsPermanent && (duration.Seconds > SuperuserUtc.MaximumSeconds || expires > SuperuserUtc.MaximumSeconds) )
@@ -59,7 +58,7 @@ public sealed class SuperuserModerationLedger
 		if ( current is not null ) return $"{target} is already {Verb( kind )} {Until( current )}.";
 		var active = ActiveCount( now );
 		if ( active >= MaximumRecords - Headroom )
-			return $"{active} bans, mutes and gags are in force, the most the history keeps; lift some or let them expire.";
+			return $"{active} bans and gags are in force, the most the history keeps; lift some or let them expire.";
 		var record = new SuperuserModerationRecord( id, kind, target, actor, reason, now, expires );
 		record.Classify( template, 0 );
 		return Append( record, now );
@@ -68,7 +67,7 @@ public sealed class SuperuserModerationLedger
 	/// <summary>Records a warning (with its points), a staff note or a kick (points 0).</summary>
 	public string Log( string id, SuperuserModerationKind kind, string target, string actor, string reason, string template, int points, long now )
 	{
-		if ( SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Bans, mutes and gags need a duration.";
+		if ( SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Bans and gags need a duration.";
 		var record = new SuperuserModerationRecord( id, kind, target, actor, reason, now, 0 );
 		record.Classify( template, points );
 		return Append( record, now );
@@ -207,7 +206,6 @@ public sealed class SuperuserModerationLedger
 	static string Verb( SuperuserModerationKind kind )
 	{
 		if ( kind == SuperuserModerationKind.Ban ) return "banned";
-		if ( kind == SuperuserModerationKind.TextMute ) return "muted";
 		return "gagged";
 	}
 }
