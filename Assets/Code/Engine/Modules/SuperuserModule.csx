@@ -92,4 +92,12 @@ public class SuperuserModule
 	public virtual void OnSettingChanged( string key )
 	{
 	}
+
+	/// <summary>
+	/// One page of one of the module's menu lists (registered in Start with Superuser.MenuList), for a staff member the
+	/// host already checked holds the list's permission: compact JSON {"count":N,"items":[{…},…]} with at most 20 items
+	/// (page from 0), at most 48 KB; null for a list it doesn't know. Call Superuser.MenuChanged( list ) when the list
+	/// changes: the staff showing it fetch their page again.
+	/// </summary>
+	public virtual string MenuPage( Connection caller, string list, string key, string search, int page ) => null;
 }

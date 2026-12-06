@@ -31,6 +31,18 @@ public sealed class SuperuserDataStore : SuperuserStore
 		}
 	}
 
+	public override long Size( string path )
+	{
+		try
+		{
+			return FileSystem.Data.FileExists( path ) ? FileSystem.Data.FileSize( path ) : 0;
+		}
+		catch ( Exception )
+		{
+			return 0;
+		}
+	}
+
 	public override bool Delete( string path )
 	{
 		try
