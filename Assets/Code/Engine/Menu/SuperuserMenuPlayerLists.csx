@@ -154,7 +154,7 @@ public static class SuperuserMenuPlayerLists
 		json["historyCount"] = JsonValue.Create( history ? records : -1 );
 		json["notesCount"] = JsonValue.Create( history ? notes : -1 );
 		json["warningPoints"] = JsonValue.Create( history ? state.Data.Ledger.WarningPoints( steamId, 0 ) : -1 );
-		json["addressCount"] = JsonValue.Create( !state.Has( actor, SuperuserPermissions.PlayersIp ) ? -1 : seen is null ? 0 : seen.Addresses().Count );
+		json["addressCount"] = JsonValue.Create( !state.Has( actor, SuperuserPermissions.Ip ) ? -1 : seen is null ? 0 : seen.Addresses().Count );
 		json["linkedCount"] = JsonValue.Create( -1 );
 		json["flagsCount"] = JsonValue.Create( -1 );
 		json["evasionScore"] = JsonValue.Create( -1 );
