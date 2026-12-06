@@ -124,4 +124,66 @@ public sealed class SuperuserMenuData
 		result.Text = text ?? "";
 		_version++;
 	}
+
+	// Paged lists: every list that can grow comes from the host a page at a time (SuperuserMenuQuery / SuperuserMenuPage)
+	const int MostPages = 32;
+	List<SuperuserMenuPage> _pages = new List<SuperuserMenuPage>();
+	int _pageStamp;
+
+	/// <summary>
+	/// The page <paramref name="query"/> asks for: the one already kept for the same query (asked again: kept longer),
+	/// else a new pending one the feed answers. At most 32 pages are kept; the one asked for longest ago goes first.
+	/// Ask on a change of query or <see cref="Version"/>, not per frame. Null for a query without a list.
+	/// </summary>
+	public SuperuserMenuPage Page( SuperuserMenuQuery query )
+	{
+		if ( query is null || (query.List ?? "") == "" ) return null;
+		for ( int i = 0; i < _pages.Count; i++ )
+		{
+			if ( !_pages[i].Query.Same( query ) ) continue;
+			_pages[i].AskedAt = RealTime.Now;
+			return _pages[i];
+		}
+
+		var page = new SuperuserMenuPage();
+		page.Query.CopyFrom( query );
+		page.AskedAt = RealTime.Now;
+		if ( _pages.Count >= MostPages ) _pages.RemoveAt( Oldest() );
+		_pages.Add( page );
+		return page;
+	}
+
+	int Oldest()
+	{
+		int oldest = 0;
+		for ( int i = 1; i < _pages.Count; i++ )
+			if ( _pages[i].AskedAt < _pages[oldest].AskedAt ) oldest = i;
+		return oldest;
+	}
+
+	/// <summary>Feeds: the pages kept (send those not <see cref="SuperuserMenuPage.Sent"/>, answer with <see cref="Answered"/>).</summary>
+	public List<SuperuserMenuPage> Pages() => _pages;
+
+	/// <summary>Feeds: an answer was written into <paramref name="page"/> (Items, Count, Pages, State, Problem): it gets a new <see cref="SuperuserMenuPage.Stamp"/>.</summary>
+	public void Answered( SuperuserMenuPage page )
+	{
+		if ( page is null ) return;
+		page.Stamp = ++_pageStamp;
+		_version++;
+	}
+
+	/// <summary>Drops the kept pages of <paramref name="list"/> ("" every list): screens asking again get new pending pages.</summary>
+	public void ForgetPages( string list )
+	{
+		var name = list ?? "";
+		for ( int i = _pages.Count - 1; i >= 0; i-- )
+			if ( name == "" || _pages[i].Query.List == name ) _pages.RemoveAt( i );
+		_version++;
+	}
+
+	/// <summary>The menu closed: every kept page is dropped (nothing stays cached while it is shut).</summary>
+	public void Closed()
+	{
+		ForgetPages( "" );
+	}
 }

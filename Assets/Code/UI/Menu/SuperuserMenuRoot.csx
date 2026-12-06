@@ -272,7 +272,11 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			if ( _adopted[i].IsValid() ) _adopted[i].SetMenuOpen( open );
 			else _adopted.RemoveAt( i );
 		}
-		if ( !open ) SuperuserUiMemory.Flush( true );
+		if ( !open )
+		{
+			SuperuserUiMemory.Flush( true );
+			Data.Closed();
+		}
 	}
 
 	/// <summary>

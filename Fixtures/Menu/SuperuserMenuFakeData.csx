@@ -12,6 +12,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 	const long TicksPerMinute = 600000000L;
 
 	List<SuperuserMenuPlayer> _madeUp = new List<SuperuserMenuPlayer>();
+	SuperuserMenuFakeRestrictions _restrictions = new SuperuserMenuFakeRestrictions();
 	bool _filled;
 	int _connections = -1;
 	float _playersAt = -100f;
@@ -39,6 +40,29 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			}
 		}
 		Answer( menu );
+		AnswerPages( menu );
+	}
+
+	// Pages a moment old get their answer from the made-up lists; a list it doesn't know fails, as the host would
+	void AnswerPages( SuperuserMenuData menu )
+	{
+		var pages = menu.Pages();
+		for ( int i = 0; i < pages.Count; i++ )
+		{
+			var page = pages[i];
+			if ( page.Sent || RealTime.Now - page.AskedAt < AnswerSeconds ) continue;
+			page.Sent = true;
+			switch ( page.Query.List )
+			{
+				case "restrictions": _restrictions.Answer( page ); break;
+				default:
+					page.State = "failed";
+					page.Problem = "The stand-in feed has no '" + page.Query.List + "' list.";
+					break;
+			}
+
+			menu.Answered( page );
+		}
 	}
 
 	void Fill( SuperuserMenuData menu )
