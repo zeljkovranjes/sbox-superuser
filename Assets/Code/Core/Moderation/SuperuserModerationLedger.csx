@@ -26,7 +26,7 @@ public sealed class SuperuserModerationLedger
 	public const int MaximumTallies = 5000;
 
 	List<SuperuserModerationRecord> _records = new List<SuperuserModerationRecord>();
-	HashSet<string> _ids = new HashSet<string>();
+	Dictionary<string, SuperuserModerationRecord> _byId = new Dictionary<string, SuperuserModerationRecord>();
 
 	// Newest restriction per player, one table per restriction kind (Ban, VoiceGag): lookups don't allocate
 	List<Dictionary<string, SuperuserModerationRecord>> _latest = new List<Dictionary<string, SuperuserModerationRecord>>
@@ -164,7 +164,7 @@ public sealed class SuperuserModerationLedger
 	}
 
 	/// <summary>Whether a record with this id is in the ledger.</summary>
-	public bool Contains( string id ) => _ids.Contains( id );
+	public bool Contains( string id ) => id is not null && _byId.ContainsKey( id );
 
 	/// <summary>How many times the player was punished from this template after <c>since</c>; lifted ones don't count.</summary>
 	public int Offences( string target, string template, long since )
@@ -212,7 +212,7 @@ public sealed class SuperuserModerationLedger
 		if ( record is null ) return "The record is missing.";
 		var problem = record.Problem();
 		if ( problem is not null ) return $"Record {record.Id}: {problem}";
-		if ( _ids.Contains( record.Id ) ) return $"Record {record.Id} appears twice.";
+		if ( _byId.ContainsKey( record.Id ) ) return $"Record {record.Id} appears twice.";
 		if ( _records.Count >= MaximumRecords ) return $"More than {MaximumRecords} moderation records.";
 		Add( record );
 		return null;
@@ -256,12 +256,12 @@ public sealed class SuperuserModerationLedger
 	public SuperuserModerationRecord Find( string text )
 	{
 		var key = (text ?? "").Trim().ToLowerInvariant();
-		if ( !SuperuserModerationRecord.IsId( key ) ) return null;
+		if ( _byId.ContainsKey( key ) ) return _byId[key];
+		if ( key.Length < MinimumPrefix || !SuperuserModerationRecord.IsId( key ) ) return null;
 		SuperuserModerationRecord found = null;
 		foreach ( var record in _records )
 		{
-			if ( record.Id == key ) return record;
-			if ( key.Length < MinimumPrefix || !record.Id.StartsWith( key ) ) continue;
+			if ( !record.Id.StartsWith( key ) ) continue;
 			if ( found is not null ) return null;
 			found = record;
 		}
@@ -374,23 +374,48 @@ public sealed class SuperuserModerationLedger
 		return null;
 	}
 
-	/// <summary>The IP ban in force at <c>now</c> on this address hash, newest first, or null. Doesn't allocate.</summary>
-	public SuperuserModerationRecord ActiveByIp( string ipHash, long now )
+	/// <summary>
+	/// The IP bans in force at <c>now</c> on this address hash, newest first (empty when none). Who each one keeps out
+	/// is the caller's decision (the author's rank decides, see the host's join check).
+	/// </summary>
+	public List<SuperuserModerationRecord> ActiveIpBans( string ipHash, long now )
 	{
-		if ( !SuperuserNetworkHash.IsHex( ipHash ) ) return null;
+		var bans = new List<SuperuserModerationRecord>();
+		if ( !SuperuserNetworkHash.IsHex( ipHash ) ) return bans;
 		for ( var i = _ipBans.Count - 1; i >= 0; i-- )
-			if ( _ipBans[i].Ip == ipHash && _ipBans[i].IsActive( now ) ) return _ipBans[i];
-		return null;
+			if ( _ipBans[i].Ip == ipHash && _ipBans[i].IsActive( now ) ) bans.Add( _ipBans[i] );
+		return bans;
 	}
 
-	/// <summary>The record with exactly this id, or null.</summary>
-	public SuperuserModerationRecord ById( string id )
+	/// <summary>Whether any record bans an address (in force or not): their hashes depend on the address salt.</summary>
+	public bool HasIpBans => _ipBans.Count > 0;
+
+	/// <summary>
+	/// A short check of the address salt the IP bans were made with (<see cref="SaltCheckOf"/>), saved with the
+	/// moderation; "" when not known yet. When the salt is lost and remade, stored IP bans no longer match: the check
+	/// tells.
+	/// </summary>
+	public string SaltCheck { get; private set; } = "";
+
+	/// <summary>Sets the salt check (read from the file, or taken from the current salt when nothing depends on the old one).</summary>
+	public void UseSaltCheck( string check )
 	{
-		if ( id is null || !_ids.Contains( id ) ) return null;
-		foreach ( var record in _records )
-			if ( record.Id == id ) return record;
-		return null;
+		SaltCheck = IsSaltCheck( check ) ? check : "";
 	}
+
+	/// <summary>The check of a salt: 8 hex digits of its hash, which says nothing about the salt itself.</summary>
+	public static string SaltCheckOf( string salt ) => SuperuserNetworkHash.IsHex( salt ) ? SuperuserSha256.Hex( salt + "|check" ).Substring( 0, 8 ) : "";
+
+	public static bool IsSaltCheck( string text )
+	{
+		if ( text is null || text.Length != 8 ) return false;
+		foreach ( var character in text )
+			if ( !((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f')) ) return false;
+		return true;
+	}
+
+	/// <summary>The record with exactly this id, or null. Doesn't allocate.</summary>
+	public SuperuserModerationRecord ById( string id ) => id is not null && _byId.ContainsKey( id ) ? _byId[id] : null;
 
 	// A new record classified and checked against the ledger as it is; throws with the reason it would be refused
 	SuperuserModerationRecord Draft( SuperuserModerationRecord record, string template, int points, long now )
@@ -404,7 +429,7 @@ public sealed class SuperuserModerationLedger
 	// Why a record with this id can't be added now, or null (when full, the oldest inactive record makes room)
 	string Admissible( string id, long now )
 	{
-		if ( _ids.Contains( id ) ) return $"Record {id} already exists.";
+		if ( _byId.ContainsKey( id ) ) return $"Record {id} already exists.";
 		if ( _records.Count < MaximumRecords ) return null;
 		if ( _pruned.Count >= MaximumPruned ) return "The moderation history is full and its pruned records haven't been archived yet.";
 		foreach ( var record in _records )
@@ -417,7 +442,7 @@ public sealed class SuperuserModerationLedger
 	void Add( SuperuserModerationRecord record )
 	{
 		_records.Add( record );
-		_ids.Add( record.Id );
+		_byId[record.Id] = record;
 		if ( record.IsRestriction ) _latest[(int)record.Kind][record.Target] = record;
 		if ( record.Ip != "" ) _ipBans.Add( record );
 	}
@@ -450,7 +475,7 @@ public sealed class SuperuserModerationLedger
 	{
 		var record = _records[index];
 		_records.RemoveAt( index );
-		_ids.Remove( record.Id );
+		_byId.Remove( record.Id );
 		if ( record.IsRestriction && _latest[(int)record.Kind].ContainsKey( record.Target ) && _latest[(int)record.Kind][record.Target].Id == record.Id )
 			_latest[(int)record.Kind].Remove( record.Target );
 		if ( record.Ip != "" ) DropIpBan( record.Id );

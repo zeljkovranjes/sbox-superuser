@@ -40,8 +40,8 @@ public static class SuperuserLedgerEditTests
 		old.Remove( "edits" );
 		Check( failures, "a schema 3 record (no address, no changes) still reads", SuperuserModerationFormat.ReadRecord( old, "test" ).EditCount == 0 );
 
-		Check( failures, "an IP ban is found by its address until lifted", ledger.ActiveByIp( Ip, Now + Day ) is not null
-			&& ledger.Lift( Bob, SuperuserModerationKind.Ban, Admin, "Appeal", Now + Day ) is null && ledger.ActiveByIp( Ip, Now + Day ) is null );
+		Check( failures, "an IP ban is found by its address until lifted", ledger.ActiveIpBans( Ip, Now + Day ).Count == 1
+			&& ledger.Lift( Bob, SuperuserModerationKind.Ban, Admin, "Appeal", Now + Day ) is null && ledger.ActiveIpBans( Ip, Now + Day ).Count == 0 );
 		Check( failures, "lifted is told apart from expired", ban.Status( Now + 30 * Day ) == SuperuserModerationRecord.RevokedStatus );
 		ledger.Restrict( "3f2a9cff-0002", SuperuserModerationKind.VoiceGag, Carol, Admin, "Mic spam", "", SuperuserDuration.Parse( "1h" ), Now );
 		Check( failures, "a restriction that ran out is expired", ledger.Find( "3f2a9cff" ).Status( Now + 3600 ) == SuperuserModerationRecord.ExpiredStatus );

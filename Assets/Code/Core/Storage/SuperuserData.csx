@@ -143,7 +143,7 @@ public sealed class SuperuserData
 			case 4: if ( !StepModeration( store, now ) ) return false; break;
 			case 5: _identitiesFile.Open( store, now ); _identitiesReader = IdentitiesReader(); break;
 			case 6: if ( !StepIdentities( store, now ) ) return false; break;
-			case 7: LoadPunishment( store, now ); Ledger.UseWindows( Punishment ); break;
+			case 7: LoadPunishment( store, now ); Ledger.UseWindows( Punishment ); CheckSalt(); break;
 			case 8: LoadModules( store, now ); break;
 			case 9: Settings.Begin( store ); break;
 			case 10: if ( !Settings.Step( store, now ) ) return false; break;
@@ -673,6 +673,22 @@ public sealed class SuperuserData
 		_moderationReader = null;
 		_moderationFile.Loaded();
 		return true;
+	}
+
+	// IP bans match only under the address salt they were made with: a lost and remade salt (the identities file gone
+	// or reset) is told to staff at every start; while no IP ban depends on it, the current salt's check is kept
+	void CheckSalt()
+	{
+		var current = SuperuserModerationLedger.SaltCheckOf( Identities.Salt );
+		if ( current == "" || Ledger.SaltCheck == current ) return;
+		if ( Ledger.HasIpBans && Ledger.SaltCheck != "" )
+		{
+			_warnings.Add( "The IP bans were made with an address salt this server no longer has (the ban-evasion identities were lost or reset), so they match no address now; lift them and ban again with /banip." );
+			return;
+		}
+
+		Ledger.UseSaltCheck( current );
+		if ( WriteProblem( SuperuserModerationFormat.Kind ) is null ) MarkModeration();
 	}
 
 	void LoadPunishment( SuperuserStore store, long now )
