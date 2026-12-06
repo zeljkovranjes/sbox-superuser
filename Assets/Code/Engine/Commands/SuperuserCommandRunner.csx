@@ -27,10 +27,15 @@ public static class SuperuserCommandRunner
 		var id = Guid.NewGuid().ToString();
 		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, "", "" ) );
 		var result = Execute( state, host, caller, actor, actorName, dispatch, audited );
-		if ( audited || result.Outcome == "denied" )
+		if ( audited )
 		{
 			var outcome = state.Audit( id, SuperuserAuditStage.Outcome, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, result.Outcome, result.Message );
-			if ( audited ) state.Journal.End( state.Store, outcome );
+			state.Journal.End( state.Store, outcome );
+		}
+		else if ( result.Outcome == "denied" )
+		{
+			// A read-only command refused for rank: recorded like the dispatcher's own refusals, throttled per actor and command
+			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, result.Message );
 		}
 
 		if ( audited && result.Outcome == "success" ) state.AwaitSave( caller );
@@ -62,6 +67,17 @@ public static class SuperuserCommandRunner
 		root["id"] = JsonValue.Create( id ?? "" );
 		root["outcome"] = JsonValue.Create( outcome ?? "" );
 		root["text"] = JsonValue.Create( text ?? "" );
+		return root.ToJsonString();
+	}
+
+	/// <summary>A command's answer: {"id","outcome","text"}, plus "undo" (command lines, '\n' between them) when it can be undone.</summary>
+	public static string ResultJson( string id, SuperuserCommandResult result )
+	{
+		var root = new JsonObject();
+		root["id"] = JsonValue.Create( id ?? "" );
+		root["outcome"] = JsonValue.Create( result.Outcome ?? "" );
+		root["text"] = JsonValue.Create( result.Message ?? "" );
+		if ( result.Outcome == "success" && result.Undo != "" ) root["undo"] = JsonValue.Create( result.Undo );
 		return root.ToJsonString();
 	}
 

@@ -177,7 +177,7 @@ public sealed class SuperuserModules
 		return SuperuserCommandResult.Success( string.Join( "\n", lines ) );
 	}
 
-	/// <summary>Runs a module's command; its replies are the answer.</summary>
+	/// <summary>Runs a module's command; its replies are the answer, its refusal the outcome, its undo lines the Undo.</summary>
 	public SuperuserCommandResult Command( SuperuserHostState state, Connection caller, SuperuserDispatch dispatch )
 	{
 		var index = Index( dispatch.Owner );
@@ -194,7 +194,8 @@ public sealed class SuperuserModules
 		}
 
 		var replies = invocation.Replies();
-		return SuperuserCommandResult.Success( replies == "" ? "Done." : replies );
+		if ( invocation.Refusal != "" ) return SuperuserCommandResult.Refused( invocation.Refusal, replies );
+		return SuperuserCommandResult.Undoable( replies == "" ? "Done." : replies, invocation.UndoLines() );
 	}
 
 	// ---- Events (on the host). Each module's call is guarded; a cancel counts even when the module throws after it.

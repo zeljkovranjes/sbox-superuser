@@ -404,7 +404,7 @@ public sealed class SuperuserHostState
 		}
 
 		var result = SuperuserCommandRunner.Run( this, host, caller, request.Line );
-		var answer = SuperuserCommandRunner.AnswerJson( request.Id, result.Outcome, result.Message );
+		var answer = SuperuserCommandRunner.ResultJson( request.Id, result );
 		_answered.Remember( key, request.Id, request.Line, answer );
 		host.SendAnswer( caller, answer );
 	}

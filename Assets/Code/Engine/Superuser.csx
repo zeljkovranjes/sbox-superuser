@@ -18,7 +18,7 @@ public static class Superuser
 
 		var result = SuperuserCommandRunner.Run( host.State, host, caller, line );
 		if ( caller is null ) Log.Info( "Superuser: " + result.Message );
-		else host.SendAnswer( caller, SuperuserCommandRunner.AnswerJson( "", result.Outcome, result.Message ) );
+		else host.SendAnswer( caller, SuperuserCommandRunner.ResultJson( "", result ) );
 	}
 
 	/// <summary>Registers a command of the module being started; its permission must be Superuser's or the module's own.</summary>
@@ -45,6 +45,22 @@ public static class Superuser
 
 	/// <summary>Adds a line to the answer of the command being run.</summary>
 	public static void Reply( string text ) => Invocation().Reply( text );
+
+	/// <summary>
+	/// The command being run didn't do what was asked: <c>outcome</c> is an audit outcome other than success (nochange,
+	/// invalid, notfound, unsupported, cancelled, failed, conflict, ...; anything else is recorded as failed) and
+	/// <c>text</c> says why in plain words. The audit and the answer carry it; the first refusal counts.
+	/// </summary>
+	public static void Refuse( string outcome, string text )
+	{
+		Invocation().Refuse( outcome, text );
+	}
+
+	/// <summary>A command line (no / prefix) that undoes what the command being run did; the admin's Undo runs it. Several may be given.</summary>
+	public static void Undo( string line )
+	{
+		Invocation().Undo( line );
+	}
 
 	public static bool HasArg( string name ) => Invocation().Arguments.Has( name );
 	public static string ArgText( string name ) => Invocation().Arguments.Text( name );
