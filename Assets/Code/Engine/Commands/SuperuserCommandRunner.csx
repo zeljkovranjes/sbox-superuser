@@ -1,0 +1,69 @@
+/// <summary>
+/// Runs a command line for a caller on the host: the dispatcher's checks (permission, arguments, rank and immunity
+/// against every target), then the audit intent, the command itself and the audit outcome.
+/// Read-only commands aren't audited; refusals for lack of rank are.
+/// </summary>
+public static class SuperuserCommandRunner
+{
+	public static SuperuserCommandResult Run( SuperuserHostState state, SuperuserHost host, Connection caller, string line )
+	{
+		if ( !state.IsReady ) return SuperuserCommandResult.Refused( "unsupported", "Superuser is still starting; try again in a moment." );
+		var actor = caller is null ? SuperuserRankResolver.Console : SuperuserHostState.PlayerId( caller );
+		if ( actor is null ) return SuperuserCommandResult.Refused( "denied", "Your Steam ID couldn't be read." );
+		var actorName = caller is null ? "Console" : caller.DisplayName;
+
+		var dispatch = state.Dispatcher.Prepare( actor, line, state.Resolver, state.Candidates() );
+		if ( !dispatch.IsReady )
+		{
+			if ( dispatch.Outcome == "denied" && dispatch.Command is not null )
+				state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, actorName, dispatch.Command.Name, Arguments( line ), null, "denied", dispatch.Message );
+			return SuperuserCommandResult.Refused( dispatch.Outcome, dispatch.Message + Choices( dispatch ) );
+		}
+
+		var command = dispatch.Command;
+		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
+		var id = Guid.NewGuid().ToString();
+		if ( audited ) state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, "", "" );
+
+		SuperuserCommandResult result;
+		try
+		{
+			result = SuperuserCommands.Run( state, host, caller, actor, dispatch );
+		}
+		catch ( Exception e )
+		{
+			Log.Warning( $"Superuser: /{command.Name} from {actorName} failed: {e.Message}" );
+			result = SuperuserCommandResult.Refused( "failed", $"/{command.Name} failed: {e.Message}" );
+		}
+
+		if ( audited || result.Outcome == "denied" )
+			state.Audit( id, SuperuserAuditStage.Outcome, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, result.Outcome, result.Message );
+		return result;
+	}
+
+	/// <summary>The answer a client receives: {"id","outcome","text"}.</summary>
+	public static string AnswerJson( string id, string outcome, string text )
+	{
+		var root = new JsonObject();
+		root["id"] = JsonValue.Create( id ?? "" );
+		root["outcome"] = JsonValue.Create( outcome ?? "" );
+		root["text"] = JsonValue.Create( text ?? "" );
+		return root.ToJsonString();
+	}
+
+	// What follows the command name, as typed (the audit entry cuts it to fit)
+	static string Arguments( string line )
+	{
+		var text = (line ?? "").Trim();
+		var space = text.IndexOf( ' ' );
+		return space < 0 ? "" : text.Substring( space + 1 ).Trim();
+	}
+
+	static string Choices( SuperuserDispatch dispatch )
+	{
+		if ( dispatch.Choices.Count == 0 ) return "";
+		var names = new List<string>();
+		foreach ( var choice in dispatch.Choices ) names.Add( $"{choice.DisplayName} ({choice.SteamId})" );
+		return " Did you mean: " + string.Join( ", ", names ) + "?";
+	}
+}
