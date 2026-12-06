@@ -8,7 +8,6 @@ public static class SuperuserSandboxSettings
 {
 	public const int MaximumSettings = 256;
 	const int MaximumText = 256;
-	const int MaximumChoices = 64;
 	const float ListSeconds = 0.5f;
 
 	/// <summary>The settings as Superuser's game-settings JSON, built again at most twice a second or after a change.</summary>
@@ -51,30 +50,22 @@ public static class SuperuserSandboxSettings
 
 		var step = setting.Property.GetCustomAttribute<StepAttribute>();
 		if ( step is not null && kind == "number" ) item["step"] = JsonValue.Create( (double)step.Step );
-		item["choices"] = SuperuserJson.TextArray( kind == "choice" ? Choices( setting ) : new List<string>() );
+		item["choices"] = SuperuserJson.TextArray( new List<string>() );
 		item["value"] = JsonValue.Create( Value( setting ) );
 		return item;
 	}
 
-	/// <summary>bool, integer, number, choice (an enum) or text, from the ConVar property's type.</summary>
+	/// <summary>
+	/// bool, integer, number or text, from the ConVar's current value (scripts can't read a PropertyDescription's
+	/// PropertyType); enums read as text, their name.
+	/// </summary>
 	static string Kind( ServerSettings.Setting setting )
 	{
-		var type = setting.Property.PropertyType;
-		if ( type == typeof( bool ) ) return "bool";
-		if ( type == typeof( int ) || type == typeof( long ) ) return "integer";
-		if ( type == typeof( float ) || type == typeof( double ) ) return "number";
-		if ( type.IsEnum ) return "choice";
+		var value = setting.Property.GetValue( null );
+		if ( value is bool ) return "bool";
+		if ( value is int || value is long ) return "integer";
+		if ( value is float || value is double ) return "number";
 		return "text";
-	}
-
-	static List<string> Choices( ServerSettings.Setting setting )
-	{
-		var choices = new List<string>();
-		var description = TypeLibrary.GetEnumDescription( setting.Property.PropertyType );
-		if ( description is null ) return choices;
-		foreach ( var entry in description )
-			if ( choices.Count < MaximumChoices ) choices.Add( entry.Name );
-		return choices;
 	}
 
 	// The ConVar's value as Superuser writes values: "true"/"false", plain decimals, an enum's name, or the text
@@ -137,12 +128,6 @@ public static class SuperuserSandboxSettings
 	{
 		var key = setting.Name;
 		if ( kind == "bool" ) return text == "true" || text == "false" ? null : $"{key} is on or off: true or false.";
-		if ( kind == "choice" )
-		{
-			var choices = Choices( setting );
-			return choices.Contains( text ) ? null : $"{key} is one of {string.Join( ", ", choices )}.";
-		}
-
 		if ( kind == "text" ) return text.Length <= MaximumText ? null : $"{key} holds at most {MaximumText} characters.";
 		if ( kind == "integer" && !SuperuserArgumentParser.IsInteger( text ) ) return $"{key} takes a whole number, like 5.";
 		if ( kind == "number" && !SuperuserArgumentParser.IsNumber( text ) ) return $"{key} takes a number, like 2 or 0.5.";
