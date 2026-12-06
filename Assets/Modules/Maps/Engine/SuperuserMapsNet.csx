@@ -140,7 +140,7 @@ public sealed class SuperuserMapsNet : Component
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		Superuser.Own( holder );
 		var net = holder.Components.Create<SuperuserMapsNet>();
-		if ( Networking.IsActive ) holder.NetworkSpawn();
+		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 		return net;
 	}
 }

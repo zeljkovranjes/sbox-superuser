@@ -54,7 +54,7 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		Superuser.Own( holder );
 		net = holder.Components.Create<SuperuserPropProtectionNet>();
-		if ( Networking.IsActive ) holder.NetworkSpawn();
+		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 		return net;
 	}
 

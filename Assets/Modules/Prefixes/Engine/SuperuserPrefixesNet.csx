@@ -164,7 +164,7 @@ public sealed class SuperuserPrefixesNet : Component
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		Superuser.Own( holder );
 		var net = holder.Components.Create<SuperuserPrefixesNet>();
-		if ( Networking.IsActive ) holder.NetworkSpawn();
+		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 		return net;
 	}
 }

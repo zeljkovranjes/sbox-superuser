@@ -24,6 +24,6 @@ public sealed class SuperuserSandboxBoot : GameObjectSystem, Global.IConnectionE
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
 		holder.Components.Create<SuperuserHost>();
 		holder.Components.Create<SuperuserSandboxAdapter>();
-		if ( Networking.IsActive ) holder.NetworkSpawn();
+		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 	}
 }

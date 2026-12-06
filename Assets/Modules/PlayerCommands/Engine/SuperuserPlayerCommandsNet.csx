@@ -143,7 +143,7 @@ public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEv
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		Superuser.Own( holder );
 		var net = holder.Components.Create<SuperuserPlayerCommandsNet>();
-		if ( Networking.IsActive ) holder.NetworkSpawn();
+		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 		return net;
 	}
 }

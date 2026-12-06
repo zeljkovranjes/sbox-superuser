@@ -60,7 +60,7 @@ public sealed class SuperuserPlayerCommandsFires
 		foreach ( var emitter in flames.Components.GetAll<ParticleModelEmitter>( FindMode.EverythingInSelfAndDescendants ) )
 			emitter.Target = player.Body;
 		flames.Enabled = true;
-		if ( Networking.IsActive ) flames.NetworkSpawn();
+		if ( Networking.IsActive ) flames.NetworkSpawn( true, null );
 		_ids.Add( steamId );
 		_flames.Add( flames );
 		_bodies.Add( player );
