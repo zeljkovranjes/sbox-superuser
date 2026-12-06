@@ -8,13 +8,13 @@ public static class SuperuserDefaultRanks
 			.Allow( SuperuserPermissions.Help ).Allow( SuperuserPermissions.ResultsOwn ).Allow( SuperuserPermissions.Report ) );
 		ranks.AddGroup( new SuperuserGroup( "moderator", 10 ).Inherit( SuperuserRanks.PlayerGroup )
 			.Allow( SuperuserPermissions.Kick ).Allow( SuperuserPermissions.Warn ).Allow( SuperuserPermissions.Note )
-			.Allow( SuperuserPermissions.Mute ).Allow( SuperuserPermissions.Unmute ).Allow( SuperuserPermissions.Gag )
+			.Allow( SuperuserPermissions.Gag )
 			.Allow( SuperuserPermissions.Ungag ).Allow( SuperuserPermissions.ChatRead ).Allow( SuperuserPermissions.ReportsRead )
 			.Allow( SuperuserPermissions.ReportsHandle ) );
 		ranks.AddGroup( new SuperuserGroup( "admin", 50 ).Inherit( "moderator" )
 			.Allow( SuperuserPermissions.Ban ).Allow( SuperuserPermissions.Unban ).Allow( SuperuserPermissions.History )
 			.Allow( SuperuserPermissions.EvasionReview ).Allow( SuperuserPermissions.SettingsGet ).Allow( SuperuserPermissions.SettingsSet )
-			.Allow( SuperuserPermissions.SettingsReset ).Allow( SuperuserPermissions.PrefixesManage ) );
+			.Allow( SuperuserPermissions.SettingsReset ).Allow( SuperuserPermissions.PrefixesManage ).Allow( SuperuserPermissions.RanksManage ) );
 		return ranks;
 	}
 }

@@ -10,14 +10,14 @@ public static class SuperuserStorageRoundTripTests
 		var failures = new List<string>();
 		var ledger = new SuperuserModerationLedger();
 		ledger.Restrict( "a1", SuperuserModerationKind.Ban, Bob, Admin, "Cheating \"wallhack\"", "", SuperuserDuration.Parse( "2h" ), Now );
-		ledger.Restrict( "a2", SuperuserModerationKind.TextMute, Bob, Admin, "Spam", "", SuperuserDuration.Permanent(), Now );
-		ledger.Lift( Bob, SuperuserModerationKind.TextMute, SuperuserRankResolver.Console, "Appeal", Now + 5 );
+		ledger.Restrict( "a2", SuperuserModerationKind.VoiceGag, Bob, Admin, "Spam", "", SuperuserDuration.Permanent(), Now );
+		ledger.Lift( Bob, SuperuserModerationKind.VoiceGag, SuperuserRankResolver.Console, "Appeal", Now + 5 );
 		var moderationReader = new SuperuserModerationReader( Reload( SuperuserModerationFormat.Write( ledger ), "moderation" ) );
 		Drain( moderationReader );
 		var loaded = moderationReader.Ledger;
 		var ban = loaded.Active( Bob, SuperuserModerationKind.Ban, Now + 7199 );
 		Check( failures, "ban expiry and reason survive", ban is not null && ban.Reason == "Cheating \"wallhack\"" && loaded.Active( Bob, SuperuserModerationKind.Ban, Now + 7200 ) is null );
-		Check( failures, "lifted mute stays lifted, with who and why", loaded.Active( Bob, SuperuserModerationKind.TextMute, Now + 10 ) is null
+		Check( failures, "lifted gag stays lifted, with who and why", loaded.Active( Bob, SuperuserModerationKind.VoiceGag, Now + 10 ) is null
 			&& loaded.History( Bob, 0 ).Records[0].RevokedBy == SuperuserRankResolver.Console && loaded.History( Bob, 0 ).Records[0].RevokeReason == "Appeal" );
 
 		var ranks = SuperuserDefaultRanks.Create();

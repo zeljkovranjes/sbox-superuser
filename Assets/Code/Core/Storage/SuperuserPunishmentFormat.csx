@@ -25,7 +25,7 @@ public static class SuperuserPunishmentFormat
 		}
 
 		var limits = new JsonArray();
-		foreach ( var kind in new[] { SuperuserModerationKind.Ban, SuperuserModerationKind.TextMute, SuperuserModerationKind.VoiceGag } )
+		foreach ( var kind in new[] { SuperuserModerationKind.Ban, SuperuserModerationKind.VoiceGag } )
 		{
 			foreach ( var group in settings.Limits.Groups( kind ) )
 			{
@@ -133,9 +133,8 @@ public static class SuperuserPunishmentFormat
 	static SuperuserModerationKind KindOf( string name, string where )
 	{
 		if ( name == "ban" ) return SuperuserModerationKind.Ban;
-		if ( name == "mute" ) return SuperuserModerationKind.TextMute;
 		if ( name == "gag" ) return SuperuserModerationKind.VoiceGag;
-		throw new Exception( $"{where}: kind must be ban, mute, gag, warn or kick, not '{name}'." );
+		throw new Exception( $"{where}: kind must be ban, gag, warn or kick, not '{name}'." );
 	}
 
 	static SuperuserDuration Length( JsonObject json, string where )

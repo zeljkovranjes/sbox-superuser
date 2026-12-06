@@ -1,9 +1,9 @@
-/// <summary>One punishment: a ban, mute or gag for a length, a warning worth some points, or a kick.</summary>
+/// <summary>One punishment: a ban or gag for a length, a warning worth some points, or a kick.</summary>
 public sealed class SuperuserPunishmentStep
 {
 	public SuperuserModerationKind Kind { get; private set; }
 
-	/// <summary>The length of a ban, mute or gag; null for warnings and kicks.</summary>
+	/// <summary>The length of a ban or gag; null for warnings and kicks.</summary>
 	public SuperuserDuration Duration { get; private set; }
 
 	/// <summary>A warning's points; 0 otherwise.</summary>
@@ -18,7 +18,7 @@ public sealed class SuperuserPunishmentStep
 
 	public static SuperuserPunishmentStep Restrict( SuperuserModerationKind kind, SuperuserDuration duration )
 	{
-		if ( !SuperuserModerationRecord.IsRestrictionKind( kind ) || duration is null ) throw new Exception( "A ban, mute or gag needs a length." );
+		if ( !SuperuserModerationRecord.IsRestrictionKind( kind ) || duration is null ) throw new Exception( "A ban or gag needs a length." );
 		return new SuperuserPunishmentStep( kind, duration, 0 );
 	}
 
@@ -39,10 +39,10 @@ public sealed class SuperuserPunishmentStep
 		return Duration.IsPermanent ? "permanent " + noun : noun + " for " + Duration.Text();
 	}
 
-	/// <summary>"ban", "mute" or "gag".</summary>
+	/// <summary>"ban" or "gag".</summary>
 	public static string Noun( SuperuserModerationKind kind )
 	{
 		if ( kind == SuperuserModerationKind.Ban ) return "ban";
-		return kind == SuperuserModerationKind.TextMute ? "mute" : "gag";
+		return "gag";
 	}
 }

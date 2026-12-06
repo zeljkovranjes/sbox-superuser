@@ -50,7 +50,7 @@ public sealed class SuperuserModerationRecord
 	public bool IsActive( long now ) => IsRestriction && !IsRevoked && (Expires == 0 || Expires > now);
 
 	public static bool IsRestrictionKind( SuperuserModerationKind kind )
-		=> kind == SuperuserModerationKind.Ban || kind == SuperuserModerationKind.TextMute || kind == SuperuserModerationKind.VoiceGag;
+		=> kind == SuperuserModerationKind.Ban || kind == SuperuserModerationKind.VoiceGag;
 
 	/// <summary>Null when the record is well formed, else what is wrong (used for new records and for loaded ones).</summary>
 	public string Problem()
@@ -64,7 +64,7 @@ public sealed class SuperuserModerationRecord
 			return $"Warnings carry 1-{MaximumPoints} points; other records none.";
 		if ( Created <= 0 || Created > SuperuserUtc.MaximumSeconds ) return "The creation time is out of range.";
 		if ( Expires != 0 && (!IsRestriction || Expires <= Created || Expires > SuperuserUtc.MaximumSeconds) )
-			return "Only bans, mutes and gags expire, after they are made and before the year 10000.";
+			return "Only bans and gags expire, after they are made and before the year 10000.";
 		if ( !IsRevoked ) return null;
 		if ( !IsRestriction || Revoked < Created || Revoked > SuperuserUtc.MaximumSeconds ) return "Only restrictions are lifted, after they are made.";
 		if ( RevokedBy != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( RevokedBy ) ) return "Whoever lifted it isn't a valid Steam ID.";
