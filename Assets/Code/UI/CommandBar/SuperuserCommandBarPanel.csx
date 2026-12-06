@@ -73,6 +73,13 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		Done = true;
 	}
 
+	/// <summary>The bar is leaving the panel tree: its field lets go of the keyboard, so the game (and the bar's key) gets keys again.</summary>
+	public void Release()
+	{
+		_field.Close();
+		_field.BlurField();
+	}
+
 	// A press on the layer around the bar (not on the bar) closes it
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
 	{

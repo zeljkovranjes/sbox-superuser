@@ -111,6 +111,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 		var line = _bar.Line;
 		_open = false;
 		_closing = true;
+		_bar.Release();
 		_bar.Parent = null;
 		Panel.SetClass( "open", false );
 		if ( line != "" ) Run( line, false );

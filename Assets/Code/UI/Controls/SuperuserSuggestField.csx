@@ -91,6 +91,12 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 		_field.Focus();
 	}
 
+	/// <summary>Gives the keyboard back: a field taken out of the panel tree keeps the focus (and every key) otherwise.</summary>
+	public void BlurField()
+	{
+		_field.Blur();
+	}
+
 	/// <summary>The owner's rows for <paramref name="asked"/> (at most 8 shown). An answer for text no longer typed is ignored.</summary>
 	public void Show( string asked, List<SuperuserSuggestion> items )
 	{
