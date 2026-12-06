@@ -6,8 +6,13 @@ public static class CAnticheatDecisionTests
 		var failures = new List<string>();
 		var plain = CAnticheatActions.Decide( "", "block", CAnticheatActions.All, 1, 5, 10, false );
 		Check( failures, "the default action applies and is enforced", plain.Action == "block" && plain.Enforced );
-		var kick = CAnticheatActions.Decide( "log", "log", CAnticheatActions.All, 5, 5, 10, false );
-		Check( failures, "reaching the kick threshold kicks", kick.Action == "kick" && kick.Why.Contains( "kick threshold" ) );
+		var kick = CAnticheatActions.Decide( "block", "log", CAnticheatActions.All, 5, 5, 10, false );
+		Check( failures, "a blocking flag reaching the kick threshold kicks", kick.Action == "kick" && kick.Why.Contains( "kick threshold" ) );
+		var logged = CAnticheatActions.Decide( "log", "log", CAnticheatActions.All, 50, 5, 10, false );
+		Check( failures, "a log-only flag never escalates, whatever the strikes", logged.Action == "log" && !logged.Enforced );
+		Check( failures, "only flags that act add strikes, never in a dry run", !CAnticheatActions.Counts( "", "log", CAnticheatActions.All, false )
+			&& CAnticheatActions.Counts( "", "block", CAnticheatActions.All, false ) && !CAnticheatActions.Counts( "block", "log", CAnticheatActions.All, true )
+			&& !CAnticheatActions.Counts( "block", "log", "log,kick,ban", false ) );
 		var ban = CAnticheatActions.Decide( "kick", "log", CAnticheatActions.All, 12, 5, 10, false );
 		Check( failures, "reaching the ban threshold bans", ban.Action == "ban" );
 		var off = CAnticheatActions.Decide( "log", "log", CAnticheatActions.All, 99, 0, 0, false );

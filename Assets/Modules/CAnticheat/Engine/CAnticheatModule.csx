@@ -139,7 +139,7 @@ public sealed class CAnticheatModule : SuperuserModule
 				Each( Ticking, null, null, null );
 			}
 
-			_enforcer.Run( _settings );
+			_enforcer.Run( _settings, _log );
 			if ( _problemAt >= 0 && now - _problemAt > ProblemSeconds )
 			{
 				_problemAt = -1;
@@ -273,8 +273,11 @@ public sealed class CAnticheatModule : SuperuserModule
 		var key = steamId + "|" + check.Id();
 		var now = RealTime.Now;
 		if ( _flaggedAt.ContainsKey( key ) && now - _flaggedAt[key] < _settings.Cooldown ) return _enforced.ContainsKey( key ) && _enforced[key];
-		var strikes = _strikes.Add( steamId, _settings.CheckStrikes( check.Id() ), now, _settings.Decay );
-		var decision = CAnticheatActions.Decide( _settings.CheckAction( check.Id() ), _settings.Action, check.Actions(), strikes, _settings.KickAt, _settings.BanAt, _settings.DryRun );
+		// Strikes come only from flags that act (block or stronger), never from log-only checks or a dry run
+		var own = _settings.CheckAction( check.Id() );
+		var counts = CAnticheatActions.Counts( own, _settings.Action, check.Actions(), _settings.DryRun );
+		var strikes = counts ? _strikes.Add( steamId, _settings.CheckStrikes( check.Id() ), now, _settings.Decay ) : _strikes.Current( steamId, now, _settings.Decay );
+		var decision = CAnticheatActions.Decide( own, _settings.Action, check.Actions(), strikes, counts ? _settings.KickAt : 0, counts ? _settings.BanAt : 0, _settings.DryRun );
 		var flag = Record( check, player, reason, strikes, decision );
 		_flaggedAt[key] = now;
 		_enforced[key] = decision.Enforced;
@@ -314,7 +317,11 @@ public sealed class CAnticheatModule : SuperuserModule
 		_problemAt = RealTime.Now;
 		if ( !decision.Enforced ) return;
 		if ( decision.Action == CAnticheatActions.Block ) _enforcer.Tell( _settings, player, $"CAnticheat stopped that: {flag.Reason}." );
-		else _enforcer.Queue( flag.SteamId, decision.Action, $"CAnticheat ({check.Title()}): {flag.Reason}" );
+		else
+		{
+			var refused = _enforcer.Queue( flag.SteamId, decision.Action, $"CAnticheat ({check.Title()}): {flag.Reason}", flag.Id );
+			if ( refused is not null ) _enforcer.Failed( _settings, _log, flag.Id, flag.SteamId, decision.Action, refused );
+		}
 	}
 
 	public override void OnCommand( string command, Connection caller )
