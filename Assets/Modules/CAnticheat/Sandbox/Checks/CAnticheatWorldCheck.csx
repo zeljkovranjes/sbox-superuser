@@ -8,6 +8,8 @@ public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 {
 	const int MostColliders = 8192;
 	const double BoundsSeconds = 60;
+	// A staff command putting a player somewhere odd (bring, goto, send) is forgiven for this long
+	const double StaffSeconds = 5;
 	const float EyeRadius = 2f;
 
 	Vector3 _mins;
@@ -36,7 +38,7 @@ public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 	public override void Look( Connection player, GameObject body, double now, bool excused, bool fresh )
 	{
 		var owner = body.Components.Get<Player>();
-		if ( owner is null || fresh || excused || NoclipAllowed( body ) )
+		if ( owner is null || fresh || excused || NoclipAllowed( body ) || MovedLately( player.Id, now, StaffSeconds ) )
 		{
 			Forget( player );
 			return;
