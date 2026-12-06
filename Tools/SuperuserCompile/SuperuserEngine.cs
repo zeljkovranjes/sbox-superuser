@@ -21,6 +21,7 @@ sealed class SuperuserEngine
 	public string GamePath { get; }
 	public IScriptTypeResolver Resolver { get; private set; }
 	public ScriptSystem Scripts { get; private set; }
+	public IReadOnlyList<Type> Extensions { get; private set; }
 
 	readonly List<Assembly> assemblies = new();
 	object library;
@@ -95,9 +96,9 @@ sealed class SuperuserEngine
 
 		// As Sandbox.ScriptSystem's constructor sets up its Breen runtime
 		Type Find( string name ) => assemblies.Select( a => a.GetType( name ) ).FirstOrDefault( t => t != null ) ?? throw new TypeLoadException( name + " not found in the engine." );
-		var extensions = new List<Type> { Find( "Sandbox.SandboxSystemExtensions" ), typeof( Enumerable ), Find( "Sandbox.MathX" ), Find( "Sandbox.SandboxGameExtensions" ) };
+		Extensions = new List<Type> { Find( "Sandbox.SandboxSystemExtensions" ), typeof( Enumerable ), Find( "Sandbox.MathX" ), Find( "Sandbox.SandboxGameExtensions" ) };
 		var globals = engine.GetType( "Sandbox.Internal.GlobalGameNamespace", true );
-		Scripts = new ScriptSystem( new ScriptSystemOptions { Resolver = Resolver, GlobalStaticTypes = new[] { globals }, ExtensionTypes = extensions } );
+		Scripts = new ScriptSystem( new ScriptSystemOptions { Resolver = Resolver, GlobalStaticTypes = new[] { globals }, ExtensionTypes = Extensions } );
 	}
 
 	// The engine's ScriptSystem.ValidateTypes, run before a batch replaces the module's assembly: a script type may not
@@ -141,13 +142,7 @@ sealed class SuperuserEngine
 			GlobalUsings = new[] { "System", "System.Collections.Generic", "System.Linq", "System.Threading.Tasks", "Sandbox" },
 		};
 		typeof( Sandbox.CodeGenerator ).GetProperty( "ForScriptRuntime", Instance ).SetValue( generator, true );
-		var frameworkType = typeof( Sandbox.CodeGenerator ).Assembly.GetType( "Sandbox.FrameworkReferences", true );
-		var framework = (System.Collections.IDictionary)frameworkType.GetProperty( "All", Static ).GetValue( null );
-		foreach ( MetadataReference reference in framework.Values ) generator.AddReference( reference );
-		var frameworkNames = framework.Keys.Cast<string>().ToHashSet( StringComparer.OrdinalIgnoreCase );
-		foreach ( var assembly in LibraryAssemblies() )
-			if ( !assembly.IsDynamic && assembly != typeof( object ).Assembly && !frameworkNames.Contains( assembly.GetName().Name + ".dll" ) )
-				generator.AddReference( MetadataReference.CreateFromFile( assembly.Location ) );
+		foreach ( var reference in References() ) generator.AddReference( reference );
 
 		var paths = networking.ToHashSet( StringComparer.OrdinalIgnoreCase );
 		var companion = 0;
@@ -190,6 +185,33 @@ sealed class SuperuserEngine
 			generated[file.SourcePath] = text.ToString();
 		}
 		return generated;
+	}
+
+	List<MetadataReference> references;
+
+	// What the engine's code generator compiles scripts against: the framework reference assemblies and every
+	// assembly a TypeLibrary type comes from
+	public List<MetadataReference> References()
+	{
+		if ( references != null ) return references;
+		var frameworkType = typeof( Sandbox.CodeGenerator ).Assembly.GetType( "Sandbox.FrameworkReferences", true );
+		var framework = (System.Collections.IDictionary)frameworkType.GetProperty( "All", Static ).GetValue( null );
+		references = framework.Values.Cast<MetadataReference>().ToList();
+		var frameworkNames = framework.Keys.Cast<string>().ToHashSet( StringComparer.OrdinalIgnoreCase );
+		foreach ( var assembly in LibraryAssemblies() )
+			if ( !assembly.IsDynamic && assembly != typeof( object ).Assembly && !frameworkNames.Contains( assembly.GetName().Name + ".dll" ) )
+				references.Add( MetadataReference.CreateFromFile( assembly.Location ) );
+		return references;
+	}
+
+	readonly Dictionary<string, Type> types = new( StringComparer.Ordinal );
+
+	// The runtime type with this metadata name (Namespace.Outer+Inner`1), from the engine, the game or the framework
+	public Type FindType( string fullName, string assemblyName )
+	{
+		if ( types.TryGetValue( fullName, out var type ) ) return type;
+		type = assemblies.Select( a => a.GetType( fullName ) ).FirstOrDefault( t => t != null ) ?? Type.GetType( fullName ) ?? Type.GetType( $"{fullName}, {assemblyName}" );
+		return types[fullName] = type;
 	}
 
 	IEnumerable<Assembly> LibraryAssemblies()
