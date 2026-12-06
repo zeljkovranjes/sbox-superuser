@@ -171,12 +171,12 @@ public sealed class SuperuserModerationLedger
 		return count;
 	}
 
-	/// <summary>The player's warning points from warnings made after <c>since</c>.</summary>
+	/// <summary>The player's warning points from warnings made after <c>since</c>; removed ones don't count.</summary>
 	public int WarningPoints( string target, long since )
 	{
 		var points = 0;
 		foreach ( var record in _records )
-			if ( record.Target == target && record.Kind == SuperuserModerationKind.Warn && record.Created > since ) points += record.Points;
+			if ( record.Target == target && record.Kind == SuperuserModerationKind.Warn && record.Created > since && !record.IsRevoked ) points += record.Points;
 		foreach ( var tally in _tallies )
 			if ( tally.Target == target && tally.Created > since ) points += tally.Points;
 		return points;
@@ -197,6 +197,39 @@ public sealed class SuperuserModerationLedger
 		if ( Active( target, kind, now ) is null ) return $"{target} isn't {Verb( kind )}.";
 		if ( actor != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( actor ) ) return "The actor isn't a valid Steam ID.";
 		if ( !SuperuserModerationRecord.IsReason( reason ) ) return $"A reason of 1-{SuperuserModerationRecord.MaximumReasonLength} printable characters is required.";
+		return null;
+	}
+
+	/// <summary>Removes one of the player's warnings (its points stop counting); the record stays in their history.</summary>
+	public string Unwarn( string target, string id, string actor, string reason, long now )
+	{
+		var problem = CheckUnwarn( target, id, actor, reason );
+		if ( problem is not null ) return problem;
+		Warning( target, id ).Revoke( actor, reason, now );
+		return null;
+	}
+
+	/// <summary>Why <see cref="Unwarn"/> would refuse now, or null; changes nothing.</summary>
+	public string CheckUnwarn( string target, string id, string actor, string reason )
+	{
+		var warning = Warning( target, id );
+		if ( warning is null ) return $"{target} has no warning {id}.";
+		if ( warning.IsRevoked ) return $"Warning {id} was already removed.";
+		if ( actor != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( actor ) ) return "The actor isn't a valid Steam ID.";
+		if ( !SuperuserModerationRecord.IsReason( reason ) ) return $"A reason of 1-{SuperuserModerationRecord.MaximumReasonLength} printable characters is required.";
+		return null;
+	}
+
+	/// <summary>The player's warning with this id, removed or not; null when there is none.</summary>
+	public SuperuserModerationRecord Warning( string target, string id )
+	{
+		if ( target is null || id is null || !_ids.Contains( id ) ) return null;
+		for ( var i = _records.Count - 1; i >= 0; i-- )
+		{
+			var record = _records[i];
+			if ( record.Id == id ) return record.Target == target && record.Kind == SuperuserModerationKind.Warn ? record : null;
+		}
+
 		return null;
 	}
 
