@@ -17,6 +17,7 @@ public sealed class SuperuserSandboxBoot : GameObjectSystem, Global.IConnectionE
 		if ( Scene.IsEditor || !SuperuserHost.IsHostMachine() || SuperuserHost.Find( Scene ) is not null ) return;
 		var holder = Scene.CreateObject( true );
 		holder.Name = "Superuser";
+		holder.Tags.Add( SuperuserTags.Own );
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		holder.Components.Create<SuperuserHost>();
 		holder.Components.Create<SuperuserSandboxAdapter>();
