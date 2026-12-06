@@ -13,7 +13,7 @@ public static class SuperuserModerationActions
 		var connection = state.FindPlayer( target );
 		if ( connection is null ) return SuperuserCommandResult.Refused( "notfound", $"{target} isn't online any more." );
 		var reason = Reason( arguments, "reason" );
-		var refused = Record( state, SuperuserModerationKind.Kick, target, actor, reason, 0 );
+		var refused = Record( state, Id(), SuperuserModerationKind.Kick, target, actor, reason, 0 );
 		if ( refused is not null ) return refused;
 		var who = state.Who( target );
 		connection.Kick( reason );
@@ -51,14 +51,16 @@ public static class SuperuserModerationActions
 		var target = arguments.Player( "target" );
 		var reason = Reason( arguments, "reason" );
 		var now = SuperuserHostState.Now();
-		var refused = Record( state, SuperuserModerationKind.Warn, target, actor, reason, 1 );
+		var id = Id();
+		var refused = Record( state, id, SuperuserModerationKind.Warn, target, actor, reason, 1 );
 		if ( refused is not null ) return refused;
 		state.Notify( host, state.FindPlayer( target ), "Warning from staff: " + reason );
 
 		var message = $"Warned {state.Who( target )}: {reason}";
+		var undo = $"unwarn {target} {id}";
 		var escalation = SuperuserPunishmentRules.Escalation( state.Data.Punishment, state.Resolver, actor, state.Data.Ledger, target, 1, now );
-		if ( escalation is null ) return SuperuserCommandResult.Success( message );
-		if ( !escalation.IsAllowed ) return SuperuserCommandResult.Success( message + "\n" + escalation.Reason );
+		if ( escalation is null ) return SuperuserCommandResult.Undoable( message, undo );
+		if ( !escalation.IsAllowed ) return SuperuserCommandResult.Undoable( message + "\n" + escalation.Reason, undo );
 
 		// The server's warning policy acts, not the warner: recorded and audited as such
 		var policy = $"Policy escalation triggered by {state.Who( actor )}: {escalation.Reason}";
@@ -67,11 +69,25 @@ public static class SuperuserModerationActions
 		return new SuperuserCommandResult( applied.Outcome == "success" ? "success" : "failed", message + "\n" + policy + " " + applied.Message );
 	}
 
+	/// <summary>Removes one warning by its id (its points stop counting); the record stays in the player's history.</summary>
+	public static SuperuserCommandResult Unwarn( SuperuserHostState state, string actor, SuperuserArguments arguments )
+	{
+		var target = arguments.Player( "target" );
+		var id = arguments.Text( "warning" ).Trim();
+		var reason = Reason( arguments, "reason" );
+		var now = SuperuserHostState.Now();
+		var problem = state.Data.Ledger.CheckUnwarn( target, id, actor, reason );
+		if ( problem is not null ) return SuperuserCommandResult.Refused( "nochange", problem );
+		var refused = state.Commit( SuperuserJournalChange.Unwarn( target, id, actor, reason, now ) );
+		if ( refused is not null ) return refused;
+		return SuperuserCommandResult.Success( $"Removed a warning from {state.Who( target )}: {reason}" );
+	}
+
 	public static SuperuserCommandResult Note( SuperuserHostState state, string actor, SuperuserArguments arguments )
 	{
 		var target = arguments.Player( "target" );
 		var text = Reason( arguments, "text" );
-		var refused = Record( state, SuperuserModerationKind.Note, target, actor, text, 0 );
+		var refused = Record( state, Id(), SuperuserModerationKind.Note, target, actor, text, 0 );
 		if ( refused is not null ) return refused;
 		return SuperuserCommandResult.Success( $"Noted on {state.Who( target )}." );
 	}
@@ -98,7 +114,7 @@ public static class SuperuserModerationActions
 		if ( step.Kind == SuperuserModerationKind.Kick )
 		{
 			if ( connection is null ) return SuperuserCommandResult.Refused( "notfound", $"{who} isn't online to kick." );
-			var refused = Record( state, SuperuserModerationKind.Kick, target, actor, reason, 0 );
+			var refused = Record( state, Id(), SuperuserModerationKind.Kick, target, actor, reason, 0 );
 			if ( refused is not null ) return refused;
 			connection.Kick( reason );
 			return SuperuserCommandResult.Success( $"Kicked {who}." );
@@ -130,12 +146,12 @@ public static class SuperuserModerationActions
 	}
 
 	// A warning, note or kick: drafted, journaled, then in the ledger. Null when recorded, else the refusal
-	static SuperuserCommandResult Record( SuperuserHostState state, SuperuserModerationKind kind, string target, string actor, string reason, int points )
+	static SuperuserCommandResult Record( SuperuserHostState state, string id, SuperuserModerationKind kind, string target, string actor, string reason, int points )
 	{
 		SuperuserModerationRecord record;
 		try
 		{
-			record = state.Data.Ledger.DraftLog( Id(), kind, target, actor, reason, "", points, SuperuserHostState.Now() );
+			record = state.Data.Ledger.DraftLog( id, kind, target, actor, reason, "", points, SuperuserHostState.Now() );
 		}
 		catch ( Exception e )
 		{
