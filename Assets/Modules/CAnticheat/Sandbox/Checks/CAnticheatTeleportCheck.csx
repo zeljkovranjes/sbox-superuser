@@ -10,24 +10,24 @@ public sealed class CAnticheatTeleportCheck : CAnticheatMotionCheck
 	const double FallSpeed = 3500;
 	const int MostSteps = 512;
 
-	Dictionary<string, double> _seenAt = new Dictionary<string, double>();
+	Dictionary<Guid, double> _seenAt = new Dictionary<Guid, double>();
 
 	public override string Id() => "teleport";
 	public override string Title() => "Teleport";
-	public override string Description() => "A player jumping across the map at once, faster than any movement or lag catch-up explains, with no seat, physgun, explosion, respawn or staff command behind it.";
+	public override string Description() => "A player jumping across the map at once, faster than any movement or lag catch-up explains, with no seat, physgun, explosion, respawn or staff command moving them behind it.";
 	public override string Blind() => "Teleports by other addons' tools or map triggers made on the player's own machine (they look the same), and short hops within the slack.";
 	public override string Actions() => "log,kick,ban";
 
 	public override void Define()
 	{
 		Setting( "distance", "integer", "Shortest jump (units)", "A step shorter than this is never a teleport.", 128, 8192, "1024", "512", "384", false );
-		Setting( "staff", "number", "Staff command grace (s)", "Jumps this soon after any staff command are forgiven (bring, goto, send).", 0, 30, "5", "3", "2", true );
+		Setting( "staff", "number", "Staff move grace (s)", "A player's jumps this soon after a staff command moved them (bring, goto, send, return) are forgiven.", 0, 30, "5", "3", "2", true );
 	}
 
 	public override void Look( Connection player, GameObject body, double now, bool excused, bool fresh )
 	{
 		var history = History( player ) as CAnticheatHistory;
-		var id = player.Id.ToString();
+		var id = player.Id;
 		var seen = _seenAt.ContainsKey( id ) ? _seenAt[id] : -1.0;
 		_seenAt[id] = now;
 		if ( history is null || history.Ticks < 2 || excused || fresh || seen < 0 ) return;
@@ -61,7 +61,7 @@ public sealed class CAnticheatTeleportCheck : CAnticheatMotionCheck
 			var jump = Math.Sqrt( across * across + rise * rise );
 			if ( jump <= reach && drop <= Math.Max( distance, FallSpeed * time + 64 ) ) continue;
 			if ( drop <= Math.Max( distance, FallSpeed * time + 64 ) && CaughtUp( history, back - 1, speed, distance ) ) continue;
-			if ( StaffActed( now, Number( "staff" ) ) ) return;
+			if ( MovedLately( id, now, Number( "staff" ) ) ) return;
 			Report( player, history, back, jump, drop, reach, time );
 			return;
 		}
@@ -95,6 +95,6 @@ public sealed class CAnticheatTeleportCheck : CAnticheatMotionCheck
 
 	public override void Forget( Connection player )
 	{
-		_seenAt.Remove( player.Id.ToString() );
+		_seenAt.Remove( player.Id );
 	}
 }

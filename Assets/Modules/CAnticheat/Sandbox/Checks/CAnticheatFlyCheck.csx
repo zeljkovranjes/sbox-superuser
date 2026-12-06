@@ -1,7 +1,7 @@
 /// <summary>
 /// Fly and noclip: rising higher off the last footing than a jump carries, staying in the air without coming down,
-/// sitting inside the map's walls, or noclipping where Sandbox doesn't allow it. Allowed noclip, seats, physgun holds,
-/// explosions and ladders are excused.
+/// sitting inside the map's walls, or noclipping where Sandbox doesn't allow it. Allowed noclip, seats, physgun holds
+/// and shoves, explosions, ladders and water are excused.
 /// </summary>
 public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 {
@@ -11,14 +11,14 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 	const float InsideHigh = 52f;
 	const double StallSeconds = 0.3;
 
-	Dictionary<string, CAnticheatAirtime> _air = new Dictionary<string, CAnticheatAirtime>();
-	Dictionary<string, double> _insideSince = new Dictionary<string, double>();
-	Dictionary<string, double> _noclipSince = new Dictionary<string, double>();
+	Dictionary<Guid, CAnticheatAirtime> _air = new Dictionary<Guid, CAnticheatAirtime>();
+	Dictionary<Guid, double> _insideSince = new Dictionary<Guid, double>();
+	Dictionary<Guid, double> _noclipSince = new Dictionary<Guid, double>();
 
 	public override string Id() => "fly";
 	public override string Title() => "Fly and noclip";
 	public override string Description() => "Flying (rising beyond a jump, or hanging in the air), sitting inside the map's walls, or noclipping where Sandbox doesn't allow it.";
-	public override string Blind() => "Addon movement (jetpacks, grapples, hover boards), being pushed by props, water, walls made of props or doors (only the map's walls count), and a hover perfectly still in the air (it reads as the player's updates stalling). Log only out of the box.";
+	public override string Blind() => "Addon movement (jetpacks, grapples, hover boards), being pushed by props nobody holds, walls made of props or doors (only the map's walls count), and a hover perfectly still in the air (it reads as the player's updates stalling). Log only out of the box.";
 	public override string DefaultAction() => "log";
 
 	public override void Define()
@@ -31,13 +31,14 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 
 	public override void Look( Connection player, GameObject body, double now, bool excused, bool fresh )
 	{
-		var id = player.Id.ToString();
+		var id = player.Id;
 		if ( !_air.ContainsKey( id ) ) _air[id] = new CAnticheatAirtime();
 		var air = _air[id];
 		var at = body.WorldPosition;
 		var history = History( player ) as CAnticheatHistory;
 		var noclip = NoclipAllowed( body );
-		if ( excused || fresh || noclip || history is null || history.Ticks == 0 || history.TickGrounded( 0 ) || OnLadder( at ) )
+		// Water holds a swimmer up (its volumes are triggers, so the footing trace finds nothing under them)
+		if ( excused || fresh || noclip || history is null || history.Ticks == 0 || history.TickGrounded( 0 ) || OnLadder( at ) || InWater( at ) )
 		{
 			air.Ground( at.z );
 			_insideSince.Remove( id );
@@ -70,7 +71,7 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 	}
 
 	// The middle of the body inside the map's solid geometry (props, doors and players don't count)
-	void Inside( Connection player, GameObject body, Vector3 at, double now, string id )
+	void Inside( Connection player, GameObject body, Vector3 at, double now, Guid id )
 	{
 		var box = new BBox( new Vector3( -InsideRadius, -InsideRadius, InsideLow ), new Vector3( InsideRadius, InsideRadius, InsideHigh ) );
 		var trace = Game.ActiveScene.Trace.Box( box, at, at ).IgnoreDynamic().WithoutTags( "player", "playercontroller", "trigger", "playerclip", "ragdoll" ).Run();
@@ -91,7 +92,7 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 	}
 
 	// Noclip on although Sandbox doesn't allow it them (Sandbox turns it off on their machine; a cheat keeps it)
-	void Noclipping( Connection player, GameObject body, double now, string id )
+	void Noclipping( Connection player, GameObject body, double now, Guid id )
 	{
 		var sandbox = body.Components.Get<Player>();
 		if ( sandbox is null || !sandbox.IsNoclipping || ServerSettings.CanNoclip( player ) )
@@ -108,7 +109,7 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 
 	public override void Forget( Connection player )
 	{
-		var id = player.Id.ToString();
+		var id = player.Id;
 		_air.Remove( id );
 		_insideSince.Remove( id );
 		_noclipSince.Remove( id );
