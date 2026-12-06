@@ -1,8 +1,10 @@
 /// <summary>
-/// Visual tampering: objects a player's own machine created on the network (where the game lets clients create
-/// objects), looked over a few at a time for components that change what everyone sees (an outline through walls, a
-/// light, sky, fog, post-processing, a camera). Blocking removes them; the flag names the player. What the server
-/// itself makes (the game, installed addons, modules) is never looked at, even on a player's own body.
+/// Visual tampering: objects a player's own machine created on the network (only for players the game lets create
+/// objects, <see cref="Connection.CanSpawnObjects"/>), looked over a few at a time for components that change what
+/// everyone sees (an outline through walls, a light, sky, fog, post-processing, a camera). Blocking removes them; the
+/// flag names the player. The engine reports the owner as the creator of what the host spawns for a player (VM,
+/// 2026-12-06: Sandbox's player body has the joiner's CreatorId), so a player the game doesn't let create objects
+/// has nothing judged here: their body and everything else the server gives them are the server's.
 /// </summary>
 public sealed class CAnticheatVisualCheck : CAnticheatCheck
 {
@@ -22,8 +24,8 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 
 	public override string Id() => "visual";
 	public override string Title() => "Visual tampering";
-	public override string Description() => "Objects a player's own machine put on the network carrying outlines through walls, lights, sky, fog, post-processing or cameras. Things the game, installed addons and modules add are never touched.";
-	public override string Blind() => "What a player's machine draws only for itself (fullbright, wallhacks); games that don't let clients create objects (Sandbox doesn't: there the spawn and dupe guard judges what players bring in).";
+	public override string Description() => "Objects a player's own machine put on the network carrying outlines through walls, lights, sky, fog, post-processing or cameras, in games that let players create objects. Things the game, installed addons and modules add are never touched where players can't create objects.";
+	public override string Blind() => "What a player's machine draws only for itself (fullbright, wallhacks); games that don't let clients create objects (Sandbox doesn't: there the spawn and dupe guard judges what players bring in). Where players may create objects, the engine can't tell what the server gave a player from what the player made: list the game's own visual components in the allowed components.";
 	public override string DefaultAction() => "block";
 
 	public override void Define()
@@ -56,7 +58,8 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 		}
 	}
 
-	// Networked objects a client created (the server's own, a player's body included, are never judged)
+	// Networked objects a client may have created: the engine names the owner as creator of what the host spawns for
+	// them too, so only players the game lets create objects are judged
 	void Created()
 	{
 		var scene = Game.ActiveScene;
@@ -67,7 +70,7 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 			if ( ++scanned > MostScanned || _roots.Count >= MostRoots ) return;
 			if ( root is null || !root.Network.Active || _known.Contains( root.Id.ToString() ) ) continue;
 			var creator = Connection.Find( root.Network.CreatorId );
-			if ( creator is null || creator.IsHost ) continue;
+			if ( creator is null || creator.IsHost || !creator.CanSpawnObjects ) continue;
 			_known.Add( root.Id.ToString() );
 			_roots.Add( root );
 			_owners.Add( creator );
@@ -76,7 +79,7 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 
 	void Look( GameObject root, Connection owner )
 	{
-		if ( owner is null || !Watching( owner ) ) return;
+		if ( owner is null || !owner.CanSpawnObjects || !Watching( owner ) ) return;
 		CAnticheatVisuals.Find( root, _kinds, false, MostLooked, _found );
 		for ( int i = _found.Count - 1; i >= 0; i-- )
 			if ( ComponentAllowed( _found[i] ) ) _found.RemoveAt( i );
