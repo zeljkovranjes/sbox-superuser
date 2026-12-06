@@ -80,13 +80,14 @@ public sealed class SuperuserPrefixCatalog
 		string best = null;
 		var bestImmunity = int.MinValue;
 		if ( groupImmunity is null ) return null;
-		foreach ( var pair in groupImmunity )
+		foreach ( var group in groupImmunity.Keys )
 		{
-			if ( !_groups.ContainsKey( pair.Key ) ) continue;
-			var better = pair.Value > bestImmunity || (pair.Value == bestImmunity && string.CompareOrdinal( pair.Key, best ) < 0);
+			if ( !_groups.ContainsKey( group ) ) continue;
+			var immunity = groupImmunity[group];
+			var better = immunity > bestImmunity || (immunity == bestImmunity && string.CompareOrdinal( group, best ) < 0);
 			if ( !better ) continue;
-			best = pair.Key;
-			bestImmunity = pair.Value;
+			best = group;
+			bestImmunity = immunity;
 		}
 
 		return best is null ? null : Find( _groups[best] );
@@ -108,8 +109,8 @@ public sealed class SuperuserPrefixCatalog
 	static void RemoveValue( Dictionary<string, string> map, string value )
 	{
 		var keys = new List<string>();
-		foreach ( var pair in map )
-			if ( pair.Value == value ) keys.Add( pair.Key );
+		foreach ( var key in map.Keys )
+			if ( map[key] == value ) keys.Add( key );
 		foreach ( var key in keys ) map.Remove( key );
 	}
 }
