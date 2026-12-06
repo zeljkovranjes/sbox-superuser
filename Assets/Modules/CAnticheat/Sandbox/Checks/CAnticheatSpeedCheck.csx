@@ -6,14 +6,17 @@
 /// </summary>
 public sealed class CAnticheatSpeedCheck : CAnticheatMotionCheck
 {
-	Dictionary<string, CAnticheatSpeedBudget> _budgets = new Dictionary<string, CAnticheatSpeedBudget>();
-	Dictionary<string, double> _lastAt = new Dictionary<string, double>();
-	Dictionary<string, Vector3> _lastPosition = new Dictionary<string, Vector3>();
+	Dictionary<Guid, CAnticheatSpeedBudget> _budgets = new Dictionary<Guid, CAnticheatSpeedBudget>();
+	Dictionary<Guid, double> _lastAt = new Dictionary<Guid, double>();
+	Dictionary<Guid, Vector3> _lastPosition = new Dictionary<Guid, Vector3>();
+	// What each player stood on at the last look, and where it was then (a mover the map moves has no velocity)
+	Dictionary<Guid, Guid> _ground = new Dictionary<Guid, Guid>();
+	Dictionary<Guid, Vector3> _groundAt = new Dictionary<Guid, Vector3>();
 
 	public override string Id() => "speed";
 	public override string Title() => "Speed";
 	public override string Description() => "Moving faster than running (or noclip, where allowed) allows, steadily or over a long run: speedhacks and sped-up game clocks.";
-	public override string Blind() => "Vehicles, seats, physgun throws and explosions (excused), riding moving props, addon movement (jetpacks, grapples), and speed gained in the air. Log only out of the box.";
+	public override string Blind() => "Vehicles, seats, physgun throws and shoves, and explosions (excused; what carries a player adds its speed), addon movement (jetpacks, grapples), and speed gained in the air. Log only out of the box.";
 	public override string DefaultAction() => "log";
 
 	public override void Define()
@@ -28,7 +31,7 @@ public sealed class CAnticheatSpeedCheck : CAnticheatMotionCheck
 
 	public override void Look( Connection player, GameObject body, double now, bool excused, bool fresh )
 	{
-		var id = player.Id.ToString();
+		var id = player.Id;
 		if ( !_budgets.ContainsKey( id ) ) _budgets[id] = new CAnticheatSpeedBudget();
 		var budget = _budgets[id];
 		var at = body.WorldPosition;
@@ -44,8 +47,9 @@ public sealed class CAnticheatSpeedCheck : CAnticheatMotionCheck
 		}
 
 		var full = FullSpeed( body );
-		var allowed = full * (1.0 + Number( "slack" ) / 100.0) + Riding( body );
-		if ( budget.Step( now, dt, moved, allowed, full, Number( "bank" ) ) )
+		var riding = Riding( id, body, dt );
+		var allowed = full * (1.0 + Number( "slack" ) / 100.0) + riding;
+		if ( budget.Step( now, dt, moved, allowed, full, Number( "bank" ), riding ) )
 		{
 			var facts = new CAnticheatFacts()
 				.Add( "over the allowance by (units)", Math.Round( budget.Overdraft ) )
@@ -68,21 +72,35 @@ public sealed class CAnticheatSpeedCheck : CAnticheatMotionCheck
 		FlagWith( player, $"covered {Math.Round( (ratio - 1.0) * 100.0, 1 )} % more ground than full speed over {Math.Round( seconds )} s of running: their game clock runs fast", clock.Json() );
 	}
 
-	// Standing on something that moves (a prop being carried along, a platform): its speed adds to theirs
-	static float Riding( GameObject body )
+	// Standing on something that moves (a prop being carried along, a platform, a train or lift the map moves): its
+	// speed adds to theirs. A physics body says its speed; anything else is measured by how far it went since the last look
+	float Riding( Guid id, GameObject body, double dt )
 	{
 		var at = body.WorldPosition;
 		var trace = Game.ActiveScene.Trace.Ray( at + Vector3.Up * 4f, at + Vector3.Down * 16f ).IgnoreGameObjectHierarchy( body.Root ).Run();
-		if ( !trace.Hit || trace.GameObject is null ) return 0f;
-		var rigidbody = trace.GameObject.Components.GetInAncestorsOrSelf<Rigidbody>();
-		return rigidbody is null ? 0f : rigidbody.Velocity.WithZ( 0 ).Length;
+		if ( !trace.Hit || trace.GameObject is null )
+		{
+			_ground.Remove( id );
+			return 0f;
+		}
+
+		var under = trace.GameObject;
+		var rigidbody = under.Components.GetInAncestorsOrSelf<Rigidbody>();
+		var speed = rigidbody is null ? 0f : rigidbody.Velocity.WithZ( 0 ).Length;
+		var was = _ground.ContainsKey( id ) && _ground[id] == under.Id;
+		if ( was && dt > 0 ) speed = Math.Max( speed, (float)((under.WorldPosition - _groundAt[id]).WithZ( 0 ).Length / dt) );
+		_ground[id] = under.Id;
+		_groundAt[id] = under.WorldPosition;
+		return speed;
 	}
 
 	public override void Forget( Connection player )
 	{
-		var id = player.Id.ToString();
+		var id = player.Id;
 		_budgets.Remove( id );
 		_lastAt.Remove( id );
 		_lastPosition.Remove( id );
+		_ground.Remove( id );
+		_groundAt.Remove( id );
 	}
 }

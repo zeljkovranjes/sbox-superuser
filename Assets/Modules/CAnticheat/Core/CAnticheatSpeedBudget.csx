@@ -36,16 +36,17 @@ public sealed class CAnticheatSpeedBudget
 	/// <summary>
 	/// One step: <paramref name="dt"/> seconds in which the player covered <paramref name="moved"/> units across the
 	/// ground; <paramref name="allowed"/> is the most speed their state allows (units/s, slack included),
-	/// <paramref name="full"/> their plain full speed. True when the balance went below zero (see <see cref="Overdraft"/>);
-	/// the balance then starts full again.
+	/// <paramref name="full"/> their plain full speed, <paramref name="riding"/> the speed of what carries them (a moving
+	/// platform: 0 when nothing does), whose steps never count towards the drift window. True when the balance went below
+	/// zero (see <see cref="Overdraft"/>); the balance then starts full again.
 	/// </summary>
-	public bool Step( double now, double dt, double moved, double allowed, double full, double capSeconds )
+	public bool Step( double now, double dt, double moved, double allowed, double full, double capSeconds, double riding )
 	{
 		Overdraft = 0;
 		var cap = allowed * capSeconds;
 		if ( _balance < 0 ) _balance = cap;
 		_balance = Math.Min( _balance + allowed * dt, cap ) - moved;
-		Window( now, dt, moved, full );
+		Window( now, dt, riding > 0 ? 0 : moved, full );
 		if ( _balance >= 0 ) return false;
 		Overdraft = -_balance;
 		_balance = cap;
