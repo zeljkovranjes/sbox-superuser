@@ -60,10 +60,24 @@ public sealed class CAnticheatTeleportCheck : CAnticheatMotionCheck
 			var rise = dz > 0 ? dz : 0.0;
 			var jump = Math.Sqrt( across * across + rise * rise );
 			if ( jump <= reach && drop <= Math.Max( distance, FallSpeed * time + 64 ) ) continue;
+			if ( drop <= Math.Max( distance, FallSpeed * time + 64 ) && CaughtUp( history, back - 1, speed, distance ) ) continue;
 			if ( StaffActed( now, Number( "staff" ) ) ) return;
 			Report( player, history, back, jump, drop, reach, time );
 			return;
 		}
+	}
+
+	// A machine that hitched sends its moves late and in bursts: a step may be long while the player is still no
+	// farther from where they were a second earlier than a second of running takes them (VM 2026-12-06, honest run:
+	// join hitches of 0.8-1.9 s gave single steps of 527 and 609 units, each within 610 units of the spot a second back)
+	bool CaughtUp( CAnticheatHistory history, int back, double speed, double distance )
+	{
+		if ( !history.Seek( history.TickTime( back ) - 1.0 ) ) return false;
+		var dx = history.TickX( back ) - history.SeekX;
+		var dy = history.TickY( back ) - history.SeekY;
+		var dz = history.TickZ( back ) - history.SeekZ;
+		var rise = dz > 0 ? dz : 0.0;
+		return Math.Sqrt( dx * dx + dy * dy + rise * rise ) <= Math.Max( distance, speed * 1.5 + 64 );
 	}
 
 	void Report( Connection player, CAnticheatHistory history, int back, double jump, double drop, double reach, double time )

@@ -19,7 +19,10 @@ public sealed class CAnticheatSpeedCheck : CAnticheatMotionCheck
 	public override void Define()
 	{
 		Setting( "slack", "integer", "Speed slack (%)", "How much faster than the allowed speed a player may move before the balance drains.", 0, 200, "35", "20", "12", false );
-		Setting( "bank", "number", "Banked catch-up (s)", "Seconds of allowed movement a late update may spend at once.", 0.2, 5, "1.5", "1", "0.75", true );
+		// Bank calibrated on the VM (2026-12-06, 5-minute honest runs): the join's machine hitched for up to 1.85 s and
+		// caught up 527-609 units at once, 145 units over a 1 s bank; a 1.8x speedhack held for 8 s overdrew a 2 s bank by
+		// only 2 units, so Standard sits between at 1.5 s
+		Setting( "bank", "number", "Banked catch-up (s)", "Seconds of allowed movement a late update may spend at once.", 0.2, 5, "2.5", "1.5", "1", true );
 		Setting( "drift", "number", "Clock drift (%)", "Over 20 s of running flat out, ground covered beyond full speed by more than this flags a fast game clock (0 off).", 0, 50, "8", "4", "2.5", false );
 	}
 

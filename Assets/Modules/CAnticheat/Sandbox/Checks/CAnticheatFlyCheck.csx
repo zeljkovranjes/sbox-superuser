@@ -9,6 +9,7 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 	const float InsideRadius = 6f;
 	const float InsideLow = 20f;
 	const float InsideHigh = 52f;
+	const double StallSeconds = 0.3;
 
 	Dictionary<string, CAnticheatAirtime> _air = new Dictionary<string, CAnticheatAirtime>();
 	Dictionary<string, double> _insideSince = new Dictionary<string, double>();
@@ -17,7 +18,7 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 	public override string Id() => "fly";
 	public override string Title() => "Fly and noclip";
 	public override string Description() => "Flying (rising beyond a jump, or hanging in the air), sitting inside the map's walls, or noclipping where Sandbox doesn't allow it.";
-	public override string Blind() => "Addon movement (jetpacks, grapples, hover boards), being pushed by props, water, and walls made of props or doors (only the map's walls count). Log only out of the box.";
+	public override string Blind() => "Addon movement (jetpacks, grapples, hover boards), being pushed by props, water, walls made of props or doors (only the map's walls count), and a hover perfectly still in the air (it reads as the player's updates stalling). Log only out of the box.";
 	public override string DefaultAction() => "log";
 
 	public override void Define()
@@ -46,10 +47,17 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 
 		var verdict = air.Air( now, at.z, Number( "rise" ), Number( "air" ), 1.0, Number( "drop" ) );
 		if ( verdict == CAnticheatAirtime.Rose ) Report( player, air, $"rose {Math.Round( air.Rise )} units above their last footing without a launch" );
-		else if ( verdict == CAnticheatAirtime.Hovered ) Report( player, air, $"stayed {Math.Round( air.Seconds, 1 )} s in the air and came down only {Math.Round( air.Drop )} units in the last second" );
+		else if ( verdict == CAnticheatAirtime.Hovered && !Stalled( player, now ) ) Report( player, air, $"stayed {Math.Round( air.Seconds, 1 )} s in the air and came down only {Math.Round( air.Drop )} units in the last second" );
 		if ( verdict != CAnticheatAirtime.None ) air.Ground( at.z );
 		Inside( player, body, at, now, id );
 		Noclipping( player, body, now, id );
+	}
+
+	// Hanging perfectly still in the air is the player's updates stalling, not a hover (see CAnticheatHistory.AirStill)
+	bool Stalled( Connection player, double now )
+	{
+		var history = History( player ) as CAnticheatHistory;
+		return history is not null && history.AirStill( now - 1.5, now ) >= StallSeconds;
 	}
 
 	void Report( Connection player, CAnticheatAirtime air, string reason )

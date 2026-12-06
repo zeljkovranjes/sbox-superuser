@@ -152,6 +152,33 @@ public sealed class CAnticheatHistory
 	}
 
 	/// <summary>
+	/// The longest time (s) between <paramref name="from"/> and <paramref name="to"/> the player stayed at exactly the
+	/// same spot off the ground from one tick to the next. Nobody hangs still in the air: it is their updates stalling
+	/// (their machine hitched), and the moves that follow are a catch-up, not a jump (VM 2026-12-06, honest run: a 2.3 s
+	/// hitch at the top of a jump read as a 2.7 s hover and a +428 units/s mid-air kick).
+	/// </summary>
+	public double AirStill( double from, double to )
+	{
+		var longest = 0.0;
+		var run = 0.0;
+		for ( int back = 1; back < _tCount; back++ )
+		{
+			var newer = TickIndex( back - 1 );
+			var older = TickIndex( back );
+			if ( _tTime[newer] > to ) continue;
+			if ( _tTime[older] < from ) break;
+			if ( !_tGround[newer] && !_tGround[older] && _tX[newer] == _tX[older] && _tY[newer] == _tY[older] && _tZ[newer] == _tZ[older] )
+			{
+				run += _tTime[newer] - _tTime[older];
+				if ( run > longest ) longest = run;
+			}
+			else run = 0;
+		}
+
+		return longest;
+	}
+
+	/// <summary>
 	/// Where the player was at <paramref name="time"/>, between the two ticks around it, into <see cref="SeekX"/> and
 	/// the others; false (nothing set) when the time is older than the ring or newer than the last tick.
 	/// </summary>
