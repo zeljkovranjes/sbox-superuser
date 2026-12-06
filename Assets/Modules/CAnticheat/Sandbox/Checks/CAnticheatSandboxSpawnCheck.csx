@@ -5,7 +5,11 @@
 /// </summary>
 public class CAnticheatSandboxSpawnCheck : CAnticheatCheck
 {
-	CAnticheatSpawnHook _hook;
+	/// <summary>
+	/// The <see cref="CAnticheatSpawnHook"/> on CAnticheat's object. A public property typed Component: Breen refuses a
+	/// base method writing a private field of a derived instance, and a script base class naming a script type.
+	/// </summary>
+	public Component Hook { get; private set; }
 
 	/// <summary>A player is about to spawn something; set <c>e.Cancelled</c> to stop it.</summary>
 	public virtual void Spawning( Global.ISpawnEvents.SpawnData e )
@@ -29,13 +33,14 @@ public class CAnticheatSandboxSpawnCheck : CAnticheatCheck
 
 	public override void OnTick( int budget )
 	{
-		if ( _hook is null || !_hook.IsValid() )
+		if ( Hook is null || !Hook.IsValid() )
 		{
 			var home = Home();
 			if ( home is null ) return;
-			_hook = home.Components.Create<CAnticheatSpawnHook>();
-			_hook.Flags = _hook.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
-			_hook.Check = this;
+			var hook = home.Components.Create<CAnticheatSpawnHook>();
+			hook.Flags = hook.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
+			hook.Check = this;
+			Hook = hook;
 		}
 
 		Scan( budget );
@@ -43,8 +48,8 @@ public class CAnticheatSandboxSpawnCheck : CAnticheatCheck
 
 	public override void OnStop()
 	{
-		if ( _hook is not null && _hook.IsValid() ) _hook.Destroy();
-		_hook = null;
+		if ( Hook is not null && Hook.IsValid() ) Hook.Destroy();
+		Hook = null;
 	}
 
 	/// <summary>How a spawn's content can be trusted: "dupe" (a player's saved build), "cloud" (a package from sbox.game) or "local" (the game's own).</summary>

@@ -9,11 +9,19 @@
 /// </summary>
 public class CAnticheatCheck
 {
-	object _module;
-	// No initializers on a base class's fields: Breen runs them in the derived class's constructor, where they can't
-	// be set ("SetMember '_numbers' is unavailable"). Made on first use instead.
-	Dictionary<string, double> _numbers;
-	Dictionary<string, string> _texts;
+	// What this base writes is kept in public properties with private setters, made on first use: Breen refuses a
+	// base-class method writing a private or protected field or property of a derived instance ("SetMember '_module'
+	// is unavailable on CAnticheatFloodsCheck for these arguments", VM 2026-12-06), and runs a base class's field
+	// initializers in the derived constructor, where they can't be set either.
+
+	/// <summary>CAnticheat's runtime (from <see cref="Bind"/>), typed object because a script base class may not name script types.</summary>
+	public object Runtime { get; private set; }
+
+	/// <summary>The check's number and bool settings now (from <see cref="StoreNumber"/>); read them with <see cref="Number"/>.</summary>
+	public Dictionary<string, double> SettingNumbers { get; private set; }
+
+	/// <summary>The check's list settings now (from <see cref="StoreText"/>); read them with <see cref="Text"/>.</summary>
+	public Dictionary<string, string> SettingTexts { get; private set; }
 
 	/// <summary>A unique lowercase key ("floods"): its settings are canticheat.&lt;id&gt;.*.</summary>
 	public virtual string Id() => "";
@@ -59,7 +67,7 @@ public class CAnticheatCheck
 	/// <summary>Whether no shot check may look at this weapon (CAnticheat's exempt weapons).</summary>
 	public virtual bool WeaponExempt( GameObject weapon )
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		return module is null || module.Config.ExemptWeapons.Contains( WeaponKey( weapon ) );
 	}
 
@@ -69,7 +77,7 @@ public class CAnticheatCheck
 	/// </summary>
 	public virtual bool WeaponJudged( GameObject weapon )
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		if ( module is null ) return false;
 		var key = WeaponKey( weapon );
 		return !module.Config.ExemptWeapons.Contains( key ) && module.Config.JudgedWeapons.Contains( key );
@@ -143,20 +151,20 @@ public class CAnticheatCheck
 	/// </summary>
 	public virtual void Setting( string name, string kind, string title, string description, double min, double max, string lenient, string standard, string strict, bool advanced )
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		if ( module is not null ) module.Declare( this, name, kind, title, description, min, max, lenient, standard, strict, advanced );
 	}
 
 	/// <summary>A number or bool setting's value now (bools read 1 or 0); 0 for one it didn't declare.</summary>
-	public virtual double Number( string name ) => _numbers is not null && _numbers.ContainsKey( name ) ? _numbers[name] : 0;
+	public virtual double Number( string name ) => SettingNumbers is not null && SettingNumbers.ContainsKey( name ) ? SettingNumbers[name] : 0;
 
 	/// <summary>A list setting's value now ("" for one it didn't declare).</summary>
-	public virtual string Text( string name ) => _texts is not null && _texts.ContainsKey( name ) ? _texts[name] : "";
+	public virtual string Text( string name ) => SettingTexts is not null && SettingTexts.ContainsKey( name ) ? SettingTexts[name] : "";
 
 	/// <summary>Whether the check looks at this player: CAnticheat and the check are on, and the player isn't exempt.</summary>
 	public virtual bool Watching( Connection player )
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		return module is not null && module.Watching( this, player );
 	}
 
@@ -167,7 +175,7 @@ public class CAnticheatCheck
 	/// </summary>
 	public virtual bool Flag( Connection player, string reason )
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		return module is not null && module.Raise( this, player, reason, "", false );
 	}
 
@@ -178,7 +186,7 @@ public class CAnticheatCheck
 	/// </summary>
 	public virtual bool FlagWith( Connection player, string reason, string facts )
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		return module is not null && module.Raise( this, player, reason, facts, false );
 	}
 
@@ -188,7 +196,7 @@ public class CAnticheatCheck
 	/// </summary>
 	public virtual void Note( Connection player, string reason, string facts )
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		if ( module is not null ) module.Raise( this, player, reason, facts, true );
 	}
 
@@ -198,48 +206,48 @@ public class CAnticheatCheck
 	/// </summary>
 	public virtual object History( Connection player )
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		return module is null || player is null ? null : module.HistoryOf( player );
 	}
 
 	/// <summary>CAnticheat's host-only object while it runs (null otherwise): put helper components here, they go when it stops.</summary>
 	public virtual GameObject Home()
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		return module is null ? null : module.Home();
 	}
 
 	/// <summary>Whether the player holds a staff rank (above the rank everyone starts with).</summary>
 	public virtual bool IsStaff( Connection player )
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		return module is not null && module.IsStaff( player );
 	}
 
 	/// <summary>The names of the staff online, but for <paramref name="except"/>.</summary>
 	public virtual List<string> StaffNames( Connection except )
 	{
-		var module = _module as CAnticheatModule;
+		var module = Runtime as CAnticheatModule;
 		return module is null ? new List<string>() : module.StaffNames( except );
 	}
 
 	/// <summary>CAnticheat: hands the check its runtime (once, before <see cref="Define"/>).</summary>
 	public virtual void Bind( object module )
 	{
-		_module = module;
+		Runtime = module;
 	}
 
 	/// <summary>CAnticheat: a number setting's current value.</summary>
 	public virtual void StoreNumber( string name, double value )
 	{
-		if ( _numbers is null ) _numbers = new Dictionary<string, double>();
-		_numbers[name] = value;
+		if ( SettingNumbers is null ) SettingNumbers = new Dictionary<string, double>();
+		SettingNumbers[name] = value;
 	}
 
 	/// <summary>CAnticheat: a list setting's current value.</summary>
 	public virtual void StoreText( string name, string value )
 	{
-		if ( _texts is null ) _texts = new Dictionary<string, string>();
-		_texts[name] = value ?? "";
+		if ( SettingTexts is null ) SettingTexts = new Dictionary<string, string>();
+		SettingTexts[name] = value ?? "";
 	}
 }
