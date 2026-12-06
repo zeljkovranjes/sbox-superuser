@@ -103,9 +103,12 @@
 	width: $icon;
 	height: $icon;
 	flex-shrink: 0;
+	justify-content: center;
+	align-items: center;
 	font-family: $font-icons;
 	font-size: $icon;
 	line-height: 100%;
+	text-align: center;
 	font-weight: 400;
 	letter-spacing: 0;
 	text-transform: none;
@@ -165,7 +168,7 @@
 	justify-content: center;
 	align-items: center;
 
-	.avatar-glyph { font-size: 14px; color: $text-2; }
+	.avatar-glyph { width: 14px; height: 14px; font-size: 14px; color: $text-2; }
 	.avatar-glyph.hidden { display: none; }
-	&.large { width: 64px; height: 64px; .avatar-glyph { font-size: 40px; } }
+	&.large { width: 64px; height: 64px; .avatar-glyph { width: 40px; height: 40px; font-size: 40px; } }
 }

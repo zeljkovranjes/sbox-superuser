@@ -44,7 +44,7 @@
 			white-space: nowrap;
 		}
 
-		.sort-mark { width: 10px; height: 10px; display: none; }
+		.sort-mark { width: 10px; height: 10px; font-size: 10px; display: none; }
 
 		&.sorted .header-title { color: $text; }
 		&.sorted .sort-mark { display: flex; transform: rotate( 180deg ); }

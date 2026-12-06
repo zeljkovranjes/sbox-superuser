@@ -175,7 +175,7 @@
 }
 
 // The change dialog lives on the menu's layer, outside the page: SuperuserMapsConfirm loads this sheet on it
-.maps-thumb-glyph { font-size: 24px; color: $text-3; &.hidden { display: none; } }
+.maps-thumb-glyph { width: 24px; height: 24px; font-size: 24px; color: $text-3; &.hidden { display: none; } }
 
 .maps-confirm
 {
