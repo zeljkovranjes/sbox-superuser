@@ -6,6 +6,9 @@
 public sealed class SuperuserAvatar : Sandbox.UI.Panel
 {
 	string _steamId = "";
+	string _icon = "";
+	// The neutral glyph drawn when there is no picture: a person, or what acted when it wasn't a player
+	Sandbox.UI.Label _glyph;
 
 	/// <summary>The Steam id it shows ("" for none).</summary>
 	public string SteamId => _steamId;
@@ -13,15 +16,39 @@ public sealed class SuperuserAvatar : Sandbox.UI.Panel
 	public SuperuserAvatar()
 	{
 		AddClass( "superuser-avatar" );
+		_glyph = SuperuserIcons.Add( this, "person" );
+		_glyph.AddClass( "avatar-glyph" );
+		_icon = "person";
 	}
 
 	/// <summary>Shows <paramref name="steamId"/>'s avatar ("" or null: the placeholder only).</summary>
 	public void Show( string steamId )
 	{
 		steamId = steamId ?? "";
+		Glyph( "person" );
 		if ( steamId == _steamId ) return;
 		_steamId = steamId;
+		_glyph.SetClass( "hidden", steamId != "" );
 		if ( steamId == "" ) Style.BackgroundImage = null;
 		else Style.SetBackgroundImage( "avatar:" + steamId );
+	}
+
+	/// <summary>No player: <paramref name="icon"/> in place of a picture (a module, the server).</summary>
+	public void ShowIcon( string icon )
+	{
+		if ( _steamId != "" )
+		{
+			_steamId = "";
+			Style.BackgroundImage = null;
+		}
+		Glyph( icon );
+		_glyph.SetClass( "hidden", false );
+	}
+
+	void Glyph( string icon )
+	{
+		if ( icon == _icon ) return;
+		_icon = icon;
+		SuperuserIcons.Set( _glyph, icon );
 	}
 }

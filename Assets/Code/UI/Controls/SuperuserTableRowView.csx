@@ -75,6 +75,13 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		for ( int c = 0; c < _cells.Count; c++ ) ShowCell( c, row );
 	}
 
+	// A player's picture; a named actor that is no player (a module, the server) gets a glyph instead of an empty square
+	static void ShowAvatar( SuperuserAvatar avatar, string steamId, string text )
+	{
+		if ( steamId != "" || text == "" ) avatar.Show( steamId );
+		else avatar.ShowIcon( text.StartsWith( "Module " ) ? "module" : "settings" );
+	}
+
 	// One cell: its text, avatar, tone and hover words, each set only when it differs
 	void ShowCell( int c, SuperuserTableRow row )
 	{
@@ -88,7 +95,7 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		var text = row.CellAt( c );
 		if ( label.Text != text ) label.Text = text;
 		var avatar = _avatars[c];
-		if ( avatar is not null ) avatar.Show( row.SteamIdAt( c ) );
+		if ( avatar is not null ) ShowAvatar( avatar, row.SteamIdAt( c ), text );
 		var tip = row.TipAt( c );
 		if ( (label.Tooltip ?? "") != tip )
 		{

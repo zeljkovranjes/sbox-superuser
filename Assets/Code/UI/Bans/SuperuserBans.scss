@@ -11,7 +11,8 @@
 	gap: $s-2;
 
 	.bans-search { flex-grow: 1; min-width: 160px; }
-	.bans-kind { width: 216px; flex-shrink: 0; }
+	// The kinds take the room their words need, never cut
+	.bans-kind { width: auto; flex-shrink: 0; .cell { flex-grow: 0; flex-basis: auto; flex-shrink: 0; } }
 	.bans-count
 	{
 		flex-shrink: 0;

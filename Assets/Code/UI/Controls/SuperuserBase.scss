@@ -162,5 +162,10 @@
 	background-position: center;
 	pointer-events: none;
 
-	&.large { width: 64px; height: 64px; }
+	justify-content: center;
+	align-items: center;
+
+	.avatar-glyph { font-size: 14px; color: $text-2; }
+	.avatar-glyph.hidden { display: none; }
+	&.large { width: 64px; height: 64px; .avatar-glyph { font-size: 40px; } }
 }

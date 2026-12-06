@@ -48,7 +48,9 @@ public static class SuperuserLogsRows
 		Set( row, 1, Actor( entry ), entry.ActorSteamId, "", entry.ActorSteamId );
 		Set( row, 2, entry.Command, "", "", "/" + entry.Command + (entry.Text != "" ? " " + entry.Text : "") );
 		Set( row, 3, Target( entry ), entry.TargetSteamId, "", entry.TargetSteamId );
-		Set( row, 4, entry.Message != "" && entry.Text != "" ? entry.Text + ": " + entry.Message : entry.Text + entry.Message, "", "", "" );
+		// Details are often longer than their column: the whole line on hover
+		var details = entry.Message != "" && entry.Text != "" ? entry.Text + ": " + entry.Message : entry.Text + entry.Message;
+		Set( row, 4, details, "", "", details );
 		Set( row, 5, SuperuserLogsOutcome.Word( entry.Outcome ), "", SuperuserLogsOutcome.Tone( entry.Outcome ), SuperuserLogsOutcome.Tip( entry.Outcome ) );
 	}
 
@@ -74,9 +76,11 @@ public static class SuperuserLogsRows
 	}
 
 	static string Actor( SuperuserMenuLogEntry entry )
-		=> entry.ActorName != "" ? entry.ActorName : entry.ActorSteamId != "" ? entry.ActorSteamId : "Server";
+		=> entry.ActorName != "" ? entry.ActorName : entry.ActorSteamId != "" ? "Unknown player" : "Server";
 
-	static string Target( SuperuserMenuLogEntry entry ) => entry.TargetName != "" ? entry.TargetName : entry.TargetSteamId;
+	// A player the server never saw has no name: said so, the Steam ID on hover (never a bare 17-digit number)
+	static string Target( SuperuserMenuLogEntry entry )
+		=> entry.TargetName != "" ? entry.TargetName : entry.TargetSteamId != "" ? "Unknown player" : "";
 
 	/// <summary>A log's tab title.</summary>
 	public static string KindTitle( string kind )
