@@ -1,7 +1,8 @@
 /// <summary>
-/// The ranks data (kind "ranks", schema 4): a manifest {"revision":3,"defaulted":[…],"groups":…,"users":…} whose two lists are sharded
+/// The ranks data (kind "ranks", schema 5): a manifest {"revision":3,"defaulted":[…],"groups":…,"users":…} whose two lists are sharded
 /// (<see cref="SuperuserShardedFile"/>). A group: {"id","immunity","parents":[],"allow":[],"deny":[]}; a stored player:
-/// {"steamId","groups":[],"allow":[],"deny":[]}. "defaulted" lists the module permissions whose default grant was applied
+/// {"steamId","groups":[],"allow":[],"deny":[]}, plus "until" (UTC Unix seconds) and "restore" (groups) while their
+/// groups are temporary (schema 5; older files have no temporary ranks). "defaulted" lists the module permissions whose default grant was applied
 /// once (schema 2 files may have it too; schema 3 manifests and older files lack it). Schemas 1 and 2 were one file with both lists as arrays, read by
 /// <see cref="SuperuserRanksReader"/> and saved sharded. Reading throws an Exception naming the bad field; the result
 /// is validated.
@@ -9,8 +10,8 @@
 public static class SuperuserRanksFormat
 {
 	public const string Kind = "ranks";
-	/// <summary>4: the manifest's head lists the applied default grants ("defaulted"); 3's has only the revision.</summary>
-	public const int Schema = 4;
+	/// <summary>5: stored players may hold temporary groups ("until", "restore"); 4: the manifest's head lists the applied default grants ("defaulted"); 3's has only the revision.</summary>
+	public const int Schema = 5;
 
 	/// <summary>The first schema kept as a manifest and shards.</summary>
 	public const int FirstSharded = 3;
@@ -70,6 +71,9 @@ public static class SuperuserRanksFormat
 		json["steamId"] = JsonValue.Create( user.SteamId );
 		json["groups"] = SuperuserJson.TextArray( user.Groups() );
 		WriteEntries( json, user.Permissions );
+		if ( !user.IsTemporary ) return json.ToJsonString();
+		json["until"] = JsonValue.Create( user.Until );
+		json["restore"] = SuperuserJson.TextArray( user.Restore() );
 		return json.ToJsonString();
 	}
 
@@ -88,10 +92,15 @@ public static class SuperuserRanksFormat
 	/// <summary>Reads one stored player of the file; throws naming the bad field.</summary>
 	public static SuperuserRankUser ReadUser( JsonObject json, string where )
 	{
-		SuperuserJson.Fields( json, "steamId,groups,allow,deny", where );
+		var temporary = json.ContainsKey( "until" );
+		SuperuserJson.Fields( json, temporary ? "steamId,groups,allow,deny,until,restore" : "steamId,groups,allow,deny", where );
 		var user = new SuperuserRankUser( SuperuserJson.Text( json, "steamId", SuperuserKey.MaximumLength, where ) );
 		foreach ( var groupId in SuperuserJson.Texts( json, "groups", SuperuserRankUser.MaximumGroups, SuperuserKey.MaximumLength, where ) ) user.Join( groupId );
 		ReadEntries( json, user.Permissions, where );
+		if ( !temporary ) return user;
+		var until = SuperuserJson.Long( json, "until", where );
+		if ( until <= 0 || until > SuperuserUtc.MaximumSeconds ) throw new Exception( $"{where}: 'until' must be a time." );
+		user.Temporary( until, SuperuserJson.Texts( json, "restore", SuperuserRankUser.MaximumGroups, SuperuserKey.MaximumLength, where ) );
 		return user;
 	}
 

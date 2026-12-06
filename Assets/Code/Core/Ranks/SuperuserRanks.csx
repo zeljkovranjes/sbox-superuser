@@ -71,7 +71,8 @@ public sealed class SuperuserRanks
 
 	/// <summary>
 	/// Deletes a group. Refused (the reason, else null) for `player`, an unknown group, and a group in use: a player is
-	/// in it or another group inherits it. Owner-only, see <see cref="SuperuserRankResolver.MayEditRanks"/>.
+	/// in it (or goes back to it when a temporary rank ends) or another group inherits it. Owner-only, see
+	/// <see cref="SuperuserRankResolver.MayEditRanks"/>.
 	/// </summary>
 	public string RemoveGroup( string id )
 	{
@@ -80,7 +81,7 @@ public sealed class SuperuserRanks
 		foreach ( var group in _groups.Values )
 			if ( group.Parents().Contains( id ) ) used = true;
 		foreach ( var user in _users.Values )
-			if ( user.Groups().Contains( id ) ) used = true;
+			if ( user.Groups().Contains( id ) || user.Restore().Contains( id ) ) used = true;
 		if ( used ) return "Cannot delete player or a referenced group; remove explicit references first.";
 		_groups.Remove( id );
 		_ancestors = null;
@@ -109,9 +110,19 @@ public sealed class SuperuserRanks
 	/// <summary>Every stored player, in the order added (a copy).</summary>
 	public List<SuperuserRankUser> Users() => _users.Values.ToList();
 
+	/// <summary>Stored players whose temporary rank has ended at <c>now</c>, at most <c>most</c> of them, soonest first.</summary>
+	public List<SuperuserRankUser> Ended( long now, int most )
+	{
+		var ended = new List<SuperuserRankUser>();
+		foreach ( var user in _users.Values )
+			if ( user.IsTemporary && user.Until <= now ) ended.Add( user );
+		ended.Sort( ( a, b ) => a.Until.CompareTo( b.Until ) );
+		return ended.Take( Math.Max( 0, most ) ).ToList();
+	}
+
 	/// <summary>
-	/// Checks the whole graph: `player` exists, every parent and membership names a group, and no group inherits
-	/// itself. Returns null when valid, else the first problem in plain words.
+	/// Checks the whole graph: `player` exists, every parent, membership and group a temporary rank goes back to names a
+	/// group, and no group inherits itself. Returns null when valid, else the first problem in plain words.
 	/// </summary>
 	public string Validate()
 	{
@@ -121,8 +132,12 @@ public sealed class SuperuserRanks
 			foreach ( var parent in group.Parents() )
 				if ( !_groups.ContainsKey( parent ) ) return $"Group '{group.Id}' inherits '{parent}', which doesn't exist.";
 		foreach ( var user in _users.Values )
+		{
 			foreach ( var groupId in user.Groups() )
 				if ( !_groups.ContainsKey( groupId ) ) return $"Player {user.SteamId} is in '{groupId}', which doesn't exist.";
+			foreach ( var groupId in user.Restore() )
+				if ( !_groups.ContainsKey( groupId ) ) return $"Player {user.SteamId} goes back to '{groupId}', which doesn't exist.";
+		}
 
 		var ancestors = new Dictionary<string, List<string>>();
 		foreach ( var group in _groups.Values )
