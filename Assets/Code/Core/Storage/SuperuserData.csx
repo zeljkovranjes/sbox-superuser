@@ -225,15 +225,16 @@ public sealed class SuperuserData
 
 	// One step of the ledger's save (see SuperuserModerationSave); its flag is cleared when the save begins, so a change
 	// made during it is saved by the next one. Pruned records go first to an archive file named after the generation
-	// about to be saved, fixed until that ledger is saved (a retry after midnight rewrites the same file), and are
-	// forgotten only once that ledger is saved too.
+	// about to be saved, taken by the first save that has some to archive and kept until a save succeeds (a retry
+	// after midnight rewrites the same file); they are forgotten only once that ledger is saved too.
 	string SaveModeration( SuperuserStore store, long now )
 	{
 		if ( _moderationSave is null )
 		{
 			_moderationDirty = false;
 			_moderationStarted = ++_savesStarted;
-			_archivePath ??= SuperuserStoragePaths.ModerationArchive( now, _moderationFile.NextGeneration );
+			if ( _archivePath is null && Ledger.PendingPruned().Count > 0 )
+				_archivePath = SuperuserStoragePaths.ModerationArchive( now, _moderationFile.NextGeneration );
 			try
 			{
 				_moderationSave = new SuperuserModerationSave( Ledger, _moderationFile, _archivePath );
@@ -257,8 +258,8 @@ public sealed class SuperuserData
 			return failed;
 		}
 
-		if ( save.Archived == 0 ) return null;
 		_archivePath = null;
+		if ( save.Archived == 0 ) return null;
 		var refused = Ledger.ConfirmArchived( save.Archived );
 		return refused is null ? null : "The moderation archive couldn't be confirmed: " + refused;
 	}
