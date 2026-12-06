@@ -12,17 +12,16 @@ public sealed class SuperuserPlayerCommandsServer
 	public const string GateMarkTag = "superuser_gate_listening";
 
 	/// <summary>Seconds between asking for a map change or restart and the load, so the answer and the audit get out first.</summary>
-	public const float LoadDelay = 3f;
-
-	string _loading = "";
-	float _loadAt;
+	public const long LoadDelay = 3;
 
 	public SuperuserPlayerCommandsGate Gate { get; private set; } = new SuperuserPlayerCommandsGate();
 	public SuperuserPlayerCommandsSchedule Schedule { get; private set; } = new SuperuserPlayerCommandsSchedule();
+	public SuperuserPlayerCommandsReload Reload { get; private set; } = new SuperuserPlayerCommandsReload();
 
 	/// <summary>Reads the saved gate and schedule; a file that can't be read keeps the defaults and is reported.</summary>
 	public void Load( long now )
 	{
+		Reload.Load( now );
 		try
 		{
 			var gate = Superuser.ModuleRead( GateFile );
@@ -62,7 +61,9 @@ public sealed class SuperuserPlayerCommandsServer
 	public string JoinRefusal( Connection client )
 	{
 		if ( client is null || Gate.Mode == SuperuserPlayerCommandsGate.Open || Permissions.Has( client, Permissions.Admin ) ) return null;
-		return Gate.Refusal( SuperuserPlayerCommandsBodies.Id( client ), Superuser.Has( client, BypassPermission ) );
+		var id = SuperuserPlayerCommandsBodies.Id( client );
+		if ( Reload.IsReturning( id, SuperuserUtc.Seconds( DateTime.UtcNow ) ) ) return null;
+		return Gate.Refusal( id, Superuser.Has( client, BypassPermission ) );
 	}
 
 	/// <summary>
@@ -99,21 +100,15 @@ public sealed class SuperuserPlayerCommandsServer
 	public static string ActionPermission( string kind )
 		=> SuperuserPlayerCommandsCatalog.Prefix + (kind == SuperuserPlayerCommandsTask.Announce ? "announce" : "map");
 
-	/// <summary>Loads the map after <see cref="LoadDelay"/> seconds.</summary>
-	public void LoadSoon( string map )
-	{
-		_loading = map;
-		_loadAt = RealTime.Now + LoadDelay;
-	}
+	/// <summary>Loads the map after <see cref="LoadDelay"/> seconds (saved, so a module restart meanwhile keeps it); null when saved, else why not.</summary>
+	public string LoadSoon( string map ) => Reload.Wait( map, SuperuserUtc.Seconds( DateTime.UtcNow ) + LoadDelay );
 
 	/// <summary>Once a second: a map load that was asked for, warnings before scheduled restarts and map changes, then whatever is due.</summary>
 	public void Tick( SuperuserPlayerCommandsNet net )
 	{
-		if ( _loading != "" && RealTime.Now >= _loadAt )
+		if ( Reload.Pending != "" && SuperuserUtc.Seconds( DateTime.UtcNow ) >= Reload.PendingAt )
 		{
-			var map = _loading;
-			_loading = "";
-			ChangeMap( map );
+			Leave( Reload.Pending );
 			return;
 		}
 
@@ -135,8 +130,8 @@ public sealed class SuperuserPlayerCommandsServer
 			if ( unsaved is not null && task.Kind != SuperuserPlayerCommandsTask.Announce ) continue;
 			Log.Info( $"Superuser player commands: running the {task.Describe()} {task.ActorName} scheduled." );
 			if ( task.Kind == SuperuserPlayerCommandsTask.Announce ) net.Announce( task.Argument );
-			else if ( task.Kind == SuperuserPlayerCommandsTask.Map ) ChangeMap( task.Argument );
-			else ChangeMap( CurrentMap() );
+			else if ( task.Kind == SuperuserPlayerCommandsTask.Map ) Leave( task.Argument );
+			else Leave( CurrentMap() );
 		}
 	}
 
@@ -157,8 +152,22 @@ public sealed class SuperuserPlayerCommandsServer
 		return any is null ? "" : any.MapName ?? "";
 	}
 
+	// The map loads: the players on now may come back through a lock or whitelist, and nothing stays pending. When that
+	// can't be saved the load doesn't happen (a saved pending load would run again after it)
+	void Leave( string map )
+	{
+		var unsaved = Reload.Leaving( SuperuserUtc.Seconds( DateTime.UtcNow ) );
+		if ( unsaved is not null )
+		{
+			Log.Warning( $"Superuser player commands: {map} wasn't loaded because the returning players couldn't be saved: {unsaved}" );
+			return;
+		}
+
+		ChangeMap( map );
+	}
+
 	/// <summary>Loads a map through Sandbox's own map change (its admin event and notice), which reloads the game.</summary>
-	public static void ChangeMap( string map )
+	static void ChangeMap( string map )
 	{
 		if ( string.IsNullOrEmpty( map ) )
 		{

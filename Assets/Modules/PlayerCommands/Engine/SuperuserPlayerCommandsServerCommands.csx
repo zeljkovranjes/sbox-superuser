@@ -89,7 +89,13 @@ public static class SuperuserPlayerCommandsServerCommands
 			return;
 		}
 
-		server.LoadSoon( map );
+		var unsaved = server.LoadSoon( map );
+		if ( unsaved is not null )
+		{
+			Superuser.Refuse( "storage", unsaved );
+			return;
+		}
+
 		net.Announce( restart ? "The server restarts in a moment." : $"The map changes to {map} in a moment." );
 		Superuser.Reply( restart ? $"Restarting on {map}: everyone reloads in {SuperuserPlayerCommandsServer.LoadDelay:0} s." : $"Changing the map to {map}: everyone reloads in {SuperuserPlayerCommandsServer.LoadDelay:0} s." );
 	}
