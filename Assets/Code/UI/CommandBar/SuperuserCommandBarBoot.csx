@@ -1,21 +1,23 @@
 /// <summary>
 /// Gives every machine playing a game scene its command bar object (<see cref="SuperuserCommandBar.Ensure"/>), checked
-/// once a frame until it exists. Holds nothing: a script reload makes a fresh one that finds the object already there.
+/// at the start of each scene tick until it exists. An interface the engine calls, not a frame listener: a script
+/// reload breaks the delegates the engine holds (Listen callbacks), never an interface call. Holds only the object it made.
 /// </summary>
-public sealed class SuperuserCommandBarBoot : GameObjectSystem
+public sealed class SuperuserCommandBarBoot : GameObjectSystem, Component.ISceneStage
 {
 	GameObject _holder;
 
 	public SuperuserCommandBarBoot( Scene scene ) : base( scene )
 	{
-		// The editor's own scene never gets a bar, and its listeners couldn't survive a reload
-		if ( scene.IsEditor ) return;
-		Listen( GameObjectSystem.Stage.StartUpdate, 0, Check, "SuperuserCommandBar" );
 	}
 
-	void Check()
+	public void Start()
 	{
-		if ( _holder.IsValid() ) return;
+		if ( _holder.IsValid() || Scene.IsEditor ) return;
 		_holder = SuperuserCommandBar.Ensure( Scene );
+	}
+
+	public void End()
+	{
 	}
 }
