@@ -29,6 +29,8 @@ public sealed class SuperuserHostState
 	SuperuserData _data = new SuperuserData();
 	SuperuserJournal _journal = new SuperuserJournal();
 	bool _journalOpen;
+	// The last error the game's adapter threw from IsGameAdmin (logged once per new message)
+	string _adminError = "";
 	SuperuserAnsweredRequests _answered = new SuperuserAnsweredRequests();
 	SuperuserDispatcher _dispatcher = new SuperuserDispatcher();
 	SuperuserRankResolver _resolver;
@@ -253,10 +255,27 @@ public sealed class SuperuserHostState
 		foreach ( var connection in Connection.All )
 		{
 			var id = PlayerId( connection );
-			if ( id is not null && (connection.IsHost || (adapter is not null && adapter.IsGameAdmin( connection ))) ) owners.Add( id );
+			if ( id is not null && (connection.IsHost || IsGameAdmin( adapter, connection )) ) owners.Add( id );
 		}
 
 		return owners;
+	}
+
+	// The adapter is the game's code: when it throws, that player isn't an owner and tracking carries on for everyone
+	// else; each new error is logged once
+	bool IsGameAdmin( SuperuserGameAdapter adapter, Connection connection )
+	{
+		if ( adapter is null ) return false;
+		try
+		{
+			return adapter.IsGameAdmin( connection );
+		}
+		catch ( Exception e )
+		{
+			if ( e.Message != _adminError ) Log.Warning( "Superuser: the game's adapter couldn't say whether a player is an admin, so they aren't an owner: " + e.Message );
+			_adminError = e.Message;
+			return false;
+		}
 	}
 
 	/// <summary>A connection's Steam ID when it is a player (not a dedicated server itself); else null.</summary>
