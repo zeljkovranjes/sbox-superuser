@@ -61,10 +61,12 @@ public sealed class SuperuserShardList
 
 	public void UseNext( long next ) => Next = Math.Max( Next, next );
 
-	/// <summary>A shard id the manifest lists as retired. Throws when out of range or past the cap.</summary>
+	/// <summary>A shard id the manifest lists as retired. Throws when out of range, past the cap, or a shard the manifest still names (its files would go).</summary>
 	public void AddRetired( long id )
 	{
 		if ( id < 1 || id >= Next || _retired.Count >= MaximumShards ) throw new Exception( $"{Name}: retired shard {id} is out of range." );
+		foreach ( var shard in _shards )
+			if ( shard.Id == id ) throw new Exception( $"{Name}: shard {id} is listed as retired and in use." );
 		_retired.Add( id );
 	}
 
