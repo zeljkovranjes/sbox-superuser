@@ -24,6 +24,8 @@ public static class SuperuserPlayerCommandsCatalog
 		Permission( "lock.bypass", "Join when locked", "Join while the server is locked or whitelisted.", "moderator" );
 		Permission( "announce", "Announce", "Announce something to everyone.", "admin" );
 		Permission( "schedule", "Schedule", "Schedule restarts, map changes and announcements.", "admin" );
+		Superuser.Setting( SuperuserPlayerCommandsFires.DamageSetting, "number", "5", 0, 50, "", "Ignite", "", "Burn damage",
+			"Damage a second a player set on fire with /ignite takes; 0 burns without hurting.", false );
 		foreach ( var command in Body() ) Superuser.Command( command );
 		foreach ( var command in Moves() ) Superuser.Command( command );
 		foreach ( var command in Server() ) Superuser.Command( command );

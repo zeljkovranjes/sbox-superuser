@@ -1,14 +1,15 @@
 /// <summary>
 /// Burning players on the host: the engine's ignite effect (/prefabs/engine/ignite.prefab, the flames props get) on a
 /// player's body for a while, then put out. The prefab's own <c>FireDamage</c> is taken off: on a player it measured
-/// about 75 damage in half a second, a kill rather than a burn. Burning does <see cref="DamagePerSecond"/>, tagged
-/// fire and burn like the engine's, in steps of <see cref="DamageSeconds"/>.
+/// about 75 damage in half a second, a kill rather than a burn. Burning does the <see cref="DamageSetting"/> damage a
+/// second, tagged fire and burn like the engine's, in steps of about <see cref="DamageSeconds"/>; each step is the
+/// time burnt since the last one, so a burn of N seconds does N times that damage, however the frames fall.
 /// </summary>
 public sealed class SuperuserPlayerCommandsFires
 {
 	public const string Prefab = "/prefabs/engine/ignite.prefab";
 	public const int MaximumBurning = 64;
-	public const float DamagePerSecond = 10f;
+	public const string DamageSetting = "playercommands.burndamage";
 	public const float DamageSeconds = 0.5f;
 
 	List<string> _ids = new List<string>();
@@ -63,22 +64,36 @@ public sealed class SuperuserPlayerCommandsFires
 	/// <summary>Burns, and puts out fires whose time is up or whose body is gone.</summary>
 	public void Update()
 	{
+		if ( _ids.Count == 0 ) return;
+		var now = RealTime.Now;
+		var perSecond = (float)Superuser.SettingNumber( DamageSetting );
 		for ( var i = _ids.Count - 1; i >= 0; i-- )
 		{
-			if ( RealTime.Now >= _until[i] || !_flames[i].IsValid() || !_bodies[i].IsValid() )
+			if ( !_flames[i].IsValid() || !_bodies[i].IsValid() )
 			{
 				RemoveAt( i );
 				continue;
 			}
 
-			if ( RealTime.Now - _hurtAt[i] < DamageSeconds ) continue;
-			_hurtAt[i] = RealTime.Now;
-			var body = _bodies[i];
-			var burn = new DamageInfo( DamagePerSecond * DamageSeconds, null, null );
-			burn.Tags.Add( "fire" );
-			burn.Tags.Add( "burn" );
-			body.OnDamage( burn );
+			var ending = now >= _until[i];
+			var upTo = ending ? _until[i] : now;
+			var burnt = upTo - _hurtAt[i];
+			if ( ending || burnt >= DamageSeconds )
+			{
+				_hurtAt[i] = upTo;
+				if ( burnt > 0f && perSecond > 0f ) Burn( _bodies[i], perSecond * burnt );
+			}
+
+			if ( ending && i < _ids.Count ) RemoveAt( i );
 		}
+	}
+
+	static void Burn( Player body, float damage )
+	{
+		var burn = new DamageInfo( damage, null, null );
+		burn.Tags.Add( "fire" );
+		burn.Tags.Add( "burn" );
+		body.OnDamage( burn );
 	}
 
 	public void Clear()
