@@ -104,7 +104,7 @@ public sealed class SuperuserEvasionCheck
 			Add( rows, SuperuserEvasionSignal.FamilyShareOwner, $"Plays a game family-shared by {id}, banned {Ago( account.BannedAt )} for '{account.Reason}'." );
 		else if ( account.Identity.HasFamilyOwner( owner ) )
 			Add( rows, SuperuserEvasionSignal.FamilyShareOwner, $"Plays a game family-shared by {owner}, who also shared it with banned {id}." );
-		if ( account.Identity.HasToken( _player.ClientToken ) ) Add( rows, SuperuserEvasionSignal.ClientToken, $"Same client token as banned {id}." );
+		if ( account.Identity.HasToken( _player.ClientToken ) ) Add( rows, SuperuserEvasionSignal.ClientToken, $"Same client token as banned {id} (reported by the player's client)." );
 		if ( account.Identity.HasIp( _player.IpHash ) ) Add( rows, SuperuserEvasionSignal.IpAddress, $"Same IP address (hashed) as banned {id}." );
 		else if ( account.Identity.HasSubnet( _player.SubnetHash ) ) Add( rows, SuperuserEvasionSignal.Subnet, $"Same network (subnet) as banned {id}." );
 		if ( account.Identity.IsLinked( _player.SteamId ) ) Add( rows, SuperuserEvasionSignal.LinkedAlt, $"Linked to banned {id} by staff or an earlier match." );
@@ -137,7 +137,42 @@ public sealed class SuperuserEvasionCheck
 		if ( _best is null ) return Unscored( "Nothing links this player to a banned account." );
 		var tier = _bestScore >= _settings.ActionThreshold ? SuperuserEvasionTier.Action
 			: _bestScore >= _settings.ReviewThreshold ? SuperuserEvasionTier.Review : SuperuserEvasionTier.None;
+		if ( !IsCorroborated( _best ) ) tier = SuperuserEvasionTier.None;
+		else if ( tier == SuperuserEvasionTier.Action && !HostObserved( _best ) ) tier = SuperuserEvasionTier.Review;
 		return new SuperuserEvasionResult( _bestScore, tier, _settings.Action, _bestAccount, _best, Summary( tier ) );
+	}
+
+	/// <summary>
+	/// Whether the evidence may reach a tier at all: one strong link (family share, client token, a staff link) or two
+	/// different weaker ones (IP, name, friends). A subnet only adds to other links; account signals never count.
+	/// </summary>
+	public static bool IsCorroborated( List<SuperuserEvasionEvidence> evidence )
+	{
+		var weak = 0;
+		foreach ( var row in evidence )
+		{
+			var signal = row.Signal;
+			if ( signal == SuperuserEvasionSignal.FamilyShareOwner || signal == SuperuserEvasionSignal.ClientToken || signal == SuperuserEvasionSignal.LinkedAlt ) return true;
+			if ( signal == SuperuserEvasionSignal.IpAddress || signal == SuperuserEvasionSignal.NameSimilar || signal == SuperuserEvasionSignal.FriendOrParty ) weak++;
+		}
+
+		return weak >= 2;
+	}
+
+	/// <summary>
+	/// Whether the evidence holds a signal the host saw itself (family share, IP or subnet, a staff link): the client
+	/// token, names and timing are the player's to choose, so without one the action tier only alerts.
+	/// </summary>
+	public static bool HostObserved( List<SuperuserEvasionEvidence> evidence )
+	{
+		foreach ( var row in evidence )
+		{
+			var signal = row.Signal;
+			if ( signal == SuperuserEvasionSignal.FamilyShareOwner || signal == SuperuserEvasionSignal.IpAddress || signal == SuperuserEvasionSignal.Subnet
+				|| signal == SuperuserEvasionSignal.LinkedAlt ) return true;
+		}
+
+		return false;
 	}
 
 	string Ago( long then )
@@ -149,6 +184,8 @@ public sealed class SuperuserEvasionCheck
 
 	string Summary( SuperuserEvasionTier tier )
 	{
+		if ( tier == SuperuserEvasionTier.None && !IsCorroborated( _best ) )
+			return $"Score {_bestScore}, closest to banned {_bestAccount}: one weak link only (an IP address, a name or a network), not flagged.";
 		if ( tier == SuperuserEvasionTier.None ) return $"Score {_bestScore}, below review, closest to banned {_bestAccount}.";
 		if ( tier == SuperuserEvasionTier.Review ) return $"Score {_bestScore}: flagged for review as possibly evading the ban on {_bestAccount}.";
 		var action = _settings.Action;
