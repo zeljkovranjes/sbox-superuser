@@ -17,6 +17,8 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	const int MostPending = 16;
 	const int MostAdopted = 8;
 	const int MostLayers = 16;
+	// Panels looked through for a focused text field on a key press (a full menu has some 2000)
+	const int MostPanelsSearched = 4096;
 
 	List<SuperuserMenuSlot> _slots = new List<SuperuserMenuSlot>();
 	List<int> _pending = new List<int>();
@@ -85,8 +87,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	/// </summary>
 	public override void OnButtonEvent( Sandbox.UI.ButtonEvent e )
 	{
-		var focus = Sandbox.UI.InputFocus.Current;
-		if ( !e.Pressed || !IsOpen || focus is Sandbox.UI.TextEntry || focus is SuperuserMenuKeyField )
+		if ( !e.Pressed || !IsOpen || TextHasKeys() )
 		{
 			base.OnButtonEvent( e );
 			return;
@@ -105,6 +106,18 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			return;
 		}
 		base.OnButtonEvent( e );
+	}
+
+	// Whether a text field (or the menu-key field) under the menu has the keyboard: it keeps its keys
+	bool TextHasKeys()
+	{
+		var seen = 0;
+		foreach ( var panel in Descendants )
+		{
+			if ( ++seen > MostPanelsSearched ) return false;
+			if ( panel.HasFocus && (panel is Sandbox.UI.TextEntry || panel is SuperuserMenuKeyField) ) return true;
+		}
+		return false;
 	}
 
 	/// <summary>
