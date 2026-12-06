@@ -4,7 +4,7 @@
 /// <see cref="SuperuserHostState"/> (only on the host) and shares what every machine needs as synced strings. A component,
 /// not a system: it survives scripts republishing mid-play.
 /// </summary>
-public sealed class SuperuserHost : Component
+public sealed class SuperuserHost : Component, Global.IConnectionEvents
 {
 	/// <summary>Online players' ranks: {"players":[{"steamId","rank","immunity"}]}.</summary>
 	[Sync( SyncFlags.FromHost )] public string Ranks { get; set; } = "";
@@ -37,12 +37,6 @@ public sealed class SuperuserHost : Component
 		}
 
 		_client.Update( this );
-	}
-
-	// The object is going away (scene change, shutdown): save what is still unsaved
-	protected override void OnDestroy()
-	{
-		if ( _state is not null ) _state.Flush();
 	}
 
 	/// <summary>A player's command request (see <see cref="SuperuserRequest"/>); validated, rate limited and answered privately.</summary>
@@ -99,6 +93,11 @@ public sealed class SuperuserHost : Component
 	}
 
 	static bool FromHost() => Rpc.Caller is null || Rpc.Caller.IsHost;
+
+	public void OnConnecting( ConnectingEvent e )
+	{
+		if ( _state is not null ) _state.Connecting( this, e );
+	}
 
 	/// <summary>The Superuser object in a scene, or null.</summary>
 	public static SuperuserHost Find( Scene scene ) => scene is null ? null : scene.GetAllComponents<SuperuserHost>().FirstOrDefault();

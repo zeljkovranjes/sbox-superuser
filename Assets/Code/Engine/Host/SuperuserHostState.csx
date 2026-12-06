@@ -162,7 +162,7 @@ public sealed class SuperuserHostState
 		var ban = _data.Ledger.Active( id, SuperuserModerationKind.Ban, Now() );
 		if ( ban is not null && !connection.IsHost )
 		{
-			AuditRefusal( "join|" + id, id, connection.DisplayName, "join", "", new List<string> { id }, BanText( ban ) );
+			Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, id, connection.DisplayName, "join", "", new List<string> { id }, "denied", BanText( ban ) );
 			connection.Kick( BanText( ban ) );
 			return;
 		}
@@ -374,16 +374,16 @@ public sealed class SuperuserHostState
 		host.SendAnswer( caller, answer );
 	}
 
-	/// <summary>Someone is joining (the game's adapter asks before they load in): why they are turned away, or null.</summary>
-	public string Refusal( Connection client )
+	/// <summary>Someone is joining: a banned player is turned away before they load in.</summary>
+	public void Connecting( SuperuserHost host, ConnectingEvent e )
 	{
-		var id = _ready ? PlayerId( client ) : null;
-		if ( id is null ) return null;
+		var id = _ready ? PlayerId( e.Client ) : null;
+		if ( id is null ) return;
 		var ban = _data.Ledger.Active( id, SuperuserModerationKind.Ban, Now() );
-		if ( ban is null ) return null;
-		var reason = BanText( ban );
-		AuditRefusal( "join|" + id, id, client.DisplayName, "join", "", new List<string> { id }, reason );
-		return reason;
+		if ( ban is null ) return;
+		e.Cancelled = true;
+		e.Reason = BanText( ban );
+		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, id, e.Client.DisplayName, "join", "", new List<string> { id }, "denied", e.Reason );
 	}
 
 	public static string BanText( SuperuserModerationRecord ban ) => $"You are banned {Until( ban )}: {ban.Reason}";
