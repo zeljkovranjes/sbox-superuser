@@ -20,7 +20,6 @@
 
 .superuser-search, .superuser-field
 {
-	flex-grow: 1;
 	height: 100%;
 	align-items: center;
 	font-family: $font-body;
@@ -28,8 +27,11 @@
 	color: $text;
 	caret-color: $text;
 
-	.placeholder { color: $text-2; }
+	// The engine draws a placeholder at 20% opacity: too faint on a well; secondary text says it instead
+	.placeholder { color: $text-2; opacity: 1; }
 }
+
+.superuser-search { flex-grow: 1; }
 
 .superuser-field
 {
@@ -45,7 +47,6 @@
 
 .superuser-dropdown
 {
-	flex-grow: 1;
 	flex-shrink: 1;
 	min-width: 120px;
 	max-width: 100%;
@@ -86,8 +87,6 @@
 
 .superuser-slider
 {
-	flex-grow: 1;
-	flex-basis: 0;
 	min-width: 120px;
 	flex-direction: row;
 	align-items: center;

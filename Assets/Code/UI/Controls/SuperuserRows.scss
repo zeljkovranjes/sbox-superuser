@@ -149,3 +149,15 @@
 
 	&.single { display: none; }
 }
+
+// Fields, dropdowns and sliders take what is left of a row's line; in a column (a window body, a form) they keep their
+// own height instead of growing down
+.superuser-row > .superuser-dropdown,
+.superuser-row > .superuser-slider,
+.superuser-row > .superuser-field,
+.superuser-row > .superuser-suggest,
+.superuser-row > .superuser-user-picker
+{
+	flex-grow: 1;
+	flex-basis: 0;
+}
