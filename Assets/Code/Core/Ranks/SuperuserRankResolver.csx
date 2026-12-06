@@ -33,7 +33,6 @@ public sealed class SuperuserRankResolver
 	Dictionary<string, List<string>> _applicable = new Dictionary<string, List<string>>();
 	Dictionary<string, int> _immunity = new Dictionary<string, int>();
 	Dictionary<string, string> _rank = new Dictionary<string, string>();
-	Dictionary<string, List<string>> _top = new Dictionary<string, List<string>>();
 	Dictionary<string, Dictionary<string, SuperuserRankDecision>> _decisions = new Dictionary<string, Dictionary<string, SuperuserRankDecision>>();
 
 	// Answers against a target, per actor and permission, keyed by the target's immunity (-1: the actor themself)
@@ -94,14 +93,38 @@ public sealed class SuperuserRankResolver
 	}
 
 	/// <summary>
-	/// Every applicable group at the player's highest immunity, by id (a copy): rank limits look at all of them, so a
-	/// group tied with the rank can't lift its limit. Empty for owners and the console.
+	/// The player's groups that grant this permission (through their own or inherited entries, none of those denying
+	/// it), keeping those at the highest immunity among them, by id (a copy). Rank limits come only from these, so a
+	/// higher group that doesn't grant the permission can't lift the limit of the one that does. Empty for owners, the
+	/// console, or when no group grants it.
 	/// </summary>
-	public List<string> RankGroups( string actor )
+	public List<string> GrantingGroups( string actor, string permission )
 	{
-		if ( actor == Console || _owners.Contains( actor ) ) return new List<string>();
+		var granting = new List<string>();
+		if ( actor == Console || _owners.Contains( actor ) || !SuperuserSteamId.IsValid( actor ) ) return granting;
 		Profile( actor );
-		return _top[actor].ToList();
+		var level = -1;
+		foreach ( var groupId in _applicable[actor] )
+		{
+			if ( !Grants( groupId, permission ) ) continue;
+			var groupLevel = GroupLevel( groupId );
+			if ( groupLevel > level ) granting.Clear();
+			if ( groupLevel < level ) continue;
+			granting.Add( groupId );
+			level = groupLevel;
+		}
+
+		return granting;
+	}
+
+	// Whether a group allows the permission through its own or inherited entries, none of them denying it
+	bool Grants( string groupId, string permission )
+	{
+		var ancestors = _ancestors[groupId];
+		if ( DeniedAmong( ancestors, permission ) ) return false;
+		foreach ( var ancestor in ancestors )
+			if ( _groupEntries[ancestor].ContainsKey( permission ) ) return true;
+		return false;
 	}
 
 	/// <summary>
@@ -305,7 +328,6 @@ public sealed class SuperuserRankResolver
 			_applicable.Clear();
 			_immunity.Clear();
 			_rank.Clear();
-			_top.Clear();
 		}
 
 		var groups = new HashSet<string>( _ancestors[SuperuserRanks.PlayerGroup] );
@@ -323,14 +345,9 @@ public sealed class SuperuserRankResolver
 			level = _groupImmunity[groupId];
 		}
 
-		var top = new List<string>();
-		foreach ( var groupId in applicable )
-			if ( _groupImmunity[groupId] == level ) top.Add( groupId );
-
 		_applicable[actor] = applicable;
 		_immunity[actor] = Math.Max( 0, level );
 		_rank[actor] = best;
-		_top[actor] = top;
 	}
 
 	static Dictionary<string, SuperuserPermissionEffect> Copy( SuperuserPermissionEntries entries )
