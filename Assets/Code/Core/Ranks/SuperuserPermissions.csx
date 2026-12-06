@@ -65,7 +65,6 @@ public static class SuperuserPermissions
 	public const string SettingsPresets = "admin.settings.presets";
 
 	const string SettingPrefix = "admin.settings.";
-	public const string PrefixesManage = "admin.prefixes.manage";
 
 	/// <summary>Set a player's rank (groups); admins by default.</summary>
 	public const string RanksManage = "admin.ranks.manage";
@@ -79,7 +78,7 @@ public static class SuperuserPermissions
 		Help, ResultsOwn, Kick, Warn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Punish, PunishmentManage,
 		Rollback, Report, ReportsRead, ReportsHandle,
 		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
-		PrefixesManage, RanksManage, ModulesManage,
+		RanksManage, ModulesManage,
 	};
 
 	/// <summary>
