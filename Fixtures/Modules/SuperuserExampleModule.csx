@@ -1,6 +1,7 @@
 /// <summary>
 /// A minimal module (never shipped: it lives outside Assets/) that proves discovery, commands with arguments, private
-/// replies and event cancelling: /hello [name], and cancelling spawns while the example.nospawn switch is on.
+/// replies, refusals, Undo and event cancelling: /hello [name], and cancelling spawns while /nospawn true is on
+/// (asking for the state it is already in is refused as nochange; each change answers with the line that undoes it).
 /// </summary>
 public sealed class SuperuserExampleModule : SuperuserModule
 {
@@ -30,8 +31,16 @@ public sealed class SuperuserExampleModule : SuperuserModule
 			return;
 		}
 
-		_blockSpawns = Superuser.ArgBoolean( "on" );
+		var on = Superuser.ArgBoolean( "on" );
+		if ( on == _blockSpawns )
+		{
+			Superuser.Refuse( "nochange", on ? "Spawning is already blocked." : "Spawning is already allowed." );
+			return;
+		}
+
+		_blockSpawns = on;
 		Superuser.Reply( _blockSpawns ? "Spawning is blocked." : "Spawning is allowed." );
+		Superuser.Undo( "nospawn " + (on ? "false" : "true") );
 	}
 
 	public override void OnSpawn( Connection player )
