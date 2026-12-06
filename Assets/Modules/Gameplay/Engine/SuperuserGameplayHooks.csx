@@ -3,7 +3,7 @@
 /// scaling and protection, health and armour on spawn, starting weapons, the weapon lists on pickup, what each rank may
 /// spawn and which toolgun modes it may use. A refused player is told why, at most once every few seconds per reason.
 /// </summary>
-public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IEvents, Global.IPlayerEvents, Global.ISpawnEvents, IToolActionEvents
+public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IEvents, Global.IPlayerEvents, Global.ISpawnEvents, IToolActionEvents, Global.IExplosionEvents
 {
 	const float NoticeSeconds = 3f;
 	const int MaximumNotices = 512;
@@ -32,6 +32,22 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		var overall = SuperuserGameplaySettings.Number( SuperuserGameplaySettings.DamageScale, victim );
 		var head = SuperuserGameplaySettings.Number( SuperuserGameplaySettings.HeadshotScale, victim );
 		e.AcceptedDamage = SuperuserGameplayDamage.Scaled( e.AcceptedDamage, overall, source, tags.Has( "head" ), head );
+	}
+
+	// An explosion nobody is named for (a player's dynamite or explosive prop going off) counts as its owner's, so damage
+	// protection, the "from players" scale and Sandbox's own PvP switch apply to it; unowned world explosions stay as they are
+	public void OnExplode( ExplosionEvent e )
+	{
+		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Attacker.IsValid() || e.Source is null || !e.Source.IsValid() ) return;
+		var ownable = e.Source.Components.Get<Ownable>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors );
+		var owner = ownable is null ? null : ownable.Owner;
+		if ( owner is null ) return;
+		foreach ( var player in Scene.GetAllComponents<Player>() )
+		{
+			if ( player.Network.Owner != owner ) continue;
+			e.Attacker = player.GameObject;
+			return;
+		}
 	}
 
 	public void OnPlayerSpawned( Player player )

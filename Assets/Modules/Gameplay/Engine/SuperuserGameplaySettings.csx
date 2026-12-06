@@ -136,7 +136,7 @@ public static class SuperuserGameplaySettings
 		Superuser.Setting( ProtectPhysgun, "bool", "true", 0, 0, "", group, Section, "Physgun", "Lower ranks can't physgun these players.", false );
 		Superuser.Setting( ProtectCarry, "bool", "true", 0, 0, "", group, Section, "Pick up", "Lower ranks can't pick these players up.", true );
 		Superuser.Setting( ProtectTool, "bool", "true", 0, 0, "", group, Section, "Toolgun", "Lower ranks can't use the toolgun on these players.", false );
-		Superuser.Setting( ProtectDamage, "bool", "false", 0, 0, "", group, Section, "Damage", "Lower ranks can't hurt these players. Explosions with no player behind them (dynamite) aren't covered.", false );
+		Superuser.Setting( ProtectDamage, "bool", "false", 0, 0, "", group, Section, "Damage", "Lower ranks can't hurt these players, also with their dynamite or explosive props (an explosion counts as its owner's).", false );
 		Superuser.Setting( EqualRankMayAct, "bool", "false", 0, 0, "", group, Section, "Equal ranks", "Staff of the same rank may do these to each other.", true );
 	}
 
