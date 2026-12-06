@@ -102,6 +102,8 @@ public sealed class CAnticheatModule : SuperuserModule
 			{
 				var check = TypeLibrary.Create<CAnticheatCheck>( name );
 				var id = check.Id();
+				// A shared base of several checks (no id of its own) isn't a check
+				if ( id == "" ) continue;
 				if ( !SuperuserKey.IsValid( id ) || id.Contains( "." ) || !seen.Add( id ) ) throw new Exception( $"its id '{id}' is missing, not one lowercase word, or taken." );
 				check.Bind( this );
 				_checks.Add( check );

@@ -1,7 +1,7 @@
 /// <summary>
 /// One player's recent past as the host saw it, for checks and evidence. Three fixed rings, made once per player and
 /// overwritten oldest first (nothing is allocated after that):
-/// ticks (every host frame: time, feet position, eye pitch and yaw, on the ground) for the last few seconds;
+/// ticks (every host frame, at most 100 a second: time, feet position, eye pitch and yaw, on the ground) for the last 5 s or more;
 /// samples (every <see cref="SampleSeconds"/>: the same) for the last ~40 s, the evidence trail;
 /// fires (each weapon attack the host heard, and each hit the player's machine claimed: origin, direction, where it hit,
 /// whom, damage, head).
@@ -9,7 +9,7 @@
 /// </summary>
 public sealed class CAnticheatHistory
 {
-	public const int MostTicks = 256;
+	public const int MostTicks = 512;
 	public const int MostSamples = 160;
 	public const int MostFires = 128;
 	public const double SampleSeconds = 0.25;
@@ -166,6 +166,51 @@ public sealed class CAnticheatHistory
 		if ( d > 180f ) d -= 360f;
 		if ( d < -180f ) d += 360f;
 		return d;
+	}
+
+	/// <summary>
+	/// How far a point was from the player's body (an upright cylinder of <paramref name="radius"/> and
+	/// <paramref name="height"/> standing on the recorded feet) at its closest between <paramref name="from"/> and
+	/// <paramref name="to"/>: 0 when inside it at some tick, <see cref="NoGap"/> when no tick falls in the window.
+	/// </summary>
+	public double Gap( double from, double to, float x, float y, float z, float radius, float height )
+	{
+		var best = NoGap;
+		for ( int back = 0; back < _tCount; back++ )
+		{
+			var at = TickIndex( back );
+			if ( _tTime[at] > to ) continue;
+			if ( _tTime[at] < from ) break;
+			var gap = BodyGap( _tX[at], _tY[at], _tZ[at], x, y, z, radius, height );
+			if ( gap < best ) best = gap;
+			if ( best <= 0 ) break;
+		}
+
+		return best;
+	}
+
+	/// <summary>How many seconds before <paramref name="now"/> the point last touched the body (as in <see cref="Gap"/>), or -1 when never in the ring.</summary>
+	public double TouchedAgo( double now, float x, float y, float z, float radius, float height )
+	{
+		for ( int back = 0; back < _tCount; back++ )
+		{
+			var at = TickIndex( back );
+			if ( BodyGap( _tX[at], _tY[at], _tZ[at], x, y, z, radius, height ) <= 0 ) return now - _tTime[at];
+		}
+
+		return -1;
+	}
+
+	public const double NoGap = 1000000;
+
+	/// <summary>The distance from a point to an upright cylinder standing at (fx, fy, fz); 0 inside.</summary>
+	public static double BodyGap( float fx, float fy, float fz, float x, float y, float z, float radius, float height )
+	{
+		var across = Math.Max( 0.0, Math.Sqrt( (x - fx) * (x - fx) + (y - fy) * (y - fy) ) - radius );
+		double up = 0.0;
+		if ( z < fz ) up = fz - z;
+		else if ( z > fz + height ) up = z - fz - height;
+		return Math.Sqrt( across * across + up * up );
 	}
 
 	// ---- Fires, newest first

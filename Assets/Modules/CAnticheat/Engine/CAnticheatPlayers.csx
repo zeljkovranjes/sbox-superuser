@@ -6,6 +6,8 @@
 public sealed class CAnticheatPlayers
 {
 	const double HookSeconds = 1;
+	// Ticks at most 100 a second, so a fast host keeps several seconds in the ring
+	const double TickGap = 0.01;
 	const float FootRadius = 12f;
 	const float GroundReach = 6f;
 	const int MostPlayers = 256;
@@ -89,6 +91,7 @@ public sealed class CAnticheatPlayers
 			if ( hook ) CAnticheatFireHook.Attach( controller.GameObject, module );
 			var at = controller.WorldPosition;
 			var aim = controller.EyeAngles;
+			if ( now - history.TickedAt < TickGap ) continue;
 			history.Tick( now, at.x, at.y, at.z, aim.pitch, aim.yaw, Grounded( scene, controller, at ) );
 		}
 	}
