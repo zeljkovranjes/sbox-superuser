@@ -44,6 +44,16 @@ public static class SuperuserTemporaryRankTests
 		data.Owners.Add( Owner );
 		Check( failures, "owners get no temporary rank", SuperuserJournalChange.TemporaryRank( Owner, "admin", later, new List<string>() ).Check( data, Noon ) is not null
 			&& SuperuserJournalChange.TemporaryRank( Ralph, "owner", later, new List<string>() ).Check( data, Noon ) is not null );
+
+		// Undo of a permanent rank given over a temporary one names the end and the return ranks itself
+		var exact = Commit( store, journal, data, SuperuserJournalChange.TemporaryRank( Ralph, "admin", later + 600, new List<string> { "moderator" } ) )
+			&& Commit( store, journal, data, SuperuserJournalChange.Rank( Ralph, "player" ) )
+			&& Commit( store, journal, data, SuperuserJournalChange.TemporaryRank( Ralph, "admin", later + 600, new List<string> { "moderator" } ) );
+		var undone = data.Ranks.User( Ralph );
+		Check( failures, "a temporary rank put back keeps its end and return rank", exact && undone.Until == later + 600
+			&& undone.Restore().SequenceEqual( new List<string> { "moderator" } ) );
+		var promoted = Commit( store, journal, data, SuperuserJournalChange.Rank( Ralph, "owner" ) );
+		Check( failures, "a new owner keeps no temporary rank", promoted && !data.Ranks.User( Ralph ).IsTemporary && data.Ranks.Ended( later + 3600, 16 ).Count == 0 );
 		return failures;
 	}
 

@@ -249,6 +249,14 @@ public sealed class SuperuserJournalChange
 	{
 		if ( _value == SuperuserGroup.OwnerId )
 		{
+			// An owner holds no temporary rank (its end would tell them their rank changed)
+			var user = data.Ranks.User( _target );
+			if ( user is not null && user.IsTemporary )
+			{
+				user.Permanent();
+				data.MarkRanks();
+			}
+
 			if ( data.Owners.Contains( _target ) ) return null;
 			data.Owners.Add( _target );
 			data.MarkOwners();

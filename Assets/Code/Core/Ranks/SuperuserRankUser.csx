@@ -49,7 +49,7 @@ public sealed class SuperuserRankUser
 	public bool IsTemporary => Until > 0;
 
 	/// <summary>The groups they go back to at <see cref="Until"/> (a copy; empty when none, or when not temporary).</summary>
-	public List<string> Restore() => _restore.ToList();
+	public List<string> Restore() => _restore is null ? new List<string>() : _restore.ToList();
 
 	/// <summary>
 	/// The groups a new temporary rank for this player goes back to: the ones they hold now, or, when their rank is
@@ -73,7 +73,7 @@ public sealed class SuperuserRankUser
 			if ( !groups.Contains( groupId ) ) groups.Add( groupId );
 		}
 
-		if ( Until == until && _restore.SequenceEqual( groups ) ) return this;
+		if ( Until == until && _restore is not null && _restore.SequenceEqual( groups ) ) return this;
 		Until = until;
 		_restore = groups;
 		_joins++;
@@ -83,9 +83,10 @@ public sealed class SuperuserRankUser
 	/// <summary>The groups are theirs for good (no end, nothing to go back to).</summary>
 	public void Permanent()
 	{
-		if ( Until == 0 && _restore.Count == 0 ) return;
+		// _restore is null on users loaded before a hotload added it
+		if ( Until == 0 && (_restore is null || _restore.Count == 0) ) return;
 		Until = 0;
-		_restore.Clear();
+		_restore = new List<string>();
 		_joins++;
 	}
 }
