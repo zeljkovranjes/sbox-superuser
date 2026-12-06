@@ -1,6 +1,6 @@
 /// <summary>
 /// Something that needs an admin now (Home lists these first): a waiting report, a damaged data file read from its
-/// backup, a module that failed to start. Plain data, filled by a <see cref="SuperuserMenuData"/> provider.
+/// backup, a module that failed to start. Plain data, kept in <see cref="SuperuserMenuData"/> by its feed.
 /// </summary>
 public sealed class SuperuserMenuProblem
 {

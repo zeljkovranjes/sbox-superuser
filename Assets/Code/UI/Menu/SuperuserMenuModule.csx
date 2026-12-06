@@ -1,6 +1,6 @@
 /// <summary>
 /// One module installed on the server, as the menu shows it. A module's own section (<see cref="SuperuserMenuSection.Module"/>)
-/// is in the rail only while its module runs. Plain data, filled by a <see cref="SuperuserMenuData"/> provider.
+/// is in the rail only while its module runs. Plain data, kept in <see cref="SuperuserMenuData"/> by its feed.
 /// </summary>
 public sealed class SuperuserMenuModule
 {
