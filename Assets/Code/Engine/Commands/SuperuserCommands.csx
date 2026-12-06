@@ -163,9 +163,9 @@ public static class SuperuserCommands
 			Read( "explain", SuperuserPermissions.PermissionsExplain, "Why a player has a permission, or doesn't." )
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "key", "The permission key." ) ),
-			new SuperuserCommandDescriptor( "audit", SuperuserPermissions.AuditManage, "Set how many days of audit are kept, or export it (owners).", SuperuserExecutionPolicy.ChangesState )
-				.Argument( SuperuserArgumentDescriptor.Choice( "action", "retention or export.", new List<string> { "retention", "export" } ) )
-				.Argument( SuperuserArgumentDescriptor.Text( "value", "Days to keep (retention), or 24h, 7d, 30d or all (export)." ) ),
+			new SuperuserCommandDescriptor( "audit", SuperuserPermissions.AuditManage, "Export the audit log to the server's data folder (owners).", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "export.", new List<string> { "export" } ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "value", "24h, 7d, 30d or all." ) ),
 		};
 	}
 
@@ -189,21 +189,12 @@ public static class SuperuserCommands
 	static SuperuserArgumentDescriptor Rank() => SuperuserArgumentDescriptor.Text( "rank", "The rank (after --rank)." ).Optional();
 
 
-	// Owners only, whatever the permission says: retention in days, or an export range
+	// Owners only, whatever the permission says: an export range (days kept are the audit.retention_days setting)
 	static SuperuserCommandResult Audit( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, SuperuserArguments arguments )
 	{
 		var may = state.Resolver.MayEditRanks( actor );
 		if ( !may.IsAllowed ) return SuperuserCommandResult.Refused( "denied", "Only owners manage the audit log." );
-		var value = arguments.Text( "value" ).Trim().ToLowerInvariant();
-		if ( arguments.Text( "action" ) == "export" ) return state.Menu.Audit.Export( state, caller, value );
-		var days = 0;
-		for ( var i = 0; i < value.Length && i < 5; i++ )
-		{
-			if ( value[i] < '0' || value[i] > '9' ) return SuperuserCommandResult.Refused( "invalid", "Give the days to keep as a number." );
-			days = days * 10 + (value[i] - '0');
-		}
-
-		return state.Menu.Audit.Retain( state, host, days );
+		return state.Menu.Audit.Export( state, caller, arguments.Text( "value" ).Trim().ToLowerInvariant() );
 	}
 
 	static SuperuserCommandDescriptor Read( string name, string permission, string description )

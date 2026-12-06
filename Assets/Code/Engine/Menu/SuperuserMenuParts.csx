@@ -130,6 +130,7 @@ public static class SuperuserMenuParts
 			var json = new JsonObject();
 			json["at"] = JsonValue.Create( SuperuserMenuJson.Ticks( entry.Time ) );
 			json["actor"] = JsonValue.Create( entry.ActorName );
+			json["actorSteamId"] = JsonValue.Create( entry.Actor == SuperuserRankResolver.Console ? "" : entry.Actor );
 			json["text"] = JsonValue.Create( entry.Message == "" ? entry.Command + " " + entry.Arguments : entry.Message );
 			json["command"] = JsonValue.Create( "/" + entry.Command + (entry.Arguments == "" ? "" : " " + entry.Arguments) );
 			json["outcome"] = JsonValue.Create( entry.Outcome == "success" ? "ok" : "failed" );
@@ -188,7 +189,7 @@ public static class SuperuserMenuParts
 		var kinds = new JsonArray();
 		kinds.Add( JsonValue.Create( "audit" ) );
 		json["kinds"] = kinds;
-		if ( state.Resolver.RankGroup( id ) == SuperuserGroup.OwnerId ) json["store"] = menu.Audit.Store();
+		if ( state.Resolver.RankGroup( id ) == SuperuserGroup.OwnerId ) json["store"] = menu.Audit.Store( state );
 		return json;
 	}
 }
