@@ -45,14 +45,14 @@ public static class SuperuserCoreSettings
 		var most = SuperuserEvasionSettings.MaximumThreshold;
 		var definitions = new List<SuperuserSettingDefinition>
 		{
-			new SuperuserSettingDefinition( EvasionModule, EvasionThreshold, "integer", "40", 1, most - 1, "", group, shared, "Alert staff from score",
-				"A joining player whose signals (family-share owner, client token, IP address, names, timing) add up to this many points against a banned account is reported to staff with the evidence.", false ),
+			new SuperuserSettingDefinition( EvasionModule, EvasionThreshold, "integer", "50", 1, most - 1, "", group, shared, "Alert staff from score",
+				"A joining player whose signals (family-share owner, client token, IP address, names, timing) add up to this many points against a banned account is reported to staff with the evidence. A shared IP address, a name or a network alone never alerts: it takes a strong link (family share, client token, staff link) or two different ones.", false ),
 			new SuperuserSettingDefinition( EvasionModule, EvasionAction, "choice", EvasionAlert, 0, 0, EvasionAlert + "," + EvasionKick, group, shared, "Action",
-				"alert: staff decide. kick: players scoring the kick threshold or more are also kicked.", false ),
+				"alert: staff decide. kick: players scoring the kick threshold or more are also kicked, only when the host saw a link itself (family share, IP address or network, a staff link), at most once an hour per account (alerts after that). Staff need admin.evasion.bypass not to be scored (moderators and admins have it on new servers).", false ),
 			new SuperuserSettingDefinition( EvasionModule, EvasionKickThreshold, "integer", "100", 2, most, "", group, shared, "Kick from score",
 				"With the kick action, the score from which the player is kicked (at least one above the alert score).", false ),
 			new SuperuserSettingDefinition( EvasionModule, EvasionRetention, "integer", "180", 1, 3650, "", group, shared, "Days identities are kept",
-				"Names and hashed addresses of accounts not seen for this long are forgotten; banned accounts and staff links stay.", true ),
+				"Names, client tokens and hashed addresses of accounts not seen for this long are forgotten; banned accounts stay whole, and accounts with a staff decision keep only the decision. The hashes are pseudonymous: the salt that makes them is on the same server.", true ),
 		};
 		foreach ( var definition in definitions ) state.Settings.Registry.Declare( definition.ForOwners(), state.Data.Settings );
 	}

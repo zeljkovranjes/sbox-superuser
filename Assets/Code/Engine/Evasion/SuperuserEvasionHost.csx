@@ -15,18 +15,22 @@ public sealed class SuperuserEvasionHost
 	const int MaximumResults = 512;
 	const int EvidenceShown = 8;
 	const float RefusedSeconds = 60f;
+	// After an automatic kick the same account is only alerted on for this long, so a flagged player isn't kicked on every reconnect
+	const float KickBackoffSeconds = 3600f;
 	const string KickReason = "This account looks linked to a banned account. Staff were told; contact them if this is a mistake.";
 
 	List<SuperuserEvasionJoin> _waiting = new List<SuperuserEvasionJoin>();
 	Dictionary<string, string> _tokens = new Dictionary<string, string>();
 	Dictionary<string, string> _alerted = new Dictionary<string, string>();
 	Dictionary<string, float> _refusedAt = new Dictionary<string, float>();
+	Dictionary<string, float> _kickedAt = new Dictionary<string, float>();
 	Dictionary<string, SuperuserEvasionResult> _results = new Dictionary<string, SuperuserEvasionResult>();
 	List<string> _resultOrder = new List<string>();
 	SuperuserEvasionCheck _check;
 	SuperuserEvasionJoin _checking;
 	float _prunedAt;
 	bool _fullSaid;
+	string _failure = "";
 
 	/// <summary>The latest score of a player (this session), or null when none was made.</summary>
 	public SuperuserEvasionResult Result( string steamId ) => steamId is not null && _results.ContainsKey( steamId ) ? _results[steamId] : null;
@@ -68,13 +72,15 @@ public sealed class SuperuserEvasionHost
 
 	/// <summary>
 	/// A player's machine reports its client token (once per connection; later reports and anything but 32 hex digits
-	/// are ignored). An online player's identity gets it, and they are scored again with it.
+	/// are ignored). The client sends a value bound to this server; the host keeps only its salted hash. An online
+	/// player's identity gets it, and they are scored again with it.
 	/// </summary>
-	public void Token( SuperuserHostState state, Connection caller, string token )
+	public void Token( SuperuserHostState state, Connection caller, string reported )
 	{
-		if ( caller is null || !SuperuserNetworkHash.IsHex( token ) ) return;
+		if ( caller is null || !SuperuserNetworkHash.IsHex( reported ) ) return;
 		var key = caller.Id.ToString();
 		if ( _tokens.ContainsKey( key ) || _tokens.Count >= MaximumTokens ) return;
+		var token = SuperuserNetworkHash.Hash( state.Data.Identities.Salt, reported );
 		_tokens[key] = token;
 		var id = SuperuserHostState.PlayerId( caller );
 		if ( id is null || state.FindPlayer( id ) is null ) return;
@@ -117,8 +123,27 @@ public sealed class SuperuserEvasionHost
 		_waiting.RemoveAll( join => join.Key == key );
 	}
 
-	/// <summary>A step of the score under way, or the next one due; now and then, old identities are forgotten.</summary>
+	/// <summary>
+	/// A step of the score under way, or the next one due; now and then, old identities are forgotten. A failure drops
+	/// the score under way and is logged once (until a different one), so it never repeats every frame.
+	/// </summary>
 	public void Update( SuperuserHostState state, SuperuserHost host )
+	{
+		try
+		{
+			Step( state, host );
+		}
+		catch ( Exception e )
+		{
+			var who = _checking is null ? "" : $" ({_checking.Name}, {_checking.SteamId})";
+			_check = null;
+			_checking = null;
+			if ( e.Message != _failure ) Log.Warning( $"Superuser: a ban-evasion step failed{who}: {e.Message}" );
+			_failure = e.Message;
+		}
+	}
+
+	void Step( SuperuserHostState state, SuperuserHost host )
 	{
 		if ( _check is not null )
 		{
@@ -174,7 +199,9 @@ public sealed class SuperuserEvasionHost
 		_alerted[join.Key] = mark;
 		var connection = state.FindPlayer( join.SteamId );
 		var kick = result.Tier == SuperuserEvasionTier.Action && result.Action == SuperuserEvasionAction.Kick && connection is not null && !connection.IsHost;
-		var kicked = kick ? Kick( state, connection, join ) : "";
+		var held = kick && KickedLately( join.SteamId );
+		var kicked = held ? " Not kicked again: kicked less than an hour ago." : kick ? Kick( state, connection, join ) : "";
+		if ( kick && !held ) Kicked( join.SteamId );
 		Alert( state, host, join, result, kicked );
 	}
 
@@ -213,6 +240,14 @@ public sealed class SuperuserEvasionHost
 
 		connection.Kick( KickReason );
 		return refused is null ? " Kicked." : $" Kicked (not recorded in their history: {refused.Message}).";
+	}
+
+	bool KickedLately( string steamId ) => _kickedAt.ContainsKey( steamId ) && RealTime.Now - _kickedAt[steamId] < KickBackoffSeconds;
+
+	void Kicked( string steamId )
+	{
+		if ( _kickedAt.Count >= MaximumTokens ) _kickedAt.Clear();
+		_kickedAt[steamId] = RealTime.Now;
 	}
 
 	// Every active ban, newest first, with the stored identity of the account (an empty one when it never joined).
@@ -272,7 +307,9 @@ public sealed class SuperuserEvasionHost
 	static SuperuserEvasionJoin Join( SuperuserHostState state, Connection connection, string steamId, string token, bool quiet )
 	{
 		var salt = state.Data.Identities.Salt;
-		var address = SuperuserNetworkHash.Address( connection.Address );
+		// Loopback, private and carrier-grade NAT addresses are shared by unrelated players: not matched
+		var canonical = SuperuserNetworkHash.Address( connection.Address );
+		var address = SuperuserNetworkHash.IsPublic( canonical ) ? canonical : "";
 		var ip = SuperuserNetworkHash.Hash( salt, address );
 		var subnet = address == "" ? "" : SuperuserNetworkHash.Hash( salt, SuperuserNetworkHash.Subnet( address ) );
 		var join = new SuperuserEvasionJoin( connection.Id.ToString(), steamId, connection.DisplayName, Owner( connection, steamId ), ip, subnet, RealTime.Now, quiet );

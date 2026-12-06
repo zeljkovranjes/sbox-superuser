@@ -113,7 +113,6 @@ public sealed class SuperuserHostState
 		}
 
 		Save( host, now );
-		Evasion.Update( this, host );
 		// Every change so far is in the documents: the journal files that held them can go
 		if ( !_data.IsDirty && _journal.Waiting > 0 ) _journal.Drain( _store, Now() );
 		// The audit log is on disk: a replay after a crash won't log what the waiting files hold again
@@ -130,6 +129,8 @@ public sealed class SuperuserHostState
 			Backup( host );
 		}
 
+		// After the drain and the backup: ban evasion never holds up durability
+		Evasion.Update( this, host );
 		if ( _data.HasWarnings )
 			foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
 		if ( _journal.HasWarnings )
