@@ -1,7 +1,7 @@
 /// <summary>
-/// Superuser's own settings, declared at start like a module's: the audit log's under superuser/modules/audit/settings
-/// and ban evasion's under superuser/modules/evasion/settings. Only owners change them (set audit.retention_days 365,
-/// set evasion.action kick).
+/// Superuser's own settings, declared at start like a module's: the audit log's under superuser/modules/audit/settings,
+/// ban evasion's under superuser/modules/evasion/settings and moderation's under superuser/modules/moderation/settings.
+/// Only owners change them (set audit.retention_days 365, set evasion.action kick, set moderation.appeal "discord.gg/x").
 /// </summary>
 public static class SuperuserCoreSettings
 {
@@ -10,6 +10,12 @@ public static class SuperuserCoreSettings
 
 	/// <summary>Ban evasion's settings file id (reserved like <see cref="Module"/>).</summary>
 	public const string EvasionModule = "evasion";
+
+	/// <summary>Moderation's settings file id (reserved like <see cref="Module"/>).</summary>
+	public const string ModerationModule = "moderation";
+
+	/// <summary>How banned players appeal: a link or a sentence shown on the ban screen under the punishment ID; empty for none.</summary>
+	public const string Appeal = "moderation.appeal";
 
 	/// <summary>Days of audit log kept before older days are deleted.</summary>
 	public const string AuditRetention = "audit.retention_days";
@@ -36,6 +42,9 @@ public static class SuperuserCoreSettings
 			"Days of audit log kept", "Older days of the audit log are deleted.", false ).ForOwners();
 		state.Settings.Registry.Declare( retention, state.Data.Settings );
 		DeclareEvasion( state );
+		var appeal = new SuperuserSettingDefinition( ModerationModule, Appeal, "text", "", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
+			"How to appeal a ban", "Shown to banned players under their punishment ID: a link (a Discord invite, a forum) or a sentence. Empty: they are told to quote the ID if they contact staff.", false ).ForOwners();
+		state.Settings.Registry.Declare( appeal, state.Data.Settings );
 	}
 
 	static void DeclareEvasion( SuperuserHostState state )

@@ -307,14 +307,29 @@ public sealed class SuperuserEvasionHost
 	static SuperuserEvasionJoin Join( SuperuserHostState state, Connection connection, string steamId, string token, bool quiet )
 	{
 		var salt = state.Data.Identities.Salt;
-		// Loopback, private and carrier-grade NAT addresses are shared by unrelated players: not matched
-		var canonical = SuperuserNetworkHash.Address( connection.Address );
-		var address = SuperuserNetworkHash.IsPublic( canonical ) ? canonical : "";
+		var address = PublicAddress( connection );
 		var ip = SuperuserNetworkHash.Hash( salt, address );
 		var subnet = address == "" ? "" : SuperuserNetworkHash.Hash( salt, SuperuserNetworkHash.Subnet( address ) );
 		var join = new SuperuserEvasionJoin( connection.Id.ToString(), steamId, connection.DisplayName, Owner( connection, steamId ), ip, subnet, RealTime.Now, quiet );
 		join.Tokened( token );
 		return join;
+	}
+
+	/// <summary>
+	/// The salted hash of the address a player connects from (what IP bans and ban-evasion matching compare); "" when it
+	/// can't tell players apart (a relay, loopback, private or carrier-grade NAT address).
+	/// </summary>
+	public static string IpHash( SuperuserHostState state, Connection connection )
+	{
+		if ( connection is null ) return "";
+		return SuperuserNetworkHash.Hash( state.Data.Identities.Salt, PublicAddress( connection ) );
+	}
+
+	// Loopback, private and carrier-grade NAT addresses are shared by unrelated players: never matched
+	static string PublicAddress( Connection connection )
+	{
+		var canonical = SuperuserNetworkHash.Address( connection.Address );
+		return SuperuserNetworkHash.IsPublic( canonical ) ? canonical : "";
 	}
 
 	// The family-sharing lender: the engine reports the account that owns the game; "" when it is the player's own
