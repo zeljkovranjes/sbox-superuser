@@ -57,24 +57,33 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents
 		_state.Ask( this, Rpc.Caller, json );
 	}
 
-	/// <summary>The host's answer to one of this player's requests (only they receive it).</summary>
-	[Rpc.Broadcast( NetFlags.HostOnly )]
+	/// <summary>The host's answer to one of this player's requests (only they receive it, reliably).</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
 	public void Answer( string json )
 	{
 		if ( !FromHost() ) return;
 		_client.Answered( json );
 	}
 
-	/// <summary>The commands this player may run (only they receive it).</summary>
-	[Rpc.Broadcast( NetFlags.HostOnly )]
-	public void Catalog( string json )
+	/// <summary>The commands this player may run, numbered (only they receive it, reliably); confirmed back to the host.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void Catalog( int number, string json )
 	{
 		if ( !FromHost() ) return;
 		_client.Cataloged( json );
+		CatalogReceived( number );
 	}
 
-	/// <summary>A line for this player's chat box (only they receive it).</summary>
-	[Rpc.Broadcast( NetFlags.HostOnly )]
+	/// <summary>A player's machine confirms catalog <c>number</c> arrived; the host stops sending it again.</summary>
+	[Rpc.Host]
+	public void CatalogReceived( int number )
+	{
+		if ( _state is null ) return;
+		_state.CatalogReceived( Rpc.Caller ?? Connection.Local, number );
+	}
+
+	/// <summary>A line for this player's chat box (only they receive it, reliably).</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
 	public void Notice( string text )
 	{
 		if ( !FromHost() ) return;
@@ -88,11 +97,11 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents
 		using ( Rpc.FilterInclude( to ) ) Answer( json );
 	}
 
-	/// <summary>The host: sends one player their command catalog.</summary>
-	public void SendCatalog( Connection to, string json )
+	/// <summary>The host: sends one player their command catalog, numbered so they can confirm it.</summary>
+	public void SendCatalog( Connection to, int number, string json )
 	{
 		if ( to is null ) return;
-		using ( Rpc.FilterInclude( to ) ) Catalog( json );
+		using ( Rpc.FilterInclude( to ) ) Catalog( number, json );
 	}
 
 	/// <summary>The host: a chat line for one player.</summary>
