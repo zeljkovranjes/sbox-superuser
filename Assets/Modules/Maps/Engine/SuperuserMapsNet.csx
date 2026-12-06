@@ -8,6 +8,7 @@
 public sealed class SuperuserMapsNet : Component
 {
 	SuperuserMapsHost _host;
+	bool _halted;
 	SuperuserMapsSeen _seen = new SuperuserMapsSeen();
 
 	/// <summary>The host's state (made on first use); null on other machines.</summary>
@@ -15,7 +16,7 @@ public sealed class SuperuserMapsNet : Component
 	{
 		get
 		{
-			if ( _host is not null || !SuperuserHost.IsHostMachine() ) return _host;
+			if ( _host is not null || _halted || !SuperuserHost.IsHostMachine() ) return _host;
 			_host = new SuperuserMapsHost();
 			_host.Load();
 			return _host;
@@ -29,6 +30,20 @@ public sealed class SuperuserMapsNet : Component
 	{
 		var host = Host;
 		if ( host is not null ) host.Tick( this );
+	}
+
+	protected override void OnDestroy()
+	{
+		Halt();
+	}
+
+	/// <summary>The module stopped: the host's state goes (a late check is ignored) and no new one is made on this object.</summary>
+	public void Halt()
+	{
+		_halted = true;
+		var host = _host;
+		_host = null;
+		if ( host is not null ) host.Stopped();
 	}
 
 	// ---- Staff to the host

@@ -10,6 +10,9 @@ public sealed class SuperuserMapsModule : SuperuserModule
 	/// <summary>Keeps the server's favourite maps.</summary>
 	public const string FavouritesPermission = "maps.favourites";
 
+	/// <summary>Starts and cancels a map change's countdown (/mapcountdown, /cancelmapchange: audited).</summary>
+	public const string CountdownPermission = "maps.change";
+
 	/// <summary>Changes the map or restarts it: the player commands module's key, which /map and /restart check again.</summary>
 	public const string ChangePermission = "playercommands.map";
 
@@ -27,6 +30,11 @@ public sealed class SuperuserMapsModule : SuperuserModule
 			.Argument( SuperuserArgumentDescriptor.Text( "map", "The map's package, such as facepunch.construct." ) ) );
 		Superuser.Command( new SuperuserCommandDescriptor( "unfavouritemap", FavouritesPermission, "Take a map off the server's favourites.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Text( "map", "The map's package, such as facepunch.construct." ) ) );
+		Superuser.Permission( CountdownPermission, "Map change countdown", "Start and cancel a map change's countdown from the Maps page (also needs playercommands.map).", "admin" );
+		Superuser.Command( new SuperuserCommandDescriptor( "mapcountdown", CountdownPermission, "Start the countdown of a map change the Maps page checked.", SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Text( "map", "The map's package, or restart." ) )
+			.Argument( SuperuserArgumentDescriptor.Integer( "seconds", "10, 30 or 60." ) ) );
+		Superuser.Command( new SuperuserCommandDescriptor( "cancelmapchange", CountdownPermission, "Cancel the map change being checked or counted down.", SuperuserExecutionPolicy.ChangesState ) );
 		var net = SuperuserMapsNet.Ensure( Game.ActiveScene );
 		if ( net.Host is null ) throw new Exception( "Maps start only on the host." );
 	}
@@ -34,7 +42,9 @@ public sealed class SuperuserMapsModule : SuperuserModule
 	public override void Stop()
 	{
 		var net = SuperuserMapsNet.Find( Game.ActiveScene );
-		if ( net is not null ) net.GameObject.Destroy();
+		if ( net is null ) return;
+		net.Halt();
+		net.GameObject.Destroy();
 	}
 
 	public override void OnCommand( string command, Connection caller )
@@ -47,6 +57,8 @@ public sealed class SuperuserMapsModule : SuperuserModule
 			return;
 		}
 
-		host.Favourite( net, Superuser.ArgText( "map" ), command == "favouritemap" );
+		if ( command == "mapcountdown" ) host.StartCountdown( net, caller, Superuser.ArgText( "map" ), Superuser.ArgInteger( "seconds" ) );
+		else if ( command == "cancelmapchange" ) host.Cancel( net, caller );
+		else host.Favourite( net, Superuser.ArgText( "map" ), command == "favouritemap" );
 	}
 }

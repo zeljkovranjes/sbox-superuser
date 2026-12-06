@@ -31,6 +31,9 @@ public sealed class SuperuserMapsChange
 	/// <summary>Whether the 10 seconds' warning was announced.</summary>
 	public bool Warned { get; set; }
 
+	/// <summary>The check passed and /mapcountdown may start this change's countdown.</summary>
+	public bool Approved { get; private set; }
+
 	public void Begin( string map, bool restart, int seconds, Connection by )
 	{
 		Token++;
@@ -43,6 +46,13 @@ public sealed class SuperuserMapsChange
 		ByName = by.DisplayName ?? "";
 		StartedAt = RealTime.Now;
 		Warned = false;
+		Approved = false;
+	}
+
+	public void Approve( string title )
+	{
+		Title = title;
+		Approved = true;
 	}
 
 	public void Count( string title, float now )
@@ -67,5 +77,6 @@ public sealed class SuperuserMapsChange
 		Title = "";
 		Restart = false;
 		ByName = "";
+		Approved = false;
 	}
 }
