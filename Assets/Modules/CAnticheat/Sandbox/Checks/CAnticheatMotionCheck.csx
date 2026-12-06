@@ -221,7 +221,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	public virtual bool Excused( Guid id, Connection owner, Player player, double now )
 	{
 		// Seated: Sandbox parents a sitting player to the seat, so their body is no longer a root object
-		var seated = player.GameObject.Root != player.GameObject || (player.Driving is not null && player.Driving.IsValid());
+		var seated = player.GameObject.Root != player.GameObject || (player.Driving is not null && player.Driving.IsValid() && player.Driving.Components.Get<DrivenProp>() is not null);
 		var at = player.WorldPosition;
 		var held = HeldRoots.Contains( player.GameObject.Root.Id ) || Shoved( owner, at ) || Pushed( at );
 		if ( seated ) Excuse( id, now + SeatSeconds );
