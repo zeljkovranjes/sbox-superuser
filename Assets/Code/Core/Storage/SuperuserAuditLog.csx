@@ -20,6 +20,13 @@ public sealed class SuperuserAuditLog
 	List<string> _warnings = new List<string>();
 	bool _dirty;
 	bool _verifying;
+	// The part of the day last switched away from (saved), taken back when an entry of that day comes again, so a
+	// replayed entry from yesterday doesn't leave today's part behind
+	string _leftDay = "";
+	int _leftPart;
+	SuperuserDocumentFile _leftFile;
+	List<SuperuserAuditEntry> _leftEntries;
+	List<string> _leftTexts;
 
 	public bool IsLoading => _reader is not null;
 
@@ -29,10 +36,13 @@ public sealed class SuperuserAuditLog
 	/// <summary>The part being written (0-99); staff actions keep the last ones to themselves.</summary>
 	public int Part => _part;
 
-	/// <summary>Whether the current part holds this entry (id and stage), so a replayed one isn't added twice.</summary>
+	/// <summary>Whether the current part (or the one last left) holds this entry (id and stage), so a replayed one isn't added twice.</summary>
 	public bool Contains( string id, SuperuserAuditStage stage )
 	{
 		foreach ( var entry in _entries )
+			if ( entry.Id == id && entry.Stage == stage ) return true;
+		if ( _leftEntries is null || _leftFile is null ) return false;
+		foreach ( var entry in _leftEntries )
 			if ( entry.Id == id && entry.Stage == stage ) return true;
 		return false;
 	}
@@ -57,6 +67,8 @@ public sealed class SuperuserAuditLog
 		_texts = new List<string>();
 		_dirty = false;
 		_verifying = false;
+		_leftDay = "";
+		_leftFile = null;
 		OpenPart( store, now );
 	}
 
@@ -93,12 +105,7 @@ public sealed class SuperuserAuditLog
 		var day = SuperuserUtc.Day( entry.Time );
 		if ( day != _day )
 		{
-			// A new day (or a clock that jumped): save the old day, start after whatever this one already has
-			var unsaved = Flush( store );
-			if ( unsaved is not null ) return unsaved;
-			_day = day;
-			_part = SuperuserDayParts.LastPart( store, SuperuserDayParts.Folder( SuperuserStoragePaths.AuditDay( entry.Time, 0 ) ), day );
-			var problem = NextPart( store, entry.Time, null );
+			var problem = SwitchDay( store, entry.Time, day );
 			if ( problem is not null ) return problem;
 		}
 
@@ -110,6 +117,46 @@ public sealed class SuperuserAuditLog
 
 		_entries.Add( entry );
 		_dirty = true;
+		return null;
+	}
+
+	// A new day (or a clock that jumped, or a replayed entry of another day): saves this day's part, then goes back to
+	// the part last left for that day, or starts after whatever that day already has
+	string SwitchDay( SuperuserStore store, long time, string day )
+	{
+		var unsaved = Flush( store );
+		if ( unsaved is not null ) return unsaved;
+		var day0 = _day;
+		var part0 = _part;
+		var file0 = _file;
+		var entries0 = _entries;
+		var texts0 = _texts;
+		if ( day == _leftDay && _leftFile is not null )
+		{
+			_day = _leftDay;
+			_part = _leftPart;
+			_file = _leftFile;
+			_entries = _leftEntries;
+			_texts = _leftTexts;
+		}
+		else
+		{
+			_day = day;
+			_part = SuperuserDayParts.LastPart( store, SuperuserDayParts.Folder( SuperuserStoragePaths.AuditDay( time, 0 ) ), day );
+			var problem = NextPart( store, time, null );
+			if ( problem is not null )
+			{
+				_day = day0;
+				_part = part0;
+				return problem;
+			}
+		}
+
+		_leftDay = day0;
+		_leftPart = part0;
+		_leftFile = file0;
+		_leftEntries = entries0;
+		_leftTexts = texts0;
 		return null;
 	}
 
