@@ -189,11 +189,11 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		row.SteamIds[4] = record.ActorSteamId;
 	}
 
-	// A ban or gag: active ("in 2h 14m"), expired or lifted; a kick: only its intent is on record
+	// A ban or gag: active ("in 2h 14m"), expired or lifted; a removed warning says so; a kick: only its intent is on record
 	static string Length( SuperuserMenuRecord record, long now )
 	{
 		if ( record.Kind == "kick" ) return "Intent only";
-		if ( record.Kind == "warn" ) return record.Points > 1 ? record.Points + " points" : "";
+		if ( record.Kind == "warn" ) return record.State == "lifted" ? "Removed" : record.Points > 1 ? record.Points + " points" : "";
 		if ( record.Kind != "ban" && record.Kind != "gag" ) return "";
 		if ( record.State == "lifted" ) return "Lifted";
 		if ( record.State == "expired" ) return "Expired";
