@@ -11,12 +11,23 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	const double SeatSeconds = 1.5;
 	const double HeldSeconds = 2;
 
-	List<Player> _players = new List<Player>();
-	HashSet<string> _held = new HashSet<string>();
-	Dictionary<string, string> _bodies = new Dictionary<string, string>();
-	Dictionary<string, double> _excusedUntil = new Dictionary<string, double>();
+	// No initializers: a base class's are run in the derived constructor, where Breen can't set them (see CAnticheatCheck)
+	List<Player> _players;
+	HashSet<string> _held;
+	Dictionary<string, string> _bodies;
+	Dictionary<string, double> _excusedUntil;
 	int _cursor;
-	double _staffAt = -100;
+	bool _staffSeen;
+	double _staffAt;
+
+	void Ready()
+	{
+		if ( _players is not null ) return;
+		_players = new List<Player>();
+		_held = new HashSet<string>();
+		_bodies = new Dictionary<string, string>();
+		_excusedUntil = new Dictionary<string, double>();
+	}
 
 	/// <summary>
 	/// One look at a player: <paramref name="body"/> is their Player's object; <paramref name="excused"/> when they may
@@ -27,13 +38,14 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	}
 
 	/// <summary>Whether a staff member sent a command in the last <paramref name="seconds"/> (it may have moved someone).</summary>
-	public virtual bool StaffActed( double now, double seconds ) => now - _staffAt <= seconds;
+	public virtual bool StaffActed( double now, double seconds ) => _staffSeen && now - _staffAt <= seconds;
 
 	public override void OnTick( int budget )
 	{
 		var scene = Game.ActiveScene;
 		if ( scene is null ) return;
 		var now = RealTime.Now;
+		Ready();
 		_players.Clear();
 		foreach ( var player in scene.GetAllComponents<Player>() )
 		{
@@ -81,6 +93,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 
 	void Excuse( string id, double until )
 	{
+		Ready();
 		if ( !_excusedUntil.ContainsKey( id ) || _excusedUntil[id] < until ) _excusedUntil[id] = until;
 	}
 
@@ -117,11 +130,14 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 
 	public override void OnRequest( Connection player )
 	{
-		if ( IsStaff( player ) ) _staffAt = RealTime.Now;
+		if ( !IsStaff( player ) ) return;
+		_staffSeen = true;
+		_staffAt = RealTime.Now;
 	}
 
 	public override void OnLeave( Connection player )
 	{
+		Ready();
 		_bodies.Remove( player.Id.ToString() );
 		_excusedUntil.Remove( player.Id.ToString() );
 		Forget( player );
