@@ -1,6 +1,6 @@
 /// <summary>
 /// One player's last moments, for evidence: rings of samples (time in seconds, position, aim pitch and yaw) and of
-/// shot claims (time, who was hit, distance, damage). Fixed size, made once per player; old entries are overwritten.
+/// shot claims (time, who was hit, distance). Fixed size, made once per player; old entries are overwritten.
 /// </summary>
 public sealed class CAnticheatTrail
 {
@@ -18,7 +18,6 @@ public sealed class CAnticheatTrail
 	double[] _shotTimes = new double[MostShots];
 	string[] _shotTargets = new string[MostShots];
 	float[] _shotDistances = new float[MostShots];
-	float[] _shotDamage = new float[MostShots];
 	int _shotNext;
 	int _shotCount;
 
@@ -38,19 +37,18 @@ public sealed class CAnticheatTrail
 		SampledAt = time;
 	}
 
-	public void Shot( double time, string target, float distance, float damage )
+	public void Shot( double time, string target, float distance )
 	{
 		_shotTimes[_shotNext] = time;
 		_shotTargets[_shotNext] = target ?? "";
 		_shotDistances[_shotNext] = distance;
-		_shotDamage[_shotNext] = damage;
 		_shotNext = (_shotNext + 1) % MostShots;
 		if ( _shotCount < MostShots ) _shotCount++;
 	}
 
 	/// <summary>
 	/// The last <paramref name="seconds"/> before <paramref name="now"/>, oldest first, times relative to now:
-	/// {"seconds","samples":[[t,x,y,z,pitch,yaw],…],"shots":[[t,target,distance,damage],…]}.
+	/// {"seconds","samples":[[t,x,y,z,pitch,yaw],…],"shots":[[t,target,distance],…]}.
 	/// </summary>
 	public JsonObject Bundle( double now, double seconds )
 	{
@@ -80,7 +78,6 @@ public sealed class CAnticheatTrail
 			row.Add( JsonValue.Create( Round( ago, 100.0 ) ) );
 			row.Add( JsonValue.Create( _shotTargets[at] ) );
 			row.Add( JsonValue.Create( Round( _shotDistances[at], 10.0 ) ) );
-			row.Add( JsonValue.Create( Round( _shotDamage[at], 10.0 ) ) );
 			shots.Add( row );
 		}
 
