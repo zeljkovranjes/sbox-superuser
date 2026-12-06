@@ -12,6 +12,8 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 	const float TypingSeconds = 0.35f;
 	const float AskSeconds = 3f;
 	const float FindSeconds = 1f;
+	const float RefusalSeconds = 10f;
+	const int MostRevealsAFrame = 2;
 
 	Sandbox.UI.Panel _body;
 	SuperuserMapsCurrent _current;
@@ -42,6 +44,7 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 	int _shownData = -1;
 	int _shownRefusals;
 	string _refusal = "";
+	float _refusedAt;
 	bool _revealing;
 
 	public override string Id() => "server";
@@ -159,6 +162,11 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 			_shownData = data.Version();
 			Refused( seen );
 			Fill( net, seen, data );
+			_current.Status( seen, _refusal, true );
+		}
+		else if ( _refusal != "" && RealTime.Now - _refusedAt > RefusalSeconds )
+		{
+			_refusal = "";
 			_current.Status( seen, _refusal, true );
 		}
 		else _current.Status( seen, _refusal, false );
@@ -315,17 +323,23 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 		_detail.Show( map, current, favourite, busy, data.Has( SuperuserMapsModule.FavouritesPermission ) );
 	}
 
-	// Rows whose thumbnail waits load it once they are inside the list's visible box
+	// Rows whose thumbnail waits load it once they are inside the list's visible box, a few a frame so the images'
+	// arrival is spread out
 	void Reveal()
 	{
 		var view = _list.Box.Rect;
 		var waiting = false;
+		var revealed = 0;
 		for ( int i = 0; i < _rows.Count; i++ )
 		{
 			var row = _rows[i];
 			if ( !row.Waiting ) continue;
 			var box = row.Box.Rect;
-			if ( box.Height > 0f && box.Bottom > view.Top && box.Top < view.Bottom ) row.Reveal();
+			if ( revealed < MostRevealsAFrame && box.Height > 0f && box.Bottom > view.Top && box.Top < view.Bottom )
+			{
+				row.Reveal();
+				revealed++;
+			}
 			else waiting = true;
 		}
 
@@ -337,6 +351,7 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 		if ( seen is null || seen.Refusals == _shownRefusals ) return;
 		_shownRefusals = seen.Refusals;
 		_refusal = seen.Refusal;
+		_refusedAt = RealTime.Now;
 		SuperuserToasts.ShowReplacing( _body, "maps", seen.Refusal, "error", "", null );
 	}
 
