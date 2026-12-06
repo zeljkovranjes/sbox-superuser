@@ -15,8 +15,65 @@ public static class SuperuserModerationFormat
 	public static JsonObject Write( SuperuserModerationLedger ledger )
 	{
 		var data = WriteRecords( ledger.All() );
+		data["tallies"] = WriteTallies( ledger.Tallies() );
+		return data;
+	}
+
+	/// <summary>
+	/// The ledger's file with its records left to <see cref="SuperuserStagedText"/>: the tallies, then the records as
+	/// the last field (the file reads the same in either order).
+	/// </summary>
+	public static JsonObject Outline( List<SuperuserModerationTally> tallies )
+	{
+		var data = new JsonObject();
+		data["tallies"] = WriteTallies( tallies );
+		data["records"] = JsonValue.Create( SuperuserStagedText.Marker );
+		return data;
+	}
+
+	/// <summary>An archive file with its records left to <see cref="SuperuserStagedText"/>.</summary>
+	public static JsonObject ArchiveOutline()
+	{
+		var data = new JsonObject();
+		data["records"] = JsonValue.Create( SuperuserStagedText.Marker );
+		return data;
+	}
+
+	/// <summary>An archive file: just these records (<see cref="SuperuserModerationLedger.PendingPruned"/>).</summary>
+	public static JsonObject WriteRecords( List<SuperuserModerationRecord> list )
+	{
+		var records = new JsonArray();
+		foreach ( var record in list ) records.Add( WriteRecord( record ) );
+		var data = new JsonObject();
+		data["records"] = records;
+		return data;
+	}
+
+	/// <summary>One record as the file holds it, for <see cref="SuperuserStagedText"/>.</summary>
+	public static string RecordText( SuperuserModerationRecord record ) => WriteRecord( record ).ToJsonString();
+
+	static JsonObject WriteRecord( SuperuserModerationRecord record )
+	{
+		var json = new JsonObject();
+		json["id"] = JsonValue.Create( record.Id );
+		json["kind"] = JsonValue.Create( KindName( record.Kind ) );
+		json["target"] = JsonValue.Create( record.Target );
+		json["actor"] = JsonValue.Create( record.Actor );
+		json["reason"] = JsonValue.Create( record.Reason );
+		json["template"] = JsonValue.Create( record.Template );
+		json["points"] = JsonValue.Create( record.Points );
+		json["created"] = JsonValue.Create( record.Created );
+		json["expires"] = JsonValue.Create( record.Expires );
+		json["revoked"] = JsonValue.Create( record.Revoked );
+		json["revokedBy"] = JsonValue.Create( record.RevokedBy );
+		json["revokeReason"] = JsonValue.Create( record.RevokeReason );
+		return json;
+	}
+
+	static JsonArray WriteTallies( List<SuperuserModerationTally> list )
+	{
 		var tallies = new JsonArray();
-		foreach ( var tally in ledger.Tallies() )
+		foreach ( var tally in list )
 		{
 			var json = new JsonObject();
 			json["target"] = JsonValue.Create( tally.Target );
@@ -26,35 +83,7 @@ public static class SuperuserModerationFormat
 			tallies.Add( json );
 		}
 
-		data["tallies"] = tallies;
-		return data;
-	}
-
-	/// <summary>An archive file: just these records (<see cref="SuperuserModerationLedger.PendingPruned"/>).</summary>
-	public static JsonObject WriteRecords( List<SuperuserModerationRecord> list )
-	{
-		var records = new JsonArray();
-		foreach ( var record in list )
-		{
-			var json = new JsonObject();
-			json["id"] = JsonValue.Create( record.Id );
-			json["kind"] = JsonValue.Create( KindName( record.Kind ) );
-			json["target"] = JsonValue.Create( record.Target );
-			json["actor"] = JsonValue.Create( record.Actor );
-			json["reason"] = JsonValue.Create( record.Reason );
-			json["template"] = JsonValue.Create( record.Template );
-			json["points"] = JsonValue.Create( record.Points );
-			json["created"] = JsonValue.Create( record.Created );
-			json["expires"] = JsonValue.Create( record.Expires );
-			json["revoked"] = JsonValue.Create( record.Revoked );
-			json["revokedBy"] = JsonValue.Create( record.RevokedBy );
-			json["revokeReason"] = JsonValue.Create( record.RevokeReason );
-			records.Add( json );
-		}
-
-		var data = new JsonObject();
-		data["records"] = records;
-		return data;
+		return tallies;
 	}
 
 	/// <summary>Reads one record of the file (see <see cref="SuperuserModerationReader"/>); throws naming the bad field.</summary>

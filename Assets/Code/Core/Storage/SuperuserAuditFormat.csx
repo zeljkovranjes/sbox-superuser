@@ -35,6 +35,23 @@ public static class SuperuserAuditFormat
 		return data;
 	}
 
+	/// <summary>The file's data with its entries left to <see cref="SuperuserStagedText"/> (entries is the last field).</summary>
+	public static JsonObject Outline( string day )
+	{
+		var data = new JsonObject();
+		data["day"] = JsonValue.Create( day );
+		data["entries"] = JsonValue.Create( SuperuserStagedText.Marker );
+		return data;
+	}
+
+	/// <summary>Entry number <c>index</c> (from 0) as the file holds it; throws for one off the day or past a file's size, as <see cref="Write"/>.</summary>
+	public static string EntryText( string day, SuperuserAuditEntry entry, int index )
+	{
+		if ( index >= MaximumEntriesPerFile ) throw new Exception( $"An audit file holds at most {MaximumEntriesPerFile} entries; start the next part." );
+		if ( SuperuserUtc.Day( entry.Time ) != day ) throw new Exception( $"Audit entry {index + 1} isn't on {day}." );
+		return WriteEntry( entry ).ToJsonString();
+	}
+
 	/// <summary>Reads one entry (see <see cref="SuperuserAuditReader"/>); throws naming what is wrong.</summary>
 	public static SuperuserAuditEntry ReadEntry( JsonObject json, string where )
 	{
@@ -62,7 +79,8 @@ public static class SuperuserAuditFormat
 		}
 	}
 
-	static JsonObject WriteEntry( SuperuserAuditEntry entry )
+	/// <summary>One entry as the file holds it (see <see cref="ReadEntry"/>).</summary>
+	public static JsonObject WriteEntry( SuperuserAuditEntry entry )
 	{
 		var json = new JsonObject();
 		json["id"] = JsonValue.Create( entry.Id );
