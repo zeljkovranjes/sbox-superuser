@@ -44,12 +44,16 @@ public class SuperuserModule
 	{
 	}
 
-	/// <summary>A player is about to grab <c>target</c> with the physgun (targets watched with Superuser.Watch, and every player).</summary>
+	/// <summary>
+	/// A player is about to grab <c>target</c> with the physgun (objects watched with Superuser.Watch, and every player).
+	/// Grabs of players are decided on the players' own machines, so for them this is also asked ahead of time, about
+	/// once a second for every pair of players: keep it a decision, free of side effects.
+	/// </summary>
 	public virtual void OnPhysgunGrab( Connection grabber, GameObject target )
 	{
 	}
 
-	/// <summary>A player is about to pick up <c>target</c> by hand (targets watched with Superuser.Watch, and every player).</summary>
+	/// <summary>A player is about to pick up <c>target</c> by hand (objects watched with Superuser.Watch), decided on the host.</summary>
 	public virtual void OnCarry( Connection player, GameObject target )
 	{
 	}

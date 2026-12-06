@@ -13,6 +13,11 @@ public sealed class SuperuserHostState
 	const int KeptNotices = 20;
 	const int NoticesOnJoin = 5;
 	const int MaximumModulePermissions = 2048;
+	const float RefusalAuditSeconds = 60f;
+	const int MaximumRefusalKeys = 2048;
+	const int StaffOnlyAuditParts = 10;
+	const int MaximumAwaiting = 64;
+	const int MaximumFlushSaves = 12;
 
 	SuperuserDataStore _store = new SuperuserDataStore();
 	SuperuserData _data = new SuperuserData();
@@ -154,7 +159,6 @@ public sealed class SuperuserHostState
 			Rebuild( host );
 		}
 
-		Modules.WatchPlayers( host );
 	}
 
 	void Joined( SuperuserHost host, Connection connection )
@@ -165,7 +169,7 @@ public sealed class SuperuserHostState
 		var ban = _data.Ledger.Active( id, SuperuserModerationKind.Ban, Now() );
 		if ( ban is not null && !connection.IsHost )
 		{
-			Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, id, connection.DisplayName, "join", "", new List<string> { id }, "denied", BanText( ban ) );
+			AuditRefusal( "join|" + id, id, connection.DisplayName, "join", "", new List<string> { id }, BanText( ban ) );
 			connection.Kick( BanText( ban ) );
 			return;
 		}
@@ -404,16 +408,16 @@ public sealed class SuperuserHostState
 		host.SendAnswer( caller, answer );
 	}
 
-	/// <summary>Someone is joining: a banned player is turned away before they load in.</summary>
-	public void Connecting( SuperuserHost host, ConnectingEvent e )
+	/// <summary>Someone is joining (the game's adapter asks before they load in): why they are turned away, or null.</summary>
+	public string Refusal( Connection client )
 	{
-		var id = _ready ? PlayerId( e.Client ) : null;
-		if ( id is null ) return;
+		var id = _ready ? PlayerId( client ) : null;
+		if ( id is null ) return null;
 		var ban = _data.Ledger.Active( id, SuperuserModerationKind.Ban, Now() );
-		if ( ban is null ) return;
-		e.Cancelled = true;
-		e.Reason = BanText( ban );
-		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, id, e.Client.DisplayName, "join", "", new List<string> { id }, "denied", e.Reason );
+		if ( ban is null ) return null;
+		var reason = BanText( ban );
+		AuditRefusal( "join|" + id, id, client.DisplayName, "join", "", new List<string> { id }, reason );
+		return reason;
 	}
 
 	public static string BanText( SuperuserModerationRecord ban ) => $"You are banned {Until( ban )}: {ban.Reason}";

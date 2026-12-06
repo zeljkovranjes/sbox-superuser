@@ -5,7 +5,7 @@
 public sealed class SuperuserTestRelay : Component
 {
 	/// <summary>The host asks the player named <c>name</c> to run <c>line</c> as themself.</summary>
-	[Rpc.Broadcast( NetPermission.HostOnly )]
+	[Rpc.Broadcast( NetFlags.HostOnly )]
 	public void Do( string name, string line )
 	{
 		if ( Networking.IsHost || Connection.Local is null || Connection.Local.DisplayName != name ) return;
@@ -13,7 +13,7 @@ public sealed class SuperuserTestRelay : Component
 	}
 
 	/// <summary>The host asks the player named <c>name</c> what they heard; they answer with <see cref="Report"/>.</summary>
-	[Rpc.Broadcast( NetPermission.HostOnly )]
+	[Rpc.Broadcast( NetFlags.HostOnly )]
 	public void Ask( string name, string question )
 	{
 		if ( Networking.IsHost || Connection.Local is null || Connection.Local.DisplayName != name ) return;

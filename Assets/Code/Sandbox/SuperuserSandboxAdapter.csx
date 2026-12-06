@@ -1,12 +1,16 @@
 /// <summary>
 /// Superuser in Sandbox: Sandbox's admins are owners, a banned player is turned away before loading in, a gag mutes the
-/// player in Sandbox's voice mute list on every machine. Lives on Superuser's object, so it exists on every machine.
+/// player in Sandbox's voice mute list on every machine, and Sandbox's spawn, tool, physgun and carry events reach the
+/// modules. Lives on Superuser's object, so it exists on every machine.
 /// </summary>
-public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents
+public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents
 {
+	const float WatchSeconds = 1f;
 	const int MaximumGagged = 256;
 
 	HashSet<string> _silenced = new HashSet<string>();
+	SuperuserSandboxGrabs _grabs = new SuperuserSandboxGrabs();
+	float _watchedAt = -100f;
 
 	public override bool IsGameAdmin( Connection connection ) => Permissions.Has( connection, Permissions.Admin );
 
@@ -36,6 +40,23 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		}
 	}
 
+	public override void Watch( GameObject target ) => SuperuserSandboxGrabHook.Attach( target );
+
+	// Every machine hooks every player's body (Sandbox asks the grabber's machine and the grabbed player's); the host
+	// also works out which player grabs the modules refuse
+	protected override void OnUpdate()
+	{
+		var host = SuperuserHost.Find( Scene );
+		if ( host is null ) return;
+		if ( RealTime.Now - _watchedAt >= WatchSeconds )
+		{
+			_watchedAt = RealTime.Now;
+			foreach ( var player in Scene.GetAllComponents<Player>() ) SuperuserSandboxGrabHook.Attach( player.GameObject );
+		}
+
+		if ( host.State is not null && host.State.IsReady ) _grabs.Sweep( host.State, host );
+	}
+
 	public void OnConnecting( ConnectingEvent e )
 	{
 		var state = State();
@@ -44,6 +65,19 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		if ( reason is null ) return;
 		e.Cancelled = true;
 		e.Reason = reason;
+	}
+
+	public void OnSpawn( Global.ISpawnEvents.SpawnData e )
+	{
+		var state = State();
+		if ( state is not null && !e.Cancelled && state.Modules.Spawning( state, e.Player ) ) e.Cancelled = true;
+	}
+
+	public void OnToolAction( IToolActionEvents.ActionData e )
+	{
+		var state = State();
+		var tool = e.Tool is null ? null : e.Tool.GameObject;
+		if ( state is not null && !e.Cancelled && state.Modules.Tooling( state, e.Player, tool ) ) e.Cancelled = true;
 	}
 
 	SuperuserHostState State()

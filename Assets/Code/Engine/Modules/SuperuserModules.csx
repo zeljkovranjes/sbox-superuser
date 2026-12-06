@@ -1,12 +1,11 @@
 /// <summary>
 /// The modules on the host: found in the loaded scripts (and again whenever scripts publish a different set), started
-/// in dependency order with all-or-nothing starts, switched on and off by owners, and handed Sandbox's events, which
-/// any of them may cancel. A module that throws in an event is logged and the others still run.
+/// in dependency order with all-or-nothing starts, switched on and off by owners, and handed the game's events (from
+/// the host and the game's adapter), which any of them may cancel. A module that throws in an event is logged and the others still run.
 /// </summary>
 public sealed class SuperuserModules
 {
 	const float ScanSeconds = 2f;
-	const float WatchSeconds = 1f;
 	const float FaultLogSeconds = 10f;
 	const string BaseType = "SuperuserModule";
 
@@ -15,7 +14,6 @@ public sealed class SuperuserModules
 	List<float> _faultedAt = new List<float>();
 	string _signature;
 	float _scannedAt = -100f;
-	float _watchedAt = -100f;
 
 	/// <summary>The id of the module whose Start is running (the owner of what it registers); "" otherwise.</summary>
 	public string Registering { get; private set; } = "";
@@ -102,7 +100,7 @@ public sealed class SuperuserModules
 
 			state.Data.MarkModules();
 			var now = switches.EnableNewModules ? "it is on" : "turn it on with /module " + entry.Id + " on";
-			state.NotifyStaff( host, $"New module found: {Label( entry )}; {now}." );
+			state.InformStaff( host, $"New module found: {Label( entry )}; {now}." );
 		}
 	}
 
@@ -220,46 +218,51 @@ public sealed class SuperuserModules
 		}
 	}
 
-	public void Spawning( SuperuserHostState state, Global.ISpawnEvents.SpawnData e )
+	/// <summary>A player is about to spawn something; true when a module cancelled it.</summary>
+	public bool Spawning( SuperuserHostState state, Connection player )
 	{
-		for ( var i = 0; i < _entries.Count && !e.Cancelled; i++ )
+		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
 			state.BeginEvent();
 			try
 			{
-				_instances[i].OnSpawn( e.Player );
+				_instances[i].OnSpawn( player );
 			}
 			catch ( Exception ex )
 			{
 				Fault( i, "OnSpawn", ex );
 			}
 
-			if ( state.Cancelled ) e.Cancelled = true;
+			if ( state.Cancelled ) return true;
 		}
+
+		return false;
 	}
 
-	public void Tooling( SuperuserHostState state, IToolActionEvents.ActionData e )
+	/// <summary>A player's tool is about to act; true when a module cancelled it.</summary>
+	public bool Tooling( SuperuserHostState state, Connection player, GameObject tool )
 	{
-		var tool = e.Tool is null ? null : e.Tool.GameObject;
-		for ( var i = 0; i < _entries.Count && !e.Cancelled; i++ )
+		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;
 			state.BeginEvent();
 			try
 			{
-				_instances[i].OnTool( e.Player, tool );
+				_instances[i].OnTool( player, tool );
 			}
 			catch ( Exception ex )
 			{
 				Fault( i, "OnTool", ex );
 			}
 
-			if ( state.Cancelled ) e.Cancelled = true;
+			if ( state.Cancelled ) return true;
 		}
+
+		return false;
 	}
 
-	/// <summary>A physgun grab (<c>carry</c> false) or a hand pickup of a watched object; true when a module cancelled it.</summary>
+	/// <summary>A physgun grab (<c>carry</c> false) or a hand pickup; true when a module cancelled it.</summary>
 	public bool Grabbing( SuperuserHostState state, Connection player, GameObject target, bool carry )
 	{
 		for ( var i = 0; i < _entries.Count; i++ )
@@ -314,22 +317,12 @@ public sealed class SuperuserModules
 		}
 	}
 
-	/// <summary>Every player's body gets the grab hook, so physgun and carry events on players reach the modules.</summary>
-	public void WatchPlayers( SuperuserHost host )
+	/// <summary>Whether any module is running (nothing to ask otherwise).</summary>
+	public bool AnyRunning()
 	{
-		if ( RealTime.Now - _watchedAt < WatchSeconds ) return;
-		_watchedAt = RealTime.Now;
-		foreach ( var player in host.Scene.GetAllComponents<Player>() ) Watch( player.GameObject );
-	}
-
-	/// <summary>Physgun grabs and hand pickups of this object (and what hangs under it) reach the modules, on the host.</summary>
-	public static void Watch( GameObject target )
-	{
-		if ( target is null || !target.IsValid() ) return;
-		var root = target.Root;
-		if ( root.Components.Get<SuperuserGrabHook>() is not null ) return;
-		var hook = root.Components.Create<SuperuserGrabHook>();
-		hook.Flags = hook.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
+		foreach ( var entry in _entries )
+			if ( entry.IsRunning ) return true;
+		return false;
 	}
 
 	void Fault( int index, string where, Exception e )

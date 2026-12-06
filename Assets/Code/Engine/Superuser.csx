@@ -86,11 +86,13 @@ public static class Superuser
 		if ( host is not null && host.State is not null ) host.State.Notify( host, player, text );
 	}
 
-	/// <summary>Physgun grabs and hand pickups of this object reach the modules (players are always watched).</summary>
+	/// <summary>Physgun grabs and hand pickups of this object reach the modules, where the game has them (players are always watched).</summary>
 	public static void Watch( GameObject target )
 	{
 		State();
-		SuperuserModules.Watch( target );
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		var adapter = host.Adapter;
+		if ( adapter is not null ) adapter.Watch( target );
 	}
 
 	static SuperuserHostState State()
