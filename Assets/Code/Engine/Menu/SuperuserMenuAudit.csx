@@ -1,21 +1,15 @@
 /// <summary>
 /// The audit log as the menu's Logs section reads it, on the host: the latest entries kept in memory (loaded from the
 /// day files across frames at start, then kept current as entries are written), answered a filtered page at a time
-/// (all entries for admin.audit.read, else only the asker's own). Owners set how many days are kept (older day files
-/// are deleted once a day) and export a range of days to superuser/exports/, a part a frame.
+/// (all entries for admin.audit.read, else only the asker's own). How many days are kept is the owners'
+/// audit.retention_days setting (the host deletes older day files; kept entries older than it go here too). Owners
+/// export a range of days to superuser/exports/, a part a frame.
 /// </summary>
 public sealed class SuperuserMenuAudit
 {
-	public const int MinimumDays = 1;
-	public const int MaximumDays = 3650;
-	public const int DefaultDays = 90;
 	const int KeptEntries = 5000;
 	const int MaximumParts = 2000;
-	const int DeletesPerSweep = 200;
 	const float SweepSeconds = 600f;
-
-	/// <summary>How long after fewer days are chosen nothing is deleted (an Undo still finds every file).</summary>
-	public const long GraceSeconds = 86400;
 	const string Folder = "superuser/audit";
 	const string ExportFolder = "superuser/exports";
 
@@ -33,10 +27,8 @@ public sealed class SuperuserMenuAudit
 	string _exportFolder = "";
 	Connection _exportFor;
 	float _sweptAt = -1000f;
-	long _sweepAfter;
 	long _bytes;
 
-	public int RetentionDays { get; private set; } = DefaultDays;
 	public string LastExport { get; private set; } = "";
 
 	/// <summary>Whether the kept entries are still loading from disk.</summary>
@@ -94,9 +86,8 @@ public sealed class SuperuserMenuAudit
 	{
 		if ( _parts is null )
 		{
-			_parts = Parts( state.Store );
-			_bytes = 0;
-			foreach ( var part in _parts ) _bytes += state.Store.Size( part + ".a.json" ) + state.Store.Size( part + ".b.json" );
+			List( state.Store );
+			_next = 0;
 			return false;
 		}
 
@@ -118,6 +109,13 @@ public sealed class SuperuserMenuAudit
 		for ( var i = entries.Count - 1; i >= 0 && _entries.Count < KeptEntries; i-- )
 			if ( Keep( entries[i] ) ) _entries.Add( entries[i] );
 		return !IsLoading;
+	}
+
+	void List( SuperuserStore store )
+	{
+		_parts = Parts( store );
+		_bytes = 0;
+		foreach ( var part in _parts ) _bytes += store.Size( part + ".a.json" ) + store.Size( part + ".b.json" );
 	}
 
 	// Every day part's base path (superuser/audit/2026-12-05.1), newest first
@@ -227,12 +225,12 @@ public sealed class SuperuserMenuAudit
 	}
 
 	/// <summary>What owners see of the audit log's storage.</summary>
-	public JsonObject Store()
+	public JsonObject Store( SuperuserHostState state )
 	{
 		var json = new JsonObject();
-		json["retention"] = JsonValue.Create( RetentionDays );
-		json["minimum"] = JsonValue.Create( MinimumDays );
-		json["maximum"] = JsonValue.Create( MaximumDays );
+		json["retention"] = JsonValue.Create( RetentionDays( state ) );
+		json["minimum"] = JsonValue.Create( SuperuserAuditFormat.MinimumKeptDays );
+		json["maximum"] = JsonValue.Create( SuperuserAuditFormat.MaximumKeptDays );
 		json["oldest"] = JsonValue.Create( _parts is null || _parts.Count == 0 ? 0 : SuperuserMenuJson.Ticks( DaySeconds( Day( _parts[_parts.Count - 1] ) ) ) );
 		json["bytes"] = JsonValue.Create( _bytes );
 		json["lastExport"] = JsonValue.Create( LastExport );
@@ -263,6 +261,14 @@ public sealed class SuperuserMenuAudit
 
 	// ---- Retention and export (owners; the commands check that)
 
+	// Days kept: the owners' audit.retention_days setting (the host's own cleanup deletes the older day files)
+	static int RetentionDays( SuperuserHostState state )
+	{
+		var days = state.Settings.Registry.Number( SuperuserCoreSettings.AuditRetention );
+		if ( double.IsNaN( days ) ) return SuperuserAuditFormat.KeptDays;
+		return (int)Math.Clamp( days, SuperuserAuditFormat.MinimumKeptDays, SuperuserAuditFormat.MaximumKeptDays );
+	}
+
 	void LoadSettings( SuperuserHostState state )
 	{
 		_settingsLoaded = true;
@@ -271,76 +277,38 @@ public sealed class SuperuserMenuAudit
 		if ( document is null ) return;
 		try
 		{
-			SuperuserJson.Fields( document.Data, "retentionDays,lastExport,sweepAfter", "logs" );
-			var days = SuperuserJson.Long( document.Data, "retentionDays", "logs" );
-			if ( days < MinimumDays || days > MaximumDays ) throw new Exception( "logs: 'retentionDays' is out of range." );
-			RetentionDays = (int)days;
+			SuperuserJson.Fields( document.Data, "lastExport", "logs" );
 			LastExport = SuperuserJson.Text( document.Data, "lastExport", 256, "logs" );
-			_sweepAfter = SuperuserJson.Long( document.Data, "sweepAfter", "logs" );
 		}
 		catch ( Exception e )
 		{
-			Log.Warning( "Superuser: the audit log settings couldn't be read, keeping 90 days: " + e.Message );
+			Log.Warning( "Superuser: the audit export record couldn't be read: " + e.Message );
 		}
 	}
 
-	string SaveSettings( SuperuserHostState state, int days, string lastExport, long sweepAfter )
+	string SaveSettings( SuperuserHostState state, string lastExport )
 	{
 		var data = new JsonObject();
-		data["retentionDays"] = JsonValue.Create( days );
 		data["lastExport"] = JsonValue.Create( lastExport );
-		data["sweepAfter"] = JsonValue.Create( sweepAfter );
 		return _settingsFile.Save( state.Store, data );
 	}
 
-	/// <summary>
-	/// Keeps <paramref name="days"/> days of audit: written and read back before it is answered. Fewer days delete
-	/// nothing for a day (<see cref="GraceSeconds"/>), so an Undo still finds every file.
-	/// </summary>
-	public SuperuserCommandResult Retain( SuperuserHostState state, SuperuserHost host, int days )
-	{
-		if ( days < MinimumDays || days > MaximumDays ) return SuperuserCommandResult.Refused( "invalid", $"Keep between {MinimumDays} and {MaximumDays} days." );
-		if ( days == RetentionDays ) return SuperuserCommandResult.Refused( "nochange", $"The audit log already keeps {days} days." );
-		var fewer = days < RetentionDays;
-		var sweepAfter = fewer ? SuperuserHostState.Now() + GraceSeconds : _sweepAfter;
-		var unsaved = SaveSettings( state, days, LastExport, sweepAfter );
-		if ( unsaved is not null ) return SuperuserCommandResult.Refused( "storage", "Not saved: " + unsaved );
-		var before = RetentionDays;
-		RetentionDays = days;
-		_sweepAfter = sweepAfter;
-		state.Menu.Changed();
-		var when = fewer ? "; older days are deleted after " + SuperuserUtc.Text( sweepAfter ) + ", so this can still be undone until then" : "";
-		return SuperuserCommandResult.Undoable( $"The audit log keeps {days} days now (was {before}){when}.", "audit retention " + before );
-	}
-
-	// Deletes whole day files older than the retention, a bounded number per sweep
+	// Entries kept in memory older than the retention go (the host's cleanup deletes the files), and the files are
+	// listed again (after loading), so Logs and its storage facts follow what is on disk
 	void Sweep( SuperuserHostState state, SuperuserMenuHost menu )
 	{
-		var now = SuperuserHostState.Now();
-		if ( now < _sweepAfter ) return;
-		var cutoffSeconds = now - (long)RetentionDays * 86400;
-		var cutoff = SuperuserUtc.Day( cutoffSeconds );
-		Forget( cutoffSeconds );
-		var deleted = 0;
-		var parts = Parts( state.Store );
-		for ( var i = parts.Count - 1; i >= 0 && deleted < DeletesPerSweep; i-- )
-		{
-			if ( string.CompareOrdinal( Day( parts[i] ), cutoff ) >= 0 ) break;
-			if ( !state.Store.Delete( parts[i] + ".a.json" ) || !state.Store.Delete( parts[i] + ".b.json" ) )
-				Log.Warning( $"Superuser: the audit file {parts[i]} couldn't be deleted; the next cleanup tries again." );
-			deleted++;
-		}
-
-		if ( deleted == 0 ) return;
-		Log.Info( $"Superuser: deleted {deleted} audit file(s) older than {RetentionDays} days." );
-		_parts = null;
-		_next = 0;
-		menu.Changed();
+		var forgot = Forget( SuperuserHostState.Now() - (long)RetentionDays( state ) * 86400 );
+		var parts = _parts.Count;
+		var bytes = _bytes;
+		List( state.Store );
+		_next = _parts.Count;
+		if ( forgot || parts != _parts.Count || bytes != _bytes ) menu.Changed();
 	}
 
 	// Kept entries older than the retention go too, so Logs never shows what the files no longer hold
-	void Forget( long cutoff )
+	bool Forget( long cutoff )
 	{
+		var any = false;
 		for ( var i = _entries.Count - 1; i >= 0; i-- )
 		{
 			var entry = _entries[i];
@@ -349,14 +317,17 @@ public sealed class SuperuserMenuAudit
 			var outcome = entry.Stage == SuperuserAuditStage.Outcome;
 			_keys.Remove( entry.Id + (outcome ? "|o" : "|i") );
 			if ( outcome ) _outcomes.Remove( entry.Id );
+			any = true;
 		}
+
+		return any;
 	}
 
 	/// <summary>Starts writing the audit of <paramref name="range"/> (24h, 7d, 30d, all) to a new folder under superuser/exports/, a part a frame.</summary>
 	public SuperuserCommandResult Export( SuperuserHostState state, Connection caller, string range )
 	{
 		if ( _exportParts is not null ) return SuperuserCommandResult.Refused( "conflict", "An export is already being written; try again when it's done." );
-		var days = range == "24h" ? 1 : range == "7d" ? 7 : range == "30d" ? 30 : range == "all" ? MaximumDays : 0;
+		var days = range == "24h" ? 1 : range == "7d" ? 7 : range == "30d" ? 30 : range == "all" ? SuperuserAuditFormat.MaximumKeptDays : 0;
 		if ( days == 0 ) return SuperuserCommandResult.Refused( "invalid", "Export 24h, 7d, 30d or all." );
 		var now = SuperuserHostState.Now();
 		var from = SuperuserUtc.Day( now - (long)(days - 1) * 86400 );
@@ -385,7 +356,7 @@ public sealed class SuperuserMenuAudit
 			return;
 		}
 
-		var unsaved = SaveSettings( state, RetentionDays, _exportFolder, _sweepAfter );
+		var unsaved = SaveSettings( state, _exportFolder );
 		if ( unsaved is null ) LastExport = _exportFolder;
 		Finish( state, host, menu, $"Exported {_exportParts.Count} audit file(s) to {_exportFolder}." );
 	}

@@ -22,6 +22,8 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 	List<string> _commandIds = new List<string>();
 	List<int> _commandRequests = new List<int>();
 	Dictionary<string, int> _versions = new Dictionary<string, int>();
+	List<int> _logIds = new List<int>();
+	List<SuperuserMenuLogPage> _logPages = new List<SuperuserMenuLogPage>();
 	HashSet<string> _prefetched = new HashSet<string>();
 
 	public override int Priority() => 10;
@@ -44,6 +46,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		Receive( menu, host );
 		Ask( menu, host );
 		Fetch( menu, host );
+		FetchLogs( menu, host );
 	}
 
 	// ---- To the host
@@ -114,6 +117,41 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		}
 	}
 
+	// Log pages the Logs section asked for, each once (the data asks again for one that failed or got no answer)
+	void FetchLogs( SuperuserMenuData menu, SuperuserHost host )
+	{
+		var pages = menu.LogPages();
+		for ( int i = 0; i < pages.Count; i++ )
+		{
+			var page = pages[i];
+			if ( page.State != "pending" || _logPages.IndexOf( page ) >= 0 ) continue;
+			var id = _nextId++;
+			_logIds.Add( id );
+			_logPages.Add( page );
+			if ( _logIds.Count > MostAsked )
+			{
+				_logIds.RemoveAt( 0 );
+				_logPages.RemoveAt( 0 );
+			}
+
+			Send( host, LogJson( id, page.Query ) );
+		}
+	}
+
+	static string LogJson( int id, SuperuserMenuLogQuery query )
+	{
+		var json = new JsonObject();
+		json["op"] = JsonValue.Create( "log" );
+		json["id"] = JsonValue.Create( id );
+		json["kind"] = JsonValue.Create( query.Kind );
+		json["command"] = JsonValue.Create( query.Command );
+		json["actor"] = JsonValue.Create( query.Actor );
+		json["target"] = JsonValue.Create( query.Target );
+		json["outcome"] = JsonValue.Create( query.Outcome );
+		json["page"] = JsonValue.Create( query.Page );
+		return json.ToJsonString();
+	}
+
 	// A page whose answer didn't come (lost, or the host was busy) is asked for again
 	void Expire()
 	{
@@ -158,6 +196,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 				string op = SuperuserMenuHostRows.Text( message, "op" );
 				if ( op == "state" ) SuperuserMenuHostState.Apply( menu, message, _versions );
 				else if ( op == "page" ) Paged( menu, message );
+				else if ( op == "log" ) LogPaged( menu, message );
 			}
 			catch ( Exception e )
 			{
@@ -195,6 +234,18 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		SuperuserMenuHostPages.Fill( page, answer );
 		menu.Answered( page );
 		Prefetch( menu, page );
+	}
+
+	void LogPaged( SuperuserMenuData menu, JsonObject answer )
+	{
+		var index = _logIds.IndexOf( SuperuserMenuHostRows.Int( answer, "id" ) );
+		if ( index < 0 ) return;
+		var page = _logPages[index];
+		_logIds.RemoveAt( index );
+		_logPages.RemoveAt( index );
+		if ( menu.LogPages().IndexOf( page ) < 0 ) return;
+		SuperuserMenuHostRows.LogPage( page, answer );
+		menu.LogAnswered( page );
 	}
 
 	// The next page of what a screen shows comes ahead of time, once (a prefetched page doesn't fetch another)

@@ -101,9 +101,11 @@ public static class SuperuserMenuHostRows
 		player.Banned = Bool( json, "banned" );
 		player.BanEndsTicks = Long( json, "banEnds" );
 		player.BanBy = Text( json, "banBy" );
+		player.BanReason = Text( json, "banReason" );
 		player.Gagged = Bool( json, "gagged" );
 		player.GagEndsTicks = Long( json, "gagEnds" );
 		player.GagBy = Text( json, "gagBy" );
+		player.GagReason = Text( json, "gagReason" );
 		player.Actions = Texts( json, "actions" );
 		player.Refused = Text( json, "refused" );
 		return player;
@@ -293,5 +295,40 @@ public static class SuperuserMenuHostRows
 		}
 
 		return SuperuserTargetPolicy.AnyPlayer;
+	}
+
+	/// <summary>Fills a log page from the host's answer ({"ok","count","pages","items"} or {"ok":false,"problem"}).</summary>
+	public static void LogPage( SuperuserMenuLogPage page, JsonObject answer )
+	{
+		if ( !Bool( answer, "ok" ) )
+		{
+			page.State = "failed";
+			page.Problem = Text( answer, "problem" );
+			return;
+		}
+
+		page.Entries.Clear();
+		if ( answer["items"] is JsonArray items )
+			for ( int i = 0; i < items.Count && i < SuperuserMenuLogPage.PageSize; i++ )
+				if ( items[i] is JsonObject json ) page.Entries.Add( LogEntry( json ) );
+		page.Pages = Math.Max( 1, Int( answer, "pages" ) );
+		page.State = "ok";
+		page.Problem = "";
+	}
+
+	static SuperuserMenuLogEntry LogEntry( JsonObject json )
+	{
+		var entry = new SuperuserMenuLogEntry();
+		entry.Id = Text( json, "id" );
+		entry.AtTicks = Long( json, "at" );
+		entry.ActorSteamId = Text( json, "actorSteamId" );
+		entry.ActorName = Text( json, "actorName" );
+		entry.TargetSteamId = Text( json, "targetSteamId" );
+		entry.TargetName = Text( json, "targetName" );
+		entry.Command = Text( json, "command" );
+		entry.Text = Text( json, "text" );
+		entry.Outcome = Text( json, "outcome" );
+		entry.Message = Text( json, "message" );
+		return entry;
 	}
 }
