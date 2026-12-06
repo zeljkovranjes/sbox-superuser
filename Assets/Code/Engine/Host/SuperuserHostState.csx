@@ -147,6 +147,7 @@ public sealed class SuperuserHostState
 		_ready = true;
 		Rebuild( host );
 		SuperuserCommands.Register( this );
+		SuperuserCoreSettings.Declare( this );
 		Claim.Begin( this );
 		Track( host );
 		Modules.Scan( this, host );
@@ -827,7 +828,7 @@ public sealed class SuperuserHostState
 
 	void PruneAudit( SuperuserHost host )
 	{
-		var problem = _data.PruneAudit( _store, Now() ) ?? "";
+		var problem = _data.PruneAudit( _store, Now(), (int)Settings.Registry.Number( SuperuserCoreSettings.AuditRetention ) ) ?? "";
 		if ( problem != "" && problem != _pruneError ) NotifyStaff( host, problem );
 		_pruneError = problem;
 	}

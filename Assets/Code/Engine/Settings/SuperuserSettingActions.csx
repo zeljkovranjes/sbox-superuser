@@ -17,8 +17,19 @@ public static class SuperuserSettingActions
 	{
 		var name = dispatch.Command.Name;
 		if ( dispatch.Owner != SuperuserDispatcher.SuperuserOwner || (name != "set" && name != "reset") ) return null;
-		var decision = state.Resolver.MayChangeSetting( actor, dispatch.Arguments.Text( "key" ).ToLowerInvariant() );
+		var key = dispatch.Arguments.Text( "key" ).ToLowerInvariant();
+		var owners = OwnersRefusal( state, actor, state.Settings.Registry.Definition( key ) );
+		if ( owners is not null ) return owners;
+		var decision = state.Resolver.MayChangeSetting( actor, key );
 		return decision.IsAllowed ? null : Refused( "denied", decision.Reason );
+	}
+
+	/// <summary>A refusal when only owners may change this setting and the actor isn't one (or the console); else null.</summary>
+	public static SuperuserCommandResult OwnersRefusal( SuperuserHostState state, string actor, SuperuserSettingDefinition definition )
+	{
+		if ( definition is null || !definition.OwnersOnly ) return null;
+		var rank = state.Resolver.RankGroup( actor );
+		return rank == SuperuserGroup.OwnerId || rank == SuperuserRankResolver.Console ? null : Refused( "denied", $"Only owners can change {definition.Key}." );
 	}
 
 	/// <summary>Whether the player may change any setting (so <c>set</c> and <c>reset</c> belong in their catalog).</summary>
@@ -34,7 +45,7 @@ public static class SuperuserSettingActions
 		if ( definition is null ) return Game( state, host, caller, actor, key, value, rank );
 		var decision = state.Resolver.MayChangeSetting( actor, key );
 		if ( !decision.IsAllowed ) return Refused( "denied", decision.Reason );
-		var refused = rank == "" ? null : RankRefusal( state, actor, rank );
+		var refused = OwnersRefusal( state, actor, definition ) ?? (rank == "" ? null : RankRefusal( state, actor, rank ));
 		if ( refused is not null ) return refused;
 		return reset ? Reset( state, definition, rank ) : Change( state, definition, rank, value );
 	}

@@ -56,6 +56,16 @@ public sealed class SuperuserSettingDefinition
 	/// <summary>Folded on the settings page until opened.</summary>
 	public bool Advanced { get; private set; }
 
+	/// <summary>Only owners may change it, whatever settings permissions others hold (Superuser's own settings such as audit retention).</summary>
+	public bool OwnersOnly { get; private set; }
+
+	/// <summary>Marks it as one only owners may change.</summary>
+	public SuperuserSettingDefinition ForOwners()
+	{
+		OwnersOnly = true;
+		return this;
+	}
+
 	/// <summary>The declared choices of a choice setting, in order (a copy).</summary>
 	public List<string> Choices => _choices.ToList();
 

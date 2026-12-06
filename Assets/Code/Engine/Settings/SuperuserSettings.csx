@@ -180,6 +180,7 @@ public sealed class SuperuserSettings
 		if ( state.Resolver is null ) return matches;
 		foreach ( var definition in settings._registry.Definitions( "" ) )
 		{
+			if ( SuperuserSettingActions.OwnersRefusal( state, actor, definition ) is not null ) continue;
 			if ( !Shows( state, actor, definition.Key, definition.Title, definition.Group, definition.Section, section, search ) ) continue;
 			matches.Add( Item( settings._registry, definition ) );
 		}
