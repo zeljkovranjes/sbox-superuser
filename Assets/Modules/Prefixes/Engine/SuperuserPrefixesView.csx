@@ -42,6 +42,9 @@ public sealed class SuperuserPrefixesView
 	/// <summary>The display settings the host sent.</summary>
 	public SuperuserPrefixesSettings Settings => _display.Settings;
 
+	/// <summary>Goes up whenever the players' entries are made again (lookups of <see cref="Entry"/> can be kept until then).</summary>
+	public int Version { get; private set; }
+
 	/// <summary>How many lines were drawn last frame (players and previews).</summary>
 	public int LineCount => _lines.Count;
 
@@ -114,6 +117,7 @@ public sealed class SuperuserPrefixesView
 
 	void Rebuild()
 	{
+		Version++;
 		_waiting = false;
 		_rosterIds.Clear();
 		_rosterNames.Clear();

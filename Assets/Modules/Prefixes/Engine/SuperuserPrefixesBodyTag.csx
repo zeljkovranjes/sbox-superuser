@@ -8,6 +8,9 @@
 public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 {
 	const float FadeSpeed = 6f;
+	// A wall check is reused while neither the camera nor the chest moved (squared units), for at most this many turns
+	const float StillSquared = 1f;
+	const int MostReuses = 10;
 
 	Sandbox.UI.Panel _at;
 	Sandbox.UI.Label _role;
@@ -23,6 +26,11 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	bool _traced;
 	bool _displayed = true;
 	Guid _who;
+	SuperuserPrefixesEntry _entry;
+	int _version = -1;
+	Vector3 _from;
+	Vector3 _chest;
+	int _reuses;
 
 	public SuperuserPrefixesBodyTag()
 	{
@@ -92,9 +100,11 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	/// <summary>
 	/// Whether this tag wants the wall check this frame for <paramref name="player"/>, whose chest is
 	/// <paramref name="far"/> away (<paramref name="ahead"/>: in front of the camera); <paramref name="turn"/>: its turn
-	/// in the spread. Out of reach the last answer is forgotten, so turning back to someone never trusts an old one.
+	/// in the spread. Out of reach the last answer is forgotten, so turning back to someone never trusts an old one; while
+	/// neither the camera nor the chest moved the last answer stands for up to <see cref="MostReuses"/> turns (a trace
+	/// costs Breen about 1.2 KB).
 	/// </summary>
-	public bool Wants( Player player, float far, bool ahead, float distance, bool turn )
+	public bool Wants( Player player, Vector3 from, Vector3 chest, float far, bool ahead, float distance, bool turn )
 	{
 		if ( player.GameObject.Id != _who )
 		{
@@ -103,6 +113,7 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 			_traced = false;
 			_alpha = 0f;
 			_serial = -2;
+			_version = -1;
 		}
 
 		if ( far > distance || !ahead )
@@ -111,7 +122,18 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 			return false;
 		}
 
-		return turn || !_traced;
+		if ( _traced && !turn ) return false;
+		var still = (from - _from).LengthSquared < StillSquared && (chest - _chest).LengthSquared < StillSquared;
+		if ( _traced && still && _reuses < MostReuses )
+		{
+			_reuses++;
+			return false;
+		}
+
+		_from = from;
+		_chest = chest;
+		_reuses = 0;
+		return true;
 	}
 
 	/// <summary>
@@ -162,7 +184,14 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	void Words( SuperuserPrefixesView view, Player player )
 	{
 		var owner = player.Network.Owner;
-		var entry = owner is null ? null : view.Entry( owner.Id );
+		if ( _version != view.Version )
+		{
+			// Looked up again only when the view made new entries
+			_version = view.Version;
+			_entry = owner is null ? null : view.Entry( owner.Id );
+		}
+
+		var entry = _entry;
 		if ( entry is not null && entry.Stamp > 0 )
 		{
 			if ( entry.Serial == _serial && entry.Stamp == _stamp ) return;

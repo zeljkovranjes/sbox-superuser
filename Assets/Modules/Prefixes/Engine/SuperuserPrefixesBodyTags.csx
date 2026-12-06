@@ -86,7 +86,7 @@ public sealed class SuperuserPrefixesBodyTags : PanelComponent
 			var far = to.Length;
 			var ahead = Vector3.Dot( forward, to ) > 0f;
 			var sight = -1;
-			if ( tag.Wants( player, far, ahead, distance, (_frame + shown) % TraceEvery == 0 ) ) sight = _sight.Ray( from, chest ).Run().Hit ? 1 : 0;
+			if ( tag.Wants( player, from, chest, far, ahead, distance, (_frame + shown) % TraceEvery == 0 ) ) sight = _sight.Ray( from, chest ).Run().Hit ? 1 : 0;
 			tag.Follow( view, player, camera.PointToScreenPixels( chest ) * scale, far, ahead, distance, sight );
 			shown++;
 		}
