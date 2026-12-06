@@ -124,7 +124,8 @@ public sealed class SuperuserScreenshotCapture
 		try
 		{
 			var started = DateTime.UtcNow.Ticks;
-			_scaled = _frame.Resize( _width, _height, true );
+			// Not smooth: measured 3.5 ms against 47 ms for a smooth scale of 1920x1080 or 3840x2160 down to 1280 wide
+			_scaled = _frame.Resize( _width, _height, false );
 			if ( _scaled is null ) throw new Exception( "the frame couldn't be scaled" );
 			_resizeMs = (DateTime.UtcNow.Ticks - started) / 10000;
 			_resized = true;
