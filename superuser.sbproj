@@ -5,7 +5,7 @@
   "Ident": "superuser",
   "Schema": 1,
   "IncludeSourceFiles": false,
-  "Resources": null,
+  "Resources": "Code/*.scss\nui/branding/*.svg\nui/actions/*.svg\nfonts/gothic-a1/*.ttf\nfonts/gothic-a1/OFL.txt\nfonts/roboto-mono/*.ttf\nfonts/roboto-mono/OFL.txt",
   "PackageReferences": [],
   "EditorReferences": null,
   "Mounts": null,
