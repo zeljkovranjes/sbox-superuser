@@ -1,7 +1,7 @@
 /// <summary>
 /// One property, 28px: its name on the left (about 40%), its control on the right (a slider, a dropdown, a toggle or
 /// any panel), and an optional one-line hint under the name. The row lifts a tone under the mouse; a value changed
-/// from its default shows its name in full text with a small dot before it; double-clicking the name resets it.
+/// from its default lights the section's reset (nothing on the row itself); double-clicking the name resets it.
 /// Right-clicking asks the owner for its menu (Copy, Paste, Reset). Values travel as strings, so one clipboard serves
 /// every kind.
 /// </summary>
@@ -30,8 +30,8 @@ public sealed class SuperuserPropertyRow : Sandbox.UI.Panel
 	public System.Action<SuperuserPropertyRow> MenuRequested { get; set; }
 
 	/// <summary>
-	/// For a control put on with <see cref="AddControl"/> (a colour swatch): whether it is off its default (the changed
-	/// dot, the section's reset) and how it goes back (double-click, the section's reset). Null: neither.
+	/// For a control put on with <see cref="AddControl"/> (a colour swatch): whether it is off its default (the section's
+	/// reset) and how it goes back (double-click, the section's reset). Null: neither.
 	/// </summary>
 	public System.Func<bool> ChangedWhen { get; set; }
 	public System.Action ResetWith { get; set; }
@@ -46,7 +46,6 @@ public sealed class SuperuserPropertyRow : Sandbox.UI.Panel
 		// add their controls and hints straight into the row)
 		_line = this;
 		_name = AddChild<Sandbox.UI.Panel>( "row-label" );
-		_name.AddChild<Sandbox.UI.Panel>( "changed-dot" );
 		_name.AddChild( new Sandbox.UI.Label( title ) ).AddClass( "row-name" );
 		_name.Tooltip = title + "\nDouble-click to reset";
 		_name.TooltipClass = "superuser-tooltip";
@@ -164,11 +163,5 @@ public sealed class SuperuserPropertyRow : Sandbox.UI.Panel
 		var menu = MenuRequested;
 		if ( menu is not null ) menu( this );
 		e.StopPropagation();
-	}
-
-	public override void Tick()
-	{
-		base.Tick();
-		SetClass( "changed", IsChanged );
 	}
 }

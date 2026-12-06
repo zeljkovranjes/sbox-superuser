@@ -45,6 +45,9 @@
 
 	.section-rows { display: none; flex-direction: column; padding-top: 2px; }
 
+	// Row names start under the section title (header padding 4 + chevron 12 + gap 8); the row's tone stays full width
+	.section-rows > .superuser-row { padding-left: 24px; }
+
 	&.open
 	{
 		.section-title { color: $text; }
@@ -74,11 +77,8 @@
 		flex-shrink: 0;
 		flex-direction: row;
 		align-items: center;
-		gap: 6px;
 		overflow: hidden;
 	}
-
-	.changed-dot { width: 4px; height: 4px; flex-shrink: 0; background-color: $text; opacity: 0; }
 
 	.row-name
 	{
@@ -106,8 +106,6 @@
 	}
 
 	&:hover { background-color: $tone-hover; .row-name { color: $text; } }
-	&.changed .changed-dot { opacity: 1; }
-	&.changed .row-name { color: $text; }
 	&.with-toggle { cursor: pointer; }
 	&.with-toggle .row-label { width: 75%; flex-shrink: 1; min-width: 0; }
 	&.hidden { display: none; }
