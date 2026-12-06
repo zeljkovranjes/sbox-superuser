@@ -111,7 +111,8 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		if ( value == _sent ) return;
 		var old = _sent;
 		var title = _setting.Title != "" ? _setting.Title : _setting.Key;
-		_request = SuperuserMenuSections.Change( this, "set " + _setting.Key + " " + value, title + " set to " + Label( value ), "set " + _setting.Key + " " + old );
+		var key = SuperuserMenuLines.Clean( _setting.Key );
+		_request = SuperuserMenuSections.Change( this, "set " + key + " " + SuperuserMenuLines.Clean( value ), title + " set to " + Label( value ), "set " + key + " " + SuperuserMenuLines.Clean( old ) );
 		if ( _request != 0 ) _sent = value;
 		else Show( old );
 	}
