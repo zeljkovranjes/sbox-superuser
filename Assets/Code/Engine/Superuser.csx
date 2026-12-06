@@ -290,6 +290,17 @@ public static class Superuser
 		return id is not null && state.Resolver is not null && state.Resolver.MayAct( id, permission, target ).IsAllowed;
 	}
 
+	/// <summary>
+	/// Tells every module (<see cref="SuperuserModule.OnMoved"/>) that your module just moved this player on purpose: a
+	/// teleport, a push. Host only; does nothing elsewhere.
+	/// </summary>
+	public static void Moved( Connection player )
+	{
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( player is null || host is null || host.State is null ) return;
+		host.State.Modules.Moved( player );
+	}
+
 	/// <summary>A line in the player's chat box.</summary>
 	public static void Notify( Connection player, string text )
 	{

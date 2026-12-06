@@ -85,12 +85,14 @@ public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEv
 	{
 		if ( to is null ) return;
 		using ( Rpc.FilterInclude( to ) ) Move( position, yaw, turn );
+		Superuser.Moved( to );
 	}
 
 	public void SendPush( Connection to, Vector3 velocity )
 	{
 		if ( to is null ) return;
 		using ( Rpc.FilterInclude( to ) ) Push( velocity );
+		Superuser.Moved( to );
 	}
 
 	public void SendWatch( Connection to, string steamId )
