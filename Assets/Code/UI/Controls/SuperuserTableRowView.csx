@@ -10,6 +10,8 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 	List<Sandbox.UI.Label> _cells = new List<Sandbox.UI.Label>();
 	// Per column, the avatar of a player column (null for the others)
 	List<SuperuserAvatar> _avatars = new List<SuperuserAvatar>();
+	// Per column, the tone class its label has now ("" for none)
+	List<string> _tones = new List<string>();
 
 	/// <summary>The key of the row it shows ("" while it shows none).</summary>
 	public string Key { get; private set; } = "";
@@ -33,6 +35,7 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 			SuperuserTable.SizeCell( cell, width, alignRight );
 			_cells.Add( cell );
 			_avatars.Add( null );
+			_tones.Add( "" );
 			return;
 		}
 		var holder = AddChild<Sandbox.UI.Panel>( "table-cell" );
@@ -42,6 +45,7 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		var name = holder.AddChild( new Sandbox.UI.Label( "" ) );
 		name.AddClass( "player-name" );
 		_cells.Add( name );
+		_tones.Add( "" );
 	}
 
 	/// <summary>Shows <paramref name="row"/> (null: none, the panel hides), on the alternate tone when <paramref name="alternate"/>.</summary>
@@ -59,6 +63,11 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 			if ( _cells[c].Text != text ) _cells[c].Text = text;
 			var avatar = _avatars[c];
 			if ( avatar is not null ) avatar.Show( row.SteamIdAt( c ) );
+			var tone = row.ToneAt( c );
+			if ( tone == _tones[c] ) continue;
+			if ( _tones[c] != "" ) _cells[c].RemoveClass( _tones[c] );
+			if ( tone != "" ) _cells[c].AddClass( tone );
+			_tones[c] = tone;
 		}
 	}
 

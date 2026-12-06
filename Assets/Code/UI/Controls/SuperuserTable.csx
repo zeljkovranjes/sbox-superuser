@@ -24,10 +24,11 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	List<SuperuserTableRowView> _pool = new List<SuperuserTableRowView>();
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
 	List<int> _order = new List<int>();
-	// What each key's cells and Steam ids read when last handed over (copies, updated in place), which keys came this
-	// time, and which changed
+	// What each key's cells, Steam ids and tones read when last handed over (copies, updated in place), which keys
+	// came this time, and which changed
 	Dictionary<string, List<string>> _seen = new Dictionary<string, List<string>>();
 	Dictionary<string, List<string>> _seenIds = new Dictionary<string, List<string>>();
+	Dictionary<string, List<string>> _seenTones = new Dictionary<string, List<string>>();
 	HashSet<string> _present = new HashSet<string>();
 	HashSet<string> _changed = new HashSet<string>();
 	List<string> _gone = new List<string>();
@@ -148,21 +149,36 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 			{
 				_seen[row.Key] = new List<string>( row.Cells ?? new List<string>() );
 				_seenIds[row.Key] = new List<string>( row.SteamIds ?? new List<string>() );
+				_seenTones[row.Key] = new List<string>( row.Tones ?? new List<string>() );
 				if ( _filled ) _changed.Add( row.Key );
 				continue;
 			}
-			var kept = _seen[row.Key];
-			var keptIds = _seenIds[row.Key];
-			if ( SuperuserTableView.SameCells( kept, row.Cells ) && SuperuserTableView.SameCells( keptIds, row.SteamIds ) ) continue;
-			kept.Clear();
-			if ( row.Cells is not null ) kept.AddRange( row.Cells );
-			keptIds.Clear();
-			if ( row.SteamIds is not null ) keptIds.AddRange( row.SteamIds );
+			if ( Kept( row ) ) continue;
 			_changed.Add( row.Key );
 		}
 		Forget();
 		if ( moved ) KeepKeys( count );
 		return moved;
+	}
+
+	// Whether the row reads as last time; when not, remembers how it reads now
+	bool Kept( SuperuserTableRow row )
+	{
+		var cells = _seen[row.Key];
+		var ids = _seenIds[row.Key];
+		var tones = _seenTones[row.Key];
+		if ( SuperuserTableView.SameCells( cells, row.Cells ) && SuperuserTableView.SameCells( ids, row.SteamIds )
+			&& SuperuserTableView.SameCells( tones, row.Tones ) ) return true;
+		Copy( cells, row.Cells );
+		Copy( ids, row.SteamIds );
+		Copy( tones, row.Tones );
+		return false;
+	}
+
+	static void Copy( List<string> kept, List<string> now )
+	{
+		kept.Clear();
+		if ( now is not null ) kept.AddRange( now );
 	}
 
 	void KeepKeys( int count )
@@ -181,6 +197,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		{
 			_seen.Remove( _gone[i] );
 			_seenIds.Remove( _gone[i] );
+			_seenTones.Remove( _gone[i] );
 		}
 	}
 

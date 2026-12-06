@@ -96,6 +96,15 @@
 		.player-name { flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	}
 
+	// A cell's status (SuperuserTableRow.Tones): the words themselves in the outcome's colour, kept on a selected row
+	.table-row .table-cell, .table-row .player-name
+	{
+		&.ok { color: $green; }
+		&.warn { color: $amber; }
+		&.error { color: $red-text; }
+		&.muted { color: $text-2; }
+	}
+
 	.table-empty
 	{
 		padding: 12px 8px;
