@@ -14,6 +14,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 	List<SuperuserMenuPlayer> _madeUp = new List<SuperuserMenuPlayer>();
 	SuperuserMenuFakeLogs _logs = new SuperuserMenuFakeLogs();
 	SuperuserMenuFakePlayers _people = new SuperuserMenuFakePlayers();
+	SuperuserMenuFakeRanks _ranks = new SuperuserMenuFakeRanks();
 	bool _filled;
 	int _connections = -1;
 	float _playersAt = -100f;
@@ -66,7 +67,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			page.Sent = true;
 			string list = page.Query.List;
 			if ( SuperuserMenuFakePlayers.Answers( list ) ) _people.Answer( menu, page );
-			else
+			else if ( !_ranks.AnswerPage( page ) )
 			{
 				page.State = "failed";
 				page.Problem = "The stand-in feed has no '" + list + "' list.";
@@ -94,6 +95,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		MakeModules( menu.Modules() );
 		MakeCommandInfo( menu );
 		_logs.Fill( menu, now );
+		_ranks.Fill( menu );
 		menu.Changed();
 	}
 
@@ -109,6 +111,15 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			var line = request.Command;
 			var space = line.IndexOf( ' ' );
 			var name = (space < 0 ? line : line.Substring( 0, space )).ToLowerInvariant();
+			// Rank definitions and grants are the made-up ranks' own (they answer "ok:" or "no:" and the text)
+			var ranked = _ranks.Answer( menu, line );
+			if ( ranked != "" )
+			{
+				var done = ranked.StartsWith( "ok:" );
+				AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", (done ? "ran /" : "tried /") + line, "/" + line, done ? "ok" : "failed", true );
+				menu.Answer( request.Request, done, ranked.Substring( 3 ) );
+				continue;
+			}
 			var command = Find( menu, name );
 			if ( command is not null ) name = command.Name;
 			var parsed = command is null ? null : Parse( menu, command, line );
