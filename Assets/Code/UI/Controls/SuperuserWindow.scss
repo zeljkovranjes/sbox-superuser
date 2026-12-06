@@ -30,8 +30,14 @@ $window-grip: 6px;
 	&.passive
 	{
 		pointer-events: none;
-		.window-controls, .window-tools, .window-grip { display: none; }
+		.window-tools, .window-grip { display: none; }
+		// Only the pin stays, lit: the window says why it is on screen
+		.window-controls > * { display: none; }
+		.window-controls > .window-pin-button { display: flex; }
+		.window-body { flex-grow: 0; }
 	}
+
+	.window-pin-button.active .superuser-icon { opacity: 1; color: $text; }
 
 	.window-title
 	{

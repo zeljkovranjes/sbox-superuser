@@ -1,0 +1,75 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// Bans: a tool row (search, kind, the count), the table and the host's pager, and the selected restriction's details under it.
+// Separated by space and tone only.
+
+.bans-tools
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: $s-2;
+
+	.bans-search { flex-grow: 1; min-width: 160px; }
+	// The kinds take the room their words need, never cut
+	.bans-kind { width: auto; flex-shrink: 0; .cell { flex-grow: 0; flex-basis: auto; flex-shrink: 0; } }
+	.bans-count
+	{
+		flex-shrink: 0;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		color: $text-2;
+		white-space: nowrap;
+		padding-left: $s-1;
+	}
+}
+
+.bans
+{
+	> .superuser-table.loading .table-body { opacity: 0.6; }
+	> .bans-pager { flex-shrink: 0; }
+
+	// Pinned while playing: the first rows only, nothing to type or press
+	&.pinned
+	{
+		padding: $s-2;
+		> .bans-tools, > .bans-pager, > .bans-detail, > .list-problem { display: none; }
+	}
+}
+
+// A list that couldn't be shown: amber words and Retry (shared by Bans and Logs)
+.list-problem
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: $s-3;
+	padding: $s-2 $s-3;
+	background-color: $bg-raised;
+
+	&.hidden { display: none; }
+	.list-problem-text { flex-grow: 1; min-width: 0; font-family: $font-body; font-size: $fs-body; color: $amber; }
+}
+
+.bans-detail
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: $s-1;
+	padding: $s-3;
+	background-color: $bg-raised;
+
+	&.hidden { display: none; }
+
+	.bans-detail-top { flex-direction: row; align-items: center; gap: $s-3; min-width: 0; }
+	.bans-detail-who { flex-direction: row; align-items: center; gap: $s-2; flex-grow: 1; min-width: 0; }
+	.bans-detail-names { flex-direction: row; align-items: baseline; min-width: 0; gap: $s-2; }
+	.bans-detail-name { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
+	.bans-detail-id { flex-shrink: 0; font-family: $font-ui; font-size: $fs-kbd; color: $text-2; }
+
+	.bans-detail-facts { font-family: $font-body; font-size: $fs-body; color: $text-2; }
+	.bans-detail-reason { font-family: $font-body; font-size: $fs-body; color: $text; }
+
+	.bans-detail-actions { flex-direction: row; align-items: center; gap: $s-2; flex-shrink: 0; }
+	.bans-detail-why { width: 180px; &.hidden { display: none; } }
+}

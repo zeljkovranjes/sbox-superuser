@@ -40,7 +40,8 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 		for ( int i = 0; i < arguments.Count; i++ ) AddRow( rows, arguments[i], kept is not null && i < kept.Count ? kept[i] : null );
 		var actions = AddChild<Sandbox.UI.Panel>( "command-actions" );
 		System.Action run = Run;
-		var kind = confirm == "always" ? "destructive" : "primary";
+		// Kick and ban (the commands that may ask first) are destructive: red
+		var kind = (confirm ?? "") != "" ? "destructive" : "primary";
 		_run = actions.AddChild( new SuperuserButton( title, kind, run ) );
 		_run.Tooltip = "/" + command.Syntax();
 		_run.TooltipClass = "superuser-tooltip";
@@ -159,7 +160,7 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 	{
 		if ( field.Argument.Kind != SuperuserArgumentKind.Player ) return value;
 		var players = SuperuserMenuSections.Data( this ).Players();
-		for ( int i = 0; i < players.Count; i++ )
+		for ( int i = 0; i < players.Count && i < SuperuserArgumentParser.MaximumOnlinePlayers; i++ )
 			if ( players[i].SteamId == value ) return players[i].Name;
 		return value;
 	}

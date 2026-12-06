@@ -55,11 +55,15 @@
 		}
 	}
 
+	// Disabled looks disabled whatever it would do: no red, no white fill, no hover
 	&.disabled
 	{
 		opacity: 0.4;
 		cursor: default;
+		color: $text-2;
 		&:hover, &:active { background-color: $bg-well; }
+		&.ghost, &.ghost:hover, &.ghost:active { background-color: transparent; }
+		&.primary, &.primary:hover, &.primary:active { background-color: $bg-well; color: $text-2; }
 	}
 }
 

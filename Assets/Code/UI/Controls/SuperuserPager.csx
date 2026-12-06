@@ -21,6 +21,8 @@ public sealed class SuperuserPager : Sandbox.UI.Panel
 	public SuperuserPager()
 	{
 		AddClass( "superuser-pager" );
+		// Hidden until it is told of a second page (a table whose host pages it never shows its own)
+		AddClass( "single" );
 		System.Action back = () => Turn( Page - 1 );
 		System.Action forward = () => Turn( Page + 1 );
 		_previous = AddChild( new SuperuserIconButton( "chevron-left", "Previous page", "Left", back ) );

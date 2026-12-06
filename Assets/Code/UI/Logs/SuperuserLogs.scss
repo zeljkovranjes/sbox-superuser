@@ -1,0 +1,77 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// Logs: the tabs (only when the server offers more than the audit log) with the owner's retention and export on the
+// right, the filters, the table, the pager, and the selected line in full. Separated by space and tone only.
+
+.logs-top
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: $s-2;
+
+	.logs-tabs { flex-grow: 1; min-width: 0; &.hidden { display: none; } }
+	.superuser-icon-button { margin-left: auto; flex-shrink: 0; &.hidden { display: none; } }
+}
+
+.logs-filters
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: $s-2;
+
+	.logs-command { width: 150px; flex-shrink: 0; }
+	.logs-outcome { width: 140px; flex-shrink: 0; }
+	.logs-field { flex-grow: 1; flex-basis: 0; min-width: 120px; }
+	.hidden { display: none; }
+}
+
+.logs
+{
+	.logs-tables { flex-direction: column; flex-grow: 1; min-height: 0; }
+	.logs-tables > .superuser-table.hidden { display: none; }
+	.logs-tables > .superuser-table.loading .table-body { opacity: 0.6; }
+	> .logs-pager { flex-shrink: 0; }
+
+	// Pinned while playing: the newest rows only, nothing to type or press
+	&.pinned
+	{
+		padding: $s-2;
+		> .logs-top, > .logs-filters, > .logs-pager, > .logs-detail, > .list-problem { display: none; }
+	}
+}
+
+// A page that couldn't be shown: amber words and Retry
+.list-problem
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: $s-3;
+	padding: $s-2 $s-3;
+	background-color: $bg-raised;
+
+	&.hidden { display: none; }
+	.list-problem-text { flex-grow: 1; min-width: 0; font-family: $font-body; font-size: $fs-body; color: $amber; }
+}
+
+.logs-detail
+{
+	flex-shrink: 0;
+	padding: $s-2 $s-3;
+	background-color: $bg-raised;
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text;
+
+	&.hidden { display: none; }
+}
+
+.logs-store-facts
+{
+	padding: $s-1 0 $s-2 24px;
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text-2;
+}

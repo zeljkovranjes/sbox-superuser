@@ -277,7 +277,7 @@
 		&.red { color: $red-text; }
 		&.amber { color: $amber; }
 	}
-	.home-problem-detail { font-family: $font-body; font-size: $fs-body; color: $text-2; }
+	.home-problem-detail { font-family: $font-body; font-size: $fs-body; color: $text-2; white-space: normal; }
 	.home-problem-open { flex-shrink: 0; }
 }
 
@@ -334,8 +334,9 @@
 .home-fact
 {
 	flex-direction: row;
-	align-items: center;
-	height: $row;
+	align-items: flex-start;
+	min-height: $row;
+	padding: 6px 0;
 	gap: $s-2;
 
 	.home-fact-name { flex-shrink: 0; width: 104px; font-family: $font-body; font-size: $fs-body; color: $text-2; }
@@ -349,6 +350,7 @@
 		letter-spacing: $track;
 		text-transform: uppercase;
 		color: $text;
+		white-space: normal;
 	}
 }
 

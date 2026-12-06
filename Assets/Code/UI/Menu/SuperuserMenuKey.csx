@@ -15,14 +15,18 @@ public static class SuperuserMenuKey
 		return key == "" ? Default : key;
 	}
 
-	/// <summary>Makes <paramref name="button"/> the menu key, written at once; a key that can't open the menu is refused (false).</summary>
-	public static bool Set( string button )
+	/// <summary>
+	/// Makes <paramref name="button"/> the menu key, written at once; "" when it was taken, else why not (a key the game
+	/// keeps, or the command bar's own key).
+	/// </summary>
+	public static string Set( string button )
 	{
 		var name = Normalize( button );
-		if ( !Usable( name ) ) return false;
+		if ( !Usable( name ) ) return Label( name ) + " can't open the menu: Escape, F1-F12, mouse buttons, Shift, Ctrl and Alt stay with the game.";
+		if ( name == SuperuserCommandBarKey.Key() ) return Label( name ) + " already opens the command bar.";
 		SuperuserUiMemory.Set( MemoryKey, name );
 		SuperuserUiMemory.Flush( true );
-		return true;
+		return "";
 	}
 
 	/// <summary>

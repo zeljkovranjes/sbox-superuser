@@ -2,7 +2,9 @@
 /// One page of a list as the host answered a <see cref="SuperuserMenuQuery"/>, with the counts for the whole match.
 /// Kept by <see cref="SuperuserMenuData"/>: the same query gets the same page object back, filled in place when the
 /// answer comes and again whenever the list changes on the host (the last items stay until the new ones land), so
-/// screens rebuild when <see cref="Stamp"/> moves. Plain data.
+/// screens rebuild when <see cref="Stamp"/> moves. Pages are dropped when the menu closes (a pinned screen asks again):
+/// screens keep showing their last answered rows while a new page is pending. A failed page is asked for again a few
+/// seconds later, up to three times. Plain data.
 /// </summary>
 public sealed class SuperuserMenuPage
 {
@@ -42,4 +44,8 @@ public sealed class SuperuserMenuPage
 
 	/// <summary>Feeds: the list changed on the host since this answer; the next <see cref="SuperuserMenuData.Page"/> for it fetches it again.</summary>
 	public bool Stale { get; set; }
+
+	/// <summary>When the last answer landed (RealTime.Now), and how many times a failed answer was asked for again in a row.</summary>
+	public float AnsweredAt { get; set; }
+	public int Retries { get; set; }
 }

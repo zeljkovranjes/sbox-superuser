@@ -105,6 +105,21 @@
 		&.muted { color: $text-2; }
 	}
 
+	// An icon column: a player's states as small line icons side by side, each in its status colour (never words)
+	.icon-cell
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: 6px;
+
+		.state-icon { width: 14px; height: 14px; font-size: 14px; color: $text-2; }
+		.state-icon.hidden { display: none; }
+		.state-icon.ok { color: $green; }
+		.state-icon.warn { color: $amber; }
+		.state-icon.error { color: $red-text; }
+		.state-icon.muted { color: $text-2; }
+	}
+
 	.table-empty
 	{
 		padding: 12px 8px;

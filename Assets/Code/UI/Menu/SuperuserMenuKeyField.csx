@@ -47,9 +47,10 @@ public sealed class SuperuserMenuKeyField : Sandbox.UI.TextEntry
 			Blur();
 			return;
 		}
-		if ( !SuperuserMenuKey.Set( button ) )
+		var refused = SuperuserMenuKey.Set( button );
+		if ( refused != "" )
 		{
-			SuperuserToasts.Show( this, SuperuserMenuKey.Label( button ) + " can't open the menu: Escape, F1-F12, mouse buttons, Shift, Ctrl and Alt stay with the game. Pick another key.", "warn", "", null );
+			SuperuserToasts.Show( this, refused + " Pick another key.", "warn", "", null );
 			return;
 		}
 		Blur();

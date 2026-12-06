@@ -12,7 +12,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 	const long TicksPerMinute = 600000000L;
 
 	List<SuperuserMenuPlayer> _madeUp = new List<SuperuserMenuPlayer>();
-	SuperuserMenuFakeRestrictions _restrictions = new SuperuserMenuFakeRestrictions();
+	SuperuserMenuFakeModeration _moderation = new SuperuserMenuFakeModeration();
 	bool _filled;
 	int _connections = -1;
 	float _playersAt = -100f;
@@ -41,6 +41,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			}
 		}
 		Answer( menu );
+		if ( _filled ) _moderation.AnswerPages( menu );
 		AnswerPages( menu );
 	}
 
@@ -63,7 +64,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			if ( RealTime.Now - page.AskedAt < AnswerSeconds ) continue;
 			page.Sent = true;
 			string list = page.Query.List;
-			if ( list == "restrictions" ) _restrictions.Answer( page );
+			if ( list == "restrictions" ) _moderation.AnswerRestrictions( page );
 			else
 			{
 				page.State = "failed";
@@ -91,6 +92,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		MakeSettings( menu.Settings() );
 		MakeModules( menu.Modules() );
 		MakeCommandInfo( menu );
+		_moderation.Fill( menu, now );
 		menu.Changed();
 	}
 
@@ -113,9 +115,16 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			request.Undo = error == "" ? UndoFor( menu, name, parsed.Arguments ) : "";
 			var known = error == "" && (name != "set" || Set( menu, line ));
 			if ( error == "" && !known ) error = "No setting has that key.";
+			var answer = known ? _moderation.Apply( menu, line ) : "";
+			if ( known && _moderation.LastFailed )
+			{
+				known = false;
+				error = answer;
+				request.Undo = "";
+			}
 			if ( known ) Effect( menu, request, name, parsed.Arguments );
 			AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", known ? "ran /" + line : "tried /" + line, "/" + line, known ? "ok" : "failed", true );
-			menu.Answer( request.Request, known, known ? "Done: /" + line : error );
+			menu.Answer( request.Request, known, known ? (answer != "" ? answer : "Done: /" + line) : error );
 		}
 	}
 
@@ -363,6 +372,9 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		commands.Add( new SuperuserCommandDescriptor( "set", "admin.settings.edit", "Changes a setting.", change )
 			.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "value", "Its new value." ) ) );
+		commands.Add( new SuperuserCommandDescriptor( "audit", "admin.security.manage", "Exports the audit log to the server's data folder (owners).", change )
+			.Argument( SuperuserArgumentDescriptor.Choice( "action", "export.", new List<string> { "export" } ) )
+			.Argument( SuperuserArgumentDescriptor.Text( "value", "The range to export (24h, 7d, 30d, all)." ).Optional() ) );
 		commands.Add( new SuperuserCommandDescriptor( "who", "admin.players.view", "Lists the players online with their ranks.", SuperuserExecutionPolicy.ReadOnly ) );
 		commands.Add( new SuperuserCommandDescriptor( "flags", "canticheat.flags.view", "Lists recent CAnticheat flags, for everyone or one player.", SuperuserExecutionPolicy.ReadOnly )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose flags (everyone's when left out).", SuperuserTargetPolicy.AnyPlayer ).Optional() ) );
@@ -400,8 +412,9 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		AddSetting( settings, "moderation.equal_rank", "Staff can act on equal rank", "Moderation", "bool", "false", 0f, 1f );
 		AddSetting( settings, "moderation.warn_gag_at", "Warnings before a gag", "Moderation", "number", "3", 1f, 10f );
 		AddSetting( settings, "moderation.warn_ban_at", "Warnings before a temporary ban", "Moderation", "number", "5", 1f, 20f );
-		AddSetting( settings, "audit.retention_days", "Days of audit kept", "Audit", "number", "90", 7f, 365f );
+		AddSetting( settings, "audit.retention_days", "Days of audit log kept", "Audit", "integer", "180", 7f, 3650f );
 		AddSetting( settings, "evasion.alert_score", "Ban evasion alert score", "Ban evasion", "number", "40", 0f, 100f );
+		AddSetting( settings, "evasion.allow", "Never scored for ban evasion", "Ban evasion", "list", "76561198000000103,76561198000000150", 0f, 0f );
 	}
 
 	static void AddSetting( List<SuperuserMenuSetting> settings, string key, string title, string group, string kind, string value, float min, float max )
