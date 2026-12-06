@@ -1,70 +1,136 @@
 /// <summary>
 /// CAnticheat's part on players' machines: an object the host spawns while the heartbeat or camera check runs. The
-/// host sends a player's machine a challenge (<see cref="Ask"/>, only to that player); the machine answers at once
-/// from the network callback (no frame of its own needed, so a stalled or unfocused game still answers when it
-/// catches up) with where its camera's view is and a proof binding both (<see cref="CAnticheatProof"/>). The host
-/// keeps the answers for the checks to judge (<see cref="Take"/>) and each player's last reported view
-/// (<see cref="View"/>). A modified game can answer with anything; what it can't do is skip answering unseen.
+/// host sends a player's machine a heartbeat challenge (<see cref="Ask"/>) or a view poll (<see cref="AskView"/>), only
+/// to that player; the machine answers at once from the network callback (no frame of its own needed, so a stalled or
+/// unfocused game still answers when it catches up). Heartbeat answers go through a per-caller bounded queue and rate
+/// limit (<see cref="CAnticheatInbox"/>) so one spamming client never starves other players; camera view polls update
+/// each player's last view on a separate per-caller rate limit without touching the heartbeat queue.
 /// </summary>
 public sealed class CAnticheatBeat : Component
 {
 	public const int MostQueued = 512;
+	public const int MostPerCaller = 6;
+	public const int MostAnswersPerSecond = 8;
+	public const int MostViewsPerSecond = 4;
 	const int MostViews = 256;
+	const int MostScanned = 256;
+	const double AcceptIdle = 0.35;
+	const double IdleSeconds = 1.0;
 
-	// Host only: answers not yet judged, oldest first, and each connection's last reported view
+	// Host only: per-caller admission, answers not yet judged (oldest first), and each connection's last reported view
+	CAnticheatInbox _inbox = new CAnticheatInbox( MostQueued, MostPerCaller, MostAnswersPerSecond, 1.0 );
+	CAnticheatInbox _viewLimit = new CAnticheatInbox( 0, 0, MostViewsPerSecond, 1.0 );
 	List<Connection> _from = new List<Connection>();
+	List<Guid> _callerIds = new List<Guid>();
 	List<string> _nonces = new List<string>();
 	List<string> _proofs = new List<string>();
 	List<Vector3> _views = new List<Vector3>();
 	List<double> _at = new List<double>();
 	Dictionary<Guid, Vector3> _lastView = new Dictionary<Guid, Vector3>();
 	Dictionary<Guid, double> _lastViewAt = new Dictionary<Guid, double>();
+	double _beatIdle;
+	double _viewIdle;
 
-	/// <summary>Answers the host received and dropped because the queue was full (none in normal play).</summary>
-	public int Dropped { get; private set; }
+	/// <summary>Answers or view reports the host dropped due to per-caller rate limits or full queues.</summary>
+	public int Dropped => _inbox.Dropped + _viewLimit.Dropped;
 
-	/// <summary>A challenge for this machine (only the player it is sent to receives it): answered at once.</summary>
+	/// <summary>Tells the object the heartbeat check is active on this tick.</summary>
+	public void KeepBeat()
+	{
+		_beatIdle = 0;
+	}
+
+	/// <summary>Tells the object the camera check is active on this tick.</summary>
+	public void KeepView()
+	{
+		_viewIdle = 0;
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( !Networking.IsHost || !IsHostObject( GameObject ) ) return;
+		var step = Math.Min( (double)Time.Delta, 0.1 );
+		_beatIdle += step;
+		_viewIdle += step;
+		if ( _beatIdle >= IdleSeconds && _viewIdle >= IdleSeconds ) GameObject.Destroy();
+	}
+
+	/// <summary>A heartbeat challenge for this machine (only the player it is sent to receives it): answered at once.</summary>
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
 	public void Ask( string nonce )
 	{
 		if ( Networking.IsHost || (Rpc.Caller is not null && !Rpc.Caller.IsHost) ) return;
-		if ( nonce is null || nonce.Length > CAnticheatBeatBook.MostNonce ) return;
+		if ( Scene is null || nonce is null || nonce.Length > CAnticheatBeatBook.MostNonce ) return;
 		var camera = Scene.Camera;
 		var view = camera is null ? Vector3.Zero : camera.WorldPosition;
 		Answer( nonce, CAnticheatProof.Of( nonce, view.x, view.y, view.z ), view );
 	}
 
-	/// <summary>A machine's answer, kept on the host for the checks (any caller's: judging it is the heartbeat check's job).</summary>
+	/// <summary>A view-only poll for the camera check: answered without hashing or touching the heartbeat queue.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void AskView()
+	{
+		if ( Networking.IsHost || (Rpc.Caller is not null && !Rpc.Caller.IsHost) ) return;
+		if ( Scene is null ) return;
+		var camera = Scene.Camera;
+		ReportView( camera is null ? Vector3.Zero : camera.WorldPosition );
+	}
+
+	/// <summary>A machine's heartbeat answer, rate-limited and queue-capped per caller on the host.</summary>
 	[Rpc.Host( NetFlags.Reliable )]
 	public void Answer( string nonce, string proof, Vector3 view )
 	{
 		var caller = Rpc.Caller;
-		if ( !Networking.IsHost || caller is null || caller.IsHost ) return;
+		if ( !Networking.IsHost || !IsHostObject( GameObject ) || caller is null || caller.IsHost || _beatIdle >= AcceptIdle ) return;
 		if ( !float.IsFinite( view.x ) || !float.IsFinite( view.y ) || !float.IsFinite( view.z ) ) return;
-		if ( _nonces.Count >= MostQueued )
-		{
-			Dropped++;
-			return;
-		}
-
 		var now = (double)RealTime.Now;
+		if ( !_inbox.Admit( caller.Id, now ) ) return;
+
 		_from.Add( caller );
+		_callerIds.Add( caller.Id );
 		_nonces.Add( Cut( nonce, CAnticheatBeatBook.MostNonce + 1 ) );
 		_proofs.Add( Cut( proof, CAnticheatProof.Length + 1 ) );
 		_views.Add( view );
 		_at.Add( now );
-		if ( !_lastView.ContainsKey( caller.Id ) && _lastView.Count >= MostViews ) return;
-		_lastView[caller.Id] = view;
-		_lastViewAt[caller.Id] = now;
+		RecordView( caller.Id, view, now );
 	}
 
-	/// <summary>The host: sends <paramref name="player"/>'s machine a challenge.</summary>
+	/// <summary>A machine's camera view report, rate-limited per caller on the host.</summary>
+	[Rpc.Host( NetFlags.Reliable )]
+	public void ReportView( Vector3 view )
+	{
+		var caller = Rpc.Caller;
+		if ( !Networking.IsHost || !IsHostObject( GameObject ) || caller is null || caller.IsHost || _viewIdle >= AcceptIdle ) return;
+		if ( !float.IsFinite( view.x ) || !float.IsFinite( view.y ) || !float.IsFinite( view.z ) ) return;
+		var now = (double)RealTime.Now;
+		if ( !_viewLimit.Admit( caller.Id, now ) ) return;
+		RecordView( caller.Id, view, now );
+	}
+
+	void RecordView( Guid id, Vector3 view, double now )
+	{
+		if ( !_lastView.ContainsKey( id ) && _lastView.Count >= MostViews ) return;
+		_lastView[id] = view;
+		_lastViewAt[id] = now;
+	}
+
+	/// <summary>The host: sends <paramref name="player"/>'s machine a heartbeat challenge.</summary>
 	public void SendAsk( Connection player, string nonce )
 	{
 		if ( player is null || nonce is null ) return;
 		using ( Rpc.FilterInclude( player ) )
 		{
 			Ask( nonce );
+		}
+	}
+
+	/// <summary>The host: asks <paramref name="player"/>'s machine for its current camera view.</summary>
+	public void SendAskView( Connection player )
+	{
+		if ( player is null ) return;
+		using ( Rpc.FilterInclude( player ) )
+		{
+			AskView();
 		}
 	}
 
@@ -82,7 +148,9 @@ public sealed class CAnticheatBeat : Component
 	{
 		count = Math.Min( count, _nonces.Count );
 		if ( count <= 0 ) return;
+		for ( int i = 0; i < count; i++ ) _inbox.Release( _callerIds[i] );
 		_from.RemoveRange( 0, count );
+		_callerIds.RemoveRange( 0, count );
 		_nonces.RemoveRange( 0, count );
 		_proofs.RemoveRange( 0, count );
 		_views.RemoveRange( 0, count );
@@ -103,6 +171,8 @@ public sealed class CAnticheatBeat : Component
 		if ( player is null ) return;
 		_lastView.Remove( player.Id );
 		_lastViewAt.Remove( player.Id );
+		_inbox.Forget( player.Id );
+		_viewLimit.Forget( player.Id );
 	}
 
 	static string Cut( string text, int most )
@@ -111,12 +181,24 @@ public sealed class CAnticheatBeat : Component
 		return text.Length > most ? text.Substring( 0, most ) : text;
 	}
 
-	/// <summary>The object in the scene (not one being destroyed), or null.</summary>
+	static bool IsHostObject( GameObject go )
+	{
+		if ( go is null || go.IsDestroyed || go.Network.Owner is not null ) return false;
+		var creator = Connection.Find( go.Network.CreatorId );
+		return creator is null || creator.IsHost;
+	}
+
+	/// <summary>The host-spawned object in the scene (never a client-spawned spoof), or null.</summary>
 	public static CAnticheatBeat Find( Scene scene )
 	{
 		if ( scene is null ) return null;
+		var scanned = 0;
 		foreach ( var beat in scene.GetAllComponents<CAnticheatBeat>() )
-			if ( !beat.GameObject.IsDestroyed ) return beat;
+		{
+			if ( ++scanned > MostScanned ) break;
+			if ( IsHostObject( beat.GameObject ) ) return beat;
+		}
+
 		return null;
 	}
 
@@ -134,10 +216,15 @@ public sealed class CAnticheatBeat : Component
 		return beat;
 	}
 
-	/// <summary>The host: removes the object (CAnticheat stopped).</summary>
+	/// <summary>The host: removes every host-owned beat object (CAnticheat stopped).</summary>
 	public static void Remove( Scene scene )
 	{
-		var existing = Find( scene );
-		if ( existing is not null ) existing.GameObject.Destroy();
+		if ( scene is null ) return;
+		var scanned = 0;
+		foreach ( var beat in scene.GetAllComponents<CAnticheatBeat>() )
+		{
+			if ( ++scanned > MostScanned ) break;
+			if ( IsHostObject( beat.GameObject ) ) beat.GameObject.Destroy();
+		}
 	}
 }

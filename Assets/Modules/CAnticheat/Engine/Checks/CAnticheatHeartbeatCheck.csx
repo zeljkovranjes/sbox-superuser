@@ -8,6 +8,7 @@
 public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 {
 	const int MostJudged = 64;
+	const int MostPlayers = 256;
 	const double PingFactor = 4;
 	const double MostPingAllowance = 8;
 	// A tick this long after the last (the check was off, or the host stalled) starts a new run: what was open then is
@@ -18,6 +19,7 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 	// When the player's body was first seen (their game had loaded the scene), and who has answered in time at least once
 	Dictionary<Guid, double> _seenAt = new Dictionary<Guid, double>();
 	Dictionary<Guid, double> _askAt = new Dictionary<Guid, double>();
+	Dictionary<Guid, string> _keys = new Dictionary<Guid, string>();
 	HashSet<Guid> _answered = new HashSet<Guid>();
 	List<Connection> _online = new List<Connection>();
 	int _next;
@@ -42,6 +44,7 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 		var scene = Game.ActiveScene;
 		var beat = CAnticheatBeat.Ensure( scene );
 		if ( beat is null ) return;
+		beat.KeepBeat();
 		var now = (double)RealTime.Now;
 		if ( _book is null || now - _tickedAt > GapSeconds )
 		{
@@ -53,7 +56,11 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 		Judge( beat, now );
 		_online.Clear();
 		foreach ( var connection in Connection.All )
+		{
+			if ( _online.Count >= MostPlayers ) break;
 			if ( Watching( connection ) ) _online.Add( connection );
+		}
+
 		if ( _online.Count == 0 ) return;
 		var looked = Math.Min( budget, _online.Count );
 		for ( int i = 0; i < looked; i++ ) Look( beat, _online[(_next + i) % _online.Count], now );
@@ -70,7 +77,7 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 			_seenAt[id] = now;
 		}
 
-		var key = id.ToString();
+		var key = Key( id );
 		var misses = _book.Expire( key, now );
 		if ( !_answered.Contains( id ) && now - _seenAt[id] < Number( "grace" ) )
 		{
@@ -78,7 +85,7 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 			misses = 0;
 		}
 
-		if ( misses >= (int)Number( "misses" ) ) Missing( player, misses, now );
+		if ( misses >= (int)Number( "misses" ) ) Missing( player, key, misses, now );
 		if ( _askAt.ContainsKey( id ) && now < _askAt[id] ) return;
 		_askAt[id] = now + Number( "interval" );
 		var due = now + Number( "answer" ) + Math.Min( player.Ping * PingFactor / 1000.0, MostPingAllowance );
@@ -86,10 +93,10 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 		if ( nonce is not null ) beat.SendAsk( player, nonce );
 	}
 
-	void Missing( Connection player, int misses, double now )
+	void Missing( Connection player, string key, int misses, double now )
 	{
-		var key = player.Id.ToString();
 		var lates = _book.Lates( key );
+		var silent = Math.Round( Number( "answer" ) + Math.Max( 0, misses - 1 ) * Number( "interval" ) );
 		var facts = new CAnticheatFacts()
 			.Add( "missed in a row", misses )
 			.Add( "of them answered late", lates )
@@ -99,7 +106,7 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 			.Add( "seconds to answer", Number( "answer" ) );
 		var reason = $"never answered a heartbeat in {Math.Round( now - _seenAt[player.Id] )} s since their body appeared";
 		if ( lates > 0 ) reason = $"answered {misses} heartbeats in a row too late ({lates} came late, the last {Math.Round( _book.LateBy( key ) )} s past due)";
-		else if ( _answered.Contains( player.Id ) ) reason = $"didn't answer {misses} heartbeats in a row ({Math.Round( Number( "interval" ) * misses )} s)";
+		else if ( _answered.Contains( player.Id ) ) reason = $"didn't answer {misses} heartbeats in a row ({silent} s)";
 		FlagWith( player, reason, facts.Json() );
 		_book.Clear( key );
 	}
@@ -115,7 +122,7 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 			var nonce = beat.Nonce( i );
 			var view = beat.Reported( i );
 			var expected = CAnticheatProof.Of( nonce, view.x, view.y, view.z );
-			var verdict = _book.Answer( player.Id.ToString(), nonce, beat.Proof( i ), expected, beat.At( i ) );
+			var verdict = _book.Answer( Key( player.Id ), nonce, beat.Proof( i ), expected, beat.At( i ) );
 			if ( verdict == CAnticheatBeatBook.Ok ) _answered.Add( player.Id );
 			if ( verdict == CAnticheatBeatBook.Forged ) Forged( player, "answered a heartbeat with a forged proof", nonce );
 			else if ( verdict == CAnticheatBeatBook.Replayed ) Forged( player, "answered the same heartbeat twice", nonce );
@@ -131,13 +138,23 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 		FlagWith( player, reason, facts.Json() );
 	}
 
+	string Key( Guid id )
+	{
+		if ( _keys.ContainsKey( id ) ) return _keys[id];
+		var text = id.ToString();
+		if ( _keys.Count < MostPlayers ) _keys[id] = text;
+		return text;
+	}
+
 	public override void OnLeave( Connection player )
 	{
 		var id = player.Id;
+		var key = _keys.ContainsKey( id ) ? _keys[id] : id.ToString();
 		_seenAt.Remove( id );
 		_askAt.Remove( id );
+		_keys.Remove( id );
 		_answered.Remove( id );
-		if ( _book is not null ) _book.Forget( id.ToString() );
+		if ( _book is not null ) _book.Forget( key );
 		var beat = CAnticheatBeat.Find( Game.ActiveScene );
 		if ( beat is not null ) beat.Forget( player );
 	}
@@ -145,5 +162,7 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 	public override void OnStop()
 	{
 		CAnticheatBeat.Remove( Game.ActiveScene );
+		_book = null;
+		_askAt.Clear();
 	}
 }
