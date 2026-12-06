@@ -22,10 +22,8 @@
 	top: 0;
 	right: 0;
 	bottom: 0;
+	// Open, the root takes the mouse: set by SuperuserMenuRoot.SetOpen
 	pointer-events: none;
-
-	// Open: the root takes the mouse (the cursor shows, a click beside the windows doesn't reach the game)
-	&.open { pointer-events: all; }
 }
 
 // The main window: its title is the SUPERUSER wordmark after the mark; it never pins (the menu is either open or closed)
