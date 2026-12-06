@@ -28,21 +28,40 @@ public static class SuperuserDayParts
 
 	/// <summary>
 	/// Deletes the files in <c>folder</c> of days before <c>oldestKept</c> (yyyy-MM-dd), at most
-	/// <see cref="MaximumPrunedPerCall"/> a call. Null when done or nothing failed, else what couldn't be removed.
+	/// <see cref="MaximumPrunedPerCall"/> a call, but never one of the newest <c>keptDays</c> days present (a clock set
+	/// far ahead can't delete the whole log). Null when done or nothing failed, else what couldn't be removed.
 	/// </summary>
-	public static string Prune( SuperuserStore store, string folder, string oldestKept )
+	public static string Prune( SuperuserStore store, string folder, string oldestKept, int keptDays )
 	{
 		var files = store.Files( folder );
+		var days = new List<string>();
+		for ( var i = 0; i < files.Count && i < MaximumListed; i++ )
+		{
+			var day = DayOf( files[i] );
+			if ( day is not null && !days.Contains( day ) ) days.Add( day );
+		}
+
+		days.Sort( ( a, b ) => string.CompareOrdinal( b, a ) );
+		var floor = days.Count > keptDays ? days[keptDays - 1] : "";
+		var cutoff = string.CompareOrdinal( floor, oldestKept ) < 0 ? floor : oldestKept;
 		var deleted = 0;
 		for ( var i = 0; i < files.Count && i < MaximumListed && deleted < MaximumPrunedPerCall; i++ )
 		{
-			var name = files[i];
-			if ( name.Length < 10 || !SuperuserBackups.IsDay( name.Substring( 0, 10 ) ) || string.CompareOrdinal( name.Substring( 0, 10 ), oldestKept ) >= 0 ) continue;
-			if ( !store.Delete( $"{folder}/{name}" ) ) return $"Couldn't remove the old {folder}/{name}.";
+			var day = DayOf( files[i] );
+			if ( day is null || string.CompareOrdinal( day, cutoff ) >= 0 ) continue;
+			if ( !store.Delete( $"{folder}/{files[i]}" ) ) return $"Couldn't remove the old {folder}/{files[i]}.";
 			deleted++;
 		}
 
 		return null;
+	}
+
+	// 2026-12-05.3.a.json → 2026-12-05; null for a name that doesn't start with a day
+	static string DayOf( string name )
+	{
+		if ( name.Length < 10 ) return null;
+		var day = name.Substring( 0, 10 );
+		return SuperuserBackups.IsDay( day ) ? day : null;
 	}
 
 	// 2026-12-05.a.json → 0, 2026-12-05.12.b.json → 12, anything else → -1
