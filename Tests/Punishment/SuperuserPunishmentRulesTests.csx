@@ -1,6 +1,6 @@
 /// <summary>
 /// Ladders climb per template and forget old offences, rank limits cap lengths (also on template steps, escalations,
-/// tied groups and direct grants), warning points escalate once.
+/// tied or higher groups and direct grants), warning points escalate once.
 /// </summary>
 public static class SuperuserPunishmentRulesTests
 {
@@ -10,6 +10,7 @@ public static class SuperuserPunishmentRulesTests
 	const string Helper = "76561199000000004";
 	const string Granted = "76561199000000005";
 	const string Carol = "76561199000000006";
+	const string Perk = "76561199000000007";
 	const long Now = 1796000000;
 	const long Day = 86400;
 
@@ -44,6 +45,8 @@ public static class SuperuserPunishmentRulesTests
 		Check( failures, "a tied group without a limit doesn't lift it",
 			settings.Limits.Check( resolver, Helper, permanentGag ).Reason == "Rank 'moderator' can gag for at most 1d; ask a higher rank." );
 		Check( failures, "a direct grant keeps the strictest limit", !settings.Limits.Check( resolver, Granted, permanentGag ).IsAllowed );
+		Check( failures, "a higher group without the permission doesn't lift the limit",
+			settings.Limits.Check( resolver, Perk, permanentGag ).Reason == "Rank 'moderator' can gag for at most 1d; ask a higher rank." );
 
 		for ( var i = 0; i < 2; i++ ) ledger.Log( "c" + i, SuperuserModerationKind.Warn, Bob, Mod, "Rude", "", 1, Now + 40 * Day );
 		Check( failures, "below the first step", SuperuserPunishmentRules.Escalation( settings, resolver, Mod, ledger, Bob, 1, Now + 40 * Day ) is null );
@@ -65,7 +68,10 @@ public static class SuperuserPunishmentRulesTests
 	static SuperuserRankResolver Resolver()
 	{
 		var ranks = SuperuserDefaultRanks.Create();
+		ranks.Group( "moderator" ).Allow( SuperuserPermissions.Ban );
 		ranks.AddGroup( new SuperuserGroup( "helper", 10 ) );
+		ranks.AddGroup( new SuperuserGroup( "vip", 99 ) );
+		ranks.AddUser( new SuperuserRankUser( Perk ).Join( "moderator" ).Join( "vip" ) );
 		ranks.AddUser( new SuperuserRankUser( Mod ).Join( "moderator" ) );
 		ranks.AddUser( new SuperuserRankUser( Admin ).Join( "admin" ) );
 		ranks.AddUser( new SuperuserRankUser( Helper ).Join( "moderator" ).Join( "helper" ) );

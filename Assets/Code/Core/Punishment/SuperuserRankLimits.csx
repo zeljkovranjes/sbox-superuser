@@ -1,8 +1,9 @@
 /// <summary>
 /// The longest ban or gag each rank may give (e.g. moderators ban at most 1d). A limit belongs to one group and
-/// isn't inherited. The caller's limit is the strictest among their groups at their highest immunity (a limit beats
-/// no limit, so a tied group can't lift it). When none of the caller's groups grants the ban or gag permission (it was
-/// allowed to them directly), the strictest limit any group has applies. No limit set means no limit. Owners, the
+/// isn't inherited. The caller's limit comes only from their groups that grant the ban or gag permission: the
+/// strictest among those at the highest immunity (a limit beats no limit, so a tied group can't lift it, and a higher
+/// group that doesn't grant the permission doesn't count). When none of the caller's groups grants it (it was allowed
+/// to them directly, or not at all), the strictest limit any group has applies. No limit set means no limit. Owners, the
 /// console and holders of <see cref="SuperuserPermissions.LimitsBypass"/> have none.
 /// </summary>
 public sealed class SuperuserRankLimits
@@ -52,8 +53,8 @@ public sealed class SuperuserRankLimits
 
 		var noun = SuperuserPunishmentStep.Noun( step.Kind );
 		var permission = step.Kind == SuperuserModerationKind.Ban ? SuperuserPermissions.Ban : SuperuserPermissions.Gag;
-		var direct = resolver.Explain( actor, permission ).IsAllowed && !resolver.GrantedByGroups( actor, permission );
-		var limited = Strictest( direct ? Groups( step.Kind ) : resolver.RankGroups( actor ), step.Kind );
+		var direct = !resolver.GrantedByGroups( actor, permission );
+		var limited = Strictest( direct ? Groups( step.Kind ) : resolver.GrantingGroups( actor, permission ), step.Kind );
 		if ( limited is null ) return Allowed( step, $"Rank '{rank}' has no {noun} limit." );
 
 		var limit = Limit( limited, step.Kind );
