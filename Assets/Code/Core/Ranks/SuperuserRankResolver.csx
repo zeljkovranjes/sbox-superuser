@@ -188,8 +188,9 @@ public sealed class SuperuserRankResolver
 
 	/// <summary>
 	/// May the actor give the target this rank, or take it away? They need <see cref="SuperuserPermissions.RanksManage"/>
-	/// and to outrank the target (<see cref="MayAct"/>, strictly, whatever the equal-rank setting), and the rank must sit
-	/// below their own immunity: nobody hands out or removes a rank at or above their own. Owners may grant or remove any rank; only owners grant or remove
+	/// and to outrank the target (<see cref="MayAct"/>, strictly, whatever the equal-rank setting), and the rank, counting
+	/// the immunity it inherits, must sit below their own, granting no permission they lack themselves: nobody hands out
+	/// or removes a rank at or above their own, or one more powerful than theirs. Owners may grant or remove any rank; only owners grant or remove
 	/// <see cref="SuperuserGroup.OwnerId"/>. `player` (no rank) is always below.
 	/// </summary>
 	public SuperuserRankDecision MayChangeRank( string actor, string target, string groupId )
@@ -205,10 +206,44 @@ public sealed class SuperuserRankResolver
 		if ( decision.TargetImmunity >= actorLevel )
 			return Denied( $"You can only change the rank of players below your own (theirs has immunity {decision.TargetImmunity}).", actorLevel );
 		if ( groupId == SuperuserRanks.PlayerGroup ) return decision;
-		var level = _groupImmunity[groupId];
+		var level = GroupLevel( groupId );
 		if ( level >= actorLevel )
 			return Denied( $"You can only give or take ranks below your own ('{groupId}' has immunity {level}, yours {actorLevel}).", actorLevel );
+		var beyond = PowerBeyond( actor, groupId );
+		if ( beyond is not null ) return Denied( $"Rank '{groupId}' grants '{beyond}', which you don't have.", actorLevel );
 		return decision;
+	}
+
+	// A group's immunity counting what it inherits: a member gets the highest of its ancestors'
+	int GroupLevel( string groupId )
+	{
+		var level = 0;
+		foreach ( var ancestor in _ancestors[groupId] ) level = Math.Max( level, _groupImmunity[ancestor] );
+		return level;
+	}
+
+	// The first known permission the group (with its ancestors, a deny beating an allow) grants that the actor lacks; null when none
+	string PowerBeyond( string actor, string groupId )
+	{
+		var ancestors = _ancestors[groupId];
+		foreach ( var ancestor in ancestors )
+		{
+			foreach ( var permission in _groupEntries[ancestor].Keys )
+			{
+				if ( !_known.Contains( permission ) || _groupEntries[ancestor][permission] != SuperuserPermissionEffect.Allow ) continue;
+				if ( DeniedAmong( ancestors, permission ) ) continue;
+				if ( !Explain( actor, permission ).IsAllowed ) return permission;
+			}
+		}
+
+		return null;
+	}
+
+	bool DeniedAmong( List<string> groups, string permission )
+	{
+		foreach ( var groupId in groups )
+			if ( _groupEntries[groupId].ContainsKey( permission ) && _groupEntries[groupId][permission] == SuperuserPermissionEffect.Deny ) return true;
+		return false;
 	}
 
 	/// <summary>
