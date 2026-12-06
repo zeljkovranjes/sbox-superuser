@@ -39,6 +39,15 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 	/// <summary>Whether the picked name stays in the field (a choice shown); false clears it for the next one.</summary>
 	public bool KeepText { get; set; }
 
+	/// <summary>
+	/// Whether Enter picks the highlighted row (true) or always closes the list and tells <see cref="Entered"/> the text
+	/// (false: a command bar, where Enter runs the line and Tab completes).
+	/// </summary>
+	public bool EnterPicks { get; set; } = true;
+
+	/// <summary>Where the caret is in <see cref="Text"/> (characters from the start).</summary>
+	public int Caret => _field.CaretPosition;
+
 	public SuperuserSuggestField( string placeholder )
 	{
 		AddClass( "superuser-suggest" );
@@ -107,7 +116,8 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 		_focused = focused;
 		if ( _typedAt < 0f || RealTime.Now - _typedAt < Delay ) return;
 		_typedAt = -1f;
-		Lookup( text.Trim() );
+		// Leading spaces go; a trailing one stays ("kick " asks for the next argument, not "kick" again)
+		Lookup( text.TrimStart() );
 	}
 
 	void Lookup( string typed )
@@ -196,7 +206,7 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 		}
 		if ( button == "enter" || button == "tab" )
 		{
-			if ( open && _highlight >= 0 && _highlight < _items.Count )
+			if ( open && _highlight >= 0 && _highlight < _items.Count && (button == "tab" || EnterPicks) )
 			{
 				Pick( _highlight );
 				return true;
