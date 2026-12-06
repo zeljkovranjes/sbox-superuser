@@ -8,6 +8,11 @@ public sealed class SuperuserRankUser
 
 	List<string> _groups = new List<string>();
 
+	/// <summary>How many times the groups or entries changed (for <see cref="SuperuserRanks.Revision"/>).</summary>
+	public int Changes => _joins + Permissions.Changes;
+
+	int _joins;
+
 	public SuperuserRankUser( string steamId )
 	{
 		if ( !SuperuserSteamId.IsValid( steamId ) ) throw new Exception( $"'{steamId}' isn't a valid Steam ID." );
@@ -21,10 +26,14 @@ public sealed class SuperuserRankUser
 		if ( _groups.Contains( groupId ) ) return this;
 		if ( _groups.Count >= MaximumGroups ) throw new Exception( $"A player can be in at most {MaximumGroups} groups." );
 		_groups.Add( groupId );
+		_joins++;
 		return this;
 	}
 
-	public void Leave( string groupId ) => _groups.Remove( groupId );
+	public void Leave( string groupId )
+	{
+		if ( _groups.Remove( groupId ) ) _joins++;
+	}
 
 	/// <summary>The assigned groups, without the implicit `player` (a copy).</summary>
 	public List<string> Groups() => _groups.ToList();

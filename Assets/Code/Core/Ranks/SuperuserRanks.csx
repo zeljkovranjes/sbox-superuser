@@ -1,5 +1,7 @@
 /// <summary>
-/// Every group and stored player, at one revision. Call <see cref="Validate"/> after building or loading it. A
+/// Every group and stored player, at one revision. Call <see cref="Validate"/> after building or loading it, and again
+/// after every edit: a successful validation that follows an edit raises <see cref="Revision"/> by one, so a saved or
+/// sent copy can tell it is out of date. A
 /// <see cref="SuperuserRankResolver"/> works on its own copy, so edit these ranks freely and make a new resolver to
 /// apply the edit.
 /// </summary>
@@ -16,6 +18,8 @@ public sealed class SuperuserRanks
 	Dictionary<string, SuperuserGroup> _groups = new Dictionary<string, SuperuserGroup>();
 	Dictionary<string, SuperuserRankUser> _users = new Dictionary<string, SuperuserRankUser>();
 	Dictionary<string, List<string>> _ancestors;
+	bool _validated;
+	long _validatedChanges;
 
 	public SuperuserRanks( long revision )
 	{
@@ -75,6 +79,10 @@ public sealed class SuperuserRanks
 		}
 
 		_ancestors = ancestors;
+		var changes = Changes();
+		if ( _validated && changes != _validatedChanges ) Revision++;
+		_validated = true;
+		_validatedChanges = changes;
 		return null;
 	}
 
@@ -84,6 +92,15 @@ public sealed class SuperuserRanks
 		if ( _ancestors is null ) throw new Exception( "Validate the ranks first." );
 		if ( groupId is null || !_ancestors.ContainsKey( groupId ) ) throw new Exception( $"There is no group '{groupId}'." );
 		return _ancestors[groupId].ToList();
+	}
+
+	// Every edit adds to this (there are no removals of groups or players), so a different total means an edit
+	long Changes()
+	{
+		long changes = _groups.Count + _users.Count;
+		foreach ( var group in _groups.Values ) changes += group.Changes;
+		foreach ( var user in _users.Values ) changes += user.Changes;
+		return changes;
 	}
 
 	// The group and everything it inherits, breadth first with an explicit queue; null when the group reaches itself
