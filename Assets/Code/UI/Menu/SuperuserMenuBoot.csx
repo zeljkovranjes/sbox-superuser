@@ -1,7 +1,3 @@
-// Whether this game session already compiled the menu under the loading screen (a top-level static keeps its value
-// for the session: scenes made later, a dupe's icon render or a 3D skybox, find it set)
-static bool SuperuserMenuWarmed = false;
-
 /// <summary>
 /// Gives every machine playing a game scene its admin menu object (<see cref="SuperuserMenu.Ensure"/>), checked at the
 /// start of each scene tick until it exists, and lets the open menu steer the input there, before the player's
@@ -15,22 +11,22 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 
 	public SuperuserMenuBoot( Scene scene ) : base( scene )
 	{
-		// Under the first loading screen (scene systems are made there): the menu's heaviest types compile now on
-		// machines that had the menu before, so the first build in play is short. Players who never had it pay nothing
-		if ( SuperuserMenuWarmed || scene.IsEditor || !FileSystem.Data.FileExists( "superuser/ui.json" ) ) return;
-		SuperuserMenuWarmed = true;
-		Warm();
+		Warm( scene );
 	}
 
-	// A throwaway menu, the frame and every section built once: a type's methods compile on their first call, not with
-	// the type, so only running them moves the cost here (measured: a constructor alone left 360 ms steps in play).
-	// Nothing it does may stop the scene being made
-	static void Warm()
+	// Under the loading screen (scene systems are made there) the menu's heaviest types compile, on machines that had
+	// the menu before, so the first build in play is short; players who never had it pay nothing. A throwaway menu, the
+	// frame and every section built once: a type's methods compile on their first call, not with the type, so only
+	// running them moves the cost here (measured: a constructor alone left 360 ms steps in play). Scenes made while a
+	// menu already runs (a dupe's icon render, a 3D skybox, the next map) skip it. Nothing here may stop the scene being
+	// made, so it catches everything. (No top-level static for "once": scene systems are made before those are set.)
+	static void Warm( Scene scene )
 	{
 		var started = System.DateTime.UtcNow.Ticks;
 		SuperuserMenuRoot root = null;
 		try
 		{
+			if ( scene.IsEditor || MenuRuns() || !FileSystem.Data.FileExists( "superuser/ui.json" ) ) return;
 			var data = new SuperuserMenuData();
 			data.SetAccess( true, true, null );
 			root = new SuperuserMenuRoot();
@@ -44,6 +40,16 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 			if ( root is not null ) root.Delete( true );
 			Log.Warning( "Superuser menu: the loading-screen prewarm failed and was skipped: " + e.Message );
 		}
+	}
+
+	// Whether the scene being played already has the menu (its types are compiled then)
+	static bool MenuRuns()
+	{
+		var active = Game.ActiveScene;
+		if ( active is null || active.IsEditor ) return false;
+		foreach ( var menu in active.GetAllComponents<SuperuserMenu>() )
+			if ( menu.IsValid() ) return true;
+		return false;
 	}
 
 	public void Start()
