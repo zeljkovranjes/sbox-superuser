@@ -1,8 +1,9 @@
 /// <summary>
 /// Sandbox: spawns Superuser's networked object, with <see cref="SuperuserHost"/> and the Sandbox adapter, on the host
-/// when the first player arrives (the listen host's own join, or the first to connect to a dedicated server).
+/// when the first player arrives (the listen host's own join, or the first to connect to a dedicated server) and again
+/// after a save load replaces the scene while players stay connected.
 /// </summary>
-public sealed class SuperuserSandboxBoot : GameObjectSystem, Global.IConnectionEvents
+public sealed class SuperuserSandboxBoot : GameObjectSystem, Global.IConnectionEvents, Global.ISaveEvents
 {
 	public SuperuserSandboxBoot( Scene scene ) : base( scene )
 	{
@@ -11,6 +12,8 @@ public sealed class SuperuserSandboxBoot : GameObjectSystem, Global.IConnectionE
 	public void OnConnecting( ConnectingEvent e ) => Spawn();
 
 	public void OnPlayerJoined( PlayerData playerData ) => Spawn();
+
+	public void AfterLoad( string filename ) => Spawn();
 
 	void Spawn()
 	{
