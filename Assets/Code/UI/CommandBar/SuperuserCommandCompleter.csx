@@ -36,18 +36,46 @@ public static class SuperuserCommandCompleter
 		var before = text.Substring( 0, start );
 		var after = text.Substring( end );
 		var kind = Kind( result, text, data );
+		var rest = after == "" ? " " : after;
 		for ( int i = 0; i < result.Suggestions.Count && i < SuperuserCompletion.MaximumSuggestions; i++ )
 		{
 			var value = result.Suggestions[i];
+			if ( kind == "player" && AddPlayers( rows, value, before, rest, data ) ) continue;
 			var row = new SuperuserSuggestion();
 			row.Kind = "complete";
 			row.Name = value;
-			row.Key = before + value + (after == "" ? " " : after);
+			row.Key = before + value + rest;
 			Describe( row, value, kind, data );
 			rows.Add( row );
 		}
 		return rows;
 	}
+
+	// A player row per player the value names, each with their avatar, rank and Steam id; a name two players share
+	// goes in as each one's Steam id, so the line names exactly one. False when the value names no one online.
+	static bool AddPlayers( List<SuperuserSuggestion> rows, string value, string before, string rest, SuperuserMenuData data )
+	{
+		var players = data.Players();
+		var named = 0;
+		for ( int i = 0; i < players.Count; i++ )
+			if ( Names( players[i], value ) ) named++;
+		if ( named == 0 ) return false;
+		for ( int i = 0; i < players.Count && rows.Count < SuperuserCompletion.MaximumSuggestions; i++ )
+		{
+			var player = players[i];
+			if ( !Names( player, value ) ) continue;
+			var row = new SuperuserSuggestion();
+			row.Kind = "complete";
+			row.Name = player.Name;
+			row.Key = before + (named > 1 ? player.SteamId : value) + rest;
+			row.Picture = "avatar:" + player.SteamId;
+			row.Sub = (player.RankTitle != "" ? player.RankTitle + "   " : "") + player.SteamId;
+			rows.Add( row );
+		}
+		return true;
+	}
+
+	static bool Names( SuperuserMenuPlayer player, string value ) => player.SteamId == value || SuperuserCommandLine.Quote( player.Name ) == value;
 
 	// What the values are: "command" on the name, else the argument's kind
 	static string Kind( SuperuserCompletionResult result, string line, SuperuserMenuData data )
@@ -71,23 +99,7 @@ public static class SuperuserCommandCompleter
 			var command = Named( data, value );
 			row.Sub = command is null ? "" : command.Description;
 		}
-		else if ( kind == "player" ) DescribePlayer( row, value, data );
 		else if ( kind == "duration" ) row.Sub = Words( value );
-	}
-
-	// A player row shows their avatar, rank and Steam id
-	static void DescribePlayer( SuperuserSuggestion row, string value, SuperuserMenuData data )
-	{
-		var players = data.Players();
-		for ( int i = 0; i < players.Count; i++ )
-		{
-			var player = players[i];
-			if ( player.SteamId != value && SuperuserCommandLine.Quote( player.Name ) != value ) continue;
-			row.Picture = "avatar:" + player.SteamId;
-			row.Name = player.Name;
-			row.Sub = (player.RankTitle != "" ? player.RankTitle + "   " : "") + player.SteamId;
-			return;
-		}
 	}
 
 	/// <summary>A duration in words: "30m" → "30 minutes", "perm" → "For good"; "" for anything else.</summary>

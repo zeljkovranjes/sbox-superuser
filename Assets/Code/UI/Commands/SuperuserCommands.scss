@@ -117,8 +117,10 @@
 
 	.superuser-user-picker, .superuser-dropdown, .command-text { flex-grow: 1; flex-basis: 0; min-width: 0; }
 	.command-text.mono { font-family: $font-ui; font-size: $fs-label; }
-	&.duration .command-text { flex-grow: 0; flex-basis: auto; width: 96px; }
-	.command-presets { flex-grow: 1; }
+	// A duration's presets go under its field when the row is too narrow for both
+	&.duration { flex-wrap: wrap; row-gap: $s-1; padding: 2px 0; }
+	&.duration .command-text { min-width: 72px; }
+	.command-presets { flex-grow: 1; flex-basis: 0; min-width: 200px; }
 	&.toggle { justify-content: flex-start; }
 	.superuser-avatar.hidden { display: none; }
 	&.invalid .superuser-field, &.invalid .superuser-dropdown { outline: 1px solid $red; }
