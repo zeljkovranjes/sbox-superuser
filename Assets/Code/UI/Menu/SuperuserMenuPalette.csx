@@ -46,10 +46,12 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		_hint = AddChild( new Sandbox.UI.Label( "" ) );
 		_hint.AddClass( "palette-hint" );
 		ShowHint( "" );
-		_field = AddChild( new SuperuserSuggestField( "Go to a section, player, command or setting; /command runs it" ) );
+		_field = AddChild( new SuperuserSuggestField( "Go to a section, player, command or setting" ) );
+		// Command text only in tooltips (UI rule)
+		_field.Tooltip = "Start with / to run a command: /kick, /ban …";
 		_field.AddClass( "palette-field" );
 		_field.Limit( 256 );
-		_field.Empty = "Nothing matches. Start with / to run a command.";
+		_field.Empty = "Nothing matches.";
 		System.Action<string> asked = Ask;
 		_field.Asked = asked;
 		System.Action<SuperuserSuggestion> picked = Pick;
