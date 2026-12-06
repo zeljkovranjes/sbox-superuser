@@ -14,6 +14,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 	const string AdminFile = "superuser/fake-admin";
 
 	List<SuperuserMenuPlayer> _madeUp = new List<SuperuserMenuPlayer>();
+	SuperuserMenuFakeModules _modules = new SuperuserMenuFakeModules();
 	bool _filled;
 	int _connections = -1;
 	float _playersAt = -100f;
@@ -59,6 +60,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		MakeCommands( menu.Commands() );
 		MakeSettings( menu.Settings() );
 		MakeModules( menu.Modules() );
+		_modules.Fill( menu );
 		menu.Changed();
 	}
 
@@ -74,6 +76,14 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			var line = request.Command;
 			var space = line.IndexOf( ' ' );
 			var name = (space < 0 ? line : line.Substring( 0, space )).ToLowerInvariant();
+			var switched = _modules.Answer( menu, line );
+			if ( switched != "" )
+			{
+				var done = switched.StartsWith( "ok:" );
+				AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", (done ? "ran /" : "tried /") + line, "/" + line, done ? "ok" : "failed", true );
+				menu.Answer( request.Request, done, switched.Substring( 3 ) );
+				continue;
+			}
 			var known = Known( menu, name ) && (name != "set" || Set( menu, line ));
 			AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", known ? "ran /" + line : "tried /" + line, "/" + line, known ? "ok" : "failed", true );
 			menu.Answer( request.Request, known, known ? "Done: /" + line : "Unknown command: " + name );
