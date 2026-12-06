@@ -303,7 +303,7 @@ public static class SuperuserPlayerCommandsMoveCommands
 	{
 		var unsaved = world.Commit( held, before );
 		if ( unsaved is null ) return false;
-		Superuser.Refuse( "failed", "Not saved: " + unsaved );
+		Superuser.Refuse( "failed", unsaved.StartsWith( "Not saved" ) ? unsaved : "Not saved: " + unsaved );
 		return true;
 	}
 
