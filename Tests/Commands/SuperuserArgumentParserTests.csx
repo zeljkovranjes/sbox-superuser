@@ -9,6 +9,7 @@ public static class SuperuserArgumentParserTests
 			new SuperuserPlayerCandidate( "76561199000000003", "Bob" ),
 			new SuperuserPlayerCandidate( "76561199000000002", "bob" ),
 			new SuperuserPlayerCandidate( "76561199000000001", "Alice" ),
+			new SuperuserPlayerCandidate( "76561199000000009", "76561199000000003" ),
 		};
 
 		var ban = new SuperuserCommandDescriptor( "ban", "players.ban", "Bans a player.", SuperuserExecutionPolicy.ChangesState )
@@ -34,6 +35,10 @@ public static class SuperuserArgumentParserTests
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Who to kick.", SuperuserTargetPolicy.PunitiveOnlinePlayer ) );
 		Check( failures, "online-only target refuses an offline Steam ID",
 			Parse( kick, "76561199999999999", online ).Error == "'target': no player with Steam ID 76561199999999999 is online." );
+		parsed = Parse( kick, "76561199000000003", online );
+		Check( failures, "a name that is someone else's Steam ID offers both", !parsed.IsSuccess && parsed.PlayerChoices.Count == 2
+			&& parsed.PlayerChoices[0].SteamId == "76561199000000009" && parsed.PlayerChoices[1].SteamId == "76561199000000003" );
+		Check( failures, "token lists from forms are checked", SuperuserArgumentParser.Parse( kick, new List<string> { null }, online ).Error == "A command token is missing or too long." );
 
 		var tune = new SuperuserCommandDescriptor( "tune", "server.tune", "Tunes something.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Integer( "slots", "Player slots." ).Between( 1, 64 ) )
