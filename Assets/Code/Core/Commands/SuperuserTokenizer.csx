@@ -88,6 +88,36 @@ public static class SuperuserTokenizer
 		return null;
 	}
 
+	/// <summary>
+	/// Tokens from <paramref name="from"/> on as text <see cref="Tokenize"/> reads back as the same tokens: a token with
+	/// spaces, quotes or backslashes (or none at all) goes in double quotes with its quotes and backslashes escaped.
+	/// </summary>
+	public static string Join( List<string> tokens, int from )
+	{
+		var text = new StringBuilder();
+		for ( var i = Math.Max( 0, from ); tokens is not null && i < tokens.Count && i < MaximumTokens; i++ )
+		{
+			if ( text.Length > 0 ) text.Append( ' ' );
+			var token = tokens[i] ?? "";
+			if ( token != "" && !NeedsQuotes( token ) )
+			{
+				text.Append( token );
+				continue;
+			}
+
+			text.Append( '"' ).Append( token.Replace( "\\", "\\\\" ).Replace( "\"", "\\\"" ) ).Append( '"' );
+		}
+
+		return text.ToString();
+	}
+
+	static bool NeedsQuotes( string token )
+	{
+		foreach ( var character in token )
+			if ( char.IsWhiteSpace( character ) || character == '"' || character == '\'' || character == '\\' ) return true;
+		return false;
+	}
+
 	static bool HasControl( string text )
 	{
 		foreach ( var character in text )

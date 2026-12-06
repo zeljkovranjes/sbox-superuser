@@ -9,6 +9,9 @@ public static class SuperuserTokenizerTests
 		Check( failures, "unterminated quote", Error( "kick \"Bob" ) == "Unterminated quoted token." );
 		Check( failures, "quote inside a token", Error( "kick Bo\"b" ) == "Quotes must surround a complete token." );
 		Check( failures, "unknown escape", Error( "kick \"a\\nb\"" ) == "Inside quotes, escape only the matching quote or a backslash." );
+		var reasons = new List<string> { "ban", "76561199000000004", "1d", "CAnticheat (Shots): the gun's fire rate \"x2\" C:\\path 'quoted'", "" };
+		var joined = SuperuserTokenizer.Tokenize( "ban " + SuperuserTokenizer.Join( reasons, 1 ) );
+		Check( failures, "joined tokens with quotes, apostrophes and backslashes read back the same", joined.IsSuccess && string.Join( "|", joined.Tokens ) == string.Join( "|", reasons ) );
 		return failures;
 	}
 

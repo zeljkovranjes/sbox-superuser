@@ -40,6 +40,9 @@ public static class SuperuserDispatcherTests
 		Check( failures, "nobody but an owner acts on an owner", Outcome( dispatcher.Prepare( Admin, "/kick Hoar", resolver, online ) ) == "denied"
 			&& Ready( dispatcher.Prepare( Owner, "/kick Anna", resolver, online ), Admin ) );
 		Check( failures, "nobody acts on themself", Outcome( dispatcher.Prepare( Mod, "/kick Ralph", resolver, online ) ) == "denied" );
+		var quoted = dispatcher.PrepareTokens( SuperuserRankResolver.Console, new List<string> { "kick", Player, "the gun's \"fire rate\"" }, resolver, online );
+		Check( failures, "a reason with quotes given as a token reaches the command whole", Ready( quoted, Player ) && quoted.Arguments.Text( "reason" ) == "the gun's \"fire rate\"" );
+		Check( failures, "tokens with control characters are refused", Outcome( dispatcher.PrepareTokens( Mod, new List<string> { "kick", Player, "a\nb" }, resolver, online ) ) == "invalid" );
 		Check( failures, "an online-only command refuses an offline Steam ID", Outcome( dispatcher.Prepare( Mod, "/kick " + Offline, resolver, online ) ) == "invalid" );
 		Check( failures, "an offline action by Steam ID", Ready( dispatcher.Prepare( Mod, "/note " + Offline + " was rude", resolver, online ), Offline ) );
 		Check( failures, "unknown commands and bad arguments", Outcome( dispatcher.Prepare( Mod, "/explode Maggie", resolver, online ) ) == "notfound"

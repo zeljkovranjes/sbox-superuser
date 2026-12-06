@@ -64,9 +64,20 @@ public sealed class SuperuserDispatcher
 		if ( text.StartsWith( "/" ) || text.StartsWith( "!" ) ) text = text.Substring( 1 );
 		var tokenized = SuperuserTokenizer.Tokenize( text );
 		if ( !tokenized.IsSuccess ) return SuperuserDispatch.Refused( null, "invalid", tokenized.Error, null );
-		if ( tokenized.Tokens.Count == 0 ) return SuperuserDispatch.Refused( null, "invalid", "Type a command, such as /help.", null );
+		return PrepareTokens( actor, tokenized.Tokens, resolver, online );
+	}
 
-		var name = tokenized.Tokens[0].ToLowerInvariant();
+	/// <summary>
+	/// Checks a command already split into tokens (its name first), the way <see cref="Prepare"/> checks a typed line:
+	/// for callers that hold each argument apart (a reason with quotes in it stays one argument).
+	/// </summary>
+	public SuperuserDispatch PrepareTokens( string actor, List<string> tokens, SuperuserRankResolver resolver, List<SuperuserPlayerCandidate> online )
+	{
+		var invalid = SuperuserTokenizer.Validate( tokens );
+		if ( invalid is not null ) return SuperuserDispatch.Refused( null, "invalid", invalid, null );
+		if ( tokens.Count == 0 ) return SuperuserDispatch.Refused( null, "invalid", "Type a command, such as /help.", null );
+
+		var name = tokens[0].ToLowerInvariant();
 		if ( !_names.ContainsKey( name ) ) return SuperuserDispatch.Refused( null, "notfound", $"There is no /{Shorten( name )} command. Type /help for yours.", null );
 		var index = _names[name];
 		var command = _commands[index];
@@ -76,7 +87,7 @@ public sealed class SuperuserDispatcher
 			if ( !decision.IsAllowed ) return SuperuserDispatch.Refused( command, "denied", $"You can't use /{command.Name}: {decision.Reason}", null );
 		}
 
-		var parsed = SuperuserArgumentParser.Parse( command, tokenized.Tokens.Skip( 1 ).ToList(), online );
+		var parsed = SuperuserArgumentParser.Parse( command, tokens.Skip( 1 ).ToList(), online );
 		if ( !parsed.IsSuccess ) return SuperuserDispatch.Refused( command, "invalid", parsed.Error, parsed.PlayerChoices );
 		return CheckTargets( actor, command, _owners[index], parsed.Arguments, resolver );
 	}
