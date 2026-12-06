@@ -1,7 +1,7 @@
 /// <summary>
-/// How a table orders its rows, engine-free: a stable merge sort of row positions by one text key each, so rows with
-/// equal keys keep the owner's order. Keys compare as numbers when both are whole numbers (with an optional minus),
-/// else as text ignoring case.
+/// How a table orders its rows, engine-free: a stable bottom-up merge sort of row positions (at most
+/// <see cref="SuperuserUiLimits.MostTableRows"/>) by one text key each, so rows with equal keys keep the owner's
+/// order. Keys compare as numbers when both are whole numbers (with an optional minus), else as text ignoring case.
 /// </summary>
 public static class SuperuserTableSort
 {
@@ -9,19 +9,21 @@ public static class SuperuserTableSort
 	public static List<int> Order( List<string> keys, bool descending )
 	{
 		var order = new List<int>();
-		for ( int i = 0; i < keys.Count; i++ ) order.Add( i );
+		var count = Math.Min( keys.Count, SuperuserUiLimits.MostTableRows );
+		for ( int i = 0; i < count; i++ ) order.Add( i );
 		var scratch = new List<int>( order );
-		Split( keys, order, scratch, 0, order.Count, descending );
+		// Bottom-up merge sort: runs of 1, 2, 4, … merged pairwise (no recursion; log2 of the most rows passes at most)
+		for ( int width = 1; width < count; width *= 2 )
+		{
+			for ( int from = 0; from < count; from += width * 2 )
+				Merge( keys, order, scratch, from, Math.Min( from + width, count ), Math.Min( from + width * 2, count ), descending );
+		}
 		return order;
 	}
 
-	// Sorts order[from..to) using scratch as room
-	static void Split( List<string> keys, List<int> order, List<int> scratch, int from, int to, bool descending )
+	// Merges the sorted runs order[from..middle) and order[middle..to) through scratch
+	static void Merge( List<string> keys, List<int> order, List<int> scratch, int from, int middle, int to, bool descending )
 	{
-		if ( to - from < 2 ) return;
-		var middle = (from + to) / 2;
-		Split( keys, order, scratch, from, middle, descending );
-		Split( keys, order, scratch, middle, to, descending );
 		var a = from;
 		var b = middle;
 		for ( int i = from; i < to; i++ )
