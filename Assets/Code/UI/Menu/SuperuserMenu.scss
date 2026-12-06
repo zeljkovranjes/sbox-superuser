@@ -38,10 +38,9 @@
 	flex-shrink: 0;
 	width: 20px;
 	height: 20px;
+	font-size: 20px;
 	margin-right: -2px;
-	background-image: url( "/ui/branding/superuser-mark-white.svg" );
-	background-size: 100% 100%;
-	background-tint: $text;
+	color: $text;
 	pointer-events: none;
 }
 
@@ -82,8 +81,8 @@
 	&.current { background-color: $tone-active; color: $text; .rail-name { font-weight: 600; } }
 	&.hidden { display: none; }
 
-	.rail-icon { width: $icon; height: $icon; flex-shrink: 0; background-tint: $text-2; }
-	&:hover .rail-icon, &.current .rail-icon { background-tint: $text; }
+	.rail-icon { width: $icon; height: $icon; font-size: $icon; flex-shrink: 0; color: $text-2; }
+	&:hover .rail-icon, &.current .rail-icon { color: $text; }
 
 	.rail-name
 	{
@@ -96,7 +95,7 @@
 		text-transform: uppercase;
 	}
 
-	.rail-popped { display: none; width: 12px; height: 12px; flex-shrink: 0; background-tint: $text-2; }
+	.rail-popped { display: none; width: 12px; height: 12px; font-size: 12px; flex-shrink: 0; color: $text-2; }
 	&.popped .rail-popped { display: flex; }
 
 	.rail-key
@@ -295,9 +294,8 @@
 		width: 48px;
 		height: 48px;
 		flex-shrink: 0;
-		background-image: url( "/ui/branding/superuser-mark-white.svg" );
-		background-size: 100% 100%;
-		background-tint: rgba( #ffffff, 0.14 );
+		font-size: 48px;
+		color: rgba( #ffffff, 0.14 );
 	}
 
 	.home-calm-text { font-family: $font-body; font-size: $fs-body; color: $text-2; }
