@@ -69,6 +69,8 @@
 .commands-row-text { font-family: $font-body; font-size: $fs-kbd; color: $text-2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .commands-empty { padding: $s-2; font-family: $font-body; font-size: $fs-body; color: $text-2; }
+.commands-empty-row { flex-shrink: 0; }
+.commands-pager { flex-shrink: 0; }
 
 .commands-bar
 {

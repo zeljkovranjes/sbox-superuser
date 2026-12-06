@@ -1,26 +1,37 @@
 /// <summary>
 /// Commands: every command this admin may run (the host sends only theirs), Superuser's own first and then each
-/// module's under its name, with a search over names and descriptions. Picking one shows its form
-/// (<see cref="SuperuserCommandForm"/>) beside the list; what was typed in a form is kept while the admin looks at
-/// other commands. A command a module adds appears here with no menu code. Rebuilt only when the list of commands
-/// changes; an answer from the host is looked for only while one is out.
+/// module's under its name, with a search over names and descriptions, a page of 20 at a time from the menu's data
+/// (<see cref="SuperuserMenuData.Page"/>, list "commands") on a pool of rows drawn again only when a new answer
+/// lands. Picking one makes its form (<see cref="SuperuserCommandForm"/>) beside the list; what was typed in a form
+/// is kept while the admin looks at other commands. A command a module adds appears here with no menu code. An
+/// answer from the host is looked for only while one is out.
 /// </summary>
 public sealed class SuperuserCommandsSection : SuperuserMenuSection
 {
 	const string StyleSheetPath = "/Code/UI/Commands/SuperuserCommands.scss";
 	const string LastKey = "commands/last";
 	const int MostCommands = 512;
+	const int PageSize = SuperuserMenuPage.PageSize;
 
 	Sandbox.UI.Panel _body;
 	SuperuserTextField _search;
 	Sandbox.UI.Panel _list;
 	Sandbox.UI.Panel _detail;
 	SuperuserCommandForm _form;
+	SuperuserPager _pager;
+	SuperuserMenuQuery _ask = new SuperuserMenuQuery();
+	SuperuserMenuPage _page;
+	int _drawnStamp = -1;
+	// The commands on the page drawn
+	List<string> _pageNames = new List<string>();
+	// The pool: a page of rows, a heading slot per row, the empty line
 	List<Sandbox.UI.Panel> _rows = new List<Sandbox.UI.Panel>();
-	List<string> _rowNames = new List<string>();
-	List<string> _rowText = new List<string>();
+	List<Sandbox.UI.Label> _rowTitles = new List<Sandbox.UI.Label>();
+	List<Sandbox.UI.Label> _rowTexts = new List<Sandbox.UI.Label>();
 	List<Sandbox.UI.Panel> _headings = new List<Sandbox.UI.Panel>();
-	List<int> _headingFirst = new List<int>();
+	List<Sandbox.UI.Label> _headingTitles = new List<Sandbox.UI.Label>();
+	Sandbox.UI.Panel _empty;
+	Sandbox.UI.Label _emptyText;
 	Dictionary<string, List<string>> _kept = new Dictionary<string, List<string>>();
 	string _selected = "";
 	string _shape = "";
@@ -47,6 +58,12 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		_search.Placeholder = "Search commands";
 		_search.MaxLength = 64;
 		_list = side.AddChild<Sandbox.UI.Panel>( "commands-list superuser-scroll" );
+		_pager = side.AddChild( new SuperuserPager() );
+		_pager.AddClass( "commands-pager" );
+		System.Action<int> turned = page => { Ask( page ); };
+		_pager.Changed = turned;
+		_ask.List = SuperuserMenuCommandPages.List;
+		MakePool();
 		// The command bar's key, where commands are: typed anywhere in game, rebound here
 		var bar = side.AddChild<Sandbox.UI.Panel>( "commands-bar" );
 		bar.AddChild( new Sandbox.UI.Label( "Command bar key" ) ).AddClass( "commands-bar-name" );
@@ -69,7 +86,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		if ( query != _query )
 		{
 			_query = query;
-			Filter();
+			Ask( 0 );
 		}
 		var data = SuperuserMenuSections.Data( _body );
 		var version = data.Version();
@@ -79,10 +96,13 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		if ( shape != _shape )
 		{
 			_shape = shape;
-			BuildList( data );
-			Filter();
+			// The catalog changed: its pages are cut again
+			data.ForgetPages( SuperuserMenuCommandPages.List );
 			Select( Has( _selected ) ? _selected : FirstName(), true );
 		}
+		// Asked again on every change: a page the host said is out of date is fetched again
+		_page = data.Page( _ask );
+		if ( _page is not null && _page.Stamp != _drawnStamp ) Draw();
 		if ( _form is not null && _form.Request != 0 )
 		{
 			var result = data.Result( _form.Request );
@@ -114,7 +134,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		if ( (key ?? "") == "" ) return;
 		_search.Text = "";
 		// Asked before the list was first made (the section was just built): it is picked when the list comes
-		if ( _rows.Count == 0 )
+		if ( _shape == "" )
 		{
 			_selected = key;
 			return;
@@ -123,89 +143,93 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		if ( _form is not null ) _form.FocusFirst();
 	}
 
-	// Superuser's own first, then each module's under its title (modules in title order, commands in name order)
-	void BuildList( SuperuserMenuData data )
+	// Asks for a page of the search's matches; drawn when its answer lands
+	void Ask( int page )
 	{
-		_list.DeleteChildren( true );
-		_rows.Clear();
-		_rowNames.Clear();
-		_rowText.Clear();
-		_headings.Clear();
-		_headingFirst.Clear();
-		var commands = data.Commands();
-		var groups = Groups( data );
-		for ( int g = 0; g < groups.Count; g++ )
+		_ask.List = SuperuserMenuCommandPages.List;
+		_ask.Search = _query.Trim();
+		_ask.Page = Math.Max( 0, page );
+		_page = SuperuserMenuSections.Data( _body ).Page( _ask );
+		if ( _page is not null && _page.Stamp != _drawnStamp ) Draw();
+	}
+
+	// The page's rows from the pool, each group's heading before its first row on the page
+	void Draw()
+	{
+		// A page still on its way leaves the last rows up until it lands
+		if ( _page.State == "pending" && _page.Items.Count == 0 && _pageNames.Count > 0 ) return;
+		_drawnStamp = _page.Stamp;
+		for ( int i = 0; i < _rows.Count; i++ ) _rows[i].Parent = null;
+		for ( int i = 0; i < _headings.Count; i++ ) _headings[i].Parent = null;
+		_empty.Parent = null;
+		_pageNames.Clear();
+		var data = SuperuserMenuSections.Data( _body );
+		_pager.Set( _page.Query.Page, _page.Pages );
+		var lastGroup = "";
+		for ( int k = 0; k < PageSize && k < _page.Items.Count; k++ )
 		{
-			var module = groups[g];
-			var first = _rows.Count;
-			for ( int i = 0; i < commands.Count && i < MostCommands; i++ )
+			var command = _page.Items[k] as SuperuserCommandDescriptor;
+			if ( command is null ) continue;
+			var group = SuperuserMenuCommandPages.GroupTitle( data, command.Name );
+			if ( group != lastGroup )
 			{
-				if ( data.CommandInfo( commands[i].Name ).Module != module ) continue;
-				if ( _rows.Count == first ) AddHeading( ModuleTitle( data, module ), first );
-				AddRow( commands[i] );
+				lastGroup = group;
+				_headingTitles[_pageNames.Count].Text = group;
+				_headings[_pageNames.Count].Parent = _list;
 			}
+			var row = _rows[_pageNames.Count];
+			_rowTitles[_pageNames.Count].Text = SuperuserCommandLine.Title( command.Name );
+			_rowTexts[_pageNames.Count].Text = command.Description;
+			row.Tooltip = "/" + command.Syntax();
+			row.SetClass( "selected", command.Name == _selected );
+			row.Parent = _list;
+			_pageNames.Add( command.Name );
 		}
-		if ( _rows.Count == 0 ) _list.AddChild( new Sandbox.UI.Label( "No commands you can run." ) ).AddClass( "commands-empty" );
+		if ( _pageNames.Count > 0 ) return;
+		_emptyText.Text = _page.State == "pending" ? "" : _page.State == "failed" ? _page.Problem : _query.Trim() != "" ? "No command matches." : "No commands you can run.";
+		_empty.Parent = _list;
 	}
 
-	// The module ids that own a command: "" (Superuser) first, then by title
-	static List<string> Groups( SuperuserMenuData data )
+	// The pool: a page of rows and a heading slot per row, made once
+	void MakePool()
 	{
-		var groups = new List<string>();
-		var commands = data.Commands();
-		for ( int i = 0; i < commands.Count && i < MostCommands; i++ )
+		for ( int k = 0; k < PageSize; k++ )
 		{
-			var module = data.CommandInfo( commands[i].Name ).Module ?? "";
-			if ( !groups.Contains( module ) ) groups.Add( module );
+			var heading = new Sandbox.UI.Panel();
+			heading.AddClass( "commands-group" );
+			_headingTitles.Add( heading.AddChild( new Sandbox.UI.Label( "" ) ) );
+			_headingTitles[k].AddClass( "commands-group-title" );
+			_headings.Add( heading );
+			var row = new Sandbox.UI.Panel();
+			row.AddClass( "commands-row" );
+			_rowTitles.Add( row.AddChild( new Sandbox.UI.Label( "" ) ) );
+			_rowTitles[k].AddClass( "commands-row-name" );
+			_rowTexts.Add( SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( "" ) ) ) );
+			_rowTexts[k].AddClass( "commands-row-text" );
+			row.TooltipClass = "superuser-tooltip";
+			var slot = k;
+			System.Action pick = () => { Picked( slot ); };
+			row.AddEventListener( "onclick", pick );
+			_rows.Add( row );
 		}
-		groups.Sort( ( a, b ) => a == "" ? (b == "" ? 0 : -1) : b == "" ? 1 : string.CompareOrdinal( ModuleTitle( data, a ), ModuleTitle( data, b ) ) );
-		return groups;
+		_empty = new Sandbox.UI.Panel();
+		_empty.AddClass( "commands-empty-row" );
+		_emptyText = _empty.AddChild( new Sandbox.UI.Label( "" ) );
+		_emptyText.AddClass( "commands-empty" );
 	}
 
-	static string ModuleTitle( SuperuserMenuData data, string module )
+	void Picked( int slot )
 	{
-		if ( module == "" ) return "Superuser";
-		var modules = data.Modules();
-		for ( int i = 0; i < modules.Count; i++ )
-			if ( modules[i].Id == module ) return modules[i].Title != "" ? modules[i].Title : module;
-		return module;
+		if ( slot < _pageNames.Count ) Select( _pageNames[slot], false );
 	}
 
-	void AddHeading( string title, int first )
+	// The picked command shows as picked: its row on the page drawn, else the page that holds it is asked for
+	void ShowSelected()
 	{
-		var heading = _list.AddChild<Sandbox.UI.Panel>( "commands-group" );
-		heading.AddChild( new Sandbox.UI.Label( title ) ).AddClass( "commands-group-title" );
-		_headings.Add( heading );
-		_headingFirst.Add( first );
-	}
-
-	void AddRow( SuperuserCommandDescriptor command )
-	{
-		var name = command.Name;
-		var row = _list.AddChild<Sandbox.UI.Panel>( "commands-row" );
-		row.AddChild( new Sandbox.UI.Label( SuperuserCommandLine.Title( name ) ) ).AddClass( "commands-row-name" );
-		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( command.Description ) ) ).AddClass( "commands-row-text" );
-		row.Tooltip = "/" + command.Syntax();
-		row.TooltipClass = "superuser-tooltip";
-		System.Action pick = () => { Select( name, false ); };
-		row.AddEventListener( "onclick", pick );
-		_rows.Add( row );
-		_rowNames.Add( name );
-		_rowText.Add( (name + " " + command.Description).ToLowerInvariant() );
-	}
-
-	// Rows whose name or description holds the search; a group's heading only while one of its rows shows
-	void Filter()
-	{
-		var query = _query.Trim().ToLowerInvariant();
-		for ( int i = 0; i < _rows.Count; i++ ) _rows[i].SetClass( "hidden", query != "" && !_rowText[i].Contains( query ) );
-		for ( int h = 0; h < _headings.Count; h++ )
-		{
-			var end = h + 1 < _headingFirst.Count ? _headingFirst[h + 1] : _rows.Count;
-			var any = false;
-			for ( int i = _headingFirst[h]; i < end && !any; i++ ) any = !_rows[i].HasClass( "hidden" );
-			_headings[h].SetClass( "hidden", !any );
-		}
+		for ( int i = 0; i < _pageNames.Count; i++ ) _rows[i].SetClass( "selected", _pageNames[i] == _selected );
+		if ( _pageNames.Contains( _selected ) ) return;
+		var at = SuperuserMenuCommandPages.IndexOf( SuperuserMenuSections.Data( _body ), _query, _selected );
+		if ( at >= 0 && at / PageSize != _ask.Page ) Ask( at / PageSize );
 	}
 
 	// The command's form beside the list (what the last one held is kept for when it comes back); made again when
@@ -220,12 +244,12 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		_detail.DeleteChildren( true );
 		_form = null;
 		_selected = name ?? "";
-		for ( int i = 0; i < _rows.Count; i++ ) _rows[i].SetClass( "selected", _rowNames[i] == _selected );
+		ShowSelected();
 		var data = SuperuserMenuSections.Data( _body );
 		var command = Find( data, _selected );
 		if ( command is null )
 		{
-			_detail.AddChild( new Sandbox.UI.Label( _rows.Count == 0 ? "" : "Pick a command on the left." ) ).AddClass( "commands-empty" );
+			_detail.AddChild( new Sandbox.UI.Label( data.Commands().Count == 0 ? "" : "Pick a command on the left." ) ).AddClass( "commands-empty" );
 			return;
 		}
 		SuperuserUiMemory.Set( LastKey, _selected );
@@ -242,7 +266,18 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		return null;
 	}
 
-	bool Has( string name ) => _rowNames.Contains( name ?? "" );
+	bool Has( string name ) => Find( SuperuserMenuSections.Data( _body ), name ) is not null;
 
-	string FirstName() => _rowNames.Count > 0 ? _rowNames[0] : "";
+	// The first command listed (Superuser's own first)
+	string FirstName()
+	{
+		var data = SuperuserMenuSections.Data( _body );
+		var first = new SuperuserMenuQuery();
+		first.List = SuperuserMenuCommandPages.List;
+		var page = new SuperuserMenuPage();
+		page.Query = first;
+		SuperuserMenuCommandPages.Fill( data, page );
+		var command = page.Items.Count > 0 ? page.Items[0] as SuperuserCommandDescriptor : null;
+		return command is null ? "" : command.Name;
+	}
 }
