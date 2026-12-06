@@ -317,6 +317,31 @@ public static class Superuser
 		if ( adapter is not null ) adapter.Watch( target );
 	}
 
+	/// <summary>
+	/// Asks a player's machine for a screenshot of what their game shows (on the host), e.g. as evidence for a flag.
+	/// The id of the screenshot to come, or null when it can't be asked now (not online, one already on its way,
+	/// asked too often). The host keeps it with "Taken by: Module" and the reason; staff with
+	/// admin.players.screenshot open it by id. It shows the game's own rendered frame: overlays drawn outside the game
+	/// never appear, and a modified client can send a fake image; a client that never answers is recorded as
+	/// "no answer". Follow it with <see cref="ScreenshotStatus"/>.
+	/// </summary>
+	public static string RequestScreenshot( Connection target, string reason )
+	{
+		var state = State();
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		var request = state.Screenshots.Request( state, host, null, "Module", target, reason );
+		if ( request is null ) return null;
+		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Module", SuperuserScreenshots.Command, request.Id,
+			new List<string> { request.Target }, "success", "A module asked for a screenshot: " + request.Reason );
+		return request.Id;
+	}
+
+	/// <summary>
+	/// Where a screenshot is: "waiting" (asked, not here yet), "ok" (kept with its image), "noanswer", "left" (the
+	/// player left first), "failed", or "" for an id the host doesn't keep (never asked, or removed since).
+	/// </summary>
+	public static string ScreenshotStatus( string id ) => State().Screenshots.Status( id );
+
 	static SuperuserHostState State()
 	{
 		var host = SuperuserHost.Find( Game.ActiveScene );

@@ -1,0 +1,142 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// SuperuserScreenshotViewer: the player (64px avatar, name, Steam ID in mono, when and who took it, the reason), the
+// image on a well (fitted, or at its own size with scrolling), its size and cost in mono, then what a screenshot can't
+// prove in quiet text. The wait, a refusal and "no answer" stand in the image's place (amber when it isn't an image).
+
+.superuser-screenshot-window
+{
+	.hidden { display: none; }
+	.shot-footer-gap { flex-grow: 1; }
+
+	.shot-position
+	{
+		min-width: 44px;
+		justify-content: center;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		color: $text-2;
+	}
+}
+
+.superuser-screenshot-viewer
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-3;
+
+	.shot-header
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: $s-3;
+		flex-shrink: 0;
+	}
+
+	.shot-words { flex-direction: column; min-width: 0; flex-grow: 1; gap: 2px; }
+	.shot-line { flex-direction: row; align-items: center; min-width: 0; gap: $s-2; }
+
+	.shot-name
+	{
+		font-family: $font-body;
+		font-size: 16px;
+		font-weight: 600;
+		color: $text;
+	}
+
+	.shot-mono
+	{
+		flex-shrink: 0;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		color: $text-2;
+		white-space: nowrap;
+	}
+
+	.shot-taker, .shot-reason
+	{
+		font-family: $font-body;
+		font-size: $fs-body;
+		color: $text-2;
+	}
+
+	.shot-reason { color: $text; }
+
+	.shot-stage
+	{
+		position: relative;
+		flex-grow: 1;
+		min-height: 120px;
+		background-color: $bg-well;
+		overflow: hidden;
+		align-items: center;
+		justify-content: center;
+
+		&.actual
+		{
+			overflow: scroll;
+			align-items: flex-start;
+			justify-content: flex-start;
+
+			.shot-image
+			{
+				position: relative;
+				left: auto;
+				top: auto;
+				right: auto;
+				bottom: auto;
+				flex-shrink: 0;
+				background-size: 100% 100%;
+				cursor: zoom-out;
+			}
+		}
+	}
+
+	.shot-image
+	{
+		position: absolute;
+		left: 0px;
+		top: 0px;
+		right: 0px;
+		bottom: 0px;
+		background-size: contain;
+		background-position: center;
+		background-repeat: no-repeat;
+		cursor: zoom-in;
+	}
+
+	.shot-message
+	{
+		max-width: 480px;
+		padding: $s-4;
+		text-align: center;
+		font-family: $font-body;
+		font-size: $fs-body;
+		color: $text-2;
+
+		&.warn { color: $amber; }
+	}
+
+	.shot-facts
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		color: $text-2;
+		white-space: nowrap;
+	}
+
+	.shot-caveat
+	{
+		flex-shrink: 0;
+		font-family: $font-body;
+		font-size: 12px;
+		color: $text-2;
+	}
+}

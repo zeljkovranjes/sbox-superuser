@@ -74,6 +74,7 @@ public sealed class SuperuserHostState
 	List<string> _awaitingKinds = new List<string>();
 	List<long> _awaitingSince = new List<long>();
 	List<bool> _awaitingTold = new List<bool>();
+	SuperuserScreenshots _screenshots;
 
 	public SuperuserModules Modules { get; private set; } = new SuperuserModules();
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
@@ -84,6 +85,9 @@ public sealed class SuperuserHostState
 	public SuperuserDispatcher Dispatcher => _dispatcher;
 	public SuperuserRankResolver Resolver => _resolver;
 	public bool IsReady => _ready;
+
+	/// <summary>Screenshots asked of players' machines, kept and sent to staff.</summary>
+	public SuperuserScreenshots Screenshots => _screenshots ??= new SuperuserScreenshots();
 
 	/// <summary>Now as UTC Unix seconds, the clock every record is on.</summary>
 	public static long Now() => SuperuserUtc.Seconds( DateTime.UtcNow );
@@ -111,6 +115,7 @@ public sealed class SuperuserHostState
 		}
 
 		Save( host, now );
+		Screenshots.Update( this, host );
 		// Every change so far is in the documents: the journal files that held them can go
 		if ( !_data.IsDirty && _journal.Waiting > 0 ) _journal.Drain( _store, Now() );
 		// The audit log is on disk: a replay after a crash won't log what the waiting files hold again
@@ -146,6 +151,7 @@ public sealed class SuperuserHostState
 		}
 
 		if ( !_journal.Replay( _store, _data, Now() ) ) return;
+		GrantNewKeys();
 		// Superuser's own commands and settings first: they touch no game code, so whatever the game or a module does
 		// next, the host never runs "ready" without them
 		SuperuserCommands.Register( this );
@@ -183,7 +189,7 @@ public sealed class SuperuserHostState
 			if ( seen.Contains( key ) ) continue;
 			var left = _online[key];
 			_online.Remove( key );
-			Left( left );
+			Left( host, left );
 		}
 
 		var owners = RuntimeOwners( host.Adapter );
@@ -228,20 +234,21 @@ public sealed class SuperuserHostState
 	/// The engine says a connection went away (left, kicked or timed out). It tells the host while the connection still
 	/// knows its Steam ID; polling only finds a departure after the engine forgot it, when its Steam ID reads 0.
 	/// </summary>
-	public void Disconnected( Connection connection )
+	public void Disconnected( SuperuserHost host, Connection connection )
 	{
 		if ( !_ready || connection is null ) return;
 		if ( !_online.Remove( connection.Id.ToString() ) ) return;
-		Left( connection );
+		Left( host, connection );
 	}
 
-	void Left( Connection connection )
+	void Left( SuperuserHost host, Connection connection )
 	{
 		var key = connection.Id.ToString();
 		_limiter.Forget( key );
 		_answered.Forget( key );
 		ForgetCatalog( key );
 		_slowNoticed.Remove( key );
+		Screenshots.Left( this, host, connection );
 		_catalogsDirty = true;
 		Settings.Left( connection );
 		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
@@ -388,6 +395,13 @@ public sealed class SuperuserHostState
 		_permissionDescriptions[key] = help;
 		if ( !_data.Ranks.IsDefaulted( key ) ) GrantDefault( owner, key, rank );
 		return null;
+	}
+
+	// Keys Superuser added after servers already had their ranks: each goes to its default rank once (as a module's
+	// would), so an existing server gets it like a new one, and an owner's later change sticks
+	void GrantNewKeys()
+	{
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Screenshot ) ) GrantDefault( "superuser", SuperuserPermissions.Screenshot, "moderator" );
 	}
 
 	// Journaled and audited as the module's default grant; a failure is retried at the module's next start
@@ -547,6 +561,9 @@ public sealed class SuperuserHostState
 	public void GagsChanged( SuperuserHost host ) => SyncGags( host );
 
 	// ---- Requests
+
+	/// <summary>Spends one request of <c>caller</c>'s command budget (the one typed commands spend); false when it is used up.</summary>
+	public bool SpendRequest( Connection caller ) => caller is not null && _limiter.Allow( caller.Id.ToString(), RealTime.Now, 1 );
 
 	/// <summary>A player's request from the network: rate limited, validated, run, answered privately.</summary>
 	public void Ask( SuperuserHost host, Connection caller, string json )
