@@ -483,9 +483,8 @@ public static class Superuser
 	/// Asks a player's machine for a screenshot of what their game shows (on the host), e.g. as evidence for a flag.
 	/// The id of the screenshot to come, or null when it can't be asked now (not online, one already on its way,
 	/// asked too often). The host keeps it with "Taken by: Module" and the reason; staff with
-	/// admin.players.screenshot open it by id. It shows the game's own rendered frame: overlays drawn outside the game
-	/// never appear, and a modified client can send a fake image; a client that never answers is recorded as
-	/// "no answer". Follow it with <see cref="ScreenshotStatus"/>.
+	/// admin.players.screenshot open it by id. It shows the game's own rendered frame; a client that never answers is
+	/// recorded as "no answer". Follow it with <see cref="ScreenshotStatus"/>.
 	/// </summary>
 	public static string RequestScreenshot( Connection target, string reason )
 	{

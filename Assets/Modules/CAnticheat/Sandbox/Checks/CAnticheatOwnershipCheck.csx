@@ -38,13 +38,12 @@ public sealed class CAnticheatOwnershipCheck : CAnticheatPropCheck
 	public override string Id() => "ownership";
 	public override string Title() => "Ownership";
 	public override string Description() => "Acting on props the player can't reach or may not touch: physgun launches, freezes and unfreezes of something they neither hold nor aim at (out of reach, behind a wall, or refused by the server's rules); welds, ropes, no-collides and other tool results on props they may not select; the remover deleting such a prop. Blocking refuses the physgun act and removes what the tool made.";
-	public override string Blind() => "Tool changes that leave nothing behind (colour, material, size): the server isn't told which prop a tool acted on, so these are only noted when the player aims at a prop they may not touch (the context menu's inspector cursor aims off the crosshair); anything done to props the server's rules allow, and inspector edits.";
 
 	public override void Define()
 	{
 		Setting( "reach", "integer", "Physgun range slack (units)", "How far past the physgun's range something it acts on without holding or aiming at it may be.", 0, 2048, "512", "256", "128", false );
 		Setting( "walls.slack", "integer", "Wall slack (units)", "How far behind a wall's face a prop the physgun acts on may be.", 0, 128, "48", "32", "16", true );
-		Setting( "aimed", "integer", "Tool uses aimed at others' props", "Tool uses while aiming at a prop the player may not touch, in the window below, before a note for review (never an action: the server doesn't know a tool's target).", 1, 50, "5", "3", "2", false );
+		Setting( "aimed", "integer", "Tool uses aimed at others' props", "Tool uses while aiming at a prop the player may not touch, in the window below, before a note for review.", 1, 50, "5", "3", "2", false );
 		Setting( "aimed.window", "integer", "Aimed tool window (s)", "The time over which those tool uses are counted.", 10, 600, "60", "60", "120", true );
 	}
 

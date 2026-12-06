@@ -15,7 +15,6 @@ public sealed class CAnticheatTeleportCheck : CAnticheatMotionCheck
 	public override string Id() => "teleport";
 	public override string Title() => "Teleport";
 	public override string Description() => "A player jumping across the map at once, faster than any movement or lag catch-up explains, with no seat, physgun, explosion, respawn or staff command moving them behind it.";
-	public override string Blind() => "Teleports by other addons' tools or map triggers made on the player's own machine (they look the same), and short hops within the slack.";
 	public override string Actions() => "log,kick,ban";
 
 	public override void Define()

@@ -4,13 +4,12 @@
 /// (<see cref="SuperuserHost.Vanished"/>, <see cref="SuperuserHost.VanishSeers"/>); each player's machine hides the
 /// vanished bodies itself (<see cref="SuperuserVanishView"/>). Here the host refuses what a vanished player would do
 /// to the world (damage, spawns, tools, physgun and carry grabs the game reports) and damage to a vanished body from
-/// anyone but other staff, whatever a modified game claims.
+/// anyone but other staff.
 /// </summary>
 public sealed class SuperuserVanish
 {
 	public const string VanishedText = "You are vanished: players without admin.vanish can't see or hear you, and you're off their scoreboard. "
-		+ "While vanished you deal no damage and can't spawn, use tools, physgun or carry things, use or sit. /unvanish to come back. "
-		+ "A modified game can still reveal you; vanish hides you from ordinary players.";
+		+ "While vanished you deal no damage and can't spawn, use tools, physgun or carry things, use or sit. /unvanish to come back.";
 
 	HashSet<string> _vanished = new HashSet<string>();
 	HashSet<string> _seers = new HashSet<string>();

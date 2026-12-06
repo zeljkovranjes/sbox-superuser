@@ -12,7 +12,6 @@ public sealed class CAnticheatJoinFloodCheck : CAnticheatCheck
 	public override string Id() => "joinflood";
 	public override string Title() => "Join floods";
 	public override string Description() => "One account rejoining again and again, many accounts joining from one public address, or one account connected twice.";
-	public override string Blind() => "Floods spread over many addresses, accounts behind shared private or carrier-grade NAT addresses, and anything before the player is in the game (the engine handles connecting).";
 	public override string Actions() => "log,kick,ban";
 
 	public override void Define()

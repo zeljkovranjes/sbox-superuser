@@ -42,7 +42,6 @@ public sealed class CAnticheatWallhackCheck : CAnticheatCheck
 	public override string Id() => "wallhack";
 	public override string Title() => "ESP / wallhack";
 	public override string Description() => "A crosshair that follows players behind walls where they are now, more than where they were and more than everyone else's does. For review only: it never acts.";
-	public override string Blind() => "What the player sees on a map with see-through surfaces, sound cues that give positions away, and a cheater who looks away from walls on purpose; a few minutes of play are needed first.";
 	public override string Actions() => "log";
 	public override bool StartsOn() => false;
 	public override string DefaultAction() => "log";

@@ -14,7 +14,6 @@ public sealed class CAnticheatFakeLagCheck : CAnticheatMotionCheck
 	public override string Id() => "fakelag";
 	public override string Title() => "Fake lag";
 	public override string Description() => "Movement that arrives in bursts: a moving player stalls, then jumps ahead, again and again, so others can't hit them where they are.";
-	public override string Blind() => "Players whose connection really is that bad (check their ping and loss before acting), players standing still, and bursts shorter than the stall setting.";
 	public override string Actions() => "log,kick,ban";
 	public override string DefaultAction() => "log";
 

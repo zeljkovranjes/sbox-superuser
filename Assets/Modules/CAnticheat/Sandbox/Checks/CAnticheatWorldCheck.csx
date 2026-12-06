@@ -28,7 +28,6 @@ public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 	public override string Id() => "world";
 	public override string Title() => "Out of world";
 	public override string Description() => "A player outside the map's bounds, or with their eyes inside the map's walls, for a while without noclip. Log only out of the box: holes in a map can drop honest players out of it.";
-	public override string Blind() => "Players inside props (moving or frozen), doors or anything that moves (only the map's static walls count), short trips within the time allowed, and players allowed noclip.";
 	public override string DefaultAction() => "log";
 	public override string Actions() => "log,kick,ban";
 

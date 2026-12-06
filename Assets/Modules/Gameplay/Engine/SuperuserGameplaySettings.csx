@@ -56,7 +56,7 @@ public static class SuperuserGameplaySettings
 		DeclareSpawning();
 		DeclareProtection();
 		Superuser.Setting( GameSpeed, "number", "1", 0.1, 4, "", "World", Section, "Game speed",
-			"How fast time runs for everyone: 1 is normal, 0.5 half speed, 2 double. Each player's own game applies it, so a modified game can ignore it.", false );
+			"How fast time runs for everyone: 1 is normal, 0.5 half speed, 2 double.", false );
 		DeclarePresets();
 	}
 
@@ -79,12 +79,12 @@ public static class SuperuserGameplaySettings
 	static void DeclareMovement()
 	{
 		const string group = "Movement";
-		Superuser.Setting( WalkSpeed, "integer", "0", 0, 2000, "", group, Section, "Walk speed", "Units per second at the normal pace. 0 keeps the game's own (275 in Sandbox). Applied by each player's own game, so a modified game can ignore it.", false );
-		Superuser.Setting( RunSpeed, "integer", "0", 0, 4000, "", group, Section, "Run speed", "Units per second while holding the run key. 0 keeps the game's own (475 in Sandbox). Applied by each player's own game, so a modified game can ignore it.", false );
-		Superuser.Setting( CrouchSpeed, "integer", "0", 0, 2000, "", group, Section, "Crouch speed", "Units per second while crouched. 0 keeps the game's own (110 in Sandbox). Applied by each player's own game, so a modified game can ignore it.", false );
-		Superuser.Setting( JumpSpeed, "integer", "0", 0, 3000, "", group, Section, "Jump strength", "Upward speed of a jump. 0 keeps the game's own (300 in Sandbox). Applied by each player's own game, so a modified game can ignore it.", false );
-		Superuser.Setting( Acceleration, "number", "0", 0, 5, "", group, Section, "Acceleration time", "Seconds to reach full speed. 0 keeps the game's own. Applied by each player's own game, so a modified game can ignore it.", true );
-		Superuser.Setting( Deceleration, "number", "0", 0, 5, "", group, Section, "Deceleration time", "Seconds to come to a stop. 0 keeps the game's own. Applied by each player's own game, so a modified game can ignore it.", true );
+		Superuser.Setting( WalkSpeed, "integer", "0", 0, 2000, "", group, Section, "Walk speed", "Units per second at the normal pace. 0 keeps the game's own (275 in Sandbox).", false );
+		Superuser.Setting( RunSpeed, "integer", "0", 0, 4000, "", group, Section, "Run speed", "Units per second while holding the run key. 0 keeps the game's own (475 in Sandbox).", false );
+		Superuser.Setting( CrouchSpeed, "integer", "0", 0, 2000, "", group, Section, "Crouch speed", "Units per second while crouched. 0 keeps the game's own (110 in Sandbox).", false );
+		Superuser.Setting( JumpSpeed, "integer", "0", 0, 3000, "", group, Section, "Jump strength", "Upward speed of a jump. 0 keeps the game's own (300 in Sandbox).", false );
+		Superuser.Setting( Acceleration, "number", "0", 0, 5, "", group, Section, "Acceleration time", "Seconds to reach full speed. 0 keeps the game's own.", true );
+		Superuser.Setting( Deceleration, "number", "0", 0, 5, "", group, Section, "Deceleration time", "Seconds to come to a stop. 0 keeps the game's own.", true );
 	}
 
 	static void DeclareHealth()

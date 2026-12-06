@@ -45,7 +45,6 @@ public sealed class CAnticheatAimbotCheck : CAnticheatCheck
 	public override string Id() => "aimbot";
 	public override string Title() => "Aimbot";
 	public override string Description() => "Flicks onto targets no hand makes (a big turn in no time, one steady speed, or closing the gap by a fixed share each step) and too many hits on the head. For review: it never acts alone.";
-	public override string Blind() => "Shots that miss, an aimbot smoothed to look like a hand, players in a seat or vehicle, and players who hit fewer times than the settings need.";
 	public override string Actions() => "log";
 	public override bool StartsOn() => false;
 	public override string DefaultAction() => "log";

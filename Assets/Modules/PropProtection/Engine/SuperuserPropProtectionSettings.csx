@@ -68,9 +68,7 @@ public sealed class SuperuserPropProtectionSettings
 	{
 		Superuser.Setting( Physgun, "bool", "true", 0, 0, "", "Protection", "", "Physgun", "Only the owner, their buddies and higher ranks may move a prop with the physgun.", false );
 		Superuser.Setting( Toolgun, "bool", "true", 0, 0, "", "Protection", "", "Toolgun and inspector",
-			"Only the owner, their buddies and higher ranks may use tools (the remover too) or the inspector on a prop. A modified game can still send tool and inspector "
-			+ "changes (delete, ignite, collisions, axis lock); Sandbox's own Prop Protection setting refuses those too, but then only owners and Sandbox admins may use "
-			+ "tools and the inspector on a prop: buddies and ranks keep the physgun, pick-up and damage.", false );
+			"Only the owner, their buddies and higher ranks may use tools (the remover too) or the inspector on a prop. Enable Sandbox's Prop Protection setting to enforce owner-only tool and inspector checks on the host.", false );
 		Superuser.Setting( Carry, "bool", "true", 0, 0, "", "Protection", "", "Pick up", "Only the owner, their buddies and higher ranks may pick a prop up by hand.", false );
 		Superuser.Setting( Damage, "bool", "true", 0, 0, "", "Protection", "", "Damage",
 			"Nobody else can damage, break, ignite or explode a prop; the owner, buddies and higher ranks damage it as usual when they aim at it, and a fire lit "

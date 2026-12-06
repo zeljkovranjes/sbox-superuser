@@ -141,7 +141,7 @@ public static class SuperuserCommands
 				.Argument( SuperuserArgumentDescriptor.Player( "account", "After link, unlink or reset: the banned account (default: the one their score points to).", anyone ).Optional() ),
 			new SuperuserCommandDescriptor( "vanish", SuperuserPermissions.Vanish,
 				"Hide yourself from players without vanish: no body, voice, sounds, nameplate or scoreboard row for them, and they can't hurt you. "
-				+ "You deal no damage and can't spawn, use tools, physgun or carry things, use or sit while vanished. Not while seated. A modified game can still reveal you.", SuperuserExecutionPolicy.ChangesState ),
+				+ "You deal no damage and can't spawn, use tools, physgun or carry things, use or sit while vanished. Not while seated.", SuperuserExecutionPolicy.ChangesState ),
 			new SuperuserCommandDescriptor( "unvanish", SuperuserPermissions.Vanish, "Become visible to everyone again.", SuperuserExecutionPolicy.ChangesState ),
 			Read( "modules", SuperuserPermissions.ModulesManage, "List the installed modules and why any isn't running." ),
 			new SuperuserCommandDescriptor( "module", SuperuserPermissions.ModulesManage, "Turn a module on or off.", SuperuserExecutionPolicy.ChangesState )

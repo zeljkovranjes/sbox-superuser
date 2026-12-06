@@ -24,7 +24,6 @@ public sealed class CAnticheatPsilentCheck : CAnticheatCheck
 	public override string Id() => "psilent";
 	public override string Title() => "pSilent";
 	public override string Description() => "The view jumps onto the target just for the shot and straight back: the cheat aims for one moment the player never sees.";
-	public override string Blind() => "Shots that miss, a jump too short to land in a network update (then Silent aim sees the hit off the view), shotguns, and players in a seat or vehicle.";
 	public override string Actions() => "log,kick,ban";
 	public override bool StartsOn() => false;
 	public override string DefaultAction() => "log";

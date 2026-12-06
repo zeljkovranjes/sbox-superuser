@@ -50,7 +50,6 @@ public static class CAnticheatPages
 			row["id"] = JsonValue.Create( id );
 			row["title"] = JsonValue.Create( check.Title() );
 			row["description"] = JsonValue.Create( check.Description() );
-			row["blind"] = JsonValue.Create( check.Blind() );
 			row["actions"] = JsonValue.Create( check.Actions() );
 			row["on"] = JsonValue.Create( module.Config.CheckOn( id ) );
 			row["action"] = JsonValue.Create( module.Config.CheckAction( id ) );

@@ -23,7 +23,6 @@ public sealed class CAnticheatSilentAimCheck : CAnticheatCheck
 	public override string Id() => "silentaim";
 	public override string Title() => "Silent aim";
 	public override string Description() => "Hits whose direction, as the player's game reported it, points where their view never was: the bullet is aimed, the camera isn't.";
-	public override string Blind() => "Shots that miss (only hits report a direction), shotguns, players in a seat or vehicle, and a silent aim kept inside the weapon's spread.";
 	public override string Actions() => "log,kick,ban";
 	public override bool StartsOn() => false;
 	public override string DefaultAction() => "log";

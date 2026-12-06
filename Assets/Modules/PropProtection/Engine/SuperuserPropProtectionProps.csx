@@ -243,7 +243,7 @@ public sealed class SuperuserPropProtectionProps
 
 	// A closed shield can't break or explode, so nothing reads its attacker until it opens. It notices: health written
 	// from outside (the Unbreakable tool's "make breakable"), which becomes its real health; a fire (only the inspector's
-	// Ignite lights a closed prop, which only players who may select it can open on an unmodified game), which burns it
+	// Ignite lights a closed prop), which burns it
 	// down; and the attacker of a hit (Sandbox sets it even when the prop takes no damage): an allowed one opens it
 	// (that hit itself is lost: StepAims opens it before an aimed shot, not before splash or a throw)
 	void InspectClosed( SuperuserPropProtectionState state, SuperuserPropProtectionProp record )

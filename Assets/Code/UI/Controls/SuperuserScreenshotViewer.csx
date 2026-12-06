@@ -3,15 +3,14 @@
 /// to the window (a click on it, or the Fit icon, shows it at its own size), with the player's avatar and name, when it
 /// was taken, who took it and why, its size and what it cost the player's machine; Save (a .jpg on this machine) and
 /// Delete (with Undo) in the footer, the player's other kept screenshots one step away. While a requested screenshot
-/// is on its way it shows the wait; a player who doesn't answer is shown as such. A line under the image says what a
-/// screenshot can't prove. One viewer per root: opening another screenshot reuses it.
+/// is on its way it shows the wait; a player who doesn't answer is shown as such. One viewer per root: opening
+/// another screenshot reuses it.
 /// Menus open it with <see cref="Open"/> (a kept screenshot, or a player's newest) or <see cref="Take"/> (ask now).
 /// </summary>
 public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 {
 	const string StyleSheetPath = "/Code/UI/Controls/SuperuserScreenshotViewer.scss";
 	const string WindowClass = "superuser-screenshot-window";
-	const string Caveat = "A screenshot is the game's own rendered frame, without its UI. Overlays drawn outside the game never appear, and a modified game can send a fake image. A player whose game never answers is recorded as no answer, which is worth noting too.";
 	const float RefreshSeconds = 0.5f;
 
 	SuperuserWindow _window;
@@ -122,8 +121,6 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		_bytes = Fact();
 		_capture = Fact();
 		_encode = Fact();
-		var caveat = AddChild( new Sandbox.UI.Label( Caveat ) );
-		caveat.AddClass( "shot-caveat" );
 		BuildTools();
 		BuildFooter();
 	}

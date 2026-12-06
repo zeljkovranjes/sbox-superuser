@@ -12,7 +12,6 @@ public sealed class CAnticheatNamesCheck : CAnticheatCheck
 	public override string Id() => "names";
 	public override string Title() => "Names";
 	public override string Description() => "Names that break the scoreboard or chat (zalgo, invisible or overlong) or pose as staff: rank words, or a staff member's name in look-alike letters.";
-	public override string Blind() => "Look-alike letters from other alphabets beyond the common ones, avatars, and staff who are offline.";
 	public override string Actions() => "log,kick,ban";
 
 	public override void Define()

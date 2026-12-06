@@ -12,7 +12,6 @@ public sealed class CAnticheatFloodsCheck : CAnticheatCheck
 	public override string Id() => "floods";
 	public override string Title() => "Floods";
 	public override string Description() => "Too many commands, spawns or tool uses from one player in a short time: spam that lags the server or buries everyone else's work.";
-	public override string Blind() => "Chat and voice (out of reach), and a flood spread over several accounts.";
 
 	public override void Define()
 	{

@@ -37,7 +37,6 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 	public override string Id() => "bait";
 	public override string Title() => "Bait player";
 	public override string Description() => "An invisible model under the floor in front of a player that only ESP and aimbots can see: following it with the view, or shooting at it, gives them away.";
-	public override string Blind() => "Cheats that only show or aim at real players (by their player component), and aimbots that check what is visible.";
 	public override string Actions() => "log,kick,ban";
 	public override string DefaultAction() => "log";
 	public override bool StartsOn() => false;

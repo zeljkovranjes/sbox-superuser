@@ -30,7 +30,6 @@ public sealed class CAnticheatCameraCheck : CAnticheatCheck
 	public override string Id() => "camera";
 	public override string Title() => "Cameras";
 	public override string Description() => "A player's view drawn far from their eyes while they keep playing (turning, shooting), without a seat, vehicle, driven prop or camera entity: a free camera or third-person cheat to see around walls.";
-	public override string Blind() => "A modified game that reports a false view, and free cameras used while standing still (Sandbox's own free camera looks the same).";
 	public override string Actions() => "log,kick,ban";
 
 	public override void Define()

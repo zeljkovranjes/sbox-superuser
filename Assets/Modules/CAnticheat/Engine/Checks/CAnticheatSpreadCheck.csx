@@ -23,7 +23,6 @@ public sealed class CAnticheatSpreadCheck : CAnticheatCheck
 	public override string Id() => "spread";
 	public override string Title() => "No spread";
 	public override string Description() => "Hits that show the gun's scatter was removed: every shotgun pellet on one player from far away, or sprays that never wander.";
-	public override string Blind() => "Single shots, short bursts, misses (only hits are claimed), guns with almost no scatter, and a cheat that keeps a little scatter.";
 	public override string Actions() => "log,kick,ban";
 	public override string DefaultAction() => "log";
 	public override bool StartsOn() => false;

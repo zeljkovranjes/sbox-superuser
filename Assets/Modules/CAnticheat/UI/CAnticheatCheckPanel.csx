@@ -1,5 +1,5 @@
 /// <summary>
-/// One check's window: what it catches and can't see, its switch and action, its basic settings (advanced folded),
+/// One check's window: what it catches, its switch and action, its basic settings (advanced folded),
 /// its exemptions, and its recent flags a page of 20 at a time (a click opens the flag's evidence); Reset puts its
 /// settings back to the preset in force. Refreshes itself when the menu's data changes, only while on screen.
 /// </summary>
@@ -7,7 +7,6 @@ public sealed class CAnticheatCheckPanel : Sandbox.UI.Panel
 {
 	SuperuserWindow _window;
 	Sandbox.UI.Label _description;
-	Sandbox.UI.Label _blind;
 	Sandbox.UI.Label _state;
 	CAnticheatSettingGroup _main;
 	CAnticheatSettingGroup _basic;
@@ -47,8 +46,6 @@ public sealed class CAnticheatCheckPanel : Sandbox.UI.Panel
 		var scroll = AddChild<Sandbox.UI.Panel>( "ac-scroll" );
 		_description = scroll.AddChild( new Sandbox.UI.Label( "" ) );
 		_description.AddClass( "ac-text" );
-		_blind = scroll.AddChild( new Sandbox.UI.Label( "" ) );
-		_blind.AddClass( "ac-blind" );
 		_state = scroll.AddChild( new Sandbox.UI.Label( "" ) );
 		_state.AddClass( "ac-state" );
 		var group = "canticheat." + check;
@@ -104,8 +101,6 @@ public sealed class CAnticheatCheckPanel : Sandbox.UI.Panel
 		if ( row is null ) return;
 		_window.Title = "CAnticheat: " + CAnticheatUi.Text( row, "title" );
 		_description.Text = CAnticheatUi.Text( row, "description" );
-		var blind = CAnticheatUi.Text( row, "blind" );
-		_blind.Text = blind == "" ? "" : "Can't see: " + blind;
 		var sensitivity = CAnticheatUi.Text( row, "sensitivity" );
 		var flags = (long)CAnticheatUi.Number( row, "flags24h" );
 		_state.Text = $"{CAnticheatUi.Preset( sensitivity )} sensitivity, {flags} flags in 24 h";
