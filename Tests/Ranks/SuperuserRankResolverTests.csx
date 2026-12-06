@@ -21,6 +21,9 @@ public static class SuperuserRankResolverTests
 		ranks.Group( "admin" ).Allow( "admin.chat.read" );
 		var noclip = SuperuserPermissions.Setting( "sbox.noclip" );
 		ranks.Group( "moderator" ).Allow( noclip );
+		ranks.AddGroup( new SuperuserGroup( "high", 80 ) );
+		ranks.AddGroup( new SuperuserGroup( "trial-owner", 5 ).Inherit( "high" ) );
+		ranks.AddGroup( new SuperuserGroup( "helper", 5 ).Allow( SuperuserPermissions.RanksManage ).Allow( "admin.chat.read" ) );
 		var owners = new SuperuserOwners();
 		owners.Add( Owner );
 		var known = new List<string> { "admin.players.kick", "admin.players.ban", "admin.chat.read", SuperuserPermissions.RanksManage };
@@ -58,6 +61,9 @@ public static class SuperuserRankResolverTests
 		Check( failures, "ranks are given below the giver's own", strict.MayChangeRank( AdminA, Mod, "moderator" ).IsAllowed
 			&& !strict.MayChangeRank( AdminA, Mod, "admin" ).IsAllowed && !strict.MayChangeRank( AdminA, Mod, SuperuserGroup.OwnerId ).IsAllowed
 			&& !strict.MayChangeRank( Mod, Player, "moderator" ).IsAllowed );
+		Check( failures, "a low rank inheriting a high one counts as high", !strict.MayChangeRank( AdminA, Mod, "trial-owner" ).IsAllowed );
+		Check( failures, "no rank that grants what the giver lacks", !strict.MayChangeRank( AdminA, Mod, "helper" ).IsAllowed
+			&& strict.MayChangeRank( Owner, Mod, "helper" ).IsAllowed );
 		Check( failures, "an equal rank can't be demoted, even when equal ranks may act", !equal.MayChangeRank( AdminA, AdminB, SuperuserRanks.PlayerGroup ).IsAllowed );
 		Check( failures, "owners give any rank, ownership too", strict.MayChangeRank( Owner, AdminA, SuperuserGroup.OwnerId ).IsAllowed
 			&& strict.MayChangeRank( Owner, Mod, "admin" ).IsAllowed && !strict.MayChangeRank( Owner, Mod, "nonexistent" ).IsAllowed );
