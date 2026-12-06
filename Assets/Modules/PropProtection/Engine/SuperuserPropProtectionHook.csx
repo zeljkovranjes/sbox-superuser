@@ -44,9 +44,7 @@ public sealed class SuperuserPropProtectionHook : Component, IPhysgunEvent, ICar
 	{
 		if ( e.Cancelled ) return;
 		var net = SuperuserPropProtectionNet.Find( Scene );
-		if ( net is null || net.MayTouch( e.User, GameObject, SuperuserPropProtectionNet.GuardToolgun ) ) return;
-		e.Cancelled = true;
-		net.SelectRefused( GameObject );
+		if ( net is not null && !net.MayTouch( e.User, GameObject, SuperuserPropProtectionNet.GuardToolgun ) ) e.Cancelled = true;
 	}
 
 	void Handled( bool held )

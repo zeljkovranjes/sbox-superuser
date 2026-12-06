@@ -83,6 +83,22 @@ public sealed class SuperuserPropProtectionProps
 		return count;
 	}
 
+	/// <summary>Takes an owner's name off their objects (their shields too), so anyone may touch them; how many there were.</summary>
+	public int Disown( string owner )
+	{
+		var count = 0;
+		foreach ( var record in _all )
+		{
+			if ( record.Owner != owner ) continue;
+			Unshield( record );
+			record.Owner = "";
+			record.OwnerName = "";
+			if ( record.Root.IsValid() ) count++;
+		}
+
+		return count;
+	}
+
 	/// <summary>Forgets records whose object is gone.</summary>
 	public void Prune()
 	{
@@ -161,7 +177,8 @@ public sealed class SuperuserPropProtectionProps
 		}
 	}
 
-	// A closed shield only notices hits by their attacker (Sandbox sets it even when the prop takes no damage)
+	// A closed shield only notices hits by their attacker (Sandbox sets it even when the prop takes no damage): an
+	// allowed one opens it (that hit itself is lost: StepAims opens it before an aimed shot, not before splash or a throw)
 	void InspectClosed( SuperuserPropProtectionState state, SuperuserPropProtectionProp record )
 	{
 		var body = record.Body;
@@ -169,10 +186,19 @@ public sealed class SuperuserPropProtectionProps
 		var attacker = body.LastAttacker;
 		if ( attacker is null ) return;
 		body.LastAttacker = null;
-		if ( !state.MayDamage( attacker, record ) || _open.Count >= MaximumOpen ) return;
+		if ( state.MayDamage( attacker, record ) ) Open( record );
+	}
+
+	/// <summary>Gives a shielded prop its real health for a few seconds (longer while it is opened again); others' hits are undone meanwhile.</summary>
+	public void Open( SuperuserPropProtectionProp record )
+	{
+		var body = record.Body;
+		if ( !record.Shielded || !body.IsValid() ) return;
+		record.OpenUntil = RealTime.Now + OpenSeconds;
+		if ( record.IsOpen || _open.Count >= MaximumOpen ) return;
+		body.LastAttacker = null;
 		body.Health = record.RealHealth;
 		record.LastHealth = record.RealHealth;
-		record.OpenUntil = RealTime.Now + OpenSeconds;
 		record.IsOpen = true;
 		_open.Add( record );
 	}
@@ -241,6 +267,18 @@ public sealed class SuperuserPropProtectionProps
 		else return;
 
 		if ( root.Network.Active ) root.Network.Refresh();
+	}
+
+	/// <summary>"root id&gt;owner" of the objects of these owners that still exist, at most <c>maximum</c>.</summary>
+	public void Departed( HashSet<string> owners, List<string> into, int maximum )
+	{
+		into.Clear();
+		if ( owners.Count == 0 ) return;
+		foreach ( var record in _all )
+		{
+			if ( into.Count >= maximum ) return;
+			if ( record.IsOwned && owners.Contains( record.Owner ) && record.Root.IsValid() ) into.Add( record.Id + ">" + record.Owner );
+		}
 	}
 
 	/// <summary>Records that need their pass-through looked at (ghosts, held and recently dropped props).</summary>

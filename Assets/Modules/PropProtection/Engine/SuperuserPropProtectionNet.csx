@@ -18,17 +18,27 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 	/// <summary>Which grabs every machine refuses itself (<see cref="GuardPhysgun"/>, …); 0 while the module is off.</summary>
 	[Sync( SyncFlags.FromHost )] public int Guards { get; set; }
 
+	/// <summary>"root id&gt;owner Steam ID" of props whose owner left (Sandbox no longer names an owner for them).</summary>
+	[Sync( SyncFlags.FromHost )] public string Departed { get; set; } = "";
+
 	SuperuserPropProtectionState _state;
 	SuperuserPropProtectionHooks _hooks = new SuperuserPropProtectionHooks();
-	bool _selecting;
-	string _selectRefused;
+	Dictionary<string, string> _departedOwners = new Dictionary<string, string>();
+	string _departedRead = "";
 
 	/// <summary>The host's state (null elsewhere).</summary>
 	public SuperuserPropProtectionState State => _state;
 
 	public bool IsRunning => _state is not null && _state.Running;
 
-	public static SuperuserPropProtectionNet Find( Scene scene ) => scene is null ? null : scene.GetAllComponents<SuperuserPropProtectionNet>().FirstOrDefault();
+	/// <summary>The module's object in a scene (one queued for destroy doesn't count).</summary>
+	public static SuperuserPropProtectionNet Find( Scene scene )
+	{
+		if ( scene is null ) return null;
+		foreach ( var net in scene.GetAllComponents<SuperuserPropProtectionNet>() )
+			if ( !net.GameObject.IsDestroyed ) return net;
+		return null;
+	}
 
 	public void Begin( SuperuserPropProtectionBuddies buddies, string buddiesProblem )
 	{
@@ -39,14 +49,15 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 	public void End()
 	{
 		if ( _state is not null ) _state.End();
-		Publish( "", "", 0 );
+		Publish( "", "", 0, "" );
 	}
 
-	public void Publish( string allowed, string buddies, int guards )
+	public void Publish( string allowed, string buddies, int guards, string departed )
 	{
 		if ( Allowed != allowed ) Allowed = allowed;
 		if ( Buddies != buddies ) Buddies = buddies;
 		if ( Guards != guards ) Guards = guards;
+		if ( Departed != departed ) Departed = departed;
 	}
 
 	protected override void OnUpdate()
@@ -72,31 +83,32 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 		if ( (Guards & guard) == 0 || actor is null ) return true;
 		var ownable = root.Components.Get<Ownable>();
 		var owner = ownable is null ? null : ownable.Owner;
-		if ( owner is null ) return true;
+		var ownerId = owner is null ? DepartedOwner( root ) : owner.SteamId.ToString();
+		if ( ownerId is null ) return true;
 		var actorId = actor.SteamId.ToString();
-		var ownerId = owner.SteamId.ToString();
 		return actorId == ownerId || SuperuserPropProtectionRules.Holds( Allowed, actorId, ownerId );
 	}
 
-	/// <summary>The host: a tool's selection is being traced; a refusal in between is remembered.</summary>
-	public void BeginSelect()
+	// The Steam ID of a departed owner of this root, from the published list (read again only when it changed)
+	string DepartedOwner( GameObject root )
 	{
-		_selecting = true;
-		_selectRefused = null;
-	}
+		var text = Departed ?? "";
+		if ( text == "" ) return null;
+		if ( text != _departedRead )
+		{
+			_departedRead = text;
+			_departedOwners.Clear();
+			var count = 0;
+			foreach ( var pair in text.Split( ',' ) )
+			{
+				if ( ++count > SuperuserPropProtectionRules.MaximumDeparted ) break;
+				var at = pair.IndexOf( '>' );
+				if ( at > 0 ) _departedOwners[pair.Substring( 0, at )] = pair.Substring( at + 1 );
+			}
+		}
 
-	/// <summary>The owner's name when the traced selection was refused; null otherwise.</summary>
-	public string EndSelect()
-	{
-		_selecting = false;
-		return _selectRefused;
-	}
-
-	public void SelectRefused( GameObject root )
-	{
-		if ( !_selecting || !IsRunning ) return;
-		var record = _state.Props.Get( root );
-		_selectRefused = record is null ? "someone else" : record.OwnerName;
+		var id = root.Id.ToString();
+		return _departedOwners.ContainsKey( id ) ? _departedOwners[id] : null;
 	}
 
 	public void Handled( GameObject root, bool held )
@@ -118,7 +130,7 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 
 	public void OnToolAction( IToolActionEvents.ActionData e )
 	{
-		if ( IsRunning && !e.Cancelled ) _state.Tooling( e, this );
+		if ( IsRunning && !e.Cancelled ) _state.Tooling( e );
 	}
 
 	public void OnDamaging( Component.IDamageable.DamageEvent e )

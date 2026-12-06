@@ -28,6 +28,17 @@ public sealed class SuperuserPropProtectionDepartures
 		_leftAt[steamId] = now;
 	}
 
+	/// <summary>Who is away, at most <c>maximum</c> of them.</summary>
+	public void Away( List<string> into, int maximum )
+	{
+		into.Clear();
+		foreach ( var id in _leftAt.Keys )
+		{
+			if ( into.Count >= maximum ) return;
+			into.Add( id );
+		}
+	}
+
 	public void Returned( string steamId )
 	{
 		if ( steamId is not null ) _leftAt.Remove( steamId );
