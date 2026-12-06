@@ -7,9 +7,9 @@
 /// </summary>
 public sealed class SuperuserModerationSave
 {
-	/// <summary>Items looked at per call, and new or changed ones serialized per call (about 3 ms of script work at long reasons).</summary>
+	/// <summary>Items looked at per call, and new or changed ones serialized per call (about 3 ms of script work at long reasons, measured).</summary>
 	public const int VisitsPerStep = 2500;
-	public const int TextsPerStep = 400;
+	public const int TextsPerStep = 200;
 
 	const int Walking = 0;
 	const int Archiving = 1;

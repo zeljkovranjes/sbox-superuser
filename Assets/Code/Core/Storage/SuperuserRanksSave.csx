@@ -9,7 +9,7 @@ public sealed class SuperuserRanksSave
 	public const int VisitsPerStep = 2500;
 
 	/// <summary>Units of serializing per call: a player is one, a group one plus a unit per 16 permission keys.</summary>
-	public const int UnitsPerStep = 400;
+	public const int UnitsPerStep = 200;
 
 	SuperuserShardedFile _file;
 	List<SuperuserGroup> _groups;
