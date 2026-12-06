@@ -247,14 +247,18 @@ public sealed class AimVmDriver : Component
 		if ( Fire( me ) ) _timer = now + 0.9;
 	}
 
-	// Eyes off the target; for the shot's frame they are on it, then back
+	// Eyes off the target; on it for just over one network update (30 a second: a single frame would never be sent)
+	// with the shot in the middle, then back
 	void Psilent( PlayerController me, PlayerController victim, double now )
 	{
 		var goal = Toward( me, Head( victim, 60 ) );
 		if ( _phase == 1 )
 		{
-			Fire( me );
+			Look( me, goal.pitch, goal.yaw );
+			if ( _burst == 0 && now - _phaseAt >= 0.02 && Fire( me ) ) _burst = 1;
+			if ( now - _phaseAt < 0.045 ) return;
 			_phase = 0;
+			_burst = 0;
 			_timer = now + 0.9;
 			Look( me, _idlePitch, _idleYaw );
 			return;
@@ -266,6 +270,7 @@ public sealed class AimVmDriver : Component
 		if ( now < _timer || !Visible( me, victim ) ) return;
 		Look( me, goal.pitch, goal.yaw );
 		_phase = 1;
+		_phaseAt = now;
 	}
 
 	// snap: off the target, then on its head in one frame; smooth: steady 240°/s; closing: 40% of the gap per update
@@ -318,15 +323,28 @@ public sealed class AimVmDriver : Component
 		}
 	}
 
-	// The crosshair held on the target's path; fire the frame the gun's ray meets them
+	// The crosshair held still on a point of the target's path; fire the frame the gun's ray meets them
 	void Trigger( PlayerController me, PlayerController victim, double now )
 	{
 		var gun = Gun( me );
 		if ( gun is null ) return;
+		if ( _phase == 0 )
+		{
+			_idleYaw = (float)(_random.NextDouble() * 500 - 250);
+			_idlePitch = (float)(40 + _random.NextDouble() * 20);
+			_phase = 1;
+		}
+
+		var spot = Toward( me, Spot + new Vector3( 900, _idleYaw, 0 ) + Vector3.Up * _idlePitch );
+		Look( me, spot.pitch, spot.yaw );
 		var ray = gun.AimRay;
 		var trace = Scene.Trace.Ray( ray, 8000 ).IgnoreGameObjectHierarchy( me.GameObject.Root ).UseHitboxes().Run();
 		var onTarget = trace.Hit && trace.GameObject is not null && trace.GameObject.Root.Id == victim.GameObject.Root.Id;
-		if ( onTarget && now >= _timer && Fire( me ) ) _timer = now + 0.6;
+		if ( onTarget && now >= _timer && Fire( me ) )
+		{
+			_timer = now + 0.6;
+			_phase = 0;
+		}
 	}
 
 	// Following the target's true position wherever it is, walls or not; never firing
