@@ -22,6 +22,11 @@ public class CAnticheatPropCheck : CAnticheatCheck
 	{
 	}
 
+	/// <summary>Clears transient per-step buffers when the check or CAnticheat turns off.</summary>
+	public virtual void ClearTransient()
+	{
+	}
+
 	public override void OnTick( int budget )
 	{
 		if ( Hook is null || !Hook.IsValid() )
@@ -46,6 +51,7 @@ public class CAnticheatPropCheck : CAnticheatCheck
 
 	public override void OnStop()
 	{
+		ClearTransient();
 		if ( Hook is not null && Hook.IsValid() ) Hook.Destroy();
 		Hook = null;
 	}
