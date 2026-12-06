@@ -61,14 +61,38 @@ public sealed class SuperuserJournalChange
 		switch ( _type )
 		{
 			case RecordType:
-				return data.WriteProblem( SuperuserModerationFormat.Kind ) ?? (data.Ledger.Contains( _record.Id ) ? $"Record {_record.Id} already exists." : null);
+				return WriteProblem( data ) ?? (data.Ledger.Contains( _record.Id ) ? $"Record {_record.Id} already exists." : null);
 			case LiftType:
-				return data.WriteProblem( SuperuserModerationFormat.Kind )
-					?? (_recordId == "" ? $"{_target} has nothing to lift." : data.Ledger.CheckLift( _target, _kind, _actor, _reason, now ));
-			case RankType: return CheckRank( data );
+				return WriteProblem( data ) ?? (_recordId == "" ? $"{_target} has nothing to lift." : data.Ledger.CheckLift( _target, _kind, _actor, _reason, now ));
+			case RankType: return WriteProblem( data ) ?? CheckRank( data );
 		}
 
-		return data.WriteProblem( SuperuserModulesFormat.Kind ) ?? (SuperuserKey.IsValid( _value ) ? null : $"Module id '{_value}' must be a lowercase key.");
+		return WriteProblem( data ) ?? (SuperuserKey.IsValid( _value ) ? null : $"Module id '{_value}' must be a lowercase key.");
+	}
+
+	/// <summary>
+	/// Why a kind this change touches can't be saved now (a newer Superuser's file, or no good copy), or null. A change
+	/// is never applied where it couldn't be saved: a live command is refused, a replayed one stays in the journal.
+	/// </summary>
+	public string WriteProblem( SuperuserData data )
+	{
+		switch ( _type )
+		{
+			case RecordType:
+			case LiftType:
+				return data.WriteProblem( SuperuserModerationFormat.Kind );
+			case RankType: return RankWriteProblem( data );
+		}
+
+		return data.WriteProblem( SuperuserModulesFormat.Kind );
+	}
+
+	// An owner change touches the owners; anything but "owner" touches the ranks
+	string RankWriteProblem( SuperuserData data )
+	{
+		var owner = _value == SuperuserGroup.OwnerId || data.Owners.Contains( _target );
+		return (owner ? data.WriteProblem( SuperuserOwnersFormat.Kind ) : null)
+			?? (_value == SuperuserGroup.OwnerId ? null : data.WriteProblem( SuperuserRanksFormat.Kind ));
 	}
 
 	/// <summary>Makes the change and marks what it changed for saving. Null when done or already in place, else why not.</summary>
@@ -111,13 +135,9 @@ public sealed class SuperuserJournalChange
 		return problem;
 	}
 
-	// A change that couldn't be saved is refused, never answered as done
+	// Whether the rank change fits (its kinds can be saved: see WriteProblem)
 	string CheckRank( SuperuserData data )
 	{
-		var owner = _value == SuperuserGroup.OwnerId || data.Owners.Contains( _target );
-		var unsaved = (owner ? data.WriteProblem( SuperuserOwnersFormat.Kind ) : null)
-			?? (_value == SuperuserGroup.OwnerId ? null : data.WriteProblem( SuperuserRanksFormat.Kind ));
-		if ( unsaved is not null ) return unsaved;
 		if ( _value == SuperuserGroup.OwnerId )
 			return data.Owners.Contains( _target ) || data.Owners.Count < SuperuserOwners.MaximumOwners ? null : $"At most {SuperuserOwners.MaximumOwners} owners.";
 		if ( data.Owners.Contains( _target ) && data.Owners.Count == 1 ) return "The last owner can't be removed.";

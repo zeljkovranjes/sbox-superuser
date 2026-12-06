@@ -16,29 +16,45 @@ public sealed class SuperuserRequest
 	/// <summary>Why the request was refused; null when it is well formed.</summary>
 	public string Error { get; private set; }
 
-	SuperuserRequest( string id, string line, string error )
+	/// <summary>
+	/// What was wrong in Superuser's own words, never quoting the client's text (for the audit log): "empty or too
+	/// large", "not JSON", "malformed id", "wrong fields or values"; empty when well formed.
+	/// </summary>
+	public string Problem { get; private set; }
+
+	SuperuserRequest( string id, string line, string error, string problem )
 	{
 		Id = id;
 		Line = line;
 		Error = error;
+		Problem = problem;
 	}
 
 	/// <summary>Reads a request; never throws.</summary>
 	public static SuperuserRequest Parse( string json )
 	{
-		if ( string.IsNullOrEmpty( json ) || json.Length > MaximumLength ) return Refused( "The request is empty or too large." );
+		if ( string.IsNullOrEmpty( json ) || json.Length > MaximumLength ) return Refused( "The request is empty or too large.", "empty or too large" );
+		JsonObject root;
 		try
 		{
-			var root = SuperuserJson.Parse( json );
-			SuperuserJson.Fields( root, "id,line", "request" );
-			var id = SuperuserJson.Text( root, "id", SuperuserModerationRecord.MaximumIdLength, "request" );
-			if ( !SuperuserModerationRecord.IsId( id ) ) return Refused( "The request id is malformed." );
-			var line = SuperuserJson.Text( root, "line", SuperuserTokenizer.MaximumTextLength, "request" );
-			return new SuperuserRequest( id, line, null );
+			root = SuperuserJson.Parse( json );
 		}
 		catch ( Exception e )
 		{
-			return Refused( e.Message );
+			return Refused( e.Message, "not JSON" );
+		}
+
+		try
+		{
+			SuperuserJson.Fields( root, "id,line", "request" );
+			var id = SuperuserJson.Text( root, "id", SuperuserModerationRecord.MaximumIdLength, "request" );
+			if ( !SuperuserModerationRecord.IsId( id ) ) return Refused( "The request id is malformed.", "malformed id" );
+			var line = SuperuserJson.Text( root, "line", SuperuserTokenizer.MaximumTextLength, "request" );
+			return new SuperuserRequest( id, line, null, "" );
+		}
+		catch ( Exception e )
+		{
+			return Refused( e.Message, "wrong fields or values" );
 		}
 	}
 
@@ -51,5 +67,5 @@ public sealed class SuperuserRequest
 		return root.ToJsonString();
 	}
 
-	static SuperuserRequest Refused( string error ) => new SuperuserRequest( "", "", error );
+	static SuperuserRequest Refused( string error, string problem ) => new SuperuserRequest( "", "", error, problem );
 }

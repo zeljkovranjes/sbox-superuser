@@ -14,7 +14,7 @@ public static class SuperuserJournalTests
 		var store = new SuperuserMemoryStore();
 		var data = Load( store );
 		var journal = new SuperuserJournal();
-		journal.Open( store );
+		journal.Open( store, Noon );
 		journal.Begin( SuperuserAuditEntry.Create( "00000001", SuperuserAuditStage.Intent, Noon, Admin, "Hoar", "ban", "Ralph 1d", new List<string> { Player }, "", "" ) );
 		var ban = SuperuserJournalChange.Record( data.Ledger.DraftRestriction( "000000b1", SuperuserModerationKind.Ban, Player, Admin, "cheating", "",
 			SuperuserDuration.Parse( "1d" ), Noon ) );
@@ -35,7 +35,7 @@ public static class SuperuserJournalTests
 		Check( failures, "a failed journal write leaves nothing to replay", refused && Replayed( store ).Ledger.Active( Player, SuperuserModerationKind.Ban, Noon ) is not null );
 
 		for ( var call = 0; call < 20 && data.IsDirty; call++ ) data.SaveNext( store, Noon );
-		journal.Drain( store );
+		journal.Drain( store, Noon );
 		Check( failures, "files go once everything is saved", !data.IsDirty && journal.Waiting == 0 && store.Files( SuperuserJournal.Folder ).Count == 0
 			&& Load( store ).Ledger.Count == 1 );
 		return failures;
@@ -45,7 +45,7 @@ public static class SuperuserJournalTests
 	{
 		var data = Load( store );
 		var journal = new SuperuserJournal();
-		journal.Open( store );
+		journal.Open( store, Noon );
 		for ( var call = 0; call < 20 && !journal.Replay( store, data, Noon ); call++ ) { }
 		return data;
 	}
