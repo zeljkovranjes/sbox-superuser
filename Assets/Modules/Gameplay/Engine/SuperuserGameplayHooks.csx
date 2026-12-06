@@ -137,7 +137,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		if ( names.Contains( "none" ) ) return prefabs;
 		foreach ( var name in names )
 		{
-			var prefab = GameObject.GetPrefab( $"weapons/{name}/{name}.prefab" );
+			var prefab = Sandbox.GameObject.GetPrefab( $"weapons/{name}/{name}.prefab" );
 			if ( prefab is null ) Log.Warning( $"Superuser Gameplay: no weapon '{name}' (weapons/{name}/{name}.prefab) for the starting weapons." );
 			else prefabs.Add( prefab );
 		}

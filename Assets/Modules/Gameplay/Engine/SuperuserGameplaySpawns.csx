@@ -4,8 +4,6 @@
 /// </summary>
 public static class SuperuserGameplaySpawns
 {
-	const FindMode Anywhere = FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants;
-
 	/// <summary>Why the player may not spawn this, or null when they may.</summary>
 	public static string Refusal( Connection player, ISpawner spawner )
 	{
@@ -31,9 +29,9 @@ public static class SuperuserGameplaySpawns
 		var prefab = spawner.Prefab;
 		if ( prefab is not null )
 		{
-			if ( prefab.Components.Get<BaseCombatWeapon>( Anywhere ) is not null ) return "weapon";
-			if ( prefab.Components.Get<BaseNpc>( Anywhere ) is not null ) return "npc";
-			if ( prefab.Components.Get<FourWheelVehicle>( Anywhere ) is not null ) return "vehicle";
+			if ( prefab.Components.Get<BaseCombatWeapon>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants ) is not null ) return "weapon";
+			if ( prefab.Components.Get<BaseNpc>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants ) is not null ) return "npc";
+			if ( prefab.Components.Get<FourWheelVehicle>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants ) is not null ) return "vehicle";
 		}
 
 		return spawner is PropSpawner || spawner is MountSpawner ? "prop" : "entity";
