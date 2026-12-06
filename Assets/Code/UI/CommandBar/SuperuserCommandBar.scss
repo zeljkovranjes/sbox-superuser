@@ -1,0 +1,86 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// The command bar: a layer over the screen while it is open (a press beside the bar closes it), the bar near the top
+// (the field, then the usage with the argument being typed in full text, and that argument's help). The admin skin:
+// it is a tool, not the chat box. Closed, nothing takes the mouse: toasts are shown but can't be clicked until the
+// bar opens again (a clickable panel would bring the cursor up mid-game).
+
+.superuser-command-bar-screen
+{
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	pointer-events: none;
+
+	.superuser-toast { pointer-events: none; }
+	&.open .superuser-toast { pointer-events: all; }
+}
+
+.command-bar-layer
+{
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	flex-direction: column;
+	align-items: center;
+	padding-top: 14%;
+	pointer-events: all;
+}
+
+.command-bar
+{
+	flex-direction: column;
+	width: 640px;
+	max-width: 92%;
+	gap: $s-2;
+	padding: $s-2;
+	background-color: $bg-window;
+	border: 1px solid $line-outline;
+	animation: superuser-rise $t-open $ease-out 1;
+
+	.command-bar-field { width: 100%; }
+	.command-bar-field .suggest-field { font-family: $font-ui; font-size: $fs-label; }
+}
+
+.command-bar-hint
+{
+	flex-direction: column;
+	gap: 2px;
+	padding: 0 $s-1;
+	min-width: 0;
+}
+
+.command-bar-usage
+{
+	flex-direction: row;
+	flex-wrap: wrap;
+	column-gap: 6px;
+
+	&.hidden { display: none; }
+}
+
+.command-bar-part
+{
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	letter-spacing: 0.04em;
+	color: $text-2;
+
+	&.current { color: $text; font-weight: 700; }
+}
+
+.command-bar-help
+{
+	font-family: $font-body;
+	font-size: $fs-kbd;
+	color: $text-2;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.reduce-motion .command-bar { animation: superuser-fade 80ms linear 1; }
