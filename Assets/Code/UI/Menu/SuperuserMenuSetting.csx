@@ -17,7 +17,10 @@ public sealed class SuperuserMenuSetting
 	/// <summary>The section that shows it ("settings", or a module's id).</summary>
 	public string Section { get; set; } = "settings";
 
-	/// <summary>"bool" (Value "true"/"false"), "number" (between <see cref="Min"/> and <see cref="Max"/>), "choice" (one of <see cref="Choices"/>) or "text".</summary>
+	/// <summary>
+	/// "bool" (Value "true"/"false"), "number" or "integer" (between <see cref="Min"/> and <see cref="Max"/>; an integer
+	/// is whole), "choice" (one of <see cref="Choices"/>), "list" (items comma-separated) or "text".
+	/// </summary>
 	public string Kind { get; set; } = "text";
 
 	public float Min { get; set; }

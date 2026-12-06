@@ -298,3 +298,55 @@
 		.swatch-strike { display: flex; }
 	}
 }
+
+// Whole-number stepper: − field + on one line, the field as wide as the number needs
+.superuser-stepper
+{
+	flex-direction: row;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+
+	.stepper-field { width: 88px; justify-content: center; font-family: $font-ui; }
+}
+
+// List editor: the items as tone pills that wrap, the add field under them
+.superuser-list-editor
+{
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	padding: 2px 0;
+
+	.list-items
+	{
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 4px;
+
+		&.hidden { display: none; }
+	}
+
+	.list-item
+	{
+		flex-direction: row;
+		align-items: center;
+		height: $row;
+		padding-left: 8px;
+		background-color: $tone-active;
+
+		.list-item-text { font-family: $font-ui; font-size: $fs-body; color: $text; }
+	}
+
+	.list-add { width: 100%; }
+}
+
+// A setting row's list takes the rest of the line (SuperuserMenuSettingRow wraps it)
+.setting-keeper.with-list
+{
+	flex-grow: 1;
+	flex-basis: 0;
+	min-width: 0;
+
+	.superuser-list-editor { flex-grow: 1; }
+}
