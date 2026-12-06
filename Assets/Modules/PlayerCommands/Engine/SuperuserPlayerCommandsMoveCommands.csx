@@ -84,7 +84,7 @@ public static class SuperuserPlayerCommandsMoveCommands
 		}
 
 		held.Before = body.WorldPosition;
-		held.Cell = SuperuserPlayerCommandsBodies.ClearSpot( body.WorldPosition, body.GameObject );
+		held.Cell = body.WorldPosition;
 		held.Cage = SuperuserPlayerCommandsCage.Build( net.Scene, held.Cell, target.DisplayName );
 		held.Jailed = true;
 		if ( held.Frozen ) held.FreezeSpot = held.Cell;
@@ -174,7 +174,14 @@ public static class SuperuserPlayerCommandsMoveCommands
 	{
 		var admin = SuperuserPlayerCommandsAsk.CallerBody( caller );
 		if ( admin is null || Jailed( world, target, id ) ) return;
-		var spot = SuperuserPlayerCommandsBodies.ClearSpot( SuperuserPlayerCommandsBodies.LookPoint( admin ), body.GameObject );
+		var look = SuperuserPlayerCommandsBodies.LookPoint( admin );
+		if ( look.Distance( admin.EyeTransform.Position ) < 1f )
+		{
+			Superuser.Refuse( "invalid", "You aren't looking at anything within reach; look at the ground or a wall where they should go." );
+			return;
+		}
+
+		var spot = SuperuserPlayerCommandsBodies.ClearSpot( look, body.GameObject );
 		Move( net, world, target, body, id, spot, 0f );
 		Superuser.Reply( $"Moved {target.DisplayName} to where you are looking." );
 		Superuser.Undo( "return" + undoTarget );
