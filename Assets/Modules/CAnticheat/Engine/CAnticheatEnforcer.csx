@@ -7,6 +7,8 @@
 public sealed class CAnticheatEnforcer
 {
 	const int MostQueued = 64;
+	// Flags folded into one queued kick or ban (each reads its outcome); past this, later ones still fold, unlisted
+	const int MostFolded = 32;
 	const int RunsPerTick = 4;
 	const double TellSeconds = 5;
 	const int MostKeys = 2048;
@@ -15,30 +17,44 @@ public sealed class CAnticheatEnforcer
 	List<string> _ids = new List<string>();
 	List<string> _actions = new List<string>();
 	List<string> _reasons = new List<string>();
+	// Each entry's flag ids, comma-separated (ids never hold a comma): the one that queued it, then those folded into it
 	List<string> _flags = new List<string>();
+	List<int> _folded = new List<int>();
 	Dictionary<string, double> _alertedAt = new Dictionary<string, double>();
 	Dictionary<string, double> _toldAt = new Dictionary<string, double>();
 
 	/// <summary>
-	/// Queues a kick or ban of the player (Steam ID) for flag <paramref name="flagId"/>. Null when queued (or the same
-	/// or a stronger one already waits for them), else why it can't be.
+	/// Queues a kick or ban of the player (Steam ID) for flag <paramref name="flagId"/>. Null when queued (or folded into
+	/// the same or a stronger one already waiting for them: its outcome is then recorded on this flag too), else why it
+	/// can't be.
 	/// </summary>
 	public string Queue( string steamId, string action, string reason, string flagId )
 	{
 		if ( action != CAnticheatActions.Kick && action != CAnticheatActions.Ban ) return $"'{action}' isn't a kick or a ban.";
 		for ( int i = 0; i < _ids.Count; i++ )
-			if ( _ids[i] == steamId && CAnticheatActions.Rank( _actions[i] ) >= CAnticheatActions.Rank( action ) ) return null;
+		{
+			if ( _ids[i] != steamId || CAnticheatActions.Rank( _actions[i] ) < CAnticheatActions.Rank( action ) ) continue;
+			if ( _folded[i] < MostFolded )
+			{
+				_flags[i] = _flags[i] + "," + flagId;
+				_folded[i] = _folded[i] + 1;
+			}
+
+			return null;
+		}
+
 		if ( _ids.Count >= MostQueued ) return $"{MostQueued} kicks and bans were already waiting.";
 		_ids.Add( steamId );
 		_actions.Add( action );
 		_reasons.Add( reason );
 		_flags.Add( flagId );
+		_folded.Add( 0 );
 		return null;
 	}
 
 	/// <summary>
-	/// Runs a few queued actions (each tick); one that doesn't happen is recorded on its flag in <paramref name="log"/>.
-	/// True when a flag changed so.
+	/// Runs a few queued actions (each tick); one that doesn't happen is recorded on every flag folded into it in
+	/// <paramref name="log"/>. True when a flag changed so.
 	/// </summary>
 	public bool Run( CAnticheatSettings settings, CAnticheatFlagLog log )
 	{
@@ -48,11 +64,12 @@ public sealed class CAnticheatEnforcer
 			var id = _ids[0];
 			var action = _actions[0];
 			var reason = settings.Silent ? "Removed by the server." : _reasons[0];
-			var flag = _flags[0];
+			var flags = _flags[0];
 			_ids.RemoveAt( 0 );
 			_actions.RemoveAt( 0 );
 			_reasons.RemoveAt( 0 );
 			_flags.RemoveAt( 0 );
+			_folded.RemoveAt( 0 );
 			string problem;
 			try
 			{
@@ -64,7 +81,8 @@ public sealed class CAnticheatEnforcer
 			}
 
 			if ( problem is null ) continue;
-			Failed( settings, log, flag, id, action, problem );
+			var ids = flags.Split( ',' );
+			for ( int f = 0; f < ids.Length && f <= MostFolded; f++ ) Failed( settings, log, ids[f], id, action, problem );
 			changed = true;
 		}
 
