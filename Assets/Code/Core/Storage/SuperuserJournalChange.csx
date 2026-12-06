@@ -60,12 +60,15 @@ public sealed class SuperuserJournalChange
 	{
 		switch ( _type )
 		{
-			case RecordType: return data.Ledger.Contains( _record.Id ) ? $"Record {_record.Id} already exists." : null;
-			case LiftType: return _recordId == "" ? $"{_target} has nothing to lift." : data.Ledger.CheckLift( _target, _kind, _actor, _reason, now );
+			case RecordType:
+				return data.WriteProblem( SuperuserModerationFormat.Kind ) ?? (data.Ledger.Contains( _record.Id ) ? $"Record {_record.Id} already exists." : null);
+			case LiftType:
+				return data.WriteProblem( SuperuserModerationFormat.Kind )
+					?? (_recordId == "" ? $"{_target} has nothing to lift." : data.Ledger.CheckLift( _target, _kind, _actor, _reason, now ));
 			case RankType: return CheckRank( data );
 		}
 
-		return SuperuserKey.IsValid( _value ) ? null : $"Module id '{_value}' must be a lowercase key.";
+		return data.WriteProblem( SuperuserModulesFormat.Kind ) ?? (SuperuserKey.IsValid( _value ) ? null : $"Module id '{_value}' must be a lowercase key.");
 	}
 
 	/// <summary>Makes the change and marks what it changed for saving. Null when done or already in place, else why not.</summary>
@@ -108,8 +111,13 @@ public sealed class SuperuserJournalChange
 		return problem;
 	}
 
+	// A change that couldn't be saved is refused, never answered as done
 	string CheckRank( SuperuserData data )
 	{
+		var owner = _value == SuperuserGroup.OwnerId || data.Owners.Contains( _target );
+		var unsaved = (owner ? data.WriteProblem( SuperuserOwnersFormat.Kind ) : null)
+			?? (_value == SuperuserGroup.OwnerId ? null : data.WriteProblem( SuperuserRanksFormat.Kind ));
+		if ( unsaved is not null ) return unsaved;
 		if ( _value == SuperuserGroup.OwnerId )
 			return data.Owners.Contains( _target ) || data.Owners.Count < SuperuserOwners.MaximumOwners ? null : $"At most {SuperuserOwners.MaximumOwners} owners.";
 		if ( data.Owners.Contains( _target ) && data.Owners.Count == 1 ) return "The last owner can't be removed.";

@@ -182,6 +182,18 @@ public sealed class SuperuserData
 		LastSaveStarted = started;
 	}
 
+	/// <summary>Why a change to this kind (moderation, owners, ranks, punishment, modules) couldn't be saved, or null.</summary>
+	public string WriteProblem( string kind )
+	{
+		for ( var index = 0; index < Kinds - 1; index++ )
+		{
+			var file = FileOf( index );
+			if ( file.Kind == kind ) return file.CanWrite ? null : $"Superuser won't write the {kind} data ({file.Error})";
+		}
+
+		return $"There is no '{kind}' data.";
+	}
+
 	SuperuserDocumentFile FileOf( int kind )
 	{
 		switch ( kind )
