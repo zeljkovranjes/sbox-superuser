@@ -1,16 +1,18 @@
 /// <summary>
-/// The fake feed's players beyond who is connected (<see cref="SuperuserMenuFakeData"/>): a moderation history per
-/// player, players who left lately, a banned family-share lender, an alt with a ban-evasion score and its evidence,
-/// anticheat flags, and an owner nobody may act on. It decorates the online rows, answers the players' pages
-/// (players, recent, profile, history, notes, linked, evidence, addresses, and CAnticheat's canticheat.flags: 20 a page, filtered by the search),
-/// and carries out kick, ban, unban, gag, ungag, warn and note on its own records the way the host would (a ban or a
-/// kick of someone online makes them leave), then asks its held pages again as the host would after a change.
+/// The fake feed's one moderation store (<see cref="SuperuserMenuFakeData"/>): every player it knows beyond who is
+/// connected, with a moderation history per player, players who left lately, a banned family-share lender, an alt with
+/// a ban-evasion score and its evidence, anticheat flags, and an owner nobody may act on. It decorates the online rows,
+/// answers the players' pages (players, recent, profile, history, notes, linked, evidence, addresses, CAnticheat's
+/// canticheat.flags) and the Bans section's restrictions (the bans and gags in force, from the same records): 20 a page,
+/// filtered by the search. It carries out kick, ban, unban, gag, ungag, warn, unwarn and note on those records the way
+/// the host would (a ban or a kick of someone online makes them leave), then asks its held pages again.
 /// </summary>
 public sealed class SuperuserMenuFakePlayers
 {
 	const long TicksPerMinute = 600000000L;
 	const long TicksPerSecond = 10000000L;
 	const int MostRecords = 200;
+	const int MadeUpBans = 18;
 	const int PageSize = 20;
 	const string IpPermission = "admin.players.ip";
 
@@ -26,7 +28,21 @@ public sealed class SuperuserMenuFakePlayers
 	List<SuperuserMenuPlayer> _online = new List<SuperuserMenuPlayer>();
 	List<string> _left = new List<string>();
 	int _nextRecord = 1;
+	int _seed = 12345;
 	bool _made;
+
+	// Made-up players with a ban or gag (Steam IDs 76561198000001000 + i), shared with the logs
+	static readonly string[] MadeUpNames = new string[] { "Otto", "Cletus", "Gil", "Hans", "Disco Stu", "Sideshow Mel", "Duffman", "Lenny", "Carl", "Wiggum", "Lou", "Troy", "Lionel", "Patty", "Selma", "Dolph", "Kirk", "Luann" };
+	static readonly string[] Reasons = new string[] { "ban evasion", "cheating: aimbot", "prop spam", "mic spam", "racism in voice", "griefing builds", "exploiting the physgun", "harassing players" };
+
+	/// <summary>The name of made-up player <paramref name="i"/> (any number; they repeat).</summary>
+	public static string MadeUpName( int i ) => MadeUpNames[i % MadeUpNames.Length];
+
+	/// <summary>The Steam ID of made-up player <paramref name="i"/> (0 to the number of names).</summary>
+	public static string MadeUpId( int i ) => (76561198000001000L + i % MadeUpNames.Length).ToString();
+
+	/// <summary>How many made-up players there are.</summary>
+	public static int MadeUpCount() => MadeUpNames.Length;
 
 	/// <summary>Whether the last <see cref="Apply"/> was refused.</summary>
 	public bool Failed { get; private set; }
@@ -145,7 +161,14 @@ public sealed class SuperuserMenuFakePlayers
 	public static bool Answers( string list )
 	{
 		return list == "players" || list == "recent" || list == "profile" || list == "history" || list == "notes"
-			|| list == "linked" || list == "evidence" || list == "canticheat.flags" || list == "addresses";
+			|| list == "linked" || list == "evidence" || list == "canticheat.flags" || list == "addresses" || list == "restrictions";
+	}
+
+	/// <summary>The name it knows for a Steam ID ("" for nobody it knows).</summary>
+	public string NameOf( string steamId )
+	{
+		if ( !_made ) Make( System.DateTime.UtcNow.Ticks );
+		return _people.ContainsKey( steamId ) ? _people[steamId].Name : "";
 	}
 
 	/// <summary>Answers one page of a players' list as the host would for this admin.</summary>
@@ -170,6 +193,7 @@ public sealed class SuperuserMenuFakePlayers
 	{
 		var list = query.List;
 		if ( list == "players" || list == "recent" ) return Players( menu, list == "recent", query.Search, items );
+		if ( list == "restrictions" ) return Restrictions( query, items );
 		var key = list == "canticheat.flags" && query.Key.StartsWith( "player:" ) ? query.Key.Substring( 7 ) : query.Key;
 		if ( !SuperuserSteamIdText.IsId( key ) ) return "That isn't a Steam ID.";
 		var person = Person( key, null );
@@ -195,6 +219,63 @@ public sealed class SuperuserMenuFakePlayers
 		if ( list == "addresses" && _addresses.ContainsKey( id ) )
 			for ( int i = 0; i < _addresses[id].Count; i++ ) items.Add( _addresses[id][i] );
 		return "";
+	}
+
+	// The bans and gags in force, newest first, by kind (Key) and text (Search): the Bans section's list
+	string Restrictions( SuperuserMenuQuery query, List<object> items )
+	{
+		var now = System.DateTime.UtcNow.Ticks;
+		var found = new List<SuperuserMenuRestriction>();
+		foreach ( var pair in _records )
+		{
+			var records = pair.Value;
+			for ( int i = 0; i < records.Count; i++ )
+			{
+				var record = records[i];
+				if ( record.Kind != "ban" && record.Kind != "gag" ) continue;
+				Refresh( record, now );
+				if ( record.State != "active" || (query.Key != "" && record.Kind != query.Key) ) continue;
+				var restriction = Restriction( _people[pair.Key], record );
+				if ( Matches( restriction, query.Search ) ) found.Add( restriction );
+			}
+		}
+		// Newest first (a short insertion sort: a list of script objects can't take a lambda sort)
+		for ( int i = 1; i < found.Count; i++ )
+		{
+			var item = found[i];
+			var at = i;
+			while ( at > 0 && found[at - 1].CreatedTicks < item.CreatedTicks )
+			{
+				found[at] = found[at - 1];
+				at--;
+			}
+			found[at] = item;
+		}
+		for ( int i = 0; i < found.Count; i++ ) items.Add( found[i] );
+		return "";
+	}
+
+	static SuperuserMenuRestriction Restriction( SuperuserMenuProfile person, SuperuserMenuRecord record )
+	{
+		var restriction = new SuperuserMenuRestriction();
+		restriction.Id = record.Id;
+		restriction.Kind = record.Kind;
+		restriction.SteamId = person.SteamId;
+		restriction.Name = person.Name;
+		restriction.Reason = record.Reason == "" ? "No reason given" : record.Reason;
+		restriction.ActorSteamId = record.ActorSteamId;
+		restriction.ActorName = record.ActorName;
+		restriction.CreatedTicks = record.CreatedTicks;
+		restriction.ExpiresTicks = record.ExpiresTicks;
+		return restriction;
+	}
+
+	static bool Matches( SuperuserMenuRestriction restriction, string search )
+	{
+		if ( string.IsNullOrEmpty( search ) ) return true;
+		var ignore = System.StringComparison.OrdinalIgnoreCase;
+		return restriction.Name.IndexOf( search, ignore ) >= 0 || restriction.SteamId.IndexOf( search, ignore ) >= 0
+			|| restriction.Reason.IndexOf( search, ignore ) >= 0 || restriction.ActorName.IndexOf( search, ignore ) >= 0;
 	}
 
 	// Online in join order, or who left newest first; matched by name or Steam ID
@@ -342,7 +423,7 @@ public sealed class SuperuserMenuFakePlayers
 		var text = Act( verb, person, name, length, reason );
 		if ( text is null || Failed ) return text;
 		Fill( menu );
-		var lists = new string[] { "players", "recent", "profile", "history", "notes" };
+		var lists = new string[] { "players", "recent", "profile", "history", "notes", "restrictions" };
 		for ( int i = 0; i < lists.Length; i++ ) menu.ListChanged( lists[i] );
 		return text;
 	}
@@ -377,7 +458,7 @@ public sealed class SuperuserMenuFakePlayers
 		}
 		if ( verb == "gag" )
 		{
-			if ( !online ) return Refuse( name + " isn't online." );
+			// Anyone, online or not, as the host's gag takes any player
 			if ( Active( person.SteamId, "gag", now ) is not null ) return Refuse( name + " is already gagged." );
 			Record( person.SteamId, "gag", reason, length is null || length.IsPermanent ? 0 : now + length.Seconds * TicksPerSecond, now );
 			return "Gagged " + name + (length is null || length.IsPermanent ? " until lifted." : " for " + Words( length ) + ".");
@@ -487,6 +568,7 @@ public sealed class SuperuserMenuFakePlayers
 		MakeHistory( now );
 		MakeLeft( now );
 		MakeLinks( now );
+		MakeBans( now );
 	}
 
 	SuperuserMenuProfile Known( string steamId, string name, string rank, string title, long first, int sessions, long minutes )
@@ -523,7 +605,7 @@ public sealed class SuperuserMenuFakePlayers
 	{
 		var record = Record( steamId, kind, reason, expires, created );
 		record.ActorName = actor;
-		record.ActorSteamId = actor == "Lisa" ? "76561198000000101" : "76561198000000103";
+		record.ActorSteamId = actor == "Lisa" ? "76561198000000101" : actor == "Edna" ? "76561198000000103" : "";
 		if ( kind == "warn" ) record.Points = 1;
 		return record;
 	}
@@ -542,6 +624,29 @@ public sealed class SuperuserMenuFakePlayers
 		for ( int i = 0; i < 22; i++ )
 			Past( "76561198000000104", "note", i == 21 ? "Calms down after a warning; gag before banning." : "Checked in after report " + (i + 1) + ".", i % 2 == 0 ? "Edna" : "Lisa", now - (60 - i * 2) * day, 0 );
 		Past( "76561198000000104", "gag", "mic spam", "Lisa", now - 2 * TicksPerMinute, now + 28 * TicksPerMinute );
+	}
+
+	// A page and more of bans and gags on players who aren't around (some run out soon, some are permanent), and
+	// Milhouse's gag that ends in 40 s
+	void MakeBans( long now )
+	{
+		Past( "76561198000000102", "gag", "crying in voice", "Server", now - 20 * TicksPerMinute, now + 40 * TicksPerSecond );
+		for ( int i = 0; i < MadeUpBans; i++ )
+		{
+			var created = now - (i + 2) * 7 * 60 * TicksPerMinute;
+			var days = Next( 4 );
+			var expires = days == 0 ? 0 : now + (days * 24 * 60 - i * 17) * TicksPerMinute;
+			var person = Person( MadeUpId( i ), MadeUpName( i ) );
+			person.LastSeenTicks = created;
+			Past( person.SteamId, Next( 5 ) == 0 ? "gag" : "ban", Reasons[Next( Reasons.Length )], Next( 2 ) == 0 ? "Lisa" : "Edna", created, expires );
+		}
+	}
+
+	// A small fixed sequence, so the made-up data is the same every run
+	int Next( int below )
+	{
+		_seed = (int)(((long)_seed * 1103515245L + 12345L) & 0x7fffffffL);
+		return below <= 1 ? 0 : (_seed >> 8) % below;
 	}
 
 	// Who left lately: a banned lender, a warned regular, a kicked spammer and a quiet one
