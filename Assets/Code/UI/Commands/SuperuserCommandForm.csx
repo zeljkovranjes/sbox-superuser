@@ -95,6 +95,8 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 			Send( line );
 			return;
 		}
+		// The last refusal doesn't stay beside the question
+		Say( "", "" );
 		var title = SuperuserCommandLine.Title( _command.Name );
 		System.Action yes = () => { Send( line ); };
 		SuperuserModal.Confirm( this, title + "?", Summary() + "\nThis can't be undone.", title, yes );
