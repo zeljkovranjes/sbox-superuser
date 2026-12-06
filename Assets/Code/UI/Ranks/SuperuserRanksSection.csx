@@ -10,6 +10,7 @@ public sealed class SuperuserRanksSection : SuperuserMenuSection
 
 	Sandbox.UI.Panel _body;
 	SuperuserSegmented _tabs;
+	Sandbox.UI.Panel _ranksTab;
 	Sandbox.UI.Panel _playersTab;
 	Sandbox.UI.Panel _checkTab;
 	SuperuserRanksView _ranks;
@@ -22,7 +23,7 @@ public sealed class SuperuserRanksSection : SuperuserMenuSection
 	public override string Title() => "Ranks";
 	public override string Icon() => "lock";
 	public override int Order() => 45;
-	public override string Permission() => SuperuserPermissions.RanksManage;
+	public override string Permission() => SuperuserPermissions.RanksManage + "|" + SuperuserPermissions.PermissionsExplain;
 	public override float PopWidth() => 880f;
 	public override float PopHeight() => 560f;
 
@@ -33,7 +34,7 @@ public sealed class SuperuserRanksSection : SuperuserMenuSection
 		body.AddClass( "ranks" );
 		_tabs = body.AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "ranks-tabs" );
-		_tabs.Add( "ranks", "Ranks", "", "Each rank's immunity, members and permissions." );
+		_ranksTab = _tabs.Add( "ranks", "Ranks", "", "Each rank's immunity, members and permissions." );
 		_playersTab = _tabs.Add( "players", "Players", "", "Permissions given to one player directly." );
 		_checkTab = _tabs.Add( "check", "Check access", "", "Whether a player has a permission, and why." );
 		System.Action<string> picked = value => { ShowTab( value ); };
@@ -77,14 +78,18 @@ public sealed class SuperuserRanksSection : SuperuserMenuSection
 	void Refresh( SuperuserMenuData data )
 	{
 		var owner = SuperuserRanksRules.MayEdit( data );
+		var ranks = owner || data.Has( SuperuserPermissions.RanksManage );
 		var check = owner || data.Has( SuperuserPermissions.PermissionsExplain );
+		_ranksTab.SetClass( "hidden", !ranks );
 		_playersTab.SetClass( "hidden", !owner );
 		_checkTab.SetClass( "hidden", !check );
-		_tabs.SetClass( "hidden", !owner && !check );
-		if ( (_tabs.Value == "players" && !owner) || (_tabs.Value == "check" && !check) )
+		_tabs.SetClass( "hidden", (ranks ? 1 : 0) + (owner ? 1 : 0) + (check ? 1 : 0) <= 1 );
+		var tab = _tabs.Value;
+		if ( (tab == "ranks" && !ranks) || (tab == "players" && !owner) || (tab == "check" && !check) )
 		{
-			_tabs.Set( "ranks", false );
-			ShowTab( "ranks" );
+			var fallback = ranks ? "ranks" : check ? "check" : "ranks";
+			_tabs.Set( fallback, false );
+			ShowTab( fallback );
 		}
 	}
 
@@ -94,6 +99,8 @@ public sealed class SuperuserRanksSection : SuperuserMenuSection
 		if ( _body is null ) return false;
 		if ( _tabs.Value == "ranks" ) return _ranks.Back();
 		if ( _tabs.Value == "players" && _players.Back() ) return true;
+		var data = SuperuserMenuSections.Data( _body );
+		if ( !SuperuserRanksRules.MayEdit( data ) && !data.Has( SuperuserPermissions.RanksManage ) ) return false;
 		_tabs.Set( "ranks", false );
 		ShowTab( "ranks" );
 		return true;
@@ -105,7 +112,14 @@ public sealed class SuperuserRanksSection : SuperuserMenuSection
 		if ( _body is null || (key ?? "") == "" ) return;
 		var data = SuperuserMenuSections.Data( _body );
 		_context.Data = data;
-		var player = SuperuserSteamId.IsValid( key ) && SuperuserRanksRules.MayEdit( data );
+		var owner = SuperuserRanksRules.MayEdit( data );
+		if ( !owner && !data.Has( SuperuserPermissions.RanksManage ) )
+		{
+			_tabs.Set( "check", false );
+			ShowTab( "check" );
+			return;
+		}
+		var player = SuperuserSteamId.IsValid( key ) && owner;
 		_tabs.Set( player ? "players" : "ranks", false );
 		ShowTab( player ? "players" : "ranks" );
 		if ( player ) _players.Pick( key );
