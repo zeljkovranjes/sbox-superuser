@@ -1,0 +1,152 @@
+/// <summary>
+/// Every ban, mute, gag, warning, note and kick on the server, oldest first. A player has at most one active
+/// restriction of each kind. When full, the oldest record that isn't an active restriction makes room. Every
+/// method that changes it returns null on success or the reason it refused, in plain words.
+/// </summary>
+public sealed class SuperuserModerationLedger
+{
+	public const int MaximumRecords = 5000;
+	public const int PageSize = 20;
+
+	List<SuperuserModerationRecord> _records = new List<SuperuserModerationRecord>();
+	HashSet<string> _ids = new HashSet<string>();
+
+	// Newest restriction per player, one table per restriction kind (Ban, TextMute, VoiceGag): lookups don't allocate
+	List<Dictionary<string, SuperuserModerationRecord>> _latest = new List<Dictionary<string, SuperuserModerationRecord>>
+	{
+		new Dictionary<string, SuperuserModerationRecord>(),
+		new Dictionary<string, SuperuserModerationRecord>(),
+		new Dictionary<string, SuperuserModerationRecord>(),
+	};
+
+	public int Count => _records.Count;
+
+	/// <summary>Bans, mutes or gags a player from <c>now</c> for <c>duration</c> (or permanently).</summary>
+	public string Restrict( string id, SuperuserModerationKind kind, string target, string actor, string reason, SuperuserDuration duration, long now )
+	{
+		if ( !SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Only bans, mutes and gags take a duration.";
+		if ( duration is null ) return "A duration is required.";
+		var expires = duration.IsPermanent ? 0 : now + duration.Seconds;
+		if ( !duration.IsPermanent && (duration.Seconds > SuperuserUtc.MaximumSeconds || expires > SuperuserUtc.MaximumSeconds) )
+			return "That duration is too long; use perm.";
+
+		var current = Active( target, kind, now );
+		if ( current is not null ) return $"{target} is already {Verb( kind )} {Until( current )}.";
+		return Append( new SuperuserModerationRecord( id, kind, target, actor, reason, now, expires ), now );
+	}
+
+	/// <summary>Records a warning, a staff note or a kick.</summary>
+	public string Log( string id, SuperuserModerationKind kind, string target, string actor, string reason, long now )
+	{
+		if ( SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Bans, mutes and gags need a duration.";
+		return Append( new SuperuserModerationRecord( id, kind, target, actor, reason, now, 0 ), now );
+	}
+
+	/// <summary>Lifts a player's active restriction of this kind; the record stays in their history.</summary>
+	public string Lift( string target, SuperuserModerationKind kind, string actor, string reason, long now )
+	{
+		var current = Active( target, kind, now );
+		if ( current is null ) return $"{target} isn't {Verb( kind )}.";
+		if ( actor != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( actor ) ) return "The actor isn't a valid Steam ID.";
+		if ( !SuperuserModerationRecord.IsReason( reason ) ) return $"A reason of 1-{SuperuserModerationRecord.MaximumReasonLength} printable characters is required.";
+		current.Revoke( actor, reason, now );
+		return null;
+	}
+
+	/// <summary>Adds a record read from storage, as it was (no "already active" check; the newest one counts).</summary>
+	public string Restore( SuperuserModerationRecord record )
+	{
+		if ( record is null ) return "The record is missing.";
+		var problem = record.Problem();
+		if ( problem is not null ) return $"Record {record.Id}: {problem}";
+		if ( _ids.Contains( record.Id ) ) return $"Record {record.Id} appears twice.";
+		if ( _records.Count >= MaximumRecords ) return $"More than {MaximumRecords} moderation records.";
+		Add( record );
+		return null;
+	}
+
+	/// <summary>The player's restriction of this kind in force at <c>now</c>, or null. Doesn't allocate.</summary>
+	public SuperuserModerationRecord Active( string target, SuperuserModerationKind kind, long now )
+	{
+		if ( target is null || !SuperuserModerationRecord.IsRestrictionKind( kind ) ) return null;
+		var table = _latest[(int)kind];
+		if ( !table.ContainsKey( target ) ) return null;
+		var record = table[target];
+		return record.IsActive( now ) ? record : null;
+	}
+
+	/// <summary>A player's history, newest first, <see cref="PageSize"/> per page.</summary>
+	public SuperuserModerationPage History( string target, int page )
+	{
+		var matches = new List<SuperuserModerationRecord>();
+		for ( var i = _records.Count - 1; i >= 0; i-- )
+			if ( _records[i].Target == target ) matches.Add( _records[i] );
+		return Paged( matches, page );
+	}
+
+	/// <summary>Restrictions of one kind in force at <c>now</c> (the Bans list), newest first.</summary>
+	public SuperuserModerationPage ActiveList( SuperuserModerationKind kind, long now, int page )
+	{
+		var matches = new List<SuperuserModerationRecord>();
+		for ( var i = _records.Count - 1; i >= 0; i-- )
+			if ( _records[i].Kind == kind && _records[i].IsActive( now ) ) matches.Add( _records[i] );
+		return Paged( matches, page );
+	}
+
+	/// <summary>Every record, oldest first (a copy, for saving).</summary>
+	public List<SuperuserModerationRecord> All() => _records.ToList();
+
+	string Append( SuperuserModerationRecord record, long now )
+	{
+		var problem = record.Problem();
+		if ( problem is not null ) return problem;
+		if ( _ids.Contains( record.Id ) ) return $"Record {record.Id} already exists.";
+		if ( _records.Count >= MaximumRecords && !DropOldestInactive( now ) )
+			return $"The moderation history is full: {MaximumRecords} active restrictions.";
+		Add( record );
+		return null;
+	}
+
+	void Add( SuperuserModerationRecord record )
+	{
+		_records.Add( record );
+		_ids.Add( record.Id );
+		if ( !record.IsRestriction ) return;
+		var table = _latest[(int)record.Kind];
+		if ( !table.ContainsKey( record.Target ) || table[record.Target].Created <= record.Created ) table[record.Target] = record;
+	}
+
+	bool DropOldestInactive( long now )
+	{
+		for ( var i = 0; i < _records.Count; i++ )
+		{
+			var record = _records[i];
+			if ( record.IsActive( now ) ) continue;
+			_records.RemoveAt( i );
+			_ids.Remove( record.Id );
+			if ( record.IsRestriction && _latest[(int)record.Kind].ContainsKey( record.Target ) && _latest[(int)record.Kind][record.Target].Id == record.Id )
+				_latest[(int)record.Kind].Remove( record.Target );
+			return true;
+		}
+
+		return false;
+	}
+
+	static SuperuserModerationPage Paged( List<SuperuserModerationRecord> matches, int page )
+	{
+		var pageCount = Math.Max( 1, (matches.Count + PageSize - 1) / PageSize );
+		var index = Math.Clamp( page, 0, pageCount - 1 );
+		var records = matches.Skip( index * PageSize ).Take( PageSize ).ToList();
+		return new SuperuserModerationPage( records, index, pageCount, matches.Count );
+	}
+
+	static string Until( SuperuserModerationRecord record )
+		=> record.Expires == 0 ? "permanently" : "until " + SuperuserUtc.Text( record.Expires );
+
+	static string Verb( SuperuserModerationKind kind )
+	{
+		if ( kind == SuperuserModerationKind.Ban ) return "banned";
+		if ( kind == SuperuserModerationKind.TextMute ) return "muted";
+		return "gagged";
+	}
+}

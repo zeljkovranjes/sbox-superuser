@@ -1,0 +1,37 @@
+/// <summary>Restrictions expire on the second, one per kind is active, lifting keeps history, pages hold 20.</summary>
+public static class SuperuserModerationLedgerTests
+{
+	const string Admin = "76561199000000001";
+	const string Bob = "76561199000000002";
+	const long Now = 1796000000;
+
+	public static List<string> Run()
+	{
+		var failures = new List<string>();
+		var ledger = new SuperuserModerationLedger();
+		var twoHours = SuperuserDuration.Parse( "2h" );
+		Check( failures, "ban", ledger.Restrict( "a1", SuperuserModerationKind.Ban, Bob, Admin, "Cheating", twoHours, Now ) is null );
+		Check( failures, "active until the last second", ledger.Active( Bob, SuperuserModerationKind.Ban, Now + 7199 ) is not null
+			&& ledger.Active( Bob, SuperuserModerationKind.Ban, Now + 7200 ) is null );
+		Check( failures, "a ban doesn't mute", ledger.Active( Bob, SuperuserModerationKind.TextMute, Now ) is null );
+		Check( failures, "no second ban while active",
+			ledger.Restrict( "a2", SuperuserModerationKind.Ban, Bob, Admin, "Again", twoHours, Now + 60 ) == $"{Bob} is already banned until {SuperuserUtc.Text( Now + 7200 )}." );
+		Check( failures, "a new ban once expired", ledger.Restrict( "a3", SuperuserModerationKind.Ban, Bob, Admin, "Again", SuperuserDuration.Permanent(), Now + 7200 ) is null );
+		Check( failures, "permanent never expires", ledger.Active( Bob, SuperuserModerationKind.Ban, SuperuserUtc.MaximumSeconds ) is not null );
+		Check( failures, "lift", ledger.Lift( Bob, SuperuserModerationKind.Ban, Admin, "Appeal accepted", Now + 9000 ) is null
+			&& ledger.Active( Bob, SuperuserModerationKind.Ban, Now + 9000 ) is null && ledger.History( Bob, 0 ).Total == 2 );
+		Check( failures, "past the year 9999 refused",
+			ledger.Restrict( "a4", SuperuserModerationKind.TextMute, Bob, Admin, "Spam", SuperuserDuration.OfSeconds( SuperuserUtc.MaximumSeconds ), Now ) == "That duration is too long; use perm." );
+
+		for ( var i = 0; i < 43; i++ ) ledger.Log( "b" + i, SuperuserModerationKind.Warn, Bob, Admin, "Warning " + i, Now + 10000 + i );
+		var last = ledger.History( Bob, 99 );
+		Check( failures, "pages of 20, newest first, clamped to the last", last.PageCount == 3 && last.Page == 2 && last.Records.Count == 5
+			&& ledger.History( Bob, 0 ).Records[0].Reason == "Warning 42" && last.Records[4].Id == "a1" );
+		return failures;
+	}
+
+	static void Check( List<string> failures, string what, bool ok )
+	{
+		if ( !ok ) failures.Add( "ModerationLedger: " + what );
+	}
+}
