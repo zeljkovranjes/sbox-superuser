@@ -25,9 +25,20 @@ public static class SuperuserLoadAtCapTests
 	{
 		var cap = new SuperuserLoadAtCapState();
 		var reason = new string( 'Ж', SuperuserModerationRecord.MaximumReasonLength );
+		// Lifted bans with the longest template and reasons, plus every tally: the largest moderation file
+		var template = "t" + new string( 'x', SuperuserKey.MaximumLength - 1 );
 		cap.Ledger = new SuperuserModerationLedger();
 		for ( var i = 0; i < SuperuserModerationLedger.MaximumRecords; i++ )
-			Require( cap.Ledger.Log( i.ToString( "x8" ) + "-0000-0000-0000-000000000000", SuperuserModerationKind.Note, Player( i ), Player( 0 ), reason, "", 0, 1796000000 + i ) );
+		{
+			var ban = new SuperuserModerationRecord( i.ToString( "x8" ) + "-0000-0000-0000-000000000000", SuperuserModerationKind.Ban, Player( i ), Player( 0 ), reason,
+				1796000000 + i, SuperuserUtc.MaximumSeconds );
+			ban.Classify( template, 0 );
+			ban.Revoke( Player( 1 ), reason, 1796000000 + i );
+			Require( cap.Ledger.Restore( ban ) );
+		}
+
+		for ( var i = 0; i < SuperuserModerationLedger.MaximumTallies; i++ )
+			Require( cap.Ledger.RestoreTally( new SuperuserModerationTally( Player( i ), template, SuperuserModerationRecord.MaximumPoints, 1796000000 + i ) ) );
 
 		cap.Book = new SuperuserReportBook();
 		for ( var i = 0; i < SuperuserReportBook.MaximumReports; i++ )
@@ -75,7 +86,7 @@ public static class SuperuserLoadAtCapTests
 	public static List<string> Run( SuperuserLoadAtCapState cap )
 	{
 		var failures = new List<string>();
-		var expected = new List<string> { "moderation 5000", "reports 1000", "ranks 4000 players", "audit 1000", "resolver ready" };
+		var expected = new List<string> { "moderation 5000 5000 tallies", "reports 1000", "ranks 4000 players", "audit 1000", "resolver ready" };
 		for ( var i = 0; i < expected.Count; i++ )
 			if ( i >= cap.Results.Count || cap.Results[i] != expected[i] ) failures.Add( $"LoadAtCap: expected {expected[i]}, got {(i < cap.Results.Count ? cap.Results[i] : "nothing")}" );
 		return failures;
@@ -90,7 +101,7 @@ public static class SuperuserLoadAtCapTests
 
 	static string Write( SuperuserLoadAtCapState cap, int kind )
 	{
-		if ( kind == 0 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserModerationFormat.Kind, 1, 1, SuperuserModerationFormat.Write( cap.Ledger ) ) );
+		if ( kind == 0 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserModerationFormat.Kind, SuperuserModerationFormat.Schema, 1, SuperuserModerationFormat.Write( cap.Ledger ) ) );
 		if ( kind == 1 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserReportsFormat.Kind, 1, 1, SuperuserReportsFormat.Write( cap.Book ) ) );
 		if ( kind == 2 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserRanksFormat.Kind, 1, 1, SuperuserRanksFormat.Write( cap.Ranks ) ) );
 		return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserAuditFormat.Kind, 1, 1, SuperuserAuditFormat.Write( "2026-12-05", cap.Audit ) ) );
@@ -98,7 +109,7 @@ public static class SuperuserLoadAtCapTests
 
 	static SuperuserStepReader Reader( SuperuserLoadAtCapState cap, int kind )
 	{
-		if ( kind == 0 ) return new SuperuserModerationReader( SuperuserDocumentFormat.Read( cap.Text, SuperuserModerationFormat.Kind, 1 ).Document.Data );
+		if ( kind == 0 ) return new SuperuserModerationReader( SuperuserDocumentFormat.Read( cap.Text, SuperuserModerationFormat.Kind, SuperuserModerationFormat.Schema ).Document.Data );
 		if ( kind == 1 ) return new SuperuserReportsReader( SuperuserDocumentFormat.Read( cap.Text, SuperuserReportsFormat.Kind, 1 ).Document.Data );
 		if ( kind == 2 ) return new SuperuserRanksReader( SuperuserDocumentFormat.Read( cap.Text, SuperuserRanksFormat.Kind, 1 ).Document.Data );
 		return new SuperuserAuditReader( SuperuserDocumentFormat.Read( cap.Text, SuperuserAuditFormat.Kind, 1 ).Document.Data, "2026-12-05" );
@@ -106,7 +117,7 @@ public static class SuperuserLoadAtCapTests
 
 	static string Count( SuperuserLoadAtCapState cap, int kind )
 	{
-		if ( kind == 0 ) return "moderation " + (cap.Reader as SuperuserModerationReader).Ledger.Count;
+		if ( kind == 0 ) return "moderation " + (cap.Reader as SuperuserModerationReader).Ledger.Count + " " + (cap.Reader as SuperuserModerationReader).Ledger.Tallies().Count + " tallies";
 		if ( kind == 1 ) return "reports " + (cap.Reader as SuperuserReportsReader).Book.Count;
 		if ( kind == 2 ) return "ranks " + (cap.Reader as SuperuserRanksReader).Ranks.Users().Count + " players";
 		var audit = cap.Reader as SuperuserAuditReader;
