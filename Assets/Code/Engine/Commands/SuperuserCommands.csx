@@ -31,6 +31,7 @@ public static class SuperuserCommands
 			case "warn": return SuperuserModerationActions.Warn( state, host, actor, arguments );
 			case "note": return SuperuserModerationActions.Note( state, actor, arguments );
 			case "history": return SuperuserModerationActions.History( state, arguments );
+			case "screenshot": return Screenshot( state, host, caller, arguments );
 			case "modules": return state.Modules.List();
 			case "module": return state.Modules.Toggle( state, host, arguments.Text( "id" ), arguments.Text( "state" ) == "on" );
 			case "set": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, false );
@@ -57,6 +58,8 @@ public static class SuperuserCommands
 			Change( "warn", SuperuserPermissions.Warn, "Warn a player; enough warnings punish on their own.", anyone ).Argument( Reason() ),
 			Change( "note", SuperuserPermissions.Note, "Leave a note on a player for staff; they never see it.", anyone )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "text", "The note." ) ),
+			Change( "screenshot", SuperuserPermissions.Screenshot, "See what a player's game shows: their machine sends a screenshot of its own rendered frame.", players )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "reason", "Why, for the record." ).Optional() ),
 			Read( "history", SuperuserPermissions.History, "A player's bans, gags, warnings, notes and kicks, newest first." )
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose history.", SuperuserTargetPolicy.AnyPlayer ) )
 				.Argument( SuperuserArgumentDescriptor.Integer( "page", "The page, from 1." ).Between( 1, 1000 ).Optional() ),
@@ -101,6 +104,14 @@ public static class SuperuserCommands
 	static SuperuserArgumentDescriptor Reason() => SuperuserArgumentDescriptor.Remainder( "reason", "Why, for the record and the player." ).Optional();
 
 	static SuperuserArgumentDescriptor Length() => SuperuserArgumentDescriptor.Duration( "length", "How long: 30m, 2h, 7d or perm." );
+
+	static SuperuserCommandResult Screenshot( SuperuserHostState state, SuperuserHost host, Connection caller, SuperuserArguments arguments )
+	{
+		var target = state.FindPlayer( arguments.Player( "target" ) );
+		var request = state.Screenshots.Request( state, host, caller, "Console", target, arguments.Has( "reason" ) ? arguments.Text( "reason" ) : "" );
+		if ( request is null ) return SuperuserCommandResult.Refused( "conflict", state.Screenshots.Refusal );
+		return SuperuserCommandResult.Success( $"Asked {request.TargetName} for a screenshot ({request.Id}); it opens for you when it arrives." );
+	}
 
 	static SuperuserCommandResult Help( SuperuserHostState state, string actor, SuperuserArguments arguments )
 	{
