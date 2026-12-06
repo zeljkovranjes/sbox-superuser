@@ -141,6 +141,8 @@ public sealed class SuperuserMenuFakePlayers
 		if ( online ) actions.Add( gagged ? "ungag" : "gag" );
 		actions.Add( "warn" );
 		actions.Add( banned ? "unban" : "ban" );
+		if ( online ) actions.Add( "screenshot" );
+		actions.Add( "screenshots" );
 		actions.Add( "note" );
 	}
 
