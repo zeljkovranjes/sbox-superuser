@@ -50,7 +50,9 @@ public static class SuperuserCommands
 		return new List<SuperuserCommandDescriptor>
 		{
 			Read( "help", SuperuserPermissions.Help, "List your commands, or explain one." ).Argument( SuperuserArgumentDescriptor.Text( "command", "The command to explain." ).Optional() ),
-			Change( "rank", SuperuserPermissions.RanksManage, "Set a player's rank (player, a group, or owner).", anyone ).Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank to give." ) ),
+			Change( "rank", SuperuserPermissions.RanksManage, "Set a player's rank (player, a group, or owner), for good or for a length of time; without a rank, show theirs.", anyone )
+				.Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank to give." ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Duration( "length", "For how long: 30m, 2h, 7d; perm or left out for good. Then they go back to the rank they had." ).Optional() ),
 			Change( "kick", SuperuserPermissions.Kick, "Remove a player from the server.", players ).Argument( Reason() ),
 			Change( "ban", SuperuserPermissions.Ban, "Ban a player, online or not, for a length of time or for good.", anyone ).Argument( Length() ).Argument( Reason() ),
 			Change( "unban", SuperuserPermissions.Unban, "Lift a player's ban.", SuperuserTargetPolicy.AnyPlayer ).Argument( Reason() ),
