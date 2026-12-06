@@ -51,7 +51,16 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		for ( int i = 0; i < pages.Count; i++ )
 		{
 			var page = pages[i];
-			if ( page.Sent || RealTime.Now - page.AskedAt < AnswerSeconds ) continue;
+			if ( page.Sent ) continue;
+			// The commands come from the catalog this machine holds, at once (as the host feed does)
+			if ( page.Query.List == SuperuserMenuCommandPages.List )
+			{
+				page.Sent = true;
+				SuperuserMenuCommandPages.Fill( menu, page );
+				menu.Answered( page );
+				continue;
+			}
+			if ( RealTime.Now - page.AskedAt < AnswerSeconds ) continue;
 			page.Sent = true;
 			string list = page.Query.List;
 			if ( list == "restrictions" ) _restrictions.Answer( page );
