@@ -262,11 +262,10 @@
 	pointer-events: all;
 	animation: superuser-rise $t-toast-in $ease-out 1;
 
-	.toast-mark { width: 6px; height: 6px; flex-shrink: 0; border-radius: 3px; background-color: $text-2; pointer-events: none; }
-
-	&.ok .toast-mark { background-color: $green; }
-	&.warn .toast-mark { background-color: $amber; }
-	&.error .toast-mark { background-color: $red; }
+	// The outcome colours the message itself (no dot, pill or stripe)
+	&.ok .toast-text { color: $green; }
+	&.warn .toast-text { color: $amber; }
+	&.error .toast-text { color: $red-text; }
 
 	.toast-text
 	{

@@ -124,16 +124,14 @@
 	> scrollbar > .thumb:hover, > scrollbar.dragging > .thumb { opacity: 1; }
 }
 
-// A notice's chip (SuperuserChip): a word on a tone with a dot in the outcome's colour; pending pulses until its result
+// A status word (SuperuserChip): the words carry the outcome's colour, nothing beside them (no dot, pill or stripe);
+// pending is amber and breathes until its result. Every colour keeps 4.5:1 or more on the window and raised surfaces.
 .superuser-chip
 {
 	flex-shrink: 0;
 	flex-direction: row;
 	align-items: center;
-	gap: 6px;
 	height: 20px;
-	padding: 0 8px;
-	background-color: $bg-well;
 	font-family: $font-ui;
 	font-size: $fs-kbd;
 	letter-spacing: $track;
@@ -141,11 +139,9 @@
 	color: $text-2;
 	white-space: nowrap;
 
-	.chip-dot { width: 6px; height: 6px; border-radius: 3px; background-color: $text-2; }
-
-	&.pending .chip-dot { animation: superuser-pulse 900ms ease-in-out infinite alternate; }
-	&.ok { color: $text; .chip-dot { background-color: $green; } }
-	&.warn { color: $text; .chip-dot { background-color: $amber; } }
-	&.error { color: $text; .chip-dot { background-color: $red; } }
+	&.pending { color: $amber; animation: superuser-pulse 900ms ease-in-out infinite alternate; }
+	&.ok { color: $green; }
+	&.warn { color: $amber; }
+	&.error { color: $red-text; }
 	&.result { animation: superuser-fade 150ms $ease-out 1; }
 }

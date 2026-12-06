@@ -1,6 +1,6 @@
 /// <summary>
-/// Toasts at the bottom centre of the root: 400 wide on a raised surface (no rule down a side), a 6px dot in the
-/// outcome's colour before the message, and an optional action (Undo) inside. At most three stacked; each stays 4s,
+/// Toasts at the bottom centre of the root: 400 wide on a raised surface (no rule down a side), the message in the
+/// outcome's colour (nothing beside it) and an optional action (Undo) inside. At most three stacked; each stays 4s,
 /// 8s with an action (and while hovered), rises 6px as it enters (150ms) and fades out (200ms).
 /// </summary>
 public sealed class SuperuserToasts : Sandbox.UI.Panel
@@ -17,7 +17,7 @@ public sealed class SuperuserToasts : Sandbox.UI.Panel
 	/// Shows a toast over the menu that <paramref name="anyPanel"/> is in. Does nothing when that panel has left the
 	/// tree (an answer that arrives after its page closed).
 	/// </summary>
-	/// <param name="kind">"info" (neutral), "ok" (green), "warn" (amber) or "error" (red): the dot's colour, for outcomes only.</param>
+	/// <param name="kind">"info" (neutral), "ok" (green), "warn" (amber) or "error" (red): the message's colour, for outcomes only.</param>
 	/// <param name="actionLabel">The action's words ("Undo"), or "" for none; ignored without an action.</param>
 	public static void Show( Sandbox.UI.Panel anyPanel, string text, string kind, string actionLabel, System.Action action )
 	{
@@ -61,7 +61,6 @@ public sealed class SuperuserToasts : Sandbox.UI.Panel
 	{
 		var toast = AddChild<Sandbox.UI.Panel>( "superuser-toast" );
 		toast.AddClass( kind );
-		toast.AddChild<Sandbox.UI.Panel>( "toast-mark" );
 		toast.AddChild( new Sandbox.UI.Label( text ) ).AddClass( "toast-text" );
 		if ( actionLabel != "" && action is not null )
 		{

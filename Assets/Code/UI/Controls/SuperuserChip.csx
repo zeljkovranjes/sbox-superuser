@@ -1,7 +1,7 @@
 /// <summary>
-/// A small chip for a notice or an action's state: a word on a quiet tone with a dot before it. "pending" pulses the
-/// dot until the result comes; "ok", "warn" and "error" colour the dot (green, amber, red: outcomes only) and the new
-/// words fade in once. "" is neutral.
+/// A small status word for a notice or an action's state: the words themselves carry the colour, nothing beside them
+/// (no dot, pill or stripe). "pending" is amber and breathes until the result comes; "ok" is green, "warn" amber and
+/// "error" red (outcomes only), and the new words fade in once. "" is neutral.
 /// </summary>
 public sealed class SuperuserChip : Sandbox.UI.Panel
 {
@@ -11,7 +11,6 @@ public sealed class SuperuserChip : Sandbox.UI.Panel
 	public SuperuserChip( string text, string state )
 	{
 		AddClass( "superuser-chip" );
-		AddChild<Sandbox.UI.Panel>( "chip-dot" );
 		_text = AddChild( new Sandbox.UI.Label( "" ) );
 		Set( text, state );
 	}

@@ -21,10 +21,11 @@
 	100% { opacity: 1; transform: translateY( 0px ); }
 }
 
+// A pending status word breathing (never below 0.75: amber text stays over 4.5:1)
 @keyframes superuser-pulse
 {
 	0% { opacity: 1; }
-	100% { opacity: 0.3; }
+	100% { opacity: 0.75; }
 }
 
 // A changed row: a soft light that fades out (two names so a second change restarts it)
@@ -64,7 +65,7 @@
 	.superuser-popover.placed, .superuser-modal, .superuser-toast, .superuser-window { animation: superuser-fade 80ms linear 1; }
 	.glow-a > .row-glow, .glow-b > .row-glow { animation: none; }
 	.fade-in-a, .fade-in-b { animation: none; }
-	.superuser-chip.pending .chip-dot { animation: none; opacity: 0.6; }
+	.superuser-chip.pending { animation: none; }
 	.superuser-toggle .knob { transition: none; }
 }
 
