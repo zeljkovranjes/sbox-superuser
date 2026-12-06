@@ -10,7 +10,7 @@ public sealed class SuperuserDataLoadState
 
 /// <summary>
 /// A host with every file at its cap starts up frame by frame inside s&amp;box's instruction limit, loads all of it,
-/// and saves a changed ledger (archive first) within a frame too.
+/// and saves a changed ledger (archive first) frame by frame too.
 /// </summary>
 public static class SuperuserDataLoadTests
 {

@@ -1,8 +1,9 @@
 /// <summary>
 /// One document kept as A/B copies (&lt;base&gt;.a.json and .b.json). <see cref="Open"/> picks the newest good copy;
 /// when its data then fails its kind's reader, <see cref="Reject"/> falls back to the other copy, then to the daily
-/// backups, newest first. <see cref="Save"/> writes the copy that wasn't loaded and reads it back, so a save cut short
-/// never touches the last good copy. A damaged copy is kept in superuser/damaged/ before a save can overwrite it, and
+/// backups, newest first. <see cref="Save"/> (or, for a large file over several frames, <see cref="Write"/> then
+/// <see cref="Verify"/>) writes the copy that wasn't loaded and reads it back, so a save cut short never touches the
+/// last good copy. A damaged copy is kept in superuser/damaged/ before a save can overwrite it, and
 /// every fallback leaves a warning for staff (<see cref="TakeWarnings"/>).
 /// </summary>
 public sealed class SuperuserDocumentFile
@@ -22,6 +23,7 @@ public sealed class SuperuserDocumentFile
 	string _damage;
 	List<string> _backups;
 	int _nextBackup;
+	string _written;
 	List<string> _warnings = new List<string>();
 
 	/// <summary><c>basePath</c> is under superuser/, without the copy and extension: superuser/ranks.</summary>
@@ -84,6 +86,7 @@ public sealed class SuperuserDocumentFile
 		_b = SuperuserDocumentFormat.Read( _textB, _kind, _schema );
 		_keptA = false;
 		_keptB = false;
+		_written = null;
 		_backups = null;
 		_nextBackup = 0;
 		Choose( store, now );
@@ -114,21 +117,54 @@ public sealed class SuperuserDocumentFile
 	/// </summary>
 	public string Save( SuperuserStore store, JsonObject data )
 	{
-		if ( _choice is null || !_choice.CanWrite ) return Error ?? $"{Name} can't be saved.";
+		if ( !CanWrite ) return Error ?? $"{Name} can't be saved.";
 		string text;
 		try
 		{
-			text = SuperuserDocumentFormat.Write( new SuperuserDocument( _kind, _schema, _choice.NextGeneration, data ) );
+			text = Envelope( data );
 		}
 		catch ( Exception e )
 		{
 			return e.Message;
 		}
 
+		return Write( store, text, NextGeneration ) ?? Verify( store );
+	}
+
+	/// <summary>
+	/// <c>data</c> in this file's envelope at <see cref="NextGeneration"/>, for a save split over frames: build the text
+	/// (see <see cref="SuperuserStagedText"/>), <see cref="Write"/> it, <see cref="Verify"/> it on a later frame.
+	/// Throws when it can't be saved or is too large.
+	/// </summary>
+	public string Envelope( JsonObject data )
+	{
+		if ( !CanWrite ) throw new Exception( Error ?? $"{Name} can't be saved." );
+		return SuperuserDocumentFormat.Write( new SuperuserDocument( _kind, _schema, NextGeneration, data ) );
+	}
+
+	/// <summary>
+	/// Writes <c>text</c>, made by <see cref="Envelope"/> at <c>generation</c>, over the copy that wasn't loaded; it
+	/// counts only once <see cref="Verify"/> reads it back. Null when written, else why.
+	/// </summary>
+	public string Write( SuperuserStore store, string text, long generation )
+	{
+		_written = null;
+		if ( !CanWrite ) return Error ?? $"{Name} can't be saved.";
+		if ( generation != NextGeneration ) return $"{Name} was saved by something else while this save was being prepared.";
 		var path = PathOf( _choice.WriteCopy );
 		var failed = store.Write( path, text );
-		if ( failed is null && store.Read( path ) != text ) failed = $"{path} didn't read back as written.";
-		if ( failed is not null ) return failed;
+		if ( failed is null ) _written = text;
+		return failed;
+	}
+
+	/// <summary>Reads back what <see cref="Write"/> wrote; once it matches, that copy is the newest. Null then, else why (write again).</summary>
+	public string Verify( SuperuserStore store )
+	{
+		var text = _written;
+		_written = null;
+		if ( text is null || !CanWrite ) return $"Nothing waits to be read back in {Name}.";
+		var path = PathOf( _choice.WriteCopy );
+		if ( store.Read( path ) != text ) return $"{path} didn't read back as written.";
 		_choice = _choice.AfterWrite();
 		Text = text;
 		return null;

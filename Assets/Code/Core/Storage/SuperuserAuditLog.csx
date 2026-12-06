@@ -1,22 +1,30 @@
 /// <summary>
 /// The audit log being written: today's newest part, loaded across frames (<see cref="Step"/>), then appended to and
-/// saved as a whole part (<see cref="Flush"/>), rolling over to the next part when one is full and to a new file at
-/// midnight UTC. A part that can't be read is left as it is and logging goes on in the next part.
+/// saved as a whole part, rolling over to the next part when one is full and to a new file at midnight UTC. A part
+/// that can't be read is left as it is and logging goes on in the next part. Each entry is serialized once and kept,
+/// so a save only joins the texts; <see cref="SaveStep"/> spreads it over frames (serialize a batch, write, read
+/// back), <see cref="Flush"/> does it all at once (rollover, midnight, shutdown).
 /// </summary>
 public sealed class SuperuserAuditLog
 {
+	/// <summary>Entries serialized per <see cref="SaveStep"/> (each about 10 µs of script work at the longest texts).</summary>
+	public const int EntriesPerStep = 250;
+
 	string _day = "";
 	int _part;
 	SuperuserDocumentFile _file;
 	SuperuserAuditReader _reader;
 	List<SuperuserAuditEntry> _entries = new List<SuperuserAuditEntry>();
+	// The entries serialized so far, in order: the first _texts.Count of _entries
+	List<string> _texts = new List<string>();
 	List<string> _warnings = new List<string>();
 	bool _dirty;
+	bool _verifying;
 
 	public bool IsLoading => _reader is not null;
 
-	/// <summary>Entries waiting for <see cref="Flush"/>.</summary>
-	public bool IsDirty => _dirty;
+	/// <summary>Entries not yet saved, or a save waiting to be read back.</summary>
+	public bool IsDirty => _dirty || _verifying;
 
 	/// <summary>The part being written (0-99); staff actions keep the last ones to themselves.</summary>
 	public int Part => _part;
@@ -38,7 +46,9 @@ public sealed class SuperuserAuditLog
 		_day = SuperuserUtc.Day( now );
 		_part = Math.Max( 0, SuperuserDayParts.LastPart( store, SuperuserDayParts.Folder( SuperuserStoragePaths.AuditDay( now, 0 ) ), _day ) );
 		_entries = new List<SuperuserAuditEntry>();
+		_texts = new List<string>();
 		_dirty = false;
+		_verifying = false;
 		OpenPart( store, now );
 	}
 
@@ -61,6 +71,7 @@ public sealed class SuperuserAuditLog
 		}
 
 		_entries = _reader.Entries;
+		_texts = new List<string>();
 		if ( _reader.Skipped > 0 )
 			_warnings.Add( $"{_reader.Skipped} damaged entries of the {_day} audit log were left out: {string.Join( " ", _reader.Problems )}" );
 		_reader = null;
@@ -94,12 +105,77 @@ public sealed class SuperuserAuditLog
 		return null;
 	}
 
-	/// <summary>Saves the current part when it changed. Null when saved (or nothing to save), else why not.</summary>
+	/// <summary>Saves the current part at once when it changed. Null when saved (or nothing to save), else why not.</summary>
 	public string Flush( SuperuserStore store )
 	{
-		if ( !_dirty || _file is null ) return null;
-		var failed = _file.Save( store, SuperuserAuditFormat.Write( _day, _entries ) );
-		if ( failed is null ) _dirty = false;
+		if ( !IsDirty || _file is null ) return null;
+		_verifying = false;
+		try
+		{
+			Serialize( SuperuserAuditFormat.MaximumEntriesPerFile );
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
+
+		return Write( store ) ?? Verify( store );
+	}
+
+	/// <summary>
+	/// Moves the current part's save along by one step: reads back what the last step wrote, or serializes a batch of
+	/// new entries, then writes the part once all are. Null when the step went well, else why (the next step writes again).
+	/// </summary>
+	public string SaveStep( SuperuserStore store )
+	{
+		if ( !IsDirty || _file is null ) return null;
+		if ( _verifying ) return Verify( store );
+		try
+		{
+			if ( Serialize( EntriesPerStep ) ) return null;
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
+
+		return Write( store );
+	}
+
+	// Serializes up to `limit` more entries; true while some are left
+	bool Serialize( int limit )
+	{
+		var end = Math.Min( _entries.Count, _texts.Count + limit );
+		for ( var i = _texts.Count; i < end; i++ ) _texts.Add( SuperuserAuditFormat.EntryText( _day, _entries[i], i ) );
+		return _texts.Count < _entries.Count;
+	}
+
+	// Writes the part with every entry serialized so far (all of them); entries added later make it dirty again
+	string Write( SuperuserStore store )
+	{
+		string text;
+		var generation = _file.NextGeneration;
+		try
+		{
+			text = new SuperuserStagedText( _file.Envelope( SuperuserAuditFormat.Outline( _day ) ) ).Join( _texts );
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
+
+		var failed = _file.Write( store, text, generation );
+		if ( failed is not null ) return failed;
+		_dirty = false;
+		_verifying = true;
+		return null;
+	}
+
+	string Verify( SuperuserStore store )
+	{
+		_verifying = false;
+		var failed = _file.Verify( store );
+		if ( failed is not null ) _dirty = true;
 		return failed;
 	}
 
@@ -123,7 +199,9 @@ public sealed class SuperuserAuditLog
 		_file = new SuperuserDocumentFile( SuperuserAuditFormat.Kind, SuperuserAuditFormat.Schema, SuperuserDayParts.Base( SuperuserStoragePaths.AuditDay( time, _part ) ) );
 		_file.Open( store, time );
 		_entries = new List<SuperuserAuditEntry>();
+		_texts = new List<string>();
 		_dirty = false;
+		_verifying = false;
 		return null;
 	}
 }
