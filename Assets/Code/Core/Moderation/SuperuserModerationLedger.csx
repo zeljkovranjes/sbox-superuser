@@ -21,8 +21,12 @@ public sealed class SuperuserModerationLedger
 
 	public int Count => _records.Count;
 
-	/// <summary>Bans, mutes or gags a player from <c>now</c> for <c>duration</c> (or permanently).</summary>
-	public string Restrict( string id, SuperuserModerationKind kind, string target, string actor, string reason, SuperuserDuration duration, long now )
+	/// <summary>
+	/// Bans, mutes or gags a player from <c>now</c> for <c>duration</c> (or permanently). <c>template</c> is the
+	/// punishment template it came from, or empty.
+	/// </summary>
+	public string Restrict( string id, SuperuserModerationKind kind, string target, string actor, string reason, string template,
+		SuperuserDuration duration, long now )
 	{
 		if ( !SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Only bans, mutes and gags take a duration.";
 		if ( duration is null ) return "A duration is required.";
@@ -32,14 +36,36 @@ public sealed class SuperuserModerationLedger
 
 		var current = Active( target, kind, now );
 		if ( current is not null ) return $"{target} is already {Verb( kind )} {Until( current )}.";
-		return Append( new SuperuserModerationRecord( id, kind, target, actor, reason, now, expires ), now );
+		var record = new SuperuserModerationRecord( id, kind, target, actor, reason, now, expires );
+		record.Classify( template, 0 );
+		return Append( record, now );
 	}
 
-	/// <summary>Records a warning, a staff note or a kick.</summary>
-	public string Log( string id, SuperuserModerationKind kind, string target, string actor, string reason, long now )
+	/// <summary>Records a warning (with its points), a staff note or a kick (points 0).</summary>
+	public string Log( string id, SuperuserModerationKind kind, string target, string actor, string reason, string template, int points, long now )
 	{
 		if ( SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Bans, mutes and gags need a duration.";
-		return Append( new SuperuserModerationRecord( id, kind, target, actor, reason, now, 0 ), now );
+		var record = new SuperuserModerationRecord( id, kind, target, actor, reason, now, 0 );
+		record.Classify( template, points );
+		return Append( record, now );
+	}
+
+	/// <summary>How many times the player was punished from this template since <c>since</c>; lifted ones don't count.</summary>
+	public int Offences( string target, string template, long since )
+	{
+		var count = 0;
+		foreach ( var record in _records )
+			if ( record.Target == target && record.Template == template && record.Created >= since && !record.IsRevoked ) count++;
+		return count;
+	}
+
+	/// <summary>The player's warning points from warnings made since <c>since</c>.</summary>
+	public int WarningPoints( string target, long since )
+	{
+		var points = 0;
+		foreach ( var record in _records )
+			if ( record.Target == target && record.Kind == SuperuserModerationKind.Warn && record.Created >= since ) points += record.Points;
+		return points;
 	}
 
 	/// <summary>Lifts a player's active restriction of this kind; the record stays in their history.</summary>

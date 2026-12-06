@@ -9,8 +9,8 @@ public static class SuperuserStorageRoundTripTests
 	{
 		var failures = new List<string>();
 		var ledger = new SuperuserModerationLedger();
-		ledger.Restrict( "a1", SuperuserModerationKind.Ban, Bob, Admin, "Cheating \"wallhack\"", SuperuserDuration.Parse( "2h" ), Now );
-		ledger.Restrict( "a2", SuperuserModerationKind.TextMute, Bob, Admin, "Spam", SuperuserDuration.Permanent(), Now );
+		ledger.Restrict( "a1", SuperuserModerationKind.Ban, Bob, Admin, "Cheating \"wallhack\"", "", SuperuserDuration.Parse( "2h" ), Now );
+		ledger.Restrict( "a2", SuperuserModerationKind.TextMute, Bob, Admin, "Spam", "", SuperuserDuration.Permanent(), Now );
 		ledger.Lift( Bob, SuperuserModerationKind.TextMute, SuperuserRankResolver.Console, "Appeal", Now + 5 );
 		var loaded = SuperuserModerationFormat.Read( Reload( SuperuserModerationFormat.Write( ledger ), "moderation" ) );
 		var ban = loaded.Active( Bob, SuperuserModerationKind.Ban, Now + 7199 );

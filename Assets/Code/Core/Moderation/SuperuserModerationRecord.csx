@@ -6,6 +6,7 @@ public sealed class SuperuserModerationRecord
 {
 	public const int MaximumReasonLength = 256;
 	public const int MaximumIdLength = 64;
+	public const int MaximumPoints = 10;
 
 	public string Id { get; private set; }
 	public SuperuserModerationKind Kind { get; private set; }
@@ -21,6 +22,12 @@ public sealed class SuperuserModerationRecord
 	public string RevokedBy { get; private set; }
 	public string RevokeReason { get; private set; }
 
+	/// <summary>The punishment template it was made from (counts toward that template's offences); empty when typed by hand.</summary>
+	public string Template { get; private set; }
+
+	/// <summary>Warning points (warnings only, 1-10); 0 for every other kind.</summary>
+	public int Points { get; private set; }
+
 	public SuperuserModerationRecord( string id, SuperuserModerationKind kind, string target, string actor, string reason, long created, long expires )
 	{
 		Id = id;
@@ -32,6 +39,7 @@ public sealed class SuperuserModerationRecord
 		Expires = expires;
 		RevokedBy = "";
 		RevokeReason = "";
+		Template = "";
 	}
 
 	public bool IsRestriction => IsRestrictionKind( Kind );
@@ -51,6 +59,9 @@ public sealed class SuperuserModerationRecord
 		if ( !SuperuserSteamId.IsValid( Target ) ) return "The target isn't a valid Steam ID.";
 		if ( Actor != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( Actor ) ) return "The actor isn't a valid Steam ID.";
 		if ( !IsReason( Reason ) ) return $"A reason of 1-{MaximumReasonLength} printable characters is required.";
+		if ( Template != "" && !SuperuserKey.IsValid( Template ) ) return "The template isn't a lowercase key.";
+		if ( Kind == SuperuserModerationKind.Warn ? Points < 1 || Points > MaximumPoints : Points != 0 )
+			return $"Warnings carry 1-{MaximumPoints} points; other records none.";
 		if ( Created <= 0 || Created > SuperuserUtc.MaximumSeconds ) return "The creation time is out of range.";
 		if ( Expires != 0 && (!IsRestriction || Expires <= Created || Expires > SuperuserUtc.MaximumSeconds) )
 			return "Only bans, mutes and gags expire, after they are made and before the year 10000.";
@@ -67,6 +78,13 @@ public sealed class SuperuserModerationRecord
 		Revoked = now;
 		RevokedBy = actor;
 		RevokeReason = reason;
+	}
+
+	/// <summary>Sets the template and warning points once, right after the record is made or read.</summary>
+	public void Classify( string template, int points )
+	{
+		Template = template ?? "";
+		Points = points;
 	}
 
 	public static bool IsReason( string text )
