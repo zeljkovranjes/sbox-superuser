@@ -47,7 +47,9 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public override string ChangeGameSetting( Connection caller, string key, string value ) => SuperuserSandboxSettings.Change( _settings, key, value );
 
-	// A setting changed through Sandbox's own settings page (or its console) rather than Superuser: logged in the audit.
+	// A setting changed through ServerSettings.Set outside Superuser (Sandbox's settings page or menu bar, another
+	// addon's code, an engine ConVar): logged in the audit. Sandbox names the host's own connection for anything run on
+	// the host, its menus and any code alike, so only a remote admin is named; the rest is logged as the console.
 	// Superuser's own change only marks that Sandbox took it (set audits it).
 	public void OnAdminActionDone( AdminActionEvent e )
 	{
@@ -62,10 +64,12 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 		var state = State();
 		if ( state is null || !state.IsReady ) return;
-		var actor = e.Caller is null ? SuperuserRankResolver.Console : SuperuserHostState.PlayerId( e.Caller ) ?? SuperuserRankResolver.Console;
-		var name = e.Caller is null ? "Console" : e.Caller.DisplayName;
+		var remote = e.Caller is not null && !e.Caller.IsHost;
+		var actor = remote ? SuperuserHostState.PlayerId( e.Caller ) ?? SuperuserRankResolver.Console : SuperuserRankResolver.Console;
+		var name = remote ? e.Caller.DisplayName : "Console";
+		var by = remote ? $" by {e.Caller.DisplayName}" : " on the host";
 		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, name, "set", $"{e.Setting} {e.Value}", null, "success",
-			$"{e.Setting} set to {e.Value} from Sandbox's settings page." );
+			$"{e.Setting} changed to {e.Value} outside Superuser{by}." );
 	}
 
 	// Every machine hooks every player's body (Sandbox asks the grabber's machine and the grabbed player's); the host
