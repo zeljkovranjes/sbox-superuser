@@ -12,8 +12,9 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	// Bodies one blast may credit, and bodies waiting for their move check or tagged as flung at once
 	const int MaximumFlung = 256;
 	const int MaximumFlungTracked = 2048;
-	// A body that moved less than this in the physics steps after the blast wasn't flung by it (units)
+	// A body that moved less than this in the first physics steps after the blast wasn't flung by it (units, steps)
 	const float FlungDistance = 1f;
+	const int FlungSteps = 10;
 	// How long a flung body stays tagged: Sandbox's throw memory (DamageBlame.ThrowMemory)
 	const float FlungSeconds = 5f;
 	// If a save never reports back, its fires are taken back after this long
@@ -29,12 +30,12 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	// The attackers of the player blasts going off right now, innermost last (cleared when a frame left one behind)
 	List<GameObject> _chain;
 	float _chainAt;
-	// Bodies inside a player's blast, checked a couple of physics steps later for whether it moved them
+	// Bodies inside a player's blast, checked over the next physics steps for whether it moved them
 	List<GameObject> _pendingRoots;
 	List<Vector3> _pendingFrom;
 	List<Player> _pendingBy;
-	// Physics steps since the first of them was noted: they're checked after two, once the blast's push has moved them
-	int _pendingSteps;
+	// Physics steps since each was noted: checked each step until it moves or FlungSteps pass
+	List<int> _pendingSteps;
 	// Bodies tagged as flung, and until when
 	List<GameObject> _flung;
 	List<float> _flungUntil;
@@ -97,7 +98,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		_pendingFrom ??= new List<Vector3>();
 		_pendingBy ??= new List<Player>();
 		var owner = player.Network.Owner;
-		if ( _pendingRoots.Count == 0 ) _pendingSteps = 0;
+		_pendingSteps ??= new List<int>();
 		var added = 0;
 		foreach ( var go in Scene.FindInPhysics( new Sphere( e.Position, e.Radius ) ) )
 		{
@@ -113,6 +114,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 			_pendingRoots.Add( root );
 			_pendingFrom.Add( root.WorldPosition );
 			_pendingBy.Add( player );
+			_pendingSteps.Add( 0 );
 			added++;
 		}
 	}
@@ -150,25 +152,30 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	// is their hit, not the world's; tagged for as long, so PropProtection can tell them from a deliberate throw
 	void Flung()
 	{
-		if ( _pendingRoots is not null && _pendingRoots.Count > 0 && ++_pendingSteps >= 2 )
+		if ( _pendingRoots is not null && _pendingRoots.Count > 0 )
 		{
 			_flung ??= new List<GameObject>();
 			_flungUntil ??= new List<float>();
-			for ( var i = 0; i < _pendingRoots.Count; i++ )
+			for ( var i = _pendingRoots.Count - 1; i >= 0; i-- )
 			{
 				var root = _pendingRoots[i];
 				var player = _pendingBy[i];
-				if ( !root.IsValid() || !player.IsValid() || root.WorldPosition.Distance( _pendingFrom[i] ) < FlungDistance ) continue;
+				var steps = _pendingSteps[i] + 1;
+				_pendingSteps[i] = steps;
+				var alive = root.IsValid() && player.IsValid();
+				var moved = alive && root.WorldPosition.Distance( _pendingFrom[i] ) >= FlungDistance;
+				if ( alive && !moved && steps < FlungSteps ) continue;
+				_pendingRoots.RemoveAt( i );
+				_pendingFrom.RemoveAt( i );
+				_pendingBy.RemoveAt( i );
+				_pendingSteps.RemoveAt( i );
+				if ( !moved ) continue;
 				DamageBlame.Blame( root, player );
 				if ( _flung.Count >= MaximumFlungTracked ) continue;
 				root.Tags.Add( FlungTag );
 				_flung.Add( root );
 				_flungUntil.Add( RealTime.Now + FlungSeconds );
 			}
-
-			_pendingRoots.Clear();
-			_pendingFrom.Clear();
-			_pendingBy.Clear();
 		}
 
 		if ( _flung is null ) return;
@@ -196,6 +203,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		_pendingRoots.Clear();
 		_pendingFrom.Clear();
 		_pendingBy.Clear();
+		_pendingSteps.Clear();
 	}
 
 	// A player set an unowned explosive prop alight (their dynamite, a shot, a blast they're credited with): its fire
