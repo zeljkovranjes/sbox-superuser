@@ -10,7 +10,6 @@ public sealed class CAnticheatHoneypotCheck : CAnticheatCheck
 	public override string Id() => "honeypot";
 	public override string Title() => "Honeypots";
 	public override string Description() => "Fake admin calls (god mode, noclip, give weapons, console commands, convars) that no game code uses: a player's game calling one is driven by a cheat menu.";
-	public override string Blind() => "Cheats that only call the game's real network calls, or none at all.";
 	public override string Actions() => "log,kick,ban";
 
 	public override void OnTick( int budget )

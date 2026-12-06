@@ -25,7 +25,6 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 	public override string Id() => "shots";
 	public override string Title() => "Shot validation";
 	public override string Description() => "Hits that can't have happened: fired from somewhere the shooter wasn't, beyond the gun's range, through walls, harder or faster than the gun shoots, or on a spot the victim had already left (backtrack).";
-	public override string Blind() => "Damage and fire rate of addon guns (only the weapons statistics judge are held to their config), shots that miss (only hits are claimed), hits on players in god mode (the game drops them before any check hears them), melee damage and swing speed, explosives and projectiles, shots through doors, props and glass (only the map's walls count), and a cheater who stays within the slack.";
 
 	public override void Define()
 	{

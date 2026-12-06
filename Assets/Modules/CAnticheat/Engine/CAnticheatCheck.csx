@@ -1,7 +1,7 @@
 /// <summary>
 /// The base of every CAnticheat check: a class with a public parameterless constructor, found in the loaded scripts
-/// (any addon may add one). Say what it looks for (<see cref="Title"/>, <see cref="Description"/>) and what it can't
-/// see (<see cref="Blind"/>); declare its settings in <see cref="Define"/> with <see cref="Setting"/> (a value per
+/// (any addon may add one). Say what it looks for (<see cref="Title"/>, <see cref="Description"/>); declare its
+/// settings in <see cref="Define"/> with <see cref="Setting"/> (a value per
 /// preset: Lenient, Standard, Strict) and read them with <see cref="Number"/> / <see cref="Text"/>; watch players
 /// through the events (on the host, only while CAnticheat and the check are on) and <see cref="OnTick"/>; report with
 /// <see cref="Flag"/>, which records the flag with its evidence, alerts staff and takes the action the admin chose,
@@ -31,7 +31,7 @@ public class CAnticheatCheck
 	/// <summary>One or two sentences: what it catches.</summary>
 	public virtual string Description() => "";
 
-	/// <summary>What it can't see, so admins don't read silence as innocence.</summary>
+	/// <summary>Unused; kept for compatibility with existing checks.</summary>
 	public virtual string Blind() => "";
 
 	/// <summary>The actions it can take, comma separated (block only where it can stop the flagged act).</summary>

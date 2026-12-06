@@ -27,7 +27,6 @@ public sealed class CAnticheatPropKillCheck : CAnticheatCheck
 	public override string Id() => "propkill";
 	public override string Title() => "Prop kills";
 	public override string Description() => "Players who keep hurting others with props they threw or hold. Log only out of the box (it judges behaviour); left alone while prop protection lets prop kills through or PvP is off.";
-	public override string Blind() => "Props pushed without a physgun or hand (kicked, pushed by contraptions), props a blast flung, vehicles, and players hurt fewer times than the limit in the window.";
 	public override string DefaultAction() => "log";
 
 	public override void Define()

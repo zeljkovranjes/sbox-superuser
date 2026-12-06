@@ -40,7 +40,6 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 	public override string Id() => "grab";
 	public override string Title() => "Physgun and carry";
 	public override string Description() => "Physgun grabs and hand pickups the game can't make: beyond the physgun's range or a hand's reach, through the map's walls, heavier than a hand carries, while carrying is off, or repeatedly grabbing something the server's rules don't let the player touch. Blocking stops the physgun moving what it grabbed that way; Sandbox already refuses such pickups.";
-	public override string Blind() => "Grabs within the slacks, grabs through props, doors and glass (only the map's walls count), single rule-refused attempts during prop-protection sync, grabs from the spawn menu's inspector cursor where its camera is unusual, and what a physgun does once it holds something (Throw speed and Ownership look at that).";
 
 	public override void Define()
 	{

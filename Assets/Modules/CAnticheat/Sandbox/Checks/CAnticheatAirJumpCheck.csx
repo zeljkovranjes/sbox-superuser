@@ -29,7 +29,6 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 	public override string Id() => "airjump";
 	public override string Title() => "Air jump";
 	public override string Description() => "Jumping again in mid-air (double jumps, air walking): an upward kick of about a jump's speed with nothing under the feet.";
-	public override string Blind() => "Addon movement that pushes players up in the air on their own machine (jetpacks, double-jump items, jump pads in maps; Sandbox's push triggers are excused), kicks smaller than the least kick set, and kicks right after the player's updates stalled in the air (a lag catch-up looks the same).";
 	// Log only out of the box: map jump pads and addon movement (jetpacks, double-jump items) push players up in the
 	// air on their own machine and read as air jumps (owners who want the put-back choose block)
 	public override string DefaultAction() => "log";

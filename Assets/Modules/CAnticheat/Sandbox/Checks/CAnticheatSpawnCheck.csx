@@ -27,7 +27,6 @@ public sealed class CAnticheatSpawnCheck : CAnticheatSandboxSpawnCheck
 	public override string Title() => "Spawn and dupe guard";
 	public override string Description() => "Spawns that break or blind the server: cloud packages off the allowed list, huge or rapid dupes, objects scaled out of all proportion, and dupes or packages carrying outlines, lights, sky, fog, post-processing or cameras.";
 	public override string DefaultAction() => "block";
-	public override string Blind() => "The game's own spawn menu entries, components inside a prefab a dupe brings along, and whatever the server adds later (tools, the game, installed addons and modules are trusted).";
 
 	public override void Define()
 	{

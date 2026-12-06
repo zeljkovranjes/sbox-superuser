@@ -16,7 +16,6 @@ public sealed class CAnticheatSpeedCheck : CAnticheatMotionCheck
 	public override string Id() => "speed";
 	public override string Title() => "Speed";
 	public override string Description() => "Moving faster than running (or noclip, where allowed) allows, steadily or over a long run: speedhacks and sped-up game clocks.";
-	public override string Blind() => "Vehicles, seats, physgun throws and shoves, and explosions (excused; what carries a player adds its speed), addon movement (jetpacks, grapples), and speed gained in the air. Log only out of the box.";
 	public override string DefaultAction() => "log";
 
 	public override void Define()

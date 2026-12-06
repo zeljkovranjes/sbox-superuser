@@ -1,8 +1,8 @@
 @import "/Code/UI/Controls/SuperuserPalette.scss";
 
 // SuperuserScreenshotViewer: the player (64px avatar, name, Steam ID in mono, when and who took it, the reason), the
-// image on a well (fitted, or at its own size with scrolling), its size and cost in mono, then what a screenshot can't
-// prove in quiet text. The wait, a refusal and "no answer" stand in the image's place (amber when it isn't an image).
+// image on a well (fitted, or at its own size with scrolling), and its size and cost in mono. The wait, a refusal
+// and "no answer" stand in the image's place (amber when it isn't an image).
 
 .superuser-screenshot-window
 {
@@ -130,13 +130,5 @@
 		letter-spacing: $track;
 		color: $text-2;
 		white-space: nowrap;
-	}
-
-	.shot-caveat
-	{
-		flex-shrink: 0;
-		font-family: $font-body;
-		font-size: 12px;
-		color: $text-2;
 	}
 }

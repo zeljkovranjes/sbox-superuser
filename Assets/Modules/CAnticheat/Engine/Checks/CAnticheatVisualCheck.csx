@@ -25,7 +25,6 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 	public override string Id() => "visual";
 	public override string Title() => "Visual tampering";
 	public override string Description() => "Objects a player's own machine put on the network carrying outlines through walls, lights, sky, fog, post-processing or cameras, in games that let players create objects. Things the game, installed addons and modules add are never touched where players can't create objects.";
-	public override string Blind() => "What a player's machine draws only for itself (fullbright, wallhacks); games that don't let clients create objects (Sandbox doesn't: there the spawn and dupe guard judges what players bring in). Where players may create objects, the engine can't tell what the server gave a player from what the player made: list the game's own visual components in the allowed components.";
 	public override string DefaultAction() => "block";
 
 	public override void Define()

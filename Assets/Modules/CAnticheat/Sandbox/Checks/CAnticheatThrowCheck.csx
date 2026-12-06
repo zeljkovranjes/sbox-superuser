@@ -21,7 +21,6 @@ public sealed class CAnticheatThrowCheck : CAnticheatPropCheck
 	public override string Id() => "throw";
 	public override string Title() => "Throw speed";
 	public override string Description() => "Objects thrown by hand or launched with the physgun much faster than the hand or the physgun throws: the player's game names the speed and the server applies it. Blocking takes the excess off the throw.";
-	public override string Blind() => "Throws within the slack, speed a physgun gives what it holds by swinging it (that follows the player's view, as in normal play), and objects thrown by addon tools.";
 
 	public override void Define()
 	{

@@ -19,7 +19,6 @@ public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 	public override string Id() => "ammo";
 	public override string Title() => "Ammo";
 	public override string Description() => "Shots without the rounds for them: firing more than the magazine or reserve held, or with an empty gun. Judges the guns statistics judge (Sandbox's own); blocking refuses that gun's hits until it is reloaded.";
-	public override string Blind() => "Addon guns (they may spend ammo their own way), guns without ammo, and a few shots within the slack.";
 
 	public override void Define()
 	{

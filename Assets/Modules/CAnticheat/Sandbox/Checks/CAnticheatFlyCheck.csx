@@ -18,7 +18,6 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 	public override string Id() => "fly";
 	public override string Title() => "Fly and noclip";
 	public override string Description() => "Flying (rising beyond a jump, or hanging in the air), sitting inside the map's walls, or noclipping where Sandbox doesn't allow it.";
-	public override string Blind() => "Addon movement (jetpacks, grapples, hover boards), being pushed by props nobody holds, walls made of props or doors (only the map's walls count), and a hover perfectly still in the air (it reads as the player's updates stalling). Log only out of the box.";
 	public override string DefaultAction() => "log";
 
 	public override void Define()

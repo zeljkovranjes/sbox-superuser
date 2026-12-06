@@ -166,7 +166,7 @@ public sealed class SuperuserPlayerCommandsWorld
 		if ( unsaved is not null ) Log.Warning( $"Superuser player commands: {held.SteamId}'s hold on this map couldn't be saved: {unsaved}" );
 	}
 
-	// Held players who left their spot (noclip, a push, a respawn, a modified client) are put back, at most twice a second each
+	// Held players who left their spot (noclip, a push, a respawn) are put back, at most twice a second each
 	void Enforce( SuperuserPlayerCommandsNet net )
 	{
 		foreach ( var held in _held.Values )

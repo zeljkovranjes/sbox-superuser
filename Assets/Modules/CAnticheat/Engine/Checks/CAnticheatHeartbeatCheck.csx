@@ -28,7 +28,6 @@ public sealed class CAnticheatHeartbeatCheck : CAnticheatCheck
 	public override string Id() => "heartbeat";
 	public override string Title() => "Heartbeat";
 	public override string Description() => "Every player's game must answer the server's challenges: a game that stops answering, or answers with forged, repeated or made-up replies, has had CAnticheat's part removed or tampered with.";
-	public override string Blind() => "A modified game that runs CAnticheat's answering code unchanged while cheating elsewhere: the heartbeat proves the part is there and answering, not that the game is honest.";
 	public override string Actions() => "log,kick,ban";
 
 	public override void Define()
