@@ -10,11 +10,17 @@ public sealed class SuperuserAuditLog
 	/// <summary>Entries serialized per <see cref="SaveStep"/> (each about 10 µs of script work at the longest texts).</summary>
 	public const int EntriesPerStep = 250;
 
+	/// <summary>A part rolls over before it would pass this many characters: it is written and read back whole at each save.</summary>
+	public const int MaximumPartChars = SuperuserShardList.MaximumChars;
+
 	string _day = "";
 	int _part;
 	SuperuserDocumentFile _file;
 	SuperuserAuditReader _reader;
 	List<SuperuserAuditEntry> _entries = new List<SuperuserAuditEntry>();
+	// About the part's size: what it held when loaded, plus each entry added since
+	int _chars;
+	int _leftChars;
 	// The entries serialized so far, in order: the first _texts.Count of _entries
 	List<string> _texts = new List<string>();
 	List<string> _warnings = new List<string>();
@@ -64,6 +70,7 @@ public sealed class SuperuserAuditLog
 		_day = SuperuserUtc.Day( now );
 		_part = Math.Max( 0, SuperuserDayParts.LastPart( store, SuperuserDayParts.Folder( SuperuserStoragePaths.AuditDay( now, 0 ) ), _day ) );
 		_entries = new List<SuperuserAuditEntry>();
+		_chars = 0;
 		_texts = new List<string>();
 		_dirty = false;
 		_verifying = false;
@@ -91,6 +98,7 @@ public sealed class SuperuserAuditLog
 		}
 
 		_entries = _reader.Entries;
+		_chars = _file.Text is null ? 0 : _file.Text.Length;
 		_texts = new List<string>();
 		if ( _reader.Skipped > 0 )
 			_warnings.Add( $"{_reader.Skipped} damaged entries of the {_day} audit log were left out: {string.Join( " ", _reader.Problems )}" );
@@ -109,13 +117,15 @@ public sealed class SuperuserAuditLog
 			if ( problem is not null ) return problem;
 		}
 
-		if ( _entries.Count >= SuperuserAuditFormat.MaximumEntriesPerFile )
+		var length = SuperuserAuditFormat.EntryText( _day, entry, 0 ).Length + 1;
+		if ( _entries.Count >= SuperuserAuditFormat.MaximumEntriesPerFile || (_entries.Count > 0 && _chars + length > MaximumPartChars) )
 		{
 			var problem = NextPart( store, entry.Time, null );
 			if ( problem is not null ) return problem;
 		}
 
 		_entries.Add( entry );
+		_chars += length;
 		_dirty = true;
 		return null;
 	}
@@ -130,6 +140,7 @@ public sealed class SuperuserAuditLog
 		var part0 = _part;
 		var file0 = _file;
 		var entries0 = _entries;
+		var chars0 = _chars;
 		var texts0 = _texts;
 		if ( day == _leftDay && _leftFile is not null )
 		{
@@ -138,6 +149,7 @@ public sealed class SuperuserAuditLog
 			_file = _leftFile;
 			_entries = _leftEntries;
 			_texts = _leftTexts;
+			_chars = _leftChars;
 		}
 		else
 		{
@@ -157,6 +169,7 @@ public sealed class SuperuserAuditLog
 		_leftFile = file0;
 		_leftEntries = entries0;
 		_leftTexts = texts0;
+		_leftChars = chars0;
 		return null;
 	}
 
@@ -243,20 +256,30 @@ public sealed class SuperuserAuditLog
 		else if ( !_file.CanWrite ) NextPart( store, now, $"{_file.Error} The log goes on in the next part." );
 	}
 
-	// Saves the current part, then starts the part after _part with no entries; the time is any second of the day
+	// Saves the current part, then starts the next part that has no file yet with no entries (one the folder listing
+	// missed is skipped, never started empty over what it holds); the time is any second of the day
 	string NextPart( SuperuserStore store, long time, string warning )
 	{
 		if ( warning is not null ) _warnings.Add( warning );
 		var failed = Flush( store );
 		if ( failed is not null ) return failed;
-		if ( _part + 1 >= SuperuserAuditFormat.MaximumPartsPerDay ) return $"The audit log for {_day} is full ({SuperuserAuditFormat.MaximumPartsPerDay} parts).";
-		_part++;
-		_file = new SuperuserDocumentFile( SuperuserAuditFormat.Kind, SuperuserAuditFormat.Schema, SuperuserDayParts.Base( SuperuserStoragePaths.AuditDay( time, _part ) ) );
-		_file.Open( store, time );
-		_entries = new List<SuperuserAuditEntry>();
-		_texts = new List<string>();
-		_dirty = false;
-		_verifying = false;
-		return null;
+		var from = _part + 1;
+		for ( var part = from; part < SuperuserAuditFormat.MaximumPartsPerDay; part++ )
+		{
+			var basePath = SuperuserDayParts.Base( SuperuserStoragePaths.AuditDay( time, part ) );
+			if ( store.Read( basePath + ".a.json" ) is not null || store.Read( basePath + ".b.json" ) is not null ) continue;
+			if ( part > from ) _warnings.Add( $"Parts {from}-{part - 1} of the {_day} audit log already existed; the log goes on in part {part}." );
+			_part = part;
+			_file = new SuperuserDocumentFile( SuperuserAuditFormat.Kind, SuperuserAuditFormat.Schema, basePath );
+			_file.Open( store, time );
+			_entries = new List<SuperuserAuditEntry>();
+			_chars = 0;
+			_texts = new List<string>();
+			_dirty = false;
+			_verifying = false;
+			return null;
+		}
+
+		return $"The audit log for {_day} is full ({SuperuserAuditFormat.MaximumPartsPerDay} parts).";
 	}
 }

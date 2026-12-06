@@ -10,8 +10,14 @@ public static class SuperuserAuditFormat
 	public const int Schema = 1;
 	public const int MaximumEntriesPerFile = 1000;
 
-	/// <summary>Parts per day: past this the day's log is full and the adapter must say so to staff.</summary>
-	public const int MaximumPartsPerDay = 100;
+	/// <summary>
+	/// Parts per day: past this the day's log is full and the adapter must say so to staff. A part also rolls over at
+	/// <see cref="SuperuserAuditLog.MaximumPartChars"/>, so this holds ~100,000 refusals at their longest.
+	/// </summary>
+	public const int MaximumPartsPerDay = 1000;
+
+	/// <summary>Days of audit log kept: older days' files are deleted (see <see cref="SuperuserDayParts.Prune"/>).</summary>
+	public const int KeptDays = 180;
 
 	const string Fields = "id,stage,time,actor,actorName,command,arguments,targets,outcome,message";
 

@@ -7,6 +7,13 @@ public sealed class SuperuserAuditEntry
 	public const int MaximumArgumentsLength = 512;
 	public const int MaximumNameLength = 64;
 	public const int MaximumTargets = 64;
+
+	/// <summary>
+	/// Refusals (throttled, logged for anyone) keep their arguments and reply this short and name this many targets, so
+	/// a day holds about 100,000 of them whatever they hold (see <see cref="SuperuserAuditFormat.MaximumPartsPerDay"/>).
+	/// </summary>
+	public const int MaximumRefusalText = 128;
+	public const int MaximumRefusalTargets = 4;
 	public const string Outcomes = "success,nochange,invalid,denied,notfound,unsupported,cancelled,failed,conflict,storage";
 
 	public string Id { get; private set; }
@@ -88,6 +95,9 @@ public sealed class SuperuserAuditEntry
 		if ( Stage == SuperuserAuditStage.Outcome && (Outcome == "" || !Outcomes.Split( ',' ).Contains( Outcome )) ) return $"Unknown outcome '{Outcome}'.";
 		return IsText( Message, SuperuserModerationRecord.MaximumReasonLength ) ? null : "The message is too long or has control characters.";
 	}
+
+	/// <summary>Free text fitted to <c>maximumLength</c> as <see cref="Create"/> fits it (for refusals, shorter than an entry allows).</summary>
+	public static string Brief( string text, int maximumLength ) => Fit( text, maximumLength );
 
 	// Control characters become spaces; past the limit the text is cut and ends with "…"
 	static string Fit( string text, int maximumLength )

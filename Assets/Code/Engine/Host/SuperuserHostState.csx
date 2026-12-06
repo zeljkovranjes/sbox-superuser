@@ -20,8 +20,6 @@ public sealed class SuperuserHostState
 	const int MaximumRefusalKeys = 2048;
 	const int StaffOnlyAuditParts = 10;
 	const int MaximumAwaiting = 64;
-	// Calls to finish every save at shutdown: a full moderation ledger takes about 20, the audit log a few more
-	const int MaximumFlushSaves = 64;
 
 	SuperuserDataStore _store = new SuperuserDataStore();
 	SuperuserData _data = new SuperuserData();
@@ -57,8 +55,10 @@ public sealed class SuperuserHostState
 	float _auditedAt;
 	float _backupAt = -100f;
 	string _backupDay = "";
+	bool _backingUp;
 	string _saveError = "";
 	string _backupError = "";
+	string _pruneError = "";
 	Dictionary<string, float> _refusedAt = new Dictionary<string, float>();
 	Dictionary<string, int> _refusedSince = new Dictionary<string, int>();
 	List<Connection> _awaiting = new List<Connection>();
@@ -110,7 +110,8 @@ public sealed class SuperuserHostState
 			_journal.Audited( _store, Now() );
 		}
 
-		if ( now - _backupAt >= BackupCheckSeconds )
+		// The day's backup goes a file a frame once started; otherwise checked now and then
+		if ( _backingUp || now - _backupAt >= BackupCheckSeconds )
 		{
 			_backupAt = now;
 			Backup( host );
@@ -609,7 +610,10 @@ public sealed class SuperuserHostState
 		_refusedAt[key] = now;
 		_refusedSince[key] = 0;
 		var more = skipped > 0 ? $" ({skipped} more like it in the last minute)" : "";
-		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, actorName, command, arguments, targets, outcome, message + more );
+		var named = targets is null ? null : targets.Take( SuperuserAuditEntry.MaximumRefusalTargets ).ToList();
+		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, actorName, command,
+			SuperuserAuditEntry.Brief( arguments, SuperuserAuditEntry.MaximumRefusalText ), named, outcome,
+			SuperuserAuditEntry.Brief( message, SuperuserAuditEntry.MaximumRefusalText ) + more );
 	}
 
 	/// <summary>A chat line for one player.</summary>
@@ -700,18 +704,24 @@ public sealed class SuperuserHostState
 	public void Flush()
 	{
 		if ( !_ready ) return;
-		for ( var i = 0; i < MaximumFlushSaves && _data.IsDirty; i++ ) _data.SaveNext( _store, Now() );
+		for ( var i = 0; i < SuperuserData.MaximumSaveCalls && _data.IsDirty; i++ ) _data.SaveNext( _store, Now() );
 		if ( _data.IsDirty ) Log.Warning( "Superuser: some changes couldn't be saved before the server stopped; the journal replays them at the next start." );
 		for ( var i = 0; i < SuperuserJournal.MaximumFiles && !_data.IsDirty && _journal.Waiting > 0; i++ ) _journal.Drain( _store, Now() );
 	}
 
 	void Backup( SuperuserHost host )
 	{
+		// Old audit days go a batch a check, never while a backup writes a file a frame
+		if ( !_backingUp ) PruneAudit( host );
 		var day = SuperuserUtc.Day( Now() );
 		if ( day == _backupDay ) return;
-		var problem = _data.Backup( _store, day );
+		_backingUp = !_data.BackupStep( _store, day );
+		if ( _backingUp ) return;
+		var problem = _data.BackupProblem;
 		if ( problem is null )
 		{
+			// A kind waiting for its save is backed up at a later check
+			if ( _data.BackupWaiting ) return;
 			_backupDay = day;
 			_backupError = "";
 			return;
@@ -720,5 +730,12 @@ public sealed class SuperuserHostState
 		if ( problem == _backupError ) return;
 		_backupError = problem;
 		NotifyStaff( host, problem );
+	}
+
+	void PruneAudit( SuperuserHost host )
+	{
+		var problem = _data.PruneAudit( _store, Now() ) ?? "";
+		if ( problem != "" && problem != _pruneError ) NotifyStaff( host, problem );
+		_pruneError = problem;
 	}
 }

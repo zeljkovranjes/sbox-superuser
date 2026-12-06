@@ -34,6 +34,7 @@ public sealed class SuperuserModerationLedger
 
 	List<SuperuserModerationRecord> _pruned = new List<SuperuserModerationRecord>();
 	List<SuperuserModerationTally> _tallies = new List<SuperuserModerationTally>();
+	HashSet<string> _tallyIds = new HashSet<string>();
 
 	// Count windows from the punishment settings: until set, warnings and every template count forever
 	int _warningDays;
@@ -78,6 +79,7 @@ public sealed class SuperuserModerationLedger
 		var problem = tally.Problem();
 		if ( problem is not null ) return "Tally: " + problem;
 		if ( _tallies.Count >= MaximumTallies ) return $"More than {MaximumTallies} tallies.";
+		if ( !_tallyIds.Add( tally.Id ) ) return $"Tally {tally.Id} appears twice.";
 		_tallies.Add( tally );
 		return null;
 	}
@@ -289,7 +291,7 @@ public sealed class SuperuserModerationLedger
 
 		if ( counted < 0 ) return false;
 		var kept = _records[counted];
-		AddTally( new SuperuserModerationTally( kept.Target, kept.Template, kept.Points, kept.Created ), now );
+		AddTally( new SuperuserModerationTally( TallyId( kept.Id ), kept.Target, kept.Template, kept.Points, kept.Created ), now );
 		Prune( counted );
 		return true;
 	}
@@ -310,10 +312,22 @@ public sealed class SuperuserModerationLedger
 		{
 			var stale = 0;
 			while ( stale < _tallies.Count && Counts( _tallies[stale].Template, false, _tallies[stale].Points, _tallies[stale].Created, now ) ) stale++;
-			_tallies.RemoveAt( stale < _tallies.Count ? stale : 0 );
+			var index = stale < _tallies.Count ? stale : 0;
+			_tallyIds.Remove( _tallies[index].Id );
+			_tallies.RemoveAt( index );
 		}
 
+		_tallyIds.Add( tally.Id );
 		_tallies.Add( tally );
+	}
+
+	// The pruned record's id, made unique among the tallies (a record replayed after it was pruned can be pruned again)
+	string TallyId( string recordId )
+	{
+		var stem = recordId.Length > 54 ? recordId.Substring( 0, 54 ) : recordId;
+		var id = stem;
+		for ( var n = 1; _tallyIds.Contains( id ) && n <= MaximumTallies; n++ ) id = stem + "-" + n.ToString( "x" );
+		return id;
 	}
 
 	// Does a record still count toward warning points (points > 0, inside the expiry) or its template's ladder?

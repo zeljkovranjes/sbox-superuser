@@ -1,41 +1,62 @@
 /// <summary>
-/// The ranks file's data (kind "ranks", schema 1):
-/// {"revision":3,"groups":[{"id","immunity","parents":[],"allow":[],"deny":[]}],"users":[{"steamId","groups":[],"allow":[],"deny":[]}]}.
-/// Reading throws an Exception naming the bad field; the result is validated.
+/// The ranks data (kind "ranks", schema 3): a manifest {"revision":3,"groups":…,"users":…} whose two lists are sharded
+/// (<see cref="SuperuserShardedFile"/>). A group: {"id","immunity","parents":[],"allow":[],"deny":[]}; a stored player:
+/// {"steamId","groups":[],"allow":[],"deny":[]}. Schemas 1 and 2 were one file with both lists as arrays, read by
+/// <see cref="SuperuserRanksReader"/> and saved sharded. Reading throws an Exception naming the bad field; the result
+/// is validated.
 /// </summary>
 public static class SuperuserRanksFormat
 {
 	public const string Kind = "ranks";
-	public const int Schema = 1;
+	public const int Schema = 3;
 
-	public static JsonObject Write( SuperuserRanks ranks )
+	/// <summary>The first schema kept as a manifest and shards.</summary>
+	public const int FirstSharded = 3;
+
+	/// <summary>The sharded lists, in the order they load.</summary>
+	public const string Lists = "groups,users";
+
+	/// <summary>The whole ranks in one file as schemas 1 and 2 had it (to make old files in tests).</summary>
+	public static JsonObject WriteSingle( SuperuserRanks ranks )
 	{
 		var groupArray = new JsonArray();
-		foreach ( var group in ranks.Groups() )
-		{
-			var json = new JsonObject();
-			json["id"] = JsonValue.Create( group.Id );
-			json["immunity"] = JsonValue.Create( group.Immunity );
-			json["parents"] = SuperuserJson.TextArray( group.Parents() );
-			WriteEntries( json, group.Permissions );
-			groupArray.Add( json );
-		}
-
+		foreach ( var group in ranks.Groups() ) groupArray.Add( SuperuserJson.Parse( GroupText( group ) ) );
 		var userArray = new JsonArray();
-		foreach ( var user in ranks.Users() )
-		{
-			var json = new JsonObject();
-			json["steamId"] = JsonValue.Create( user.SteamId );
-			json["groups"] = SuperuserJson.TextArray( user.Groups() );
-			WriteEntries( json, user.Permissions );
-			userArray.Add( json );
-		}
-
+		foreach ( var user in ranks.Users() ) userArray.Add( SuperuserJson.Parse( UserText( user ) ) );
 		var data = new JsonObject();
 		data["revision"] = JsonValue.Create( ranks.Revision );
 		data["groups"] = groupArray;
 		data["users"] = userArray;
 		return data;
+	}
+
+	/// <summary>The manifest's own field: {"revision"} (the lists are added by the sharded file).</summary>
+	public static JsonObject Head( long revision )
+	{
+		var data = new JsonObject();
+		data["revision"] = JsonValue.Create( revision );
+		return data;
+	}
+
+	/// <summary>One group as a shard holds it.</summary>
+	public static string GroupText( SuperuserGroup group )
+	{
+		var json = new JsonObject();
+		json["id"] = JsonValue.Create( group.Id );
+		json["immunity"] = JsonValue.Create( group.Immunity );
+		json["parents"] = SuperuserJson.TextArray( group.Parents() );
+		WriteEntries( json, group.Permissions );
+		return json.ToJsonString();
+	}
+
+	/// <summary>One stored player as a shard holds it.</summary>
+	public static string UserText( SuperuserRankUser user )
+	{
+		var json = new JsonObject();
+		json["steamId"] = JsonValue.Create( user.SteamId );
+		json["groups"] = SuperuserJson.TextArray( user.Groups() );
+		WriteEntries( json, user.Permissions );
+		return json.ToJsonString();
 	}
 
 	/// <summary>Reads one group of the file (see <see cref="SuperuserRanksReader"/>); throws naming the bad field.</summary>

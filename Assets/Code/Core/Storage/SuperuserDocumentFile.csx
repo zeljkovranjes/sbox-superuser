@@ -43,6 +43,9 @@ public sealed class SuperuserDocumentFile
 
 	public string Kind => _kind;
 
+	/// <summary>The schema this Superuser writes (and the newest it reads).</summary>
+	public int Schema => _schema;
+
 	/// <summary>The data path of one copy ("a" or "b").</summary>
 	public string PathOf( string copy ) => $"{_base}.{copy}.json";
 
@@ -109,6 +112,17 @@ public sealed class SuperuserDocumentFile
 
 		Choose( store, now );
 		return Document is not null;
+	}
+
+	/// <summary>
+	/// The caller gave up on what is loaded without reading it through (its own bound ran out): nothing is loaded and
+	/// nothing written, with <c>error</c> as the reason.
+	/// </summary>
+	public void Refuse( string error )
+	{
+		_choice = new SuperuserDocumentChoice( null, error, null, false, "", 0 );
+		LoadedFrom = "";
+		Text = null;
 	}
 
 	/// <summary>

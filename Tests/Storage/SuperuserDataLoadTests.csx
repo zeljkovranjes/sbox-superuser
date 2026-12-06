@@ -29,8 +29,8 @@ public static class SuperuserDataLoadTests
 		var owners = new SuperuserOwners();
 		owners.Add( Player( 1 ) );
 
-		Save( state.Store, SuperuserModerationFormat.Kind, SuperuserModerationFormat.Write( ledger ) );
-		Save( state.Store, SuperuserRanksFormat.Kind, SuperuserRanksFormat.Write( ranks ) );
+		Save( state.Store, SuperuserModerationFormat.Kind, SuperuserModerationFormat.WriteSingle( ledger ) );
+		Save( state.Store, SuperuserRanksFormat.Kind, SuperuserRanksFormat.WriteSingle( ranks ) );
 		Save( state.Store, SuperuserOwnersFormat.Kind, SuperuserOwnersFormat.Write( owners ) );
 		return state;
 	}
@@ -66,7 +66,7 @@ public static class SuperuserDataLoadTests
 			&& data.Ranks.Users().Count == SuperuserRanks.MaximumUsers && data.Owners.Contains( Player( 1 ) ) );
 		Check( failures, "the pruned record is archived and the ledger saved", state.Saved == "logged"
 			&& state.Store.Files( "superuser/moderation-archive" ).Count == 1 && state.Data.Ledger.PendingPruned().Count == 0 && state.Store.Read( "superuser/moderation.b.json" ) is not null );
-		Check( failures, "startup takes a bounded number of frames", state.Frames < 200 );
+		Check( failures, "startup and the first save take a bounded number of frames", state.Frames < 400 );
 		return failures;
 	}
 
