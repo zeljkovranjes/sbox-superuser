@@ -11,27 +11,38 @@ public static class CAnticheatMotionTests
 		// 470 u/s full speed, 20 % slack, 1 s bank, looked at 10 times a second
 		var honest = new CAnticheatSpeedBudget();
 		var flagged = false;
-		for ( int i = 1; i <= 100; i++ ) flagged |= honest.Step( i * 0.1, 0.1, i % 10 == 0 ? 0 : 47.0, 564, 470, 1 );
+		for ( int i = 1; i <= 100; i++ ) flagged |= honest.Step( i * 0.1, 0.1, i % 10 == 0 ? 0 : 47.0, 564, 470, 1, 0 );
 		// a 0.6 s stall and then the whole way at once
-		for ( int i = 1; i <= 6; i++ ) flagged |= honest.Step( 10 + i * 0.1, 0.1, 0, 564, 470, 1 );
-		flagged |= honest.Step( 10.7, 0.1, 47.0 * 7, 564, 470, 1 );
+		for ( int i = 1; i <= 6; i++ ) flagged |= honest.Step( 10 + i * 0.1, 0.1, 0, 564, 470, 1, 0 );
+		flagged |= honest.Step( 10.7, 0.1, 47.0 * 7, 564, 470, 1, 0 );
 		Check( failures, "running flat out and catching up after a stall stays in the allowance", !flagged );
 
 		var fast = new CAnticheatSpeedBudget();
 		var when = -1.0;
 		for ( int i = 1; i <= 100 && when < 0; i++ )
-			if ( fast.Step( i * 0.1, 0.1, 470 * 1.5 * 0.1, 564, 470, 1 ) ) when = i * 0.1;
+			if ( fast.Step( i * 0.1, 0.1, 470 * 1.5 * 0.1, 564, 470, 1, 0 ) ) when = i * 0.1;
 		Check( failures, "half again as fast drains the bank within a few seconds", when > 0.5 && when < 5 );
 
 		var clock = new CAnticheatSpeedBudget();
 		var drift = 0.0;
 		for ( int i = 1; i <= 210; i++ )
 		{
-			clock.Step( i * 0.1, 0.1, 470 * 1.05 * 0.1, 564, 470, 1 );
+			clock.Step( i * 0.1, 0.1, 470 * 1.05 * 0.1, 564, 470, 1, 0 );
 			if ( clock.Drift > 0 ) drift = clock.Drift;
 		}
 
 		Check( failures, "a 5 % fast clock shows as drift over a window", drift > 1.04 && drift < 1.06 );
+
+		// Running at full speed along a platform moving 100 units/s: ground covered is the platform's doing too
+		var riding = new CAnticheatSpeedBudget();
+		var ridden = 0.0;
+		for ( int i = 1; i <= 210; i++ )
+		{
+			riding.Step( i * 0.1, 0.1, (470 + 100) * 0.1, 664, 470, 1, 100 );
+			if ( riding.Drift > 0 ) ridden = riding.Drift;
+		}
+
+		Check( failures, "running on a moving platform isn't clock drift", ridden == 0 );
 
 		var jump = new CAnticheatAirtime();
 		jump.Ground( 0 );
