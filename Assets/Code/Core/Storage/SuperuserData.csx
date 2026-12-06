@@ -102,6 +102,15 @@ public sealed class SuperuserData
 		return null;
 	}
 
+	/// <summary>The kinds with unsaved changes, the audit log aside: moderation, owners, ranks, punishment, modules.</summary>
+	public List<string> ChangedKinds()
+	{
+		var kinds = new List<string>();
+		for ( var kind = 0; kind < Kinds - 1; kind++ )
+			if ( IsChanged( kind ) ) kinds.Add( FileOf( kind ).Kind );
+		return kinds;
+	}
+
 	/// <summary>The kind <see cref="SaveNext"/> last tried: moderation, owners, ranks, punishment, modules, audit, or "".</summary>
 	public string LastKind { get; private set; } = "";
 
