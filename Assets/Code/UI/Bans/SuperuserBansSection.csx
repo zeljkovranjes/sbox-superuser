@@ -402,7 +402,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		}
 		if ( !changed ) return;
 		_table.SetRows( _rows );
-		_detail.Tick( now );
+		_detail.ShowTime( now );
 	}
 
 	SuperuserMenuRestriction Find( string id )
