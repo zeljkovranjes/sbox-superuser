@@ -35,29 +35,29 @@ public sealed class CAnticheatSettings
 	public HashSet<string> ExemptPlayers { get; private set; } = new HashSet<string>();
 
 	/// <summary>The settings of CAnticheat as a whole.</summary>
-	public void DeclareGlobal()
+	public void DeclareOverall()
 	{
-		Global( "on", "bool", "true", 0, 0, "", "CAnticheat on", "The master switch: off, no check looks at anyone.", false );
+		Overall( "on", "bool", "true", 0, 0, "", "CAnticheat on", "The master switch: off, no check looks at anyone.", false );
 		Superuser.SettingPreset( "off", "canticheat.on", "false" );
 		foreach ( var preset in new List<string> { "lenient", "standard", "strict" } ) Superuser.SettingPreset( preset, "canticheat.on", "true" );
-		Global( "dryrun", "bool", "false", 0, 0, "", "Dry run", "Flags are recorded and staff alerted, but nothing is done to anyone.", false );
-		Global( "silent", "bool", "false", 0, 0, "", "Silent", "Players aren't told why: no notices, and kicks and bans only say the server removed them.", false );
-		Global( "action", "choice", "log", 0, 0, Actions, "Default action", "What a flag does when its check has no action of its own.", false );
-		Global( "ban.minutes", "integer", "1440", 0, 525600, "", "Ban length (minutes, 0 forever)", "How long a ban by CAnticheat lasts.", false );
-		Global( "strikes.kick", "integer", "5", 0, 100, "", "Strikes to kick (0 off)", "A player who reaches this many strikes is kicked, whatever the check's action.", false );
+		Overall( "dryrun", "bool", "false", 0, 0, "", "Dry run", "Flags are recorded and staff alerted, but nothing is done to anyone.", false );
+		Overall( "silent", "bool", "false", 0, 0, "", "Silent", "Players aren't told why: no notices, and kicks and bans only say the server removed them.", false );
+		Overall( "action", "choice", "log", 0, 0, Actions, "Default action", "What a flag does when its check has no action of its own.", false );
+		Overall( "ban.minutes", "integer", "1440", 0, 525600, "", "Ban length (minutes, 0 forever)", "How long a ban by CAnticheat lasts.", false );
+		Overall( "strikes.kick", "integer", "5", 0, 100, "", "Strikes to kick (0 off)", "A player who reaches this many strikes is kicked, whatever the check's action.", false );
 		Presets( "canticheat.strikes.kick", "8", "5", "3" );
-		Global( "strikes.ban", "integer", "0", 0, 100, "", "Strikes to ban (0 off)", "A player who reaches this many strikes is banned.", false );
+		Overall( "strikes.ban", "integer", "0", 0, 100, "", "Strikes to ban (0 off)", "A player who reaches this many strikes is banned.", false );
 		Presets( "canticheat.strikes.ban", "0", "0", "8" );
-		Global( "strikes.decay", "number", "10", 0, 1440, "", "Minutes for a strike to wear off", "Strikes fade by one in this time (0: they never fade).", false );
+		Overall( "strikes.decay", "number", "10", 0, 1440, "", "Minutes for a strike to wear off", "Strikes fade by one in this time (0: they never fade).", false );
 		Presets( "canticheat.strikes.decay", "5", "10", "30" );
-		Global( "alerts", "bool", "true", 0, 0, "", "Alert staff", "Staff with canticheat.alerts get a chat line for each flag.", false );
-		Global( "alerts.seconds", "integer", "30", 0, 600, "", "Seconds between alerts (per player and check)", "Repeated flags of one player by one check are alerted once in this time.", true );
-		Global( "cooldown", "integer", "10", 1, 300, "", "Seconds between flags (per player and check)", "A check flags the same player at most once in this time; what it blocks stays blocked.", true );
-		Global( "exempt.groups", "list", "", 0, 0, "", "Exempt ranks", "Rank ids no check looks at (comma separated).", false );
-		Global( "exempt.players", "list", "", 0, 0, "", "Exempt players", "Steam IDs no check looks at (comma separated).", false );
+		Overall( "alerts", "bool", "true", 0, 0, "", "Alert staff", "Staff with canticheat.alerts get a chat line for each flag.", false );
+		Overall( "alerts.seconds", "integer", "30", 0, 600, "", "Seconds between alerts (per player and check)", "Repeated flags of one player by one check are alerted once in this time.", true );
+		Overall( "cooldown", "integer", "10", 1, 300, "", "Seconds between flags (per player and check)", "A check flags the same player at most once in this time; what it blocks stays blocked.", true );
+		Overall( "exempt.groups", "list", "", 0, 0, "", "Exempt ranks", "Rank ids no check looks at (comma separated).", false );
+		Overall( "exempt.players", "list", "", 0, 0, "", "Exempt players", "Steam IDs no check looks at (comma separated).", false );
 	}
 
-	void Global( string name, string kind, string value, double min, double max, string choices, string title, string description, bool advanced )
+	void Overall( string name, string kind, string value, double min, double max, string choices, string title, string description, bool advanced )
 	{
 		Superuser.Setting( "canticheat." + name, kind, value, min, max, choices, Module, "", title, description, advanced );
 	}

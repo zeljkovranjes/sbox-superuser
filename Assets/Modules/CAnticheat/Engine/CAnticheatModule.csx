@@ -27,6 +27,10 @@ public sealed class CAnticheatModule : SuperuserModule
 	double _tickedAt = -100;
 	double _pushedAt = -100;
 	double _faultedAt = -100;
+	// When the newest flag went on Home (RealTime); it leaves Home once flags stop for a while
+	double _problemAt = -1;
+	const double ProblemSeconds = 900;
+	const string Problem = "canticheat.flag";
 
 	public override string Id() => CAnticheatSettings.Module;
 	public override string Title() => "CAnticheat";
@@ -41,10 +45,10 @@ public sealed class CAnticheatModule : SuperuserModule
 
 	public override void Start()
 	{
-		Superuser.Permission( "canticheat.view" );
-		Superuser.Permission( "canticheat.manage" );
-		Superuser.Permission( "canticheat.alerts" );
-		Superuser.Permission( "canticheat.exempt" );
+		Superuser.Permission( "canticheat.view", "See CAnticheat", "Open CAnticheat in the menu: its checks, flags and evidence.", "moderator" );
+		Superuser.Permission( "canticheat.alerts", "CAnticheat alerts", "A chat line for every flag CAnticheat raises.", "moderator" );
+		Superuser.Permission( "canticheat.manage", "Manage CAnticheat", "Clear a player's CAnticheat strikes (/acforgive).", "admin" );
+		Superuser.Permission( "canticheat.exempt", "Exempt from CAnticheat", "No CAnticheat check looks at this player.", "" );
 		Superuser.Command( new SuperuserCommandDescriptor( "ac", "canticheat.view", "CAnticheat's state and the last day's flags.", SuperuserExecutionPolicy.ReadOnly ) );
 		Superuser.Command( new SuperuserCommandDescriptor( "acforgive", "canticheat.manage", "Clear a player's CAnticheat strikes.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) ) );
@@ -136,6 +140,12 @@ public sealed class CAnticheatModule : SuperuserModule
 			}
 
 			_enforcer.Run( _settings );
+			if ( _problemAt >= 0 && now - _problemAt > ProblemSeconds )
+			{
+				_problemAt = -1;
+				Superuser.MenuProblemClear( Problem );
+			}
+
 			_store.Save( _log, false );
 			Push( now );
 		}
@@ -297,6 +307,10 @@ public sealed class CAnticheatModule : SuperuserModule
 		var line = $"CAnticheat: {flag.Name} {outcome} by {check.Title()}: {flag.Reason} ({Strikes( flag.Strikes )} strikes).";
 		Log.Info( line );
 		_enforcer.Alert( _settings, flag.SteamId + "|" + flag.Check, line );
+		var count = _log.CountSince( "", "", UnixNow() - 3600 );
+		Superuser.MenuProblem( Problem, "canticheat.view", decision.Enforced ? "red" : "amber", $"CAnticheat: {flag.Name} {outcome} by {check.Title()}",
+			$"{flag.Reason}. {count} {(count == 1 ? "flag" : "flags")} in the last hour.", CAnticheatSettings.Module, "flag:" + flag.Id );
+		_problemAt = RealTime.Now;
 		if ( !decision.Enforced ) return;
 		if ( decision.Action == CAnticheatActions.Block ) _enforcer.Tell( _settings, player, $"CAnticheat stopped that: {flag.Reason}." );
 		else _enforcer.Queue( flag.SteamId, decision.Action, $"CAnticheat ({check.Title()}): {flag.Reason}" );
