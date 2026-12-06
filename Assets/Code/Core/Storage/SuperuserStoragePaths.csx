@@ -16,6 +16,12 @@ public static class SuperuserStoragePaths
 	/// <summary>Part <c>part</c> of the day's chat log: superuser/chat/2026-12-05.json, then 2026-12-05.1.json, ...</summary>
 	public static string ChatDay( long utcSeconds, int part ) => DayFile( "chat", utcSeconds, part );
 
+	/// <summary>
+	/// Part <c>part</c> of the day's moderation archive: records pruned from the ledger on that day, in the moderation
+	/// format (read with <see cref="SuperuserModerationReader"/>): superuser/moderation-archive/2026-12-05.json, ...
+	/// </summary>
+	public static string ModerationArchiveDay( long utcSeconds, int part ) => DayFile( "moderation-archive", utcSeconds, part );
+
 	static string DayFile( string folder, long utcSeconds, int part )
 	{
 		if ( part < 0 || part >= SuperuserAuditFormat.MaximumPartsPerDay ) throw new Exception( $"A day has parts 0-{SuperuserAuditFormat.MaximumPartsPerDay - 1}." );
