@@ -18,6 +18,40 @@ opens with **F6**.
 
 <br>
 
+## Screenshots
+
+Staff with `admin.players.screenshot` (moderators by default) see what a
+player's game shows: `/screenshot <player> [reason]`, or from the player's
+profile in the admin menu. The player's game captures its own rendered frame,
+scales it to fit 1280×1280 and sends it to the server as a JPEG; the viewer
+opens it for whoever asked. The viewer shows who was captured and when, who
+asked and why. **Save** writes a `.jpg` to your own data folder
+(`superuser/saved-screenshots/`). Whoever took a screenshot, and owners, can
+delete it.
+
+The server keeps the last 200 screenshots (at most about 48 MB) in
+`superuser/screenshots/`, removing the oldest first; every request and result
+is in the audit log. Each staff member may ask for 4 in a row, then one every
+15 s; each player is asked at most twice in a row, then once every 30 s, and
+only once at a time.
+
+What a screenshot can't prove:
+
+- It is the game's own rendered frame, without the game's UI. Overlays drawn
+  outside the game (another program's window, a cheat drawing over the screen)
+  never appear in it.
+- A modified game can send any image it likes, so a screenshot that shows
+  nothing wrong clears nobody.
+- A game that doesn't answer within 20 s is recorded as **no answer**. That is
+  worth noting in itself: an unmodified game answers.
+
+Modules can ask for one too, e.g. as evidence for a flag:
+`Superuser.RequestScreenshot( connection, reason )` returns the screenshot's id
+(null when it can't be asked now), and `Superuser.ScreenshotStatus( id )` says
+whether it arrived.
+
+<br>
+
 #### License
 
 Licensed under the [MIT license](LICENSE).
