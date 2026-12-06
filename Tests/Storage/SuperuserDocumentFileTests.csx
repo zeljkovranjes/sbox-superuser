@@ -73,7 +73,7 @@ public static class SuperuserDocumentFileTests
 
 	static string Save( SuperuserMemoryStore store, SuperuserDocumentFile file, long revision )
 	{
-		var data = SuperuserRanksFormat.Write( SuperuserDefaultRanks.Create() );
+		var data = SuperuserRanksFormat.WriteSingle( SuperuserDefaultRanks.Create() );
 		data["revision"] = JsonValue.Create( revision );
 		return file.Save( store, data );
 	}

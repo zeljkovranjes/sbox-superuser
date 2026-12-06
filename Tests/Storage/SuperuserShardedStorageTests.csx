@@ -11,7 +11,7 @@ public sealed class SuperuserShardedStorageState
 }
 
 /// <summary>
-/// A full moderation history in the single file of an older Superuser loads, is saved as shards (each within the
+/// A full moderation history and full ranks in the single files of an older Superuser loads, is saved as shards (each within the
 /// shard cap), loads back from them in the same order frame by frame, saves a new record by writing only the last
 /// shard and the manifest, and a save cut short in a shard leaves the last saved state whole.
 /// </summary>
@@ -27,10 +27,10 @@ public static class SuperuserShardedStorageTests
 		var ledger = new SuperuserModerationLedger();
 		for ( var i = 0; i < SuperuserModerationLedger.MaximumRecords; i++ )
 			ledger.Log( i.ToString( "x8" ), SuperuserModerationKind.Note, Player( i ), Player( 0 ), reason, "", 0, 1796000000 + i );
-		var file = SuperuserDocumentFile.OfKind( SuperuserModerationFormat.Kind, 2 );
-		file.Open( state.Store, Noon );
-		var failed = file.Save( state.Store, SuperuserModerationFormat.WriteSingle( ledger ) );
-		if ( failed is not null ) throw new Exception( failed );
+		var ranks = SuperuserDefaultRanks.Create();
+		for ( var i = 0; i < SuperuserRanks.MaximumUsers; i++ ) ranks.AddUser( new SuperuserRankUser( Player( i ) ).Join( "admin" ) );
+		SaveSingle( state.Store, SuperuserModerationFormat.Kind, 2, SuperuserModerationFormat.WriteSingle( ledger ) );
+		SaveSingle( state.Store, SuperuserRanksFormat.Kind, 1, SuperuserRanksFormat.WriteSingle( ranks ) );
 		state.Data = new SuperuserData();
 		return state;
 	}
@@ -57,7 +57,7 @@ public static class SuperuserShardedStorageTests
 	public static List<string> Run( SuperuserShardedStorageState state )
 	{
 		var failures = new List<string>();
-		var expected = new List<string> { "migrated", "reloaded 5000 00000000 00001387", "wrote last shard and manifest", "cut short", "reloaded 5000 00000001 f0000001" };
+		var expected = new List<string> { "migrated", "reloaded 5000 00000000 00001387 ranks 4000", "wrote last shard and manifest", "cut short", "reloaded 5000 00000001 f0000001 ranks 4000" };
 		for ( var i = 0; i < expected.Count; i++ )
 			if ( i >= state.Results.Count || state.Results[i] != expected[i] ) failures.Add( $"ShardedStorage: expected {expected[i]}, got {(i < state.Results.Count ? state.Results[i] : "nothing")}" );
 		if ( state.Failed is not null ) failures.Add( "ShardedStorage: " + state.Failed );
@@ -83,7 +83,7 @@ public static class SuperuserShardedStorageTests
 		if ( !state.Data.Step( state.Store, Noon ) ) return false;
 		state.Reloading = false;
 		var all = state.Data.Ledger.All();
-		state.Results.Add( $"reloaded {all.Count} {all[0].Id} {all[all.Count - 1].Id}" );
+		state.Results.Add( $"reloaded {all.Count} {all[0].Id} {all[all.Count - 1].Id} ranks {state.Data.Ranks.Users().Count}" );
 		state.Stage++;
 		return state.Stage > 7;
 	}
@@ -130,6 +130,14 @@ public static class SuperuserShardedStorageTests
 		}
 
 		return shards <= 2 && manifest == 1 ? "wrote last shard and manifest" : $"wrote {shards} shard files, {manifest} manifests";
+	}
+
+	static void SaveSingle( SuperuserMemoryStore store, string kind, int schema, JsonObject data )
+	{
+		var file = SuperuserDocumentFile.OfKind( kind, schema );
+		file.Open( store, Noon );
+		var failed = file.Save( store, data );
+		if ( failed is not null ) throw new Exception( failed );
 	}
 
 	static string Player( int index ) => (76561199010000000L + index).ToString();

@@ -29,8 +29,8 @@ public static class SuperuserDataLoadTests
 		var owners = new SuperuserOwners();
 		owners.Add( Player( 1 ) );
 
-		Save( state.Store, SuperuserModerationFormat.Kind, SuperuserModerationFormat.Write( ledger ) );
-		Save( state.Store, SuperuserRanksFormat.Kind, SuperuserRanksFormat.Write( ranks ) );
+		Save( state.Store, SuperuserModerationFormat.Kind, SuperuserModerationFormat.WriteSingle( ledger ) );
+		Save( state.Store, SuperuserRanksFormat.Kind, SuperuserRanksFormat.WriteSingle( ranks ) );
 		Save( state.Store, SuperuserOwnersFormat.Kind, SuperuserOwnersFormat.Write( owners ) );
 		return state;
 	}

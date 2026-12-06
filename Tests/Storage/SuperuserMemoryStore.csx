@@ -13,8 +13,12 @@ public sealed class SuperuserMemoryStore : SuperuserStore
 
 	public override string Read( string path ) => _files.ContainsKey( path ) ? _files[path] : null;
 
+	/// <summary>Every path written, in order (cleared by the test as it likes).</summary>
+	public List<string> Written { get; private set; } = new List<string>();
+
 	public override string Write( string path, string text )
 	{
+		Written.Add( path );
 		if ( RefusePrefix != "" && path.StartsWith( RefusePrefix ) ) return "Refused.";
 		if ( !CutWrites )
 		{

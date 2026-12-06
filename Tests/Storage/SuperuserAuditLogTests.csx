@@ -28,7 +28,24 @@ public static class SuperuserAuditLogTests
 
 		var tomorrow = SuperuserAuditEntry.Create( "a3", SuperuserAuditStage.Intent, Noon + 86400, Admin, "Admin", "kick", "", null, "", "" );
 		Check( failures, "an entry from another day isn't written", Throws( new List<SuperuserAuditEntry> { tomorrow } ) );
+		Check( failures, "a part of long entries rolls over before it outgrows a shard", LongPartsFit() );
 		return failures;
+	}
+
+	// 200 entries of the longest text: each part saved stays within the cap
+	static bool LongPartsFit()
+	{
+		var store = new SuperuserMemoryStore();
+		var log = new SuperuserAuditLog();
+		log.Open( store, Noon );
+		for ( var frame = 0; frame < 10 && !log.Step( store, Noon ); frame++ ) { }
+		var text = new string( 'Ж', SuperuserAuditEntry.MaximumArgumentsLength );
+		for ( var i = 0; i < 200; i++ )
+			if ( log.Append( store, SuperuserAuditEntry.Create( "b" + i, SuperuserAuditStage.Intent, Noon, Admin, text, "kick", text, null, "", text ) ) is not null ) return false;
+		if ( log.Flush( store ) is not null || log.Part == 0 ) return false;
+		foreach ( var name in store.Files( "superuser/audit" ) )
+			if ( store.Read( "superuser/audit/" + name ).Length > SuperuserAuditLog.MaximumPartChars + 200 ) return false;
+		return true;
 	}
 
 	static SuperuserAuditReader Read( JsonObject data )

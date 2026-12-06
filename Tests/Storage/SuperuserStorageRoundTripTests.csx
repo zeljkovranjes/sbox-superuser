@@ -12,7 +12,7 @@ public static class SuperuserStorageRoundTripTests
 		ledger.Restrict( "a1", SuperuserModerationKind.Ban, Bob, Admin, "Cheating \"wallhack\"", "", SuperuserDuration.Parse( "2h" ), Now );
 		ledger.Restrict( "a2", SuperuserModerationKind.VoiceGag, Bob, Admin, "Spam", "", SuperuserDuration.Permanent(), Now );
 		ledger.Lift( Bob, SuperuserModerationKind.VoiceGag, SuperuserRankResolver.Console, "Appeal", Now + 5 );
-		var moderationReader = new SuperuserModerationReader( Reload( SuperuserModerationFormat.Write( ledger ), "moderation" ) );
+		var moderationReader = new SuperuserModerationReader( Reload( SuperuserModerationFormat.WriteSingle( ledger ), "moderation" ) );
 		Drain( moderationReader );
 		var loaded = moderationReader.Ledger;
 		var ban = loaded.Active( Bob, SuperuserModerationKind.Ban, Now + 7199 );
@@ -21,8 +21,8 @@ public static class SuperuserStorageRoundTripTests
 			&& loaded.History( Bob, 0 ).Records[0].RevokedBy == SuperuserRankResolver.Console && loaded.History( Bob, 0 ).Records[0].RevokeReason == "Appeal" );
 
 		var tallied = new SuperuserModerationLedger();
-		tallied.RestoreTally( new SuperuserModerationTally( Bob, "cheating", 0, Now - 100 ) );
-		var tallyReader = new SuperuserModerationReader( Reload( SuperuserModerationFormat.Write( tallied ), "moderation" ) );
+		tallied.RestoreTally( new SuperuserModerationTally( "000000c1", Bob, "cheating", 0, Now - 100 ) );
+		var tallyReader = new SuperuserModerationReader( Reload( SuperuserModerationFormat.WriteSingle( tallied ), "moderation" ) );
 		Drain( tallyReader );
 		Check( failures, "a pruned offence's tally survives", tallyReader.Ledger.Offences( Bob, "cheating", 0 ) == 1 );
 
@@ -34,7 +34,7 @@ public static class SuperuserStorageRoundTripTests
 		Drain( archiveReader );
 		Check( failures, "an archive skips a repeated record and a bad one, keeping the rest", archiveReader.Records.Count == 1
 			&& archiveReader.Duplicates == 1 && archiveReader.Skipped == 1 );
-		Check( failures, "one archive file per pruning save", SuperuserStoragePaths.ModerationArchive( Now, 42 ) == "superuser/moderation-archive/2026-12-05.g42.json" );
+		Check( failures, "one archive file per pruning save", SuperuserStoragePaths.ModerationArchive( Now, 42, 0 ) == "superuser/moderation-archive/2026-12-05.g42.json" );
 
 		var evasion = new SuperuserEvasionSettings();
 		evasion.SetWeight( SuperuserEvasionSignal.Subnet, 0 );
@@ -61,7 +61,7 @@ public static class SuperuserStorageRoundTripTests
 		var ranks = SuperuserDefaultRanks.Create();
 		ranks.AddUser( new SuperuserRankUser( Bob ).Join( "admin" ) );
 		ranks.User( Bob ).Permissions.Set( "admin.players.ban", SuperuserPermissionEffect.Deny );
-		var ranksReader = new SuperuserRanksReader( Reload( SuperuserRanksFormat.Write( ranks ), "ranks" ) );
+		var ranksReader = new SuperuserRanksReader( Reload( SuperuserRanksFormat.WriteSingle( ranks ), "ranks" ) );
 		Drain( ranksReader );
 		var reloaded = ranksReader.Ranks;
 		var resolver = new SuperuserRankResolver( reloaded, new SuperuserOwners(), new List<string> { "admin.players.ban", "admin.players.kick" }, false );

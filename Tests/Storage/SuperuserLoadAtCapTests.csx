@@ -39,7 +39,7 @@ public static class SuperuserLoadAtCapTests
 		}
 
 		for ( var i = 0; i < SuperuserModerationLedger.MaximumTallies; i++ )
-			Require( cap.Ledger.RestoreTally( new SuperuserModerationTally( Player( i ), template, SuperuserModerationRecord.MaximumPoints, 1796000000 + i ) ) );
+			Require( cap.Ledger.RestoreTally( new SuperuserModerationTally( "f0000000-" + i.ToString( "x8" ), Player( i ), template, SuperuserModerationRecord.MaximumPoints, 1796000000 + i ) ) );
 
 		cap.Book = new SuperuserReportBook();
 		for ( var i = 0; i < SuperuserReportBook.MaximumReports; i++ )
@@ -104,9 +104,9 @@ public static class SuperuserLoadAtCapTests
 
 	static string Write( SuperuserLoadAtCapState cap, int kind )
 	{
-		if ( kind == 0 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserModerationFormat.Kind, SuperuserModerationFormat.Schema, 1, SuperuserModerationFormat.Write( cap.Ledger ) ) );
+		if ( kind == 0 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserModerationFormat.Kind, 2, 1, SuperuserModerationFormat.WriteSingle( cap.Ledger ) ) );
 		if ( kind == 1 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserReportsFormat.Kind, 1, 1, SuperuserReportsFormat.Write( cap.Book ) ) );
-		if ( kind == 2 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserRanksFormat.Kind, 1, 1, SuperuserRanksFormat.Write( cap.Ranks ) ) );
+		if ( kind == 2 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserRanksFormat.Kind, 1, 1, SuperuserRanksFormat.WriteSingle( cap.Ranks ) ) );
 		if ( kind == 3 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserAuditFormat.Kind, 1, 1, SuperuserAuditFormat.Write( "2026-12-05", cap.Audit ) ) );
 		return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserEvasionIdentitiesFormat.Kind, 1, 1, SuperuserEvasionIdentitiesFormat.Write( cap.Identities ) ) );
 	}

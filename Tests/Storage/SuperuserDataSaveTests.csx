@@ -24,7 +24,9 @@ public static class SuperuserDataSaveTests
 		Check( failures, "the others save while one keeps failing", data.IsLoaded && failed > 0 && store.Read( "superuser/owners.a.json" ) is not null
 			&& store.Read( "superuser/audit/2026-12-05.a.json" ) is not null && store.Read( "superuser/ranks.a.json" ) is null );
 		store.RefusePrefix = "";
-		Check( failures, "the failing kind saves once the disk takes it", data.SaveNext( store, Noon ) is null && store.Read( "superuser/ranks.a.json" ) is not null );
+		var failedAgain = false;
+		for ( var call = 0; call < 20 && data.IsDirty; call++ ) failedAgain |= data.SaveNext( store, Noon ) is not null;
+		Check( failures, "the failing kind saves once the disk takes it", !failedAgain && !data.IsDirty && store.Read( "superuser/ranks.a.json" ) is not null );
 		return failures;
 	}
 
