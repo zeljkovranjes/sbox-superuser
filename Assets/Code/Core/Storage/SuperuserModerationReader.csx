@@ -24,7 +24,11 @@ public sealed class SuperuserModerationReader : SuperuserStepReader
 		try
 		{
 			if ( file.IsSingleFile ) Single( file.Data );
-			else Begin( file.Total );
+			else
+			{
+				SuperuserJson.Fields( file.Data, SuperuserModerationFormat.Lists, "moderation" );
+				Begin( file.Total );
+			}
 		}
 		catch ( Exception e )
 		{
