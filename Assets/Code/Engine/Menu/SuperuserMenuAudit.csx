@@ -1,0 +1,356 @@
+/// <summary>
+/// The audit log as the menu's Logs section reads it, on the host: the latest entries kept in memory (loaded from the
+/// day files across frames at start, then kept current as entries are written), answered a filtered page at a time
+/// (all entries for admin.audit.read, else only the asker's own). Owners set how many days are kept (older day files
+/// are deleted once a day) and export a range of days to superuser/exports/, a part a frame.
+/// </summary>
+public sealed class SuperuserMenuAudit
+{
+	public const int MinimumDays = 1;
+	public const int MaximumDays = 3650;
+	public const int DefaultDays = 90;
+	const int KeptEntries = 5000;
+	const int MaximumParts = 2000;
+	const int DeletesPerSweep = 200;
+	const float SweepSeconds = 600f;
+	const string Folder = "superuser/audit";
+	const string ExportFolder = "superuser/exports";
+
+	List<SuperuserAuditEntry> _entries = new List<SuperuserAuditEntry>();
+	HashSet<string> _keys = new HashSet<string>();
+	HashSet<string> _outcomes = new HashSet<string>();
+	List<string> _parts;
+	int _next;
+	SuperuserDocumentFile _file;
+	SuperuserAuditReader _reader;
+	SuperuserDocumentFile _settingsFile = SuperuserDocumentFile.OfKind( "logs", 1 );
+	bool _settingsLoaded;
+	List<string> _exportParts;
+	int _exported;
+	string _exportFolder = "";
+	Connection _exportFor;
+	float _sweptAt = -1000f;
+	long _bytes;
+
+	public int RetentionDays { get; private set; } = DefaultDays;
+	public string LastExport { get; private set; } = "";
+
+	/// <summary>Whether the kept entries are still loading from disk.</summary>
+	public bool IsLoading => _parts is null || _next < _parts.Count || _reader is not null;
+
+	public void Update( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu )
+	{
+		if ( !state.IsReady ) return;
+		if ( !_settingsLoaded ) LoadSettings( state );
+		if ( IsLoading )
+		{
+			if ( LoadStep( state ) ) menu.Bump( "audit" );
+			return;
+		}
+
+		if ( _exportParts is not null ) ExportStep( state, host, menu );
+		else if ( RealTime.Now - _sweptAt >= SweepSeconds )
+		{
+			_sweptAt = RealTime.Now;
+			Sweep( state, menu );
+		}
+	}
+
+	/// <summary>An entry was written: kept at the front (an outcome hides its intent).</summary>
+	public void Audited( SuperuserAuditEntry entry )
+	{
+		if ( entry is null || !Keep( entry ) ) return;
+		_entries.Insert( 0, entry );
+		Trim();
+	}
+
+	bool Keep( SuperuserAuditEntry entry )
+	{
+		var outcome = entry.Stage == SuperuserAuditStage.Outcome;
+		if ( !_keys.Add( entry.Id + (outcome ? "|o" : "|i") ) ) return false;
+		if ( outcome ) _outcomes.Add( entry.Id );
+		return true;
+	}
+
+	void Trim()
+	{
+		while ( _entries.Count > KeptEntries )
+		{
+			var last = _entries[_entries.Count - 1];
+			_entries.RemoveAt( _entries.Count - 1 );
+			var outcome = last.Stage == SuperuserAuditStage.Outcome;
+			_keys.Remove( last.Id + (outcome ? "|o" : "|i") );
+			if ( outcome ) _outcomes.Remove( last.Id );
+		}
+	}
+
+	// ---- Loading, newest part first, one reader step a frame
+
+	bool LoadStep( SuperuserHostState state )
+	{
+		if ( _parts is null )
+		{
+			_parts = Parts( state.Store );
+			_bytes = 0;
+			foreach ( var part in _parts ) _bytes += state.Store.Size( part + ".a.json" ) + state.Store.Size( part + ".b.json" );
+			return false;
+		}
+
+		if ( _reader is null )
+		{
+			if ( _entries.Count >= KeptEntries ) _next = _parts.Count;
+			if ( _next >= _parts.Count ) return true;
+			var path = _parts[_next++];
+			_file = new SuperuserDocumentFile( SuperuserAuditFormat.Kind, SuperuserAuditFormat.Schema, path );
+			_file.Open( state.Store, SuperuserHostState.Now() );
+			if ( _file.Document is not null ) _reader = new SuperuserAuditReader( _file.Document.Data, Day( path ) );
+			return false;
+		}
+
+		if ( !_reader.Step() ) return false;
+		var entries = _reader.Error is null ? _reader.Entries : new List<SuperuserAuditEntry>();
+		_reader = null;
+		// Older than everything kept: appended, the file's newest first
+		for ( var i = entries.Count - 1; i >= 0 && _entries.Count < KeptEntries; i-- )
+			if ( Keep( entries[i] ) ) _entries.Add( entries[i] );
+		return !IsLoading;
+	}
+
+	// Every day part's base path (superuser/audit/2026-12-05.1), newest first
+	static List<string> Parts( SuperuserStore store )
+	{
+		var bases = new List<string>();
+		var files = store.Files( Folder );
+		for ( var i = 0; i < files.Count && i < SuperuserDayParts.MaximumListed; i++ )
+		{
+			var name = files[i];
+			if ( !name.EndsWith( ".a.json" ) && !name.EndsWith( ".b.json" ) ) continue;
+			var path = Folder + "/" + name.Substring( 0, name.Length - ".a.json".Length );
+			if ( !bases.Contains( path ) && bases.Count < MaximumParts ) bases.Add( path );
+		}
+
+		bases.Sort( ( a, b ) => Compare( b, a ) );
+		return bases;
+	}
+
+	// By day, then by part number (2026-12-05 < 2026-12-05.2 < 2026-12-05.10)
+	static int Compare( string a, string b )
+	{
+		var day = string.CompareOrdinal( Day( a ), Day( b ) );
+		return day != 0 ? day : Part( a ).CompareTo( Part( b ) );
+	}
+
+	static string Day( string path )
+	{
+		var name = path.Substring( path.LastIndexOf( '/' ) + 1 );
+		return name.Length >= 10 ? name.Substring( 0, 10 ) : name;
+	}
+
+	static int Part( string path )
+	{
+		var name = path.Substring( path.LastIndexOf( '/' ) + 1 );
+		if ( name.Length <= 11 ) return 0;
+		var part = 0;
+		for ( var i = 11; i < name.Length && i < 14; i++ ) part = part * 10 + (name[i] - '0');
+		return part;
+	}
+
+	// ---- Pages
+
+	/// <summary>One page of the audit log for <paramref name="actor"/>, newest first: {"ok","count","pages","items"}.</summary>
+	public JsonObject Answer( SuperuserHostState state, string actor, SuperuserMenuRequest request )
+	{
+		if ( request.List != "audit" ) return SuperuserMenuJson.Failed( $"There is no '{request.List}' log." );
+		var all = state.Has( actor, SuperuserPermissions.AuditRead );
+		var matches = new List<SuperuserAuditEntry>();
+		foreach ( var entry in _entries )
+		{
+			if ( entry.Stage == SuperuserAuditStage.Intent && _outcomes.Contains( entry.Id ) ) continue;
+			if ( !all && entry.Actor != actor ) continue;
+			if ( Matches( state, entry, request ) ) matches.Add( entry );
+		}
+
+		var items = new JsonArray();
+		var first = SuperuserMenuJson.First( matches.Count, request.Page );
+		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ ) items.Add( Entry( state, matches[i] ) );
+		var answer = SuperuserMenuJson.Page( items, matches.Count );
+		answer["loading"] = JsonValue.Create( IsLoading );
+		return answer;
+	}
+
+	static bool Matches( SuperuserHostState state, SuperuserAuditEntry entry, SuperuserMenuRequest request )
+	{
+		if ( request.Command != "" && entry.Command != request.Command ) return false;
+		if ( request.Outcome != "" && Group( entry.Stage == SuperuserAuditStage.Intent ? "" : entry.Outcome ) != request.Outcome ) return false;
+		if ( request.Actor != "" && !SuperuserMenuJson.Matches( request.Actor, entry.ActorName, entry.Actor ) ) return false;
+		if ( request.Target == "" ) return true;
+		foreach ( var target in entry.Targets )
+			if ( SuperuserMenuJson.Matches( request.Target, SuperuserMenuJson.Name( state, target ), target ) ) return true;
+		return false;
+	}
+
+	// The Logs section's outcome filters
+	static string Group( string outcome )
+	{
+		switch ( outcome )
+		{
+			case "success": return "success";
+			case "nochange": return "nochange";
+			case "failed":
+			case "storage": return "failed";
+			case "": return "unknown";
+		}
+
+		return "refused";
+	}
+
+	static JsonObject Entry( SuperuserHostState state, SuperuserAuditEntry entry )
+	{
+		var targets = entry.Targets;
+		var target = targets.Count > 0 ? targets[0] : "";
+		var json = new JsonObject();
+		json["id"] = JsonValue.Create( entry.Id );
+		json["at"] = JsonValue.Create( SuperuserMenuJson.Ticks( entry.Time ) );
+		json["actorSteamId"] = JsonValue.Create( entry.Actor == SuperuserRankResolver.Console ? "" : entry.Actor );
+		json["actorName"] = JsonValue.Create( entry.ActorName );
+		json["targetSteamId"] = JsonValue.Create( target );
+		json["targetName"] = JsonValue.Create( target == "" ? "" : SuperuserMenuJson.Name( state, target ) );
+		json["command"] = JsonValue.Create( entry.Command );
+		json["text"] = JsonValue.Create( entry.Arguments );
+		json["outcome"] = JsonValue.Create( entry.Stage == SuperuserAuditStage.Intent ? "" : entry.Outcome );
+		json["message"] = JsonValue.Create( entry.Message );
+		return json;
+	}
+
+	/// <summary>What owners see of the audit log's storage.</summary>
+	public JsonObject Store()
+	{
+		var json = new JsonObject();
+		json["retention"] = JsonValue.Create( RetentionDays );
+		json["minimum"] = JsonValue.Create( MinimumDays );
+		json["maximum"] = JsonValue.Create( MaximumDays );
+		json["oldest"] = JsonValue.Create( _parts is null || _parts.Count == 0 ? 0 : SuperuserMenuJson.Ticks( DaySeconds( Day( _parts[_parts.Count - 1] ) ) ) );
+		json["bytes"] = JsonValue.Create( _bytes );
+		json["lastExport"] = JsonValue.Create( LastExport );
+		return json;
+	}
+
+	static long DaySeconds( string day )
+	{
+		var parts = day.Split( '-' );
+		if ( parts.Length != 3 ) return 0;
+		return SuperuserUtc.Seconds( new DateTime( int.Parse( parts[0] ), int.Parse( parts[1] ), int.Parse( parts[2] ), 0, 0, 0, DateTimeKind.Utc ) );
+	}
+
+	// ---- Retention and export (owners; the commands check that)
+
+	void LoadSettings( SuperuserHostState state )
+	{
+		_settingsLoaded = true;
+		_settingsFile.Open( state.Store, SuperuserHostState.Now() );
+		var document = _settingsFile.Document;
+		if ( document is null ) return;
+		try
+		{
+			SuperuserJson.Fields( document.Data, "retentionDays,lastExport", "logs" );
+			var days = SuperuserJson.Long( document.Data, "retentionDays", "logs" );
+			if ( days < MinimumDays || days > MaximumDays ) throw new Exception( "logs: 'retentionDays' is out of range." );
+			RetentionDays = (int)days;
+			LastExport = SuperuserJson.Text( document.Data, "lastExport", 256, "logs" );
+		}
+		catch ( Exception e )
+		{
+			Log.Warning( "Superuser: the audit log settings couldn't be read, keeping 90 days: " + e.Message );
+		}
+	}
+
+	string SaveSettings( SuperuserHostState state, int days, string lastExport )
+	{
+		var data = new JsonObject();
+		data["retentionDays"] = JsonValue.Create( days );
+		data["lastExport"] = JsonValue.Create( lastExport );
+		return _settingsFile.Save( state.Store, data );
+	}
+
+	/// <summary>Keeps <paramref name="days"/> days of audit: written and read back before it is answered; older days go at the next cleanup.</summary>
+	public SuperuserCommandResult Retain( SuperuserHostState state, SuperuserHost host, int days )
+	{
+		if ( days < MinimumDays || days > MaximumDays ) return SuperuserCommandResult.Refused( "invalid", $"Keep between {MinimumDays} and {MaximumDays} days." );
+		if ( days == RetentionDays ) return SuperuserCommandResult.Refused( "nochange", $"The audit log already keeps {days} days." );
+		var unsaved = SaveSettings( state, days, LastExport );
+		if ( unsaved is not null ) return SuperuserCommandResult.Refused( "storage", "Not saved: " + unsaved );
+		var before = RetentionDays;
+		RetentionDays = days;
+		_sweptAt = -1000f;
+		state.Menu.Changed();
+		return SuperuserCommandResult.Success( $"The audit log keeps {days} days now (was {before}); older days are deleted at the next cleanup." );
+	}
+
+	// Deletes whole day files older than the retention, a bounded number per sweep
+	void Sweep( SuperuserHostState state, SuperuserMenuHost menu )
+	{
+		var cutoff = SuperuserUtc.Day( SuperuserHostState.Now() - (long)RetentionDays * 86400 );
+		var deleted = 0;
+		var parts = Parts( state.Store );
+		for ( var i = parts.Count - 1; i >= 0 && deleted < DeletesPerSweep; i-- )
+		{
+			if ( string.CompareOrdinal( Day( parts[i] ), cutoff ) >= 0 ) break;
+			state.Store.Delete( parts[i] + ".a.json" );
+			state.Store.Delete( parts[i] + ".b.json" );
+			deleted++;
+		}
+
+		if ( deleted == 0 ) return;
+		Log.Info( $"Superuser: deleted {deleted} audit file(s) older than {RetentionDays} days." );
+		_parts = null;
+		_next = 0;
+		menu.Changed();
+	}
+
+	/// <summary>Starts writing the audit of <paramref name="range"/> (24h, 7d, 30d, all) to a new folder under superuser/exports/, a part a frame.</summary>
+	public SuperuserCommandResult Export( SuperuserHostState state, Connection caller, string range )
+	{
+		if ( _exportParts is not null ) return SuperuserCommandResult.Refused( "conflict", "An export is already being written; try again when it's done." );
+		var days = range == "24h" ? 1 : range == "7d" ? 7 : range == "30d" ? 30 : range == "all" ? MaximumDays : 0;
+		if ( days == 0 ) return SuperuserCommandResult.Refused( "invalid", "Export 24h, 7d, 30d or all." );
+		var now = SuperuserHostState.Now();
+		var from = SuperuserUtc.Day( now - (long)(days - 1) * 86400 );
+		var parts = new List<string>();
+		foreach ( var part in Parts( state.Store ) )
+			if ( string.CompareOrdinal( Day( part ), from ) >= 0 ) parts.Add( part );
+		if ( parts.Count == 0 ) return SuperuserCommandResult.Refused( "nochange", "There is no audit in that range." );
+		_exportParts = parts;
+		_exported = 0;
+		_exportFolder = $"{ExportFolder}/audit-{SuperuserUtc.Day( now )}-{now % 86400}";
+		_exportFor = caller;
+		return SuperuserCommandResult.Success( $"Exporting {parts.Count} audit file(s) to {_exportFolder}; you'll get a line here when it's written." );
+	}
+
+	// One part a frame: its good copy's text, as it is on disk
+	void ExportStep( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu )
+	{
+		if ( _exported < _exportParts.Count )
+		{
+			var path = _exportParts[_exported++];
+			var file = new SuperuserDocumentFile( SuperuserAuditFormat.Kind, SuperuserAuditFormat.Schema, path );
+			file.Open( state.Store, SuperuserHostState.Now() );
+			var failed = file.Text is null ? "it couldn't be read" : state.Store.Write( _exportFolder + "/" + path.Substring( path.LastIndexOf( '/' ) + 1 ) + ".json", file.Text );
+			if ( failed is null ) return;
+			Finish( state, host, menu, $"The export stopped at {path}: {failed}" );
+			return;
+		}
+
+		var unsaved = SaveSettings( state, RetentionDays, _exportFolder );
+		if ( unsaved is null ) LastExport = _exportFolder;
+		Finish( state, host, menu, $"Exported {_exportParts.Count} audit file(s) to {_exportFolder}." );
+	}
+
+	void Finish( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu, string text )
+	{
+		Log.Info( "Superuser: " + text );
+		state.Notify( host, _exportFor, text );
+		_exportParts = null;
+		_exportFor = null;
+		menu.Changed();
+	}
+}
