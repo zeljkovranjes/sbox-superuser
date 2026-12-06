@@ -350,19 +350,24 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		for ( int i = 0; i < page.Items.Count && i < SuperuserMenuPage.PageSize; i++ )
 		{
 			var linked = page.Items[i] as SuperuserMenuLinked;
-			if ( linked is null ) continue;
-			var row = into.AddChild<Sandbox.UI.Panel>( "player-linked" );
-			row.AddChild( new SuperuserAvatar() ).Show( linked.SteamId );
-			SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( linked.Name != "" ? linked.Name : linked.SteamId ) ) ).AddClass( "player-linked-name" );
-			SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( linked.Why ) ) ).AddClass( "player-linked-why" );
-			var state = row.AddChild( new SuperuserTableIconCell() );
-			state.AddClass( "player-states" );
-			state.Set( linked.Banned ? "ban" : "", linked.Banned ? "error" : "", linked.Banned ? "Banned" : "" );
-			row.Tooltip = "Open " + linked.SteamId;
-			var id = linked.SteamId;
-			System.Action open = () => { Other( id ); };
-			row.AddEventListener( "onclick", open );
+			if ( linked is not null ) LinkedRow( into, linked );
 		}
+	}
+
+	// A method of its own: an `as` cast and a lambda in one method fail Breen's IL generation (String to Breen.Value)
+	void LinkedRow( Sandbox.UI.Panel into, SuperuserMenuLinked linked )
+	{
+		var row = into.AddChild<Sandbox.UI.Panel>( "player-linked" );
+		row.AddChild( new SuperuserAvatar() ).Show( linked.SteamId );
+		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( linked.Name != "" ? linked.Name : linked.SteamId ) ) ).AddClass( "player-linked-name" );
+		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( linked.Why ) ) ).AddClass( "player-linked-why" );
+		var state = row.AddChild( new SuperuserTableIconCell() );
+		state.AddClass( "player-states" );
+		state.Set( linked.Banned ? "ban" : "", linked.Banned ? "error" : "", linked.Banned ? "Banned" : "" );
+		row.Tooltip = "Open " + linked.SteamId;
+		var id = linked.SteamId;
+		System.Action open = () => { Other( id ); };
+		row.AddEventListener( "onclick", open );
 	}
 
 	bool FlagsShown()
@@ -382,20 +387,25 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		for ( int i = 0; i < page.Items.Count && i < SuperuserMenuPage.PageSize; i++ )
 		{
 			var flag = page.Items[i] as JsonObject;
-			if ( flag is null ) continue;
-			var row = into.AddChild<Sandbox.UI.Panel>( "player-flag" );
-			SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( Text( flag, "checkTitle" ) ) ) ).AddClass( "player-flag-check" );
-			SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( Text( flag, "reason" ) ) ) ).AddClass( "player-flag-detail" );
-			var ticks = flag["at"] is null ? 0L : 621355968000000000L + flag["at"].GetValue<long>() * 10000000L;
-			var when = row.AddChild( new Sandbox.UI.Label( SuperuserMenuTime.Ago( ticks ) ) );
-			when.AddClass( "player-flag-when" );
-			var action = Text( flag, "action" );
-			when.Tooltip = SuperuserPlayersText.Utc( ticks ) + (action != "" ? "\nAction: " + action : "");
-			var id = Text( flag, "id" );
-			row.Tooltip = "Open this flag's evidence in CAnticheat";
-			System.Action open = () => { SuperuserMenuSections.Go( this, "canticheat", "flag:" + id ); };
-			row.AddEventListener( "onclick", open );
+			if ( flag is not null ) FlagRow( into, flag );
 		}
+	}
+
+	// A method of its own: an `as` cast and a lambda in one method fail Breen's IL generation (String to Breen.Value)
+	void FlagRow( Sandbox.UI.Panel into, JsonObject flag )
+	{
+		var row = into.AddChild<Sandbox.UI.Panel>( "player-flag" );
+		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( Text( flag, "checkTitle" ) ) ) ).AddClass( "player-flag-check" );
+		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( Text( flag, "reason" ) ) ) ).AddClass( "player-flag-detail" );
+		var ticks = flag["at"] is null ? 0L : 621355968000000000L + flag["at"].GetValue<long>() * 10000000L;
+		var when = row.AddChild( new Sandbox.UI.Label( SuperuserMenuTime.Ago( ticks ) ) );
+		when.AddClass( "player-flag-when" );
+		var action = Text( flag, "action" );
+		when.Tooltip = SuperuserPlayersText.Utc( ticks ) + (action != "" ? "\nAction: " + action : "");
+		var id = Text( flag, "id" );
+		row.Tooltip = "Open this flag's evidence in CAnticheat";
+		System.Action open = () => { SuperuserMenuSections.Go( this, "canticheat", "flag:" + id ); };
+		row.AddEventListener( "onclick", open );
 	}
 
 	static string Text( JsonObject json, string key )
