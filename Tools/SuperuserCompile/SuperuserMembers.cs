@@ -18,7 +18,9 @@ static class SuperuserMembers
 	{
 		// C# 13: C# 14's first-class spans bind array and string calls to MemoryExtensions, where Breen uses Enumerable
 		var options = new CSharpParseOptions( LanguageVersion.CSharp13, DocumentationMode.None, SourceCodeKind.Regular );
-		var usings = CSharpSyntaxTree.ParseText( "global using System; global using System.Collections.Generic; global using System.Linq; global using System.Threading.Tasks; global using Sandbox;", options );
+		// Breen's global statics (Log, Cookie, TypeLibrary) as a static import, so what's reached through them is typed too
+		var usings = CSharpSyntaxTree.ParseText( "global using System; global using System.Collections.Generic; global using System.Linq; global using System.Threading.Tasks; global using Sandbox; "
+			+ $"global using static {engine.GlobalStatics.FullName};", options );
 		var trees = sources.OrderBy( p => p.Key, StringComparer.Ordinal ).Select( p => CSharpSyntaxTree.ParseText( p.Value, options, p.Key ) ).ToList();
 		var compilation = CSharpCompilation.Create( "Sandbox.Game.Scripts", trees.Append( usings ), engine.References(), new CSharpCompilationOptions( OutputKind.DynamicallyLinkedLibrary ) );
 		var check = new Checker( engine );
