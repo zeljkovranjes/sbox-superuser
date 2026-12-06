@@ -1,0 +1,143 @@
+/// <summary>
+/// The command bar itself: one line to type a command into, near the top of the screen, with the completions under
+/// it (<see cref="SuperuserCommandCompleter"/>) and a hint line: the command's usage with the argument being typed in
+/// full text, and that argument's help. Tab (or a click) puts the highlighted completion in, Up and Down move the
+/// highlight, Enter runs the line, Escape closes the list and then the bar, a click outside closes it.
+/// It reports to its owner by flags read each frame (<see cref="Line"/>, <see cref="Done"/>), holding no callbacks.
+/// </summary>
+public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
+{
+	const int MostLength = 512;
+	const string Keys = "Tab completes   Enter runs   Esc closes";
+
+	Sandbox.UI.Panel _box;
+	SuperuserSuggestField _field;
+	Sandbox.UI.Panel _usage;
+	Sandbox.UI.Label _help;
+	List<SuperuserPlayerCandidate> _candidates = new List<SuperuserPlayerCandidate>();
+	int _candidatesVersion = -1;
+	string _lastAsked = "";
+	string _shownUsage = "-";
+	int _shownArgument = -2;
+
+	/// <summary>Where the catalog and the players come from (the menu's data on this machine).</summary>
+	public SuperuserMenuData Data { get; set; } = new SuperuserMenuData();
+
+	/// <summary>The line Enter asked to run ("" until then); the owner takes it and closes the bar.</summary>
+	public string Line { get; private set; } = "";
+
+	/// <summary>Whether it asked to close (Escape, a click outside, or Enter).</summary>
+	public bool Done { get; private set; }
+
+	public SuperuserCommandBarPanel()
+	{
+		AddClass( "command-bar-layer" );
+		_box = AddChild<Sandbox.UI.Panel>( "command-bar" );
+		var box = _box;
+		_field = box.AddChild( new SuperuserSuggestField( "Type a command" ) );
+		_field.AddClass( "command-bar-field" );
+		_field.Limit( MostLength );
+		_field.EnterPicks = false;
+		_field.Empty = "No command starts like that.";
+		System.Action<string> asked = Ask;
+		_field.Asked = asked;
+		System.Action<SuperuserSuggestion> picked = Pick;
+		_field.Picked = picked;
+		System.Action<string> entered = Enter;
+		_field.Entered = entered;
+		var hint = box.AddChild<Sandbox.UI.Panel>( "command-bar-hint" );
+		_usage = hint.AddChild<Sandbox.UI.Panel>( "command-bar-usage" );
+		_help = hint.AddChild( new Sandbox.UI.Label( "" ) );
+		_help.AddClass( "command-bar-help" );
+		ShowHint( "", -1, "" );
+		System.Action escape = () => { Close(); };
+		AddEventListener( "onescape", escape );
+	}
+
+	/// <summary>Empties the line and takes the keyboard.</summary>
+	public void Begin( string text )
+	{
+		Line = "";
+		Done = false;
+		_field.Text = text ?? "";
+		_field.Close();
+		_field.FocusField();
+		ShowHint( "", -1, "" );
+	}
+
+	public void Close()
+	{
+		_field.Close();
+		Done = true;
+	}
+
+	// A press on the layer around the bar (not on the bar) closes it
+	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
+	{
+		base.OnMouseDown( e );
+		if ( !_box.HasHovered ) Close();
+	}
+
+	// The field asks for its text (leading spaces gone, a trailing one kept: "kick " asks for the target)
+	void Ask( string typed )
+	{
+		_lastAsked = typed ?? "";
+		_field.Show( _lastAsked, Complete( _lastAsked ) );
+	}
+
+	List<SuperuserSuggestion> Complete( string line )
+	{
+		var raw = _field.Text ?? "";
+		var caret = _field.Caret - (raw.Length - line.Length);
+		if ( caret <= 0 || caret > line.Length ) caret = line.Length;
+		var result = SuperuserCompletion.Suggest( line, caret, Data.Commands(), Candidates() );
+		ShowHint( result.Hint, result.ArgumentIndex, result.ArgumentHint );
+		return SuperuserCommandCompleter.Rows( line, result, Data );
+	}
+
+	// Tab or a click put the value in; the list goes on with the next argument
+	void Pick( SuperuserSuggestion row )
+	{
+		_field.Text = row.Key ?? "";
+		_field.FocusField();
+		_field.Show( _lastAsked, Complete( _field.Text ) );
+	}
+
+	void Enter( string text )
+	{
+		var line = (text ?? "").Trim();
+		if ( line.StartsWith( "/" ) ) line = line.Substring( 1 ).Trim();
+		Line = line;
+		Close();
+	}
+
+	// "/ban <target> <length> [reason...]" with the argument at the caret in full text, then its help
+	void ShowHint( string usage, int argument, string help )
+	{
+		_help.Text = help != "" ? help : Keys;
+		if ( usage == _shownUsage && argument == _shownArgument ) return;
+		_shownUsage = usage;
+		_shownArgument = argument;
+		_usage.DeleteChildren( true );
+		_usage.SetClass( "hidden", usage == "" );
+		var parts = usage.Split( ' ' );
+		for ( int i = 0; i < parts.Length && i <= SuperuserCommandDescriptor.MaximumArguments; i++ )
+		{
+			var label = _usage.AddChild( new Sandbox.UI.Label( i == 0 ? "/" + parts[i] : parts[i] ) );
+			label.AddClass( "command-bar-part" );
+			label.SetClass( "current", i == argument + 1 );
+		}
+	}
+
+	// Who completion may name: the players online, remade only when the data changed
+	List<SuperuserPlayerCandidate> Candidates()
+	{
+		var version = Data.Version();
+		if ( version != _candidatesVersion )
+		{
+			_candidatesVersion = version;
+			SuperuserCommandCompleter.Candidates( Data, _candidates );
+		}
+		return _candidates;
+	}
+}
