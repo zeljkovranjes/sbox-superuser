@@ -155,7 +155,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		var words = row.AddChild<Sandbox.UI.Panel>( "home-entry-words" );
 		var line = words.AddChild<Sandbox.UI.Panel>( "home-entry-line superuser-clip-joined" );
 		line.AddChild( new Sandbox.UI.Label( entry.Actor ) ).AddClass( "home-entry-actor" );
-		line.AddChild( new Sandbox.UI.Label( " " + entry.Text ) ).AddClass( "home-entry-text" );
+		line.AddChild( new Sandbox.UI.Label( entry.Text ) ).AddClass( "home-entry-text" );
 		if ( (entry.Command ?? "") != "" ) SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( entry.Command ) ) ).AddClass( "home-entry-command" );
 		if ( entry.Outcome == "failed" ) row.AddChild( new SuperuserChip( "Failed", "error" ) ).AddClass( "home-entry-chip" );
 	}
