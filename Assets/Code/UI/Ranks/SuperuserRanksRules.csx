@@ -44,7 +44,7 @@ public static class SuperuserRanksRules
 	}
 
 	/// <summary>A rank's name as shown ("Moderator"); its id when unknown.</summary>
-	public static string Title( List<SuperuserMenuRank> ranks, string id )
+	public static string TitleOf( List<SuperuserMenuRank> ranks, string id )
 	{
 		var rank = Find( ranks, id );
 		return rank is null || rank.Title == "" ? id : rank.Title;

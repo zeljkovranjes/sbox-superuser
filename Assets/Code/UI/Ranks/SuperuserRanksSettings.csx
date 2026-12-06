@@ -47,7 +47,7 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 		_ban = Limit( limits, "Longest ban", "ban" );
 		_gag = Limit( limits, "Longest gag", "gag" );
 		var end = AddChild<Sandbox.UI.Panel>( "ranks-delete" );
-		System.Action delete = Delete;
+		System.Action delete = DeleteRank;
 		_delete = end.AddChild( new SuperuserButton( "Delete rank", "destructive", delete ) );
 	}
 
@@ -184,7 +184,7 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 	}
 
 	// Deleting asks nothing: Undo makes it again with everything it had
-	void Delete()
+	void DeleteRank()
 	{
 		var rank = _definition;
 		if ( rank is null || SuperuserRanksRules.DeleteRefusal( _context.Data, _context.Ranks, _rank ) != "" ) return;
