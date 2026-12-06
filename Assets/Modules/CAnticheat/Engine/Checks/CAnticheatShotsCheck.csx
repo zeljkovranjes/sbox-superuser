@@ -119,14 +119,20 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 		return $"hit through a wall ({wall}, {Math.Round( depth )} units before the hit)";
 	}
 
+	// The engine sums a volley's pellets that hit one victim into one hit (VM, 2026-12-06: an honest shotgun volley
+	// at 400 units claimed 16 = 2 pellets of 8), so one hit may carry every pellet of a trigger pull
 	string Damage( BaseCombatWeapon weapon, DamageInfo info, CAnticheatFacts facts )
 	{
 		var own = weapon.Ballistics.Damage;
-		var limit = own * (1.0 + Number( "damage" ) / 100.0) + 0.01;
+		var pellets = Math.Max( 1, weapon.Ballistics.Pellets );
+		var limit = own * pellets * (1.0 + Number( "damage" ) / 100.0) + 0.01;
 		if ( info.Damage <= limit ) return null;
 		facts.Add( "claimed damage", Math.Round( info.Damage * 10.0 ) / 10.0 );
 		facts.Add( "gun's damage", Math.Round( own * 10.0 ) / 10.0 );
-		return $"claimed {Math.Round( info.Damage, 1 )} damage a pellet, the gun does {Math.Round( own, 1 )}";
+		facts.Add( "pellets a shot", pellets );
+		return pellets == 1
+			? $"claimed {Math.Round( info.Damage, 1 )} damage in one hit, the gun does {Math.Round( own, 1 )}"
+			: $"claimed {Math.Round( info.Damage, 1 )} damage in one hit, the gun's {pellets} pellets do {Math.Round( own * pellets, 1 )}";
 	}
 
 	// Pellets landed in the window against what the gun's fire rate allows

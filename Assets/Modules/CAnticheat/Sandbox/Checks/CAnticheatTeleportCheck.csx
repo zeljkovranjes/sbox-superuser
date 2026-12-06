@@ -35,7 +35,9 @@ public sealed class CAnticheatTeleportCheck : CAnticheatMotionCheck
 		var distance = Number( "distance" );
 		var frozen = 0.0;
 		// Oldest unseen step first, so a stall before a jump counts towards what the jump may cover
-		var oldest = Math.Min( history.Ticks - 1, MostSteps );
+		// From the newest tick a second before the last look, not the whole ring (VM 2026-12-06: 532 us a tick, 2 players)
+		var since = history.TickAt( seen - 1.0 );
+		var oldest = Math.Min( since < 0 ? history.Ticks - 1 : since, MostSteps );
 		for ( int back = oldest; back >= 1; back-- )
 		{
 			if ( history.TickTime( back - 1 ) <= seen - 1.0 ) continue;

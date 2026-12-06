@@ -38,32 +38,6 @@ public sealed class CAnticheatShotTrack
 	}
 
 	/// <summary>
-	/// The newest claim (pellets of the newest arrival time): how many pellets it had, and the widest angle (degrees)
-	/// between any two of them, into <see cref="VolleyPellets"/> and <see cref="VolleyWidth"/>.
-	/// </summary>
-	public void Volley()
-	{
-		VolleyPellets = 0;
-		VolleyWidth = 0;
-		if ( _count == 0 ) return;
-		var at = _time[Index( 0 )];
-		for ( int a = 0; a < _count && _time[Index( a )] == at; a++ )
-		{
-			VolleyPellets++;
-			for ( int b = 0; b < a; b++ )
-			{
-				var i = Index( a );
-				var j = Index( b );
-				var width = Math.Sqrt( Sq( CAnticheatHistory.Turn( _yaw[i], _yaw[j] ) ) + Sq( _pitch[i] - _pitch[j] ) );
-				if ( width > VolleyWidth ) VolleyWidth = width;
-			}
-		}
-	}
-
-	public int VolleyPellets { get; private set; }
-	public double VolleyWidth { get; private set; }
-
-	/// <summary>
 	/// How much single-pellet hits in a spray wander off a smooth line: the root mean square of the second difference
 	/// of the directions (degrees) over the newest run of hits each within <paramref name="gap"/> seconds of the one
 	/// before. Aim and recoil move smoothly, spread doesn't: random spread of σ degrees a side gives about 3.5σ, a gun without
@@ -104,5 +78,4 @@ public sealed class CAnticheatShotTrack
 		return (int)pulls * Math.Max( pellets, 1 );
 	}
 
-	static double Sq( double x ) => x * x;
 }
