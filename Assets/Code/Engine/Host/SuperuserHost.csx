@@ -247,6 +247,12 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		if ( _state is not null ) _state.Disconnected( this, channel );
 	}
 
-	/// <summary>The Superuser object in a scene, or null.</summary>
-	public static SuperuserHost Find( Scene scene ) => scene is null ? null : scene.GetAllComponents<SuperuserHost>().FirstOrDefault();
+	/// <summary>The Superuser object in a scene (not one being destroyed), or null.</summary>
+	public static SuperuserHost Find( Scene scene )
+	{
+		if ( scene is null ) return null;
+		foreach ( var host in scene.GetAllComponents<SuperuserHost>() )
+			if ( !host.GameObject.IsDestroyed ) return host;
+		return null;
+	}
 }

@@ -208,6 +208,13 @@ public sealed class SuperuserHostState
 	// so the catalog and notices sent on joining would be lost
 	void Track( SuperuserHost host )
 	{
+		var owners = RuntimeOwners( host.Adapter );
+		if ( !owners.SetEquals( _runtimeOwners ) )
+		{
+			_runtimeOwners = owners;
+			Rebuild( host );
+		}
+
 		var seen = new HashSet<string>();
 		foreach ( var connection in Connection.All )
 		{
@@ -226,14 +233,6 @@ public sealed class SuperuserHostState
 			_online.Remove( key );
 			Left( host, left );
 		}
-
-		var owners = RuntimeOwners( host.Adapter );
-		if ( !owners.SetEquals( _runtimeOwners ) )
-		{
-			_runtimeOwners = owners;
-			Rebuild( host );
-		}
-
 	}
 
 	void Joined( SuperuserHost host, Connection connection )
