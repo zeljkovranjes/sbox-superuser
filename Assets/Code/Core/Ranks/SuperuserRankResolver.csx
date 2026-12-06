@@ -35,6 +35,9 @@ public sealed class SuperuserRankResolver
 	Dictionary<string, string> _rank = new Dictionary<string, string>();
 	Dictionary<string, List<string>> _top = new Dictionary<string, List<string>>();
 	Dictionary<string, Dictionary<string, SuperuserRankDecision>> _decisions = new Dictionary<string, Dictionary<string, SuperuserRankDecision>>();
+
+	// Answers against a target, per actor and permission, keyed by the target's immunity (-1: the actor themself)
+	Dictionary<string, Dictionary<string, Dictionary<int, SuperuserRankDecision>>> _targetDecisions = new Dictionary<string, Dictionary<string, Dictionary<int, SuperuserRankDecision>>>();
 	int _cachedDecisions;
 
 	/// <summary>
@@ -130,11 +133,7 @@ public sealed class SuperuserRankResolver
 		if ( _decisions.ContainsKey( actor ) && _decisions[actor].ContainsKey( permission ) ) return _decisions[actor][permission];
 
 		var decision = Decide( actor, permission );
-		if ( _cachedDecisions >= MaximumCached )
-		{
-			_decisions.Clear();
-			_cachedDecisions = 0;
-		}
+		if ( _cachedDecisions >= MaximumCached ) ClearDecisions();
 
 		if ( !_decisions.ContainsKey( actor ) ) _decisions[actor] = new Dictionary<string, SuperuserRankDecision>();
 		_decisions[actor][permission] = decision;
@@ -142,24 +141,49 @@ public sealed class SuperuserRankResolver
 		return decision;
 	}
 
-	/// <summary>May the actor use this permission against the target player (kick, ban, gag, ...)?</summary>
+	/// <summary>
+	/// May the actor use this permission against the target player (kick, ban, gag, ...)? The answer depends only on the
+	/// actor, the permission and the target's immunity, so it is cached on those and repeated checks don't allocate.
+	/// </summary>
 	public SuperuserRankDecision MayAct( string actor, string permission, string target )
 	{
 		var decision = Explain( actor, permission );
 		if ( !decision.IsAllowed ) return decision;
 		if ( !SuperuserSteamId.IsValid( target ) ) return Denied( $"'{target}' isn't a valid Steam ID.", decision.ActorImmunity );
 
+		var level = actor == target ? -1 : Immunity( target );
+		var cached = _targetDecisions.ContainsKey( actor ) && _targetDecisions[actor].ContainsKey( permission ) ? _targetDecisions[actor][permission] : null;
+		if ( cached is not null && cached.ContainsKey( level ) ) return cached[level];
+
+		var answer = Judge( actor, decision, level );
+		if ( _cachedDecisions >= MaximumCached ) ClearDecisions();
+		if ( !_targetDecisions.ContainsKey( actor ) ) _targetDecisions[actor] = new Dictionary<string, Dictionary<int, SuperuserRankDecision>>();
+		if ( !_targetDecisions[actor].ContainsKey( permission ) ) _targetDecisions[actor][permission] = new Dictionary<int, SuperuserRankDecision>();
+		_targetDecisions[actor][permission][level] = answer;
+		_cachedDecisions++;
+		return answer;
+	}
+
+	// The rank rules against a target of this immunity (owners are exactly OwnerImmunity; -1 is the actor themself)
+	SuperuserRankDecision Judge( string actor, SuperuserRankDecision decision, int targetLevel )
+	{
 		var actorLevel = decision.ActorImmunity;
-		var targetLevel = Immunity( target );
-		if ( actor == target ) return Result( SuperuserRankOutcome.SelfTarget, "You can't do this to yourself.", actorLevel, targetLevel );
+		if ( targetLevel < 0 ) return Result( SuperuserRankOutcome.SelfTarget, "You can't do this to yourself.", actorLevel, actorLevel );
 		if ( actor == Console ) return Allowed( "The server console may target anyone.", actorLevel, targetLevel );
-		if ( _owners.Contains( target ) && !_owners.Contains( actor ) )
+		if ( targetLevel == SuperuserOwners.OwnerImmunity && !_owners.Contains( actor ) )
 			return Result( SuperuserRankOutcome.OwnerProtected, "Owners can only be targeted by other owners.", actorLevel, targetLevel );
 		if ( targetLevel > actorLevel )
 			return Result( SuperuserRankOutcome.Immune, $"The target outranks you (immunity {targetLevel}, yours {actorLevel}).", actorLevel, targetLevel );
 		if ( targetLevel == actorLevel && !_equalRankMayAct )
 			return Result( SuperuserRankOutcome.Immune, $"The target has your rank (immunity {targetLevel}); equal ranks can't act on each other here.", actorLevel, targetLevel );
 		return Allowed( decision.Reason, actorLevel, targetLevel );
+	}
+
+	void ClearDecisions()
+	{
+		_decisions.Clear();
+		_targetDecisions.Clear();
+		_cachedDecisions = 0;
 	}
 
 	SuperuserRankDecision Decide( string actor, string permission )

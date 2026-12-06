@@ -70,11 +70,20 @@ public static class SuperuserModerationFormat
 
 		var points = SuperuserJson.Long( json, "points", where );
 		if ( points < 0 || points > SuperuserModerationRecord.MaximumPoints ) throw new Exception( $"{where}: points must be 0-{SuperuserModerationRecord.MaximumPoints}." );
-		record.Classify( SuperuserJson.Text( json, "template", SuperuserKey.MaximumLength, where ), (int)points );
-
+		var template = SuperuserJson.Text( json, "template", SuperuserKey.MaximumLength, where );
 		var revoked = SuperuserJson.Long( json, "revoked", where );
-		if ( revoked != 0 )
-			record.Revoke( SuperuserJson.Text( json, "revokedBy", textLength, where ), SuperuserJson.Text( json, "revokeReason", textLength, where ), revoked );
+		var revokedBy = SuperuserJson.Text( json, "revokedBy", textLength, where );
+		var revokeReason = SuperuserJson.Text( json, "revokeReason", textLength, where );
+		try
+		{
+			record.Classify( template, (int)points );
+			if ( revoked != 0 ) record.Revoke( revokedBy, revokeReason, revoked );
+		}
+		catch ( Exception e )
+		{
+			throw new Exception( $"{where}: {e.Message}" );
+		}
+
 		return record;
 	}
 

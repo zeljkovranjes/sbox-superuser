@@ -40,6 +40,8 @@ public static class SuperuserRankResolverTests
 		Check( failures, "owners protected even with the setting", equal.MayAct( AdminA, "admin.players.kick", Owner ).Outcome == SuperuserRankOutcome.OwnerProtected );
 		Check( failures, "no acting on yourself", strict.MayAct( Owner, "admin.players.kick", Owner ).Outcome == SuperuserRankOutcome.SelfTarget );
 		Check( failures, "console targets owners", strict.MayAct( SuperuserRankResolver.Console, "admin.players.kick", Owner ).IsAllowed );
+		Check( failures, "cached answers stay per target rank", strict.MayAct( AdminA, "admin.players.kick", Owner ).Outcome == SuperuserRankOutcome.OwnerProtected
+			&& strict.MayAct( AdminA, "admin.players.kick", Mod ).IsAllowed && strict.MayAct( AdminA, "admin.players.kick", AdminB ).Outcome == SuperuserRankOutcome.Immune );
 
 		const string Promoted = "76561199000000006";
 		ranks.AddUser( new SuperuserRankUser( Promoted ).Join( "admin" ) );
@@ -47,6 +49,8 @@ public static class SuperuserRankResolverTests
 		Check( failures, "inheritance cycles are refused", ( ranks.Validate() ?? "" ).EndsWith( "inherits itself through its parents." ) );
 		Check( failures, "edits after it was made don't reach a resolver", strict.Explain( AdminA, "admin.players.kick" ).IsAllowed
 			&& strict.Immunity( Promoted ) == 0 && !strict.Explain( Promoted, "admin.players.kick" ).IsAllowed );
+		ranks.Group( SuperuserRanks.PlayerGroup ).RemoveParent( "admin" );
+		Check( failures, "each validated edit raises the revision", ranks.Revision == 0 && ranks.Validate() is null && ranks.Revision == 1 );
 		return failures;
 	}
 

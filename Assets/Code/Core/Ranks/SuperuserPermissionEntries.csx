@@ -7,10 +7,14 @@ public sealed class SuperuserPermissionEntries
 
 	public int Count => _entries.Count;
 
+	/// <summary>How many times an entry was set (for <see cref="SuperuserRanks.Revision"/>).</summary>
+	public int Changes { get; private set; }
+
 	/// <summary>Sets a key's effect; Unset removes the entry. Throws on a malformed key or past the entry limit.</summary>
 	public void Set( string permission, SuperuserPermissionEffect effect )
 	{
 		if ( !SuperuserKey.IsValid( permission ) ) throw new Exception( $"Permission '{permission}' must be a lowercase key." );
+		Changes++;
 		if ( effect == SuperuserPermissionEffect.Unset )
 		{
 			_entries.Remove( permission );

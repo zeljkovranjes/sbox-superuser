@@ -13,6 +13,10 @@ public sealed class SuperuserGroup
 	public SuperuserPermissionEntries Permissions { get; private set; }
 
 	List<string> _parents = new List<string>();
+	int _edits;
+
+	/// <summary>How many times the immunity, parents or entries changed (for <see cref="SuperuserRanks.Revision"/>).</summary>
+	public int Changes => _edits + Permissions.Changes;
 
 	public SuperuserGroup( string id, int immunity )
 	{
@@ -26,6 +30,7 @@ public sealed class SuperuserGroup
 	{
 		if ( immunity < 0 || immunity > MaximumImmunity ) throw new Exception( $"Immunity must be 0-{MaximumImmunity}." );
 		Immunity = immunity;
+		_edits++;
 	}
 
 	/// <summary>Inherits another group's entries and immunity. The ranks check that it exists and that no cycle forms.</summary>
@@ -35,10 +40,14 @@ public sealed class SuperuserGroup
 		if ( _parents.Contains( parentId ) ) return this;
 		if ( _parents.Count >= MaximumParents ) throw new Exception( $"Group '{Id}' has more than {MaximumParents} parents." );
 		_parents.Add( parentId );
+		_edits++;
 		return this;
 	}
 
-	public void RemoveParent( string parentId ) => _parents.Remove( parentId );
+	public void RemoveParent( string parentId )
+	{
+		if ( _parents.Remove( parentId ) ) _edits++;
+	}
 
 	public SuperuserGroup Allow( string permission )
 	{
