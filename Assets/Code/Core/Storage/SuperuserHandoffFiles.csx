@@ -20,6 +20,9 @@ public static class SuperuserHandoffFiles
 	/// <summary>Players who hosted the game before (its owners while it runs) carried at most.</summary>
 	public const int MaximumHosts = 16;
 
+	/// <summary>Characters of comma-separated host Steam IDs accepted at most.</summary>
+	public const int MaximumHostsTextLength = 512;
+
 	const string Documents = "owners,ranks,moderation,punishment,modules,journal-mark";
 	const string ShardedKinds = "ranks,moderation";
 	const string Prefix = "superuser/";
@@ -27,7 +30,7 @@ public static class SuperuserHandoffFiles
 	/// <summary>Whether a data path is part of what a leaving host hands over.</summary>
 	public static bool IsCarried( string path )
 	{
-		if ( path is null || !path.StartsWith( Prefix ) || !path.EndsWith( ".json" ) ) return false;
+		if ( path is null || !path.StartsWith( Prefix ) || !path.EndsWith( ".json" ) || path.Contains( ".." ) || path.Contains( "\\" ) ) return false;
 		var rest = path.Substring( Prefix.Length );
 		var slash = rest.IndexOf( '/' );
 		if ( slash < 0 )
@@ -40,8 +43,17 @@ public static class SuperuserHandoffFiles
 		var folder = rest.Substring( 0, slash );
 		var inside = rest.Substring( slash + 1 );
 		if ( inside == "" ) return false;
-		if ( folder == "modules" ) return inside.IndexOf( '/' ) > 0 && inside.IndexOf( '/' ) == inside.LastIndexOf( '/' ) && !inside.EndsWith( "/" );
-		if ( inside.IndexOf( '/' ) >= 0 ) return false;
+		if ( folder == "modules" )
+		{
+			var sub = inside.IndexOf( '/' );
+			if ( sub <= 0 || sub != inside.LastIndexOf( '/' ) ) return false;
+			var module = inside.Substring( 0, sub );
+			var file = inside.Substring( sub + 1 );
+			if ( !file.EndsWith( ".a.json" ) && !file.EndsWith( ".b.json" ) ) return false;
+			return SuperuserKey.IsValid( module ) && SuperuserKey.IsValid( file.Substring( 0, file.Length - 7 ) );
+		}
+
+		if ( inside.IndexOf( '/' ) >= 0 || inside.StartsWith( "." ) || inside == ".json" ) return false;
 		if ( folder == "journal" ) return true;
 		foreach ( var kind in ShardedKinds.Split( ',' ) )
 			if ( folder == kind ) return true;
@@ -63,15 +75,18 @@ public static class SuperuserHandoffFiles
 	/// Takes what the previous host handed over into <c>store</c> (empty) and <c>hosts</c>: null when it can be used, else
 	/// why not. Every part is checked before anything is taken.
 	/// </summary>
-	public static string Receive( int schema, bool complete, string hostsText, Dictionary<string, string> files, SuperuserSessionStore store, List<string> hosts )
+	public static string Receive( int schema, bool complete, string hostsText, int leftOut, Dictionary<string, string> files, SuperuserSessionStore store, List<string> hosts )
 	{
 		if ( store is null || hosts is null ) throw new Exception( "A store and a host list are required." );
 		if ( schema != Schema ) return $"it was made by a Superuser with another handoff format ({schema}, this one reads {Schema})";
 		if ( !complete ) return "the previous host's Superuser hadn't finished loading, or its data didn't fit in the handoff";
+		if ( leftOut < 0 || leftOut > MaximumFiles ) return $"it reported {leftOut} left-out files";
 		if ( files is null ) return "it held no files";
 		if ( files.Count > MaximumFiles ) return $"it held {files.Count} files, more than {MaximumFiles}";
+		var text = hostsText ?? "";
+		if ( text.Length > MaximumHostsTextLength ) return $"its host list was {text.Length} characters, more than {MaximumHostsTextLength}";
 		var ids = new List<string>();
-		foreach ( var id in (hostsText ?? "").Split( ',' ) )
+		foreach ( var id in text.Split( ',' ) )
 		{
 			if ( id == "" || ids.Contains( id ) ) continue;
 			if ( !SuperuserSteamId.IsValid( id ) ) return $"'{id}' isn't a Steam ID";

@@ -20,6 +20,8 @@ public sealed class SuperuserSessionStore : SuperuserStore
 
 	public override string Read( string path ) => path is not null && _files.ContainsKey( path ) ? _files[path] : null;
 
+	public override long Size( string path ) => path is not null && _files.ContainsKey( path ) ? _files[path].Length : 0;
+
 	public override string Write( string path, string text )
 	{
 		if ( path is null || text is null ) return "A path and a text are required.";

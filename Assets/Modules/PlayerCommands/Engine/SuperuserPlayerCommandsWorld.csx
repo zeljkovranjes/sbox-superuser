@@ -113,6 +113,7 @@ public sealed class SuperuserPlayerCommandsWorld
 	/// </summary>
 	public void Load( Scene scene )
 	{
+		Fires.Clean( scene );
 		Server.Load( SuperuserUtc.Seconds( DateTime.UtcNow ) );
 		LoadHeld( scene );
 		Server.GateFirstPlayers( scene );

@@ -366,7 +366,10 @@ public static class Superuser
 	public static bool Has( Connection player, string permission )
 	{
 		var id = SuperuserHostState.PlayerId( player );
-		return id is not null && State().Has( id, permission );
+		if ( id is null ) return false;
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( host is null || host.State is null ) throw new Exception( "This part of Superuser runs on the host only." );
+		return host.State.Has( id, permission ) || (host.State.IsPermission( permission ) && host.State.IsRuntimeOwner( host.Adapter, player ));
 	}
 
 	/// <summary>

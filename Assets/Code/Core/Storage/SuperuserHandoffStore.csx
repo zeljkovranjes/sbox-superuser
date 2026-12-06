@@ -33,21 +33,26 @@ public sealed class SuperuserHandoffStore : SuperuserStore
 	public override string Read( string path )
 	{
 		var text = _inner.Read( path );
-		if ( _carrying && text is not null ) Keep( path, text );
+		if ( _carrying && text is not null ) Keep( path, text, false );
 		return text;
 	}
 
 	public override string Write( string path, string text )
 	{
 		var failed = _inner.Write( path, text );
-		if ( _carrying && failed is null && text is not null ) Keep( path, text );
+		if ( _carrying && failed is null && text is not null ) Keep( path, text, true );
 		return failed;
 	}
+
+	public override long Size( string path ) => _inner.Size( path );
 
 	public override bool Delete( string path )
 	{
 		var done = _inner.Delete( path );
-		if ( _carrying && done ) Forget( path );
+		if ( !_carrying || !done || path is null ) return done;
+		Forget( path );
+		var other = OtherCopy( path );
+		if ( other is null || !Carried.ContainsKey( other ) ) _leftOut.Remove( LogicalFile( path ) );
 		return done;
 	}
 
@@ -67,25 +72,39 @@ public sealed class SuperuserHandoffStore : SuperuserStore
 		return done;
 	}
 
-	void Keep( string path, string text )
+	void Keep( string path, string text, bool written )
 	{
 		if ( !SuperuserHandoffFiles.IsCarried( path ) ) return;
-		var had = Carried.ContainsKey( path );
-		var old = had ? Carried[path].Length : 0;
 		if ( SuperuserHandoffFiles.IsOptional( path ) )
 		{
+			var key = LogicalFile( path );
+			var other = OtherCopy( path );
+			if ( written && other is not null ) Forget( other );
+			if ( !written && _leftOut.Contains( key ) )
+			{
+				Forget( path );
+				if ( other is not null ) Forget( other );
+				return;
+			}
+
+			var had = Carried.ContainsKey( path );
+			var old = had ? Carried[path].Length : 0;
 			var chars = _optionalChars - old + text.Length;
 			if ( chars > SuperuserHandoffFiles.MaximumOptionalChars || (!had && Carried.Count >= SuperuserHandoffFiles.MaximumFiles) )
 			{
 				Forget( path );
-				if ( _leftOut.Count < SuperuserHandoffFiles.MaximumFiles ) _leftOut.Add( path );
+				if ( other is not null ) Forget( other );
+				if ( _leftOut.Count < SuperuserHandoffFiles.MaximumFiles ) _leftOut.Add( key );
 				return;
 			}
 
 			_optionalChars = chars;
-			_leftOut.Remove( path );
+			_leftOut.Remove( key );
+			Carried[path] = text;
+			return;
 		}
-		else if ( !had && Carried.Count >= SuperuserHandoffFiles.MaximumFiles )
+
+		if ( !Carried.ContainsKey( path ) && Carried.Count >= SuperuserHandoffFiles.MaximumFiles )
 		{
 			IsComplete = false;
 			return;
@@ -96,9 +115,21 @@ public sealed class SuperuserHandoffStore : SuperuserStore
 
 	void Forget( string path )
 	{
-		_leftOut.Remove( path );
 		if ( !Carried.ContainsKey( path ) ) return;
 		if ( SuperuserHandoffFiles.IsOptional( path ) ) _optionalChars -= Carried[path].Length;
 		Carried.Remove( path );
+	}
+
+	static string OtherCopy( string path )
+	{
+		if ( path.EndsWith( ".a.json" ) ) return path.Substring( 0, path.Length - 7 ) + ".b.json";
+		if ( path.EndsWith( ".b.json" ) ) return path.Substring( 0, path.Length - 7 ) + ".a.json";
+		return null;
+	}
+
+	static string LogicalFile( string path )
+	{
+		if ( path.EndsWith( ".a.json" ) || path.EndsWith( ".b.json" ) ) return path.Substring( 0, path.Length - 7 );
+		return path;
 	}
 }

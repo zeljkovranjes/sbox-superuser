@@ -29,6 +29,7 @@ public sealed class SuperuserHostState
 	// Players who hosted this game before this machine took over (its owners while it runs); comma separated as carried
 	List<string> _hosts = new List<string>();
 	string _hostsText = "";
+	int _leftOut;
 	bool _migrated;
 	string _handoffProblem;
 	SuperuserData _data = new SuperuserData();
@@ -107,11 +108,12 @@ public sealed class SuperuserHostState
 	/// machine's disk) and the players who hosted it before as its owners. <c>problem</c> says why nothing usable arrived;
 	/// then <c>carried</c> is empty and the game runs without ranks, owners or bans.
 	/// </summary>
-	public SuperuserHostState( SuperuserSessionStore carried, List<string> hosts, string problem )
+	public SuperuserHostState( SuperuserSessionStore carried, List<string> hosts, int leftOut, string problem )
 	{
 		if ( carried is null || hosts is null ) throw new Exception( "The carried files and hosts are required." );
 		_store = new SuperuserHandoffStore( carried, true );
 		_migrated = true;
+		_leftOut = leftOut > 0 ? leftOut : 0;
 		_handoffProblem = problem;
 		foreach ( var id in hosts )
 			if ( _hosts.Count < SuperuserHandoffFiles.MaximumHosts && !_hosts.Contains( id ) ) _hosts.Add( id );
@@ -123,9 +125,14 @@ public sealed class SuperuserHostState
 	/// <summary>Whether this machine took over the game from another host (its data lives in memory for this game only).</summary>
 	public bool IsMigrated => _migrated;
 
+	/// <summary>Whether the handoff that started this host could be used (always true on the original host).</summary>
+	public bool HasHandoff => _handoffProblem is null;
+
 	/// <summary>What this host would hand a successor.</summary>
 	public SuperuserHandoffStore Handoff => _store;
 
+	/// <summary>Module files left out across this handoff and any earlier ones.</summary>
+	public int HandoffLeftOut => Math.Min( SuperuserHandoffFiles.MaximumFiles, _leftOut + _store.LeftOut );
 	/// <summary>The players who hosted this game, comma separated: this machine's player when it started the game, else those the previous host named.</summary>
 	public string HandoffHosts
 	{
@@ -275,7 +282,7 @@ public sealed class SuperuserHostState
 		{
 			InformStaff( host, "This machine took over as host. Superuser runs on the previous host's data, kept in memory for this game only: "
 				+ "changes made from now on aren't saved to any disk, and this machine's own Superuser data is left as it was." );
-			if ( _store.LeftOut > 0 ) NotifyStaff( host, $"{_store.LeftOut} module file(s) didn't fit in the handoff; those modules run without them." );
+			if ( HandoffLeftOut > 0 ) NotifyStaff( host, $"{HandoffLeftOut} module file(s) didn't fit in the handoff; those modules run without them." );
 			return;
 		}
 
@@ -410,6 +417,14 @@ public sealed class SuperuserHostState
 		}
 
 		return owners;
+	}
+
+	/// <summary>Whether a connection is an owner right now by hosting or by the game's admin list (never by either after taking over).</summary>
+	public bool IsRuntimeOwner( SuperuserGameAdapter adapter, Connection connection )
+	{
+		var id = PlayerId( connection );
+		if ( id is null ) return false;
+		return _migrated ? _hosts.Contains( id ) : connection.IsHost || IsGameAdmin( adapter, connection );
 	}
 
 	// The adapter is the game's code: when it throws, that player isn't an owner and tracking carries on for everyone
@@ -879,7 +894,7 @@ public sealed class SuperuserHostState
 	public SuperuserModerationRecord BanFor( SuperuserGameAdapter adapter, Connection connection, string id )
 	{
 		var now = Now();
-		var gameAdmin = _data.Ledger.HasIpBans && IsGameAdmin( adapter, connection );
+		var gameAdmin = _data.Ledger.HasIpBans && IsRuntimeOwner( adapter, connection );
 		var ipHash = _data.Ledger.HasIpBans && !gameAdmin ? SuperuserEvasionHost.IpHash( this, connection ) : "";
 		return _data.Ledger.BanFor( _resolver, id, ipHash, gameAdmin, now );
 	}

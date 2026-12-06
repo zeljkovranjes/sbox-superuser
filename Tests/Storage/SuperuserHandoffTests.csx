@@ -37,7 +37,7 @@ public static class SuperuserHandoffTests
 
 		var session = new SuperuserSessionStore();
 		var hosts = new List<string>();
-		var problem = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, true, OldHost, host.Carried, session, hosts );
+		var problem = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, true, OldHost, 0, host.Carried, session, hosts );
 		var taken = Load( session );
 		var replay = new SuperuserJournal();
 		replay.Open( session, Noon );
@@ -54,7 +54,9 @@ public static class SuperuserHandoffTests
 		var home = "superuser/evasion-identities.a.json,superuser/evasion-identities/accounts-1.a.json,superuser/audit/2026-12-05.json,"
 			+ "superuser/chat/2026-12-05.json,superuser/backups/2026-12-05/ranks.json,superuser/damaged/journal/000000000001.json,"
 			+ "superuser/moderation-archive/2026-12-05.g4.json,superuser/screenshots/x.json,superuser/owners.json,superuser/client-token.txt,"
-			+ "superuser/ui.json,superuser/windows/menu.json,superuser/modules/a/b/c.json,superuser/../ranks.a.json,sandbox/ranks.a.json";
+			+ "superuser/ui.json,superuser/windows/menu.json,superuser/modules/a/b/c.json,superuser/../ranks.a.json,sandbox/ranks.a.json,"
+			+ "superuser/modules/../owners.a.json,superuser/modules/./.json,superuser/modules/m/bad.json,superuser/journal/.json,"
+			+ "superuser/modules/m/evil\\a.json,superuser/players.a.json";
 		var wrong = new List<string>();
 		foreach ( var path in kept.Split( ',' ) )
 			if ( !SuperuserHandoffFiles.IsCarried( path ) ) wrong.Add( path );
@@ -71,8 +73,29 @@ public static class SuperuserHandoffTests
 		host.Write( "superuser/modules/m/settings.a.json", big );
 		var left = host.LeftOut == 1 && !host.Carried.ContainsKey( "superuser/modules/m/big.a.json" ) && host.Carried.ContainsKey( "superuser/modules/m/settings.a.json" );
 		host.Write( "superuser/modules/m/big.a.json", "{}" );
-		Check( failures, "a module file past the share stays behind, settings never do, and it travels again once it fits",
-			left && host.LeftOut == 0 && host.Carried["superuser/modules/m/big.a.json"] == "{}" && host.IsComplete );
+		var recovered = host.LeftOut == 0 && host.Carried["superuser/modules/m/big.a.json"] == "{}" && host.IsComplete;
+
+		host.Write( "superuser/modules/m/ab.a.json", "{\"gen\":1}" );
+		host.Write( "superuser/modules/m/ab.b.json", big );
+		var pairDroppedOnWrite = host.LeftOut == 1 && !host.Carried.ContainsKey( "superuser/modules/m/ab.a.json" )
+			&& !host.Carried.ContainsKey( "superuser/modules/m/ab.b.json" ) && host.Carried["superuser/modules/m/big.a.json"] == "{}";
+		host.Read( "superuser/modules/m/ab.a.json" );
+		var staysDroppedOnRead = host.LeftOut == 1 && !host.Carried.ContainsKey( "superuser/modules/m/ab.a.json" );
+
+		var inner = new SuperuserMemoryStore();
+		inner.Write( "superuser/modules/m/pair.a.json", big );
+		inner.Write( "superuser/modules/m/pair.b.json", "{\"gen\":1}" );
+		inner.Write( "superuser/modules/m/rev.a.json", "{\"gen\":1}" );
+		inner.Write( "superuser/modules/m/rev.b.json", big );
+		var reader = new SuperuserHandoffStore( inner, true );
+		reader.Read( "superuser/modules/m/pair.a.json" );
+		reader.Read( "superuser/modules/m/pair.b.json" );
+		reader.Read( "superuser/modules/m/rev.a.json" );
+		reader.Read( "superuser/modules/m/rev.b.json" );
+		var pairDroppedOnRead = reader.LeftOut == 2 && reader.Carried.Count == 0;
+
+		Check( failures, "module files past the share stay behind as A/B pairs, settings never do, and small writes travel again",
+			left && recovered && pairDroppedOnWrite && staysDroppedOnRead && pairDroppedOnRead );
 	}
 
 	static void RefusesWhole( List<string> failures )
@@ -82,15 +105,19 @@ public static class SuperuserHandoffTests
 		files["superuser/audit/2026-12-05.json"] = "{}";
 		var foreign = new SuperuserSessionStore();
 		var foreignHosts = new List<string>();
-		var path = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, true, OldHost, files, foreign, foreignHosts );
+		var path = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, true, OldHost, 0, files, foreign, foreignHosts );
 		files.Remove( "superuser/audit/2026-12-05.json" );
-		var badHost = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, true, "abc", files, new SuperuserSessionStore(), new List<string>() );
-		var partial = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, false, OldHost, files, new SuperuserSessionStore(), new List<string>() );
-		var newer = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema + 1, true, OldHost, files, new SuperuserSessionStore(), new List<string>() );
-		Check( failures, "a handoff with a foreign file, a bad host, a partial load or another format is refused and nothing is taken",
-			path is not null && foreign.Count == 0 && foreignHosts.Count == 0 && badHost is not null && partial is not null && newer is not null );
+		var badHost = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, true, "abc", 0, files, new SuperuserSessionStore(), new List<string>() );
+		var longHosts = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, true, new string( ',', SuperuserHandoffFiles.MaximumHostsTextLength + 1 ), 0, files, new SuperuserSessionStore(), new List<string>() );
+		var badLeftOutNeg = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, true, OldHost, -1, files, new SuperuserSessionStore(), new List<string>() );
+		var badLeftOutHigh = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, true, OldHost, SuperuserHandoffFiles.MaximumFiles + 1, files, new SuperuserSessionStore(), new List<string>() );
+		var validLeftOut = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, true, OldHost, 2, files, new SuperuserSessionStore(), new List<string>() );
+		var partial = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema, false, OldHost, 0, files, new SuperuserSessionStore(), new List<string>() );
+		var newer = SuperuserHandoffFiles.Receive( SuperuserHandoffFiles.Schema + 1, true, OldHost, 0, files, new SuperuserSessionStore(), new List<string>() );
+		Check( failures, "a handoff with a foreign file, a bad or oversized host list, an invalid left-out count, a partial load or another format is refused",
+			path is not null && foreign.Count == 0 && foreignHosts.Count == 0 && badHost is not null && longHosts is not null
+			&& badLeftOutNeg is not null && badLeftOutHigh is not null && validLeftOut is null && partial is not null && newer is not null );
 	}
-
 	static SuperuserData Load( SuperuserStore store )
 	{
 		var data = new SuperuserData();

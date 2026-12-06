@@ -55,12 +55,12 @@ public sealed class SuperuserPlayerCommandsServer
 	public string SaveSchedule() => Superuser.ModuleWrite( ScheduleFile, Schedule.Write().ToJsonString() );
 
 	/// <summary>
-	/// Why a joining player is turned away (locked or not whitelisted, without the bypass permission), or null. The game's
-	/// own admins (owners while online) always get in, so they can come back and unlock.
+	/// Why a joining player is turned away (locked or not whitelisted, without the bypass permission), or null. Owners
+	/// always get in, so they can come back and unlock.
 	/// </summary>
 	public string JoinRefusal( Connection client )
 	{
-		if ( client is null || Gate.Mode == SuperuserPlayerCommandsGate.Open || Permissions.Has( client, Permissions.Admin ) ) return null;
+		if ( client is null || Gate.Mode == SuperuserPlayerCommandsGate.Open ) return null;
 		var id = SuperuserPlayerCommandsBodies.Id( client );
 		if ( Reload.IsReturning( id, SuperuserUtc.Seconds( DateTime.UtcNow ) ) ) return null;
 		return Gate.Refusal( id, Superuser.Has( client, BypassPermission ) );

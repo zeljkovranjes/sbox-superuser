@@ -41,19 +41,33 @@ public sealed class SuperuserGameplayNet : Component
 	/// <summary>The host, in the module's Start: makes the object (once).</summary>
 	public static void Create( Scene scene )
 	{
-		if ( Find( scene ) is not null ) return;
+		var existing = Find( scene );
+		if ( existing is not null )
+		{
+			EnsureHooks( existing.GameObject );
+			return;
+		}
+
 		var holder = scene.CreateObject( true );
 		holder.Name = "Superuser Gameplay";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		// Superuser's own: Sandbox's map cleanup leaves it
 		Superuser.Own( holder );
 		holder.Components.Create<SuperuserGameplayNet>();
-		var hooks = holder.Components.Create<SuperuserGameplayHooks>();
-		hooks.Flags = hooks.Flags | ComponentFlags.NotNetworked;
-		hooks.CleanLoaded();
-		if ( Networking.IsActive ) holder.NetworkSpawn();
+		EnsureHooks( holder );
+		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 	}
 
+	static void EnsureHooks( GameObject holder )
+	{
+		var hooks = holder.Components.Get<SuperuserGameplayHooks>();
+		if ( hooks is null )
+		{
+			hooks = holder.Components.Create<SuperuserGameplayHooks>();
+			hooks.Flags = hooks.Flags | ComponentFlags.NotNetworked;
+		}
+		hooks.CleanLoaded();
+	}
 	/// <summary>The host, in the module's Stop: removes the object; every machine puts its values back.</summary>
 	public static void Remove( Scene scene )
 	{
@@ -80,8 +94,8 @@ public sealed class SuperuserGameplayNet : Component
 	{
 		if ( GameObject.IsDestroyed ) return;
 		var host = SuperuserHost.IsHostMachine();
-		if ( host && Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn();
-		if ( host && RealTime.Now - _publishedAt >= PublishSeconds )
+		if ( host && Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
+		if ( host && Superuser.IsReady() && RealTime.Now - _publishedAt >= PublishSeconds )
 		{
 			_publishedAt = RealTime.Now;
 			Publish();
@@ -158,6 +172,7 @@ public sealed class SuperuserGameplayNet : Component
 	/// </summary>
 	public bool Refuses( Connection actor, GameObject target, string key )
 	{
+		if ( !Superuser.IsReady() ) return false;
 		var targetId = TargetId( actor, target );
 		if ( targetId is null ) return false;
 		var owner = Superuser.SettingBoolFor( key, FindOwner( target ) );

@@ -74,19 +74,31 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 			return;
 		}
 
-		var received = SuperuserHandoff.Received( Scene, _handoff );
+		var carriers = SuperuserHandoff.Received( Scene, _handoff );
+		var received = carriers.Count == 1 ? carriers[0] : null;
 		var carried = new SuperuserSessionStore();
 		var hosts = new List<string>();
-		var problem = received is null ? "nothing arrived from it"
-			: SuperuserHandoffFiles.Receive( received.Schema, received.Complete, received.Hosts, received.Files, carried, hosts );
+		var problem = carriers.Count == 0 ? "nothing arrived from it"
+			: carriers.Count > 1 ? $"more than one handoff arrived ({carriers.Count})"
+			: SuperuserHandoffFiles.Receive( received.Schema, received.Complete, received.Hosts, received.LeftOut, received.Files, carried, hosts );
 		if ( problem is not null )
 		{
 			carried = new SuperuserSessionStore();
 			hosts.Clear();
 		}
 
-		if ( received is not null ) received.GameObject.Destroy();
-		_state = new SuperuserHostState( carried, hosts, problem );
+		var leftOut = problem is null && received is not null ? received.LeftOut : 0;
+		foreach ( var carrier in carriers )
+			if ( carrier.GameObject is not null && !carrier.GameObject.IsDestroyed ) carrier.GameObject.Destroy();
+		_state = new SuperuserHostState( carried, hosts, leftOut, problem );
+	}
+
+	/// <summary>Continues a host that took over after a save load replaced Superuser's object in the scene.</summary>
+	public void ResumeMigrated( SuperuserHostState previous )
+	{
+		_tookOver = true;
+		if ( previous is not null && Scene is not null ) SuperuserHandoff.Keep( Scene, null, previous );
+		Begin();
 	}
 
 	/// <summary>
