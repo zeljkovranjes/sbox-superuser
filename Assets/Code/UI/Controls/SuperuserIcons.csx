@@ -1,18 +1,22 @@
 /// <summary>
-/// Where the UI's art lives. Action icons (<c>/ui/actions/</c>) and section icons (<c>/ui/badges/</c>) are drawn in
-/// white thin lines, one stroke style, and take the theme's colour from the stylesheet (<c>background-tint</c>).
+/// The UI's icons: one glyph each in the "Superuser Icons" font (<c>Assets/fonts/superuser-icons</c>, built from the
+/// line art in <c>Assets/ui/actions</c> and the branding mark by <c>Tools/SuperuserIconFont</c>). An icon is a label
+/// whose font-size is its size; it takes its colour from <c>color</c>. A font reaches joining clients, loose SVGs don't.
 /// </summary>
 public static class SuperuserIcons
 {
-	public static string Path( string icon ) => "/ui/actions/" + icon + ".svg";
+	/// <summary>The character that draws <paramref name="icon"/> ("close", "superuser-mark"), "" for an unknown name.</summary>
+	public static string Glyph( string icon ) => SuperuserIconGlyphs.Of( icon );
 
-	public static string Badge( string name ) => "/ui/badges/" + name + ".svg";
-
-	/// <summary>Adds an icon panel to <paramref name="parent"/>.</summary>
-	public static Sandbox.UI.Panel Add( Sandbox.UI.Panel parent, string icon )
+	/// <summary>Adds an icon to <paramref name="parent"/>.</summary>
+	public static Sandbox.UI.Label Add( Sandbox.UI.Panel parent, string icon )
 	{
-		var panel = parent.AddChild<Sandbox.UI.Panel>( "superuser-icon" );
-		panel.Style.SetBackgroundImage( Path( icon ) );
-		return panel;
+		return parent.AddChild( new Sandbox.UI.Label( Glyph( icon ), "superuser-icon" ) );
+	}
+
+	/// <summary>Shows another icon on a label made by <see cref="Add"/>.</summary>
+	public static void Set( Sandbox.UI.Label label, string icon )
+	{
+		label.Text = Glyph( icon );
 	}
 }

@@ -96,16 +96,21 @@
 	&.placed { opacity: 1; }
 }
 
-// White line art tinted by the stylesheet
+// A line icon: one glyph of the icon font filling a square of its font-size, coloured by `color`. Set width, height
+// and font-size together to resize one.
 .superuser-icon
 {
 	width: $icon;
 	height: $icon;
 	flex-shrink: 0;
-	background-size: 100%;
-	background-repeat: no-repeat;
-	background-position: center;
-	background-tint: $text;
+	font-family: $font-icons;
+	font-size: $icon;
+	line-height: 100%;
+	font-weight: 400;
+	letter-spacing: 0;
+	text-transform: none;
+	white-space: nowrap;
+	color: $text;
 	pointer-events: none;
 }
 
