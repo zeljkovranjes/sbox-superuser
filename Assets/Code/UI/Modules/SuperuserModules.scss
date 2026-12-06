@@ -1,0 +1,177 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// Modules: a table of modules (a switch per row, the state in coloured words), and a module's details in its place.
+
+.modules
+{
+	.hidden { display: none; }
+}
+
+.modules-list, .modules-detail
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-2;
+}
+
+.modules-bar
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-3;
+}
+
+.modules-search { flex-grow: 1; max-width: 320px; }
+
+.modules-summary
+{
+	font-family: $font-ui;
+	font-size: $fs-label;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+
+	&.error { color: $red-text; }
+}
+
+// Column widths, shared by the header and the rows
+.modules-table
+{
+	.modules-switch { width: 56px; flex-shrink: 0; align-items: center; }
+	.modules-author { width: 90px; flex-shrink: 0; }
+	.modules-version { width: 72px; flex-shrink: 0; }
+	.modules-source { width: 88px; flex-shrink: 0; }
+	.modules-state { width: 120px; flex-shrink: 0; }
+	.modules-added { width: 110px; flex-shrink: 0; }
+	.header-cell.grow { flex-grow: 1; flex-basis: 0; }
+
+	.modules-version, .modules-source, .modules-added { color: $text-2; }
+	.modules-version { font-family: $font-ui; font-size: $fs-label; }
+}
+
+// A row is as tall as its module's description: the name, and under it what it does, whole
+.modules-row
+{
+	height: auto;
+	min-height: 28px;
+
+	.modules-named
+	{
+		flex-direction: column;
+		justify-content: center;
+		gap: 2px;
+		padding: 5px 0;
+	}
+
+	.modules-name { flex-shrink: 0; overflow: visible; text-overflow: clip; font-weight: 600; color: $text; }
+	.modules-description { min-width: 0; color: $text-2; white-space: normal; }
+
+	// The state: the words in the outcome's colour
+	.modules-state
+	{
+		&.ok { color: $green; }
+		&.error { color: $red-text; }
+		&.muted { color: $text-2; }
+	}
+}
+
+// Details
+.modules-head
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-3;
+
+	.modules-head-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
+	.modules-head-switch { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-3; }
+}
+
+.modules-title
+{
+	font-family: $font-body;
+	font-size: $fs-title;
+	font-weight: 600;
+	color: $text;
+}
+
+.modules-facts, .modules-text
+{
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text-2;
+}
+
+.modules-text { color: $text; flex-shrink: 0; }
+
+.modules-state-words, .modules-line
+{
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text;
+
+	&.ok { color: $green; }
+	&.error { color: $red-text; }
+	&.muted { color: $text-2; }
+}
+
+.modules-scroll
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-4;
+	padding-top: $s-2;
+}
+
+.modules-info, .modules-settings { flex-direction: column; flex-shrink: 0; gap: $s-4; }
+
+.modules-part
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: $s-1;
+
+	.modules-part-title
+	{
+		margin-bottom: $s-1;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text-2;
+	}
+}
+
+.modules-named-line
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-3;
+	min-height: 24px;
+}
+
+.modules-keys
+{
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: $s-2;
+	min-height: $row;
+
+	.modules-keys-name { width: 104px; flex-shrink: 0; font-family: $font-body; font-size: $fs-body; color: $text-2; }
+
+	.modules-key
+	{
+		padding: 2px $s-2;
+		background-color: $bg-well;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		color: $text;
+	}
+}
+
+.modules-guide { align-self: flex-start; }
+.modules-website { font-family: $font-ui; font-size: $fs-label; }
