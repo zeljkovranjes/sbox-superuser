@@ -1,13 +1,13 @@
 /// <summary>
 /// The moderation file's data (kind "moderation", schema 1): {"records":[{"id","kind","target","actor","reason",
-/// "created","expires","revoked","revokedBy","revokeReason"}]}, oldest first. Times are UTC Unix seconds, so an
-/// expiry reads back exactly as it was made. Reading throws an Exception naming the bad record.
+/// "template","points","created","expires","revoked","revokedBy","revokeReason"}]}, oldest first. Times are UTC Unix
+/// seconds, so an expiry reads back exactly as it was made. Reading throws an Exception naming the bad record.
 /// </summary>
 public static class SuperuserModerationFormat
 {
 	public const string Kind = "moderation";
 	public const int Schema = 1;
-	const string Fields = "id,kind,target,actor,reason,created,expires,revoked,revokedBy,revokeReason";
+	const string Fields = "id,kind,target,actor,reason,template,points,created,expires,revoked,revokedBy,revokeReason";
 
 	public static JsonObject Write( SuperuserModerationLedger ledger )
 	{
@@ -20,6 +20,8 @@ public static class SuperuserModerationFormat
 			json["target"] = JsonValue.Create( record.Target );
 			json["actor"] = JsonValue.Create( record.Actor );
 			json["reason"] = JsonValue.Create( record.Reason );
+			json["template"] = JsonValue.Create( record.Template );
+			json["points"] = JsonValue.Create( record.Points );
 			json["created"] = JsonValue.Create( record.Created );
 			json["expires"] = JsonValue.Create( record.Expires );
 			json["revoked"] = JsonValue.Create( record.Revoked );
@@ -49,6 +51,10 @@ public static class SuperuserModerationFormat
 				SuperuserJson.Text( json, "target", textLength, where ), SuperuserJson.Text( json, "actor", textLength, where ),
 				SuperuserJson.Text( json, "reason", textLength, where ),
 				SuperuserJson.Long( json, "created", where ), SuperuserJson.Long( json, "expires", where ) );
+
+			var points = SuperuserJson.Long( json, "points", where );
+			if ( points < 0 || points > SuperuserModerationRecord.MaximumPoints ) throw new Exception( $"{where}: points must be 0-{SuperuserModerationRecord.MaximumPoints}." );
+			record.Classify( SuperuserJson.Text( json, "template", SuperuserKey.MaximumLength, where ), (int)points );
 
 			var revoked = SuperuserJson.Long( json, "revoked", where );
 			if ( revoked != 0 )

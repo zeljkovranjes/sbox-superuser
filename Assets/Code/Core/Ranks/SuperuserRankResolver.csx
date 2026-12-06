@@ -47,6 +47,27 @@ public sealed class SuperuserRankResolver
 		return level;
 	}
 
+	/// <summary>
+	/// The player's rank: their applicable group with the highest immunity (the first by id on a tie). Owners and the
+	/// console answer "owner" and "console"; they have no rank limits.
+	/// </summary>
+	public string RankGroup( string actor )
+	{
+		if ( actor == Console ) return Console;
+		if ( _owners.Contains( actor ) ) return SuperuserGroup.OwnerId;
+		var best = SuperuserRanks.PlayerGroup;
+		var level = -1;
+		foreach ( var groupId in _ranks.ApplicableGroups( actor ) )
+		{
+			var immunity = _ranks.Group( groupId ).Immunity;
+			if ( immunity <= level ) continue;
+			best = groupId;
+			level = immunity;
+		}
+
+		return best;
+	}
+
 	/// <summary>May the actor (a Steam ID or <see cref="Console"/>) use this permission at all?</summary>
 	public SuperuserRankDecision Explain( string actor, string permission )
 	{
