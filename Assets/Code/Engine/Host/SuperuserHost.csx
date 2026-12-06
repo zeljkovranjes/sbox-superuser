@@ -3,7 +3,9 @@
 /// (<see cref="Ask"/>, a JSON request) and get private answers back; the host holds every bit of state in
 /// <see cref="SuperuserHostState"/> (only on the host), shares what every machine needs as synced strings, and
 /// forwards damage and departures to the modules (the game's adapter forwards the game's own events). A component, not
-/// a system: it survives scripts republishing mid-play.
+/// a system: it survives scripts republishing mid-play. Spawned unowned, so it stays when the host of a player-hosted
+/// game leaves and another player takes over (host migration): the host keeps a <see cref="SuperuserHandoff"/> for that,
+/// and the new host's Superuser runs on what it carried (<see cref="OnBecameHost"/>).
 /// </summary>
 public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Component.INetworkListener
 {
@@ -26,6 +28,8 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	SuperuserClientState _client = new SuperuserClientState();
 	SuperuserScreenshotClient _shots;
 	SuperuserVanishView _vanish;
+	SuperuserHandoff _handoff;
+	bool _tookOver;
 
 	/// <summary>The host's state; null on other machines.</summary>
 	public SuperuserHostState State => _state;
@@ -49,14 +53,60 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	{
 		if ( IsHostMachine() )
 		{
-			_state ??= new SuperuserHostState();
-			if ( Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn();
+			if ( _state is null ) Begin();
+			if ( Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn( true, null );
 			_state.Update( this );
+			if ( Networking.IsActive && _state.Handoff.IsCarrying ) _handoff = SuperuserHandoff.Keep( Scene, _handoff, _state );
 		}
 
 		_client.Update( this );
 		Shots.Update( this );
 		Vanish.Update( this );
+	}
+
+	// The host's state: from this machine's disk, or, on a host that took over, from what the previous host handed over
+	// (only that: never this machine's own data, which stays as it was)
+	void Begin()
+	{
+		if ( !_tookOver )
+		{
+			_state = new SuperuserHostState();
+			return;
+		}
+
+		var received = SuperuserHandoff.Received( Scene, _handoff );
+		var carried = new SuperuserSessionStore();
+		var hosts = new List<string>();
+		var problem = received is null ? "nothing arrived from it"
+			: SuperuserHandoffFiles.Receive( received.Schema, received.Complete, received.Hosts, received.Files, carried, hosts );
+		if ( problem is not null )
+		{
+			carried = new SuperuserSessionStore();
+			hosts.Clear();
+		}
+
+		if ( received is not null ) received.GameObject.Destroy();
+		_state = new SuperuserHostState( carried, hosts, problem );
+	}
+
+	/// <summary>
+	/// The host left and this machine is the new host; the scene, this object with it, came from the previous host's
+	/// snapshot. Superuser starts over on what that host handed over (a state already begun here, on this machine's
+	/// own data while the snapshot loaded, is stopped first).
+	/// </summary>
+	public void OnBecameHost( Connection previousHost )
+	{
+		_tookOver = true;
+		var started = _state;
+		_state = null;
+		if ( started is not null ) started.Retire();
+		Begin();
+	}
+
+	/// <summary>Another player took over as host: this machine reports its client token to them as it did to the last one.</summary>
+	public void OnHostChanged( Connection previousHost, Connection newHost )
+	{
+		_client.HostChanged();
 	}
 
 	// The object is going away (scene change, shutdown): save what is still unsaved

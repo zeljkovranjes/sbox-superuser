@@ -25,7 +25,12 @@ public sealed class SuperuserHostState
 	const int StaffOnlyAuditParts = 10;
 	const int MaximumAwaiting = 64;
 
-	SuperuserDataStore _store = new SuperuserDataStore();
+	SuperuserHandoffStore _store;
+	// Players who hosted this game before this machine took over (its owners while it runs); comma separated as carried
+	List<string> _hosts = new List<string>();
+	string _hostsText = "";
+	bool _migrated;
+	string _handoffProblem;
 	SuperuserData _data = new SuperuserData();
 	SuperuserJournal _journal = new SuperuserJournal();
 	bool _journalOpen;
@@ -89,6 +94,51 @@ public sealed class SuperuserHostState
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
 	public SuperuserSettings Settings { get; private set; } = new SuperuserSettings();
 	public SuperuserEvasionHost Evasion { get; private set; } = new SuperuserEvasionHost();
+
+	/// <summary>A host that started the game: Superuser's data on this machine's disk, kept for a successor unless this is a dedicated server.</summary>
+	public SuperuserHostState()
+	{
+		var local = Connection.Local;
+		_store = new SuperuserHandoffStore( new SuperuserDataStore(), local is null || !local.IsDedicatedServer );
+	}
+
+	/// <summary>
+	/// A host that took over a player-hosted game: the previous host's files in memory (nothing is written to this
+	/// machine's disk) and the players who hosted it before as its owners. <c>problem</c> says why nothing usable arrived;
+	/// then <c>carried</c> is empty and the game runs without ranks, owners or bans.
+	/// </summary>
+	public SuperuserHostState( SuperuserSessionStore carried, List<string> hosts, string problem )
+	{
+		if ( carried is null || hosts is null ) throw new Exception( "The carried files and hosts are required." );
+		_store = new SuperuserHandoffStore( carried, true );
+		_migrated = true;
+		_handoffProblem = problem;
+		foreach ( var id in hosts )
+			if ( _hosts.Count < SuperuserHandoffFiles.MaximumHosts && !_hosts.Contains( id ) ) _hosts.Add( id );
+		_hostsText = SuperuserHandoffFiles.HostsText( _hosts );
+		// Everything carried goes on to a later successor, also files this host never reads
+		foreach ( var path in carried.Paths() ) _store.Read( path );
+	}
+
+	/// <summary>Whether this machine took over the game from another host (its data lives in memory for this game only).</summary>
+	public bool IsMigrated => _migrated;
+
+	/// <summary>What this host would hand a successor.</summary>
+	public SuperuserHandoffStore Handoff => _store;
+
+	/// <summary>The players who hosted this game, comma separated: this machine's player when it started the game, else those the previous host named.</summary>
+	public string HandoffHosts
+	{
+		get
+		{
+			if ( _migrated || _hostsText != "" ) return _hostsText;
+			var id = PlayerId( Connection.Local );
+			if ( id is null ) return "";
+			_hosts.Add( id );
+			_hostsText = id;
+			return _hostsText;
+		}
+	}
 
 	/// <summary>Each caller's last /rollback preview, until they confirm it.</summary>
 	public SuperuserRollbackPreviews Rollbacks { get; private set; } = new SuperuserRollbackPreviews();
@@ -168,8 +218,9 @@ public sealed class SuperuserHostState
 			_journal.Audited( _store, Now() );
 		}
 
-		// The day's backup goes a file a frame once started; otherwise checked now and then
-		if ( _backingUp || now - _backupAt >= BackupCheckSeconds )
+		// The day's backup goes a file a frame once started; otherwise checked now and then. A host that took over keeps
+		// its data in memory for this game only: no backups
+		if ( !_migrated && (_backingUp || now - _backupAt >= BackupCheckSeconds) )
 		{
 			_backupAt = now;
 			Backup( host );
@@ -206,6 +257,7 @@ public sealed class SuperuserHostState
 		Claim.Begin( this );
 		_ready = true;
 		Rebuild( host );
+		if ( _migrated ) TookOver( host );
 		// Temporary ranks that ran out while the server was down end before anyone can use them
 		RankExpiry.Check( this, host );
 		Track( host );
@@ -213,7 +265,22 @@ public sealed class SuperuserHostState
 		Log.Info( $"Superuser: ready ({_data.Ranks.Users().Count} ranked players, {_data.Ledger.Count} moderation records, {_data.Owners.Count} saved owners)." );
 		foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
 		foreach ( var warning in _journal.TakeWarnings() ) NotifyStaff( host, warning );
-		if ( _journal.Recovered > 0 ) InformStaff( host, $"Replayed {_journal.Recovered} journaled change(s) the last run may not have saved." );
+		if ( _journal.Recovered > 0 && !_migrated ) InformStaff( host, $"Replayed {_journal.Recovered} journaled change(s) the last run may not have saved." );
+	}
+
+	// Staff hear what this host runs on; logged too
+	void TookOver( SuperuserHost host )
+	{
+		if ( _handoffProblem is null )
+		{
+			InformStaff( host, "This machine took over as host. Superuser runs on the previous host's data, kept in memory for this game only: "
+				+ "changes made from now on aren't saved to any disk, and this machine's own Superuser data is left as it was." );
+			if ( _store.LeftOut > 0 ) NotifyStaff( host, $"{_store.LeftOut} module file(s) didn't fit in the handoff; those modules run without them." );
+			return;
+		}
+
+		NotifyStaff( host, $"This machine took over as host, but the previous host's Superuser data couldn't be used ({_handoffProblem}). Superuser runs "
+			+ "with no owners, ranks or bans until the game ends; this machine's own Superuser data is left as it was." );
 	}
 
 	// ---- Players
@@ -322,10 +389,18 @@ public sealed class SuperuserHostState
 		if ( _joined.Remove( key ) ) Modules.Leave( this, connection );
 	}
 
-	// The host of a listen server and everyone the game counts as an admin are owners while online
+	// The host of a listen server and everyone the game counts as an admin are owners while online. A host that took over
+	// isn't: the players who hosted the game before are its owners (online or not), and nobody else is by the game's say
+	// (the game counts its new host as an admin, and its admin list is this machine's, not the game's)
 	HashSet<string> RuntimeOwners( SuperuserGameAdapter adapter )
 	{
 		var owners = new HashSet<string>();
+		if ( _migrated )
+		{
+			foreach ( var id in _hosts ) owners.Add( id );
+			return owners;
+		}
+
 		foreach ( var connection in Connection.All )
 		{
 			var id = PlayerId( connection );
@@ -1063,10 +1138,13 @@ public sealed class SuperuserHostState
 		NotifyStaff( host, failed + " Trying again every few seconds; changes are kept until then." );
 	}
 
-	/// <summary>The caller's change is in memory; they hear "Saved." once each changed kind is on disk, or why not yet.</summary>
+	/// <summary>
+	/// The caller's change is in memory; they hear "Saved." once each changed kind is on disk, or why not yet. A host
+	/// that took over saves to no disk, so nobody waits there.
+	/// </summary>
 	public void AwaitSave( Connection caller )
 	{
-		if ( caller is null ) return;
+		if ( caller is null || _migrated ) return;
 		foreach ( var kind in _data.ChangedKinds() )
 		{
 			if ( _awaiting.Count >= MaximumAwaiting ) return;
@@ -1107,6 +1185,13 @@ public sealed class SuperuserHostState
 		if ( _data.IsDirty ) Log.Warning( "Superuser: some changes couldn't be saved before the server stopped; the journal replays them at the next start." );
 		for ( var i = 0; i < SuperuserJournal.MaximumFiles && !_data.IsDirty && _journal.Waiting > 0; i++ ) _journal.Drain( _store, Now() );
 		Menu.Flush( this );
+	}
+
+	/// <summary>This state gives way to another (a host that took over starts over on what it was handed): its modules stop and what it changed is saved where it keeps its data.</summary>
+	public void Retire()
+	{
+		Modules.StopAll( this );
+		Flush();
 	}
 
 	void Backup( SuperuserHost host )

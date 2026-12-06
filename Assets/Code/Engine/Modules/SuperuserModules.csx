@@ -133,7 +133,8 @@ public sealed class SuperuserModules
 		Registering = "";
 	}
 
-	void StopAll( SuperuserHostState state )
+	/// <summary>Stops every running module (a restart, or the host's state giving way to another).</summary>
+	public void StopAll( SuperuserHostState state )
 	{
 		for ( var i = _entries.Count - 1; i >= 0; i-- )
 		{

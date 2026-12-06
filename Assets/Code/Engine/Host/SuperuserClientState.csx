@@ -101,6 +101,12 @@ public sealed class SuperuserClientState
 
 	public void Noticed( string text ) => Show( text ?? "" );
 
+	/// <summary>Another player took over as host: the client token goes to them too (once).</summary>
+	public void HostChanged()
+	{
+		_identified = false;
+	}
+
 	/// <summary>Warnings from the host: each as chat lines and on the centre notice, then confirmed back so the host stops keeping them.</summary>
 	public void Warned( SuperuserHost host, string json )
 	{
