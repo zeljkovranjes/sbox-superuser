@@ -16,6 +16,9 @@ public static class SuperuserPermissions
 	public const string Unban = "admin.players.unban";
 	public const string History = "admin.players.history";
 
+	/// <summary>Ask a player's machine for a screenshot of their view, and see and save the kept ones; moderators by default.</summary>
+	public const string Screenshot = "admin.players.screenshot";
+
 	/// <summary>A player files a report about another player.</summary>
 	public const string Report = "admin.players.report";
 	public const string ReportsRead = "admin.reports.read";
@@ -51,7 +54,7 @@ public static class SuperuserPermissions
 	/// <summary>All of the above, for registering them with the resolver.</summary>
 	public static List<string> All() => new List<string>
 	{
-		Help, ResultsOwn, Kick, Warn, Note, Gag, Ungag, Ban, Unban, History, Report, ReportsRead, ReportsHandle,
+		Help, ResultsOwn, Kick, Warn, Note, Gag, Ungag, Ban, Unban, History, Screenshot, Report, ReportsRead, ReportsHandle,
 		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
 		PrefixesManage, RanksManage, ModulesManage,
 	};
