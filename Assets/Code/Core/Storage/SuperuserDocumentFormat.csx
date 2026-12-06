@@ -6,6 +6,7 @@ public static class SuperuserDocumentFormat
 {
 	const string Fields = "kind,schema,generation,data";
 
+	/// <summary>The file's text. Throws when it would be larger than the reader accepts, so nothing unreadable is saved.</summary>
 	public static string Write( SuperuserDocument document )
 	{
 		var root = new JsonObject();
@@ -13,7 +14,10 @@ public static class SuperuserDocumentFormat
 		root["schema"] = JsonValue.Create( document.Schema );
 		root["generation"] = JsonValue.Create( document.Generation );
 		root["data"] = document.Data.DeepClone();
-		return root.ToJsonString();
+		var text = root.ToJsonString();
+		if ( text.Length > SuperuserJson.MaximumLength )
+			throw new Exception( $"The {document.Kind} file would be {text.Length} characters, more than the {SuperuserJson.MaximumLength} it may hold." );
+		return text;
 	}
 
 	/// <summary>

@@ -38,39 +38,26 @@ public static class SuperuserRanksFormat
 		return data;
 	}
 
-	public static SuperuserRanks Read( JsonObject data )
+	/// <summary>Reads one group of the file (see <see cref="SuperuserRanksReader"/>); throws naming the bad field.</summary>
+	public static SuperuserGroup ReadGroup( JsonObject json, string where )
 	{
-		SuperuserJson.Fields( data, "revision,groups,users", "ranks" );
-		var ranks = new SuperuserRanks( SuperuserJson.Long( data, "revision", "ranks" ) );
-		var groups = SuperuserJson.Array( data, "groups", SuperuserRanks.MaximumGroups, "ranks" );
-		for ( var i = 0; i < groups.Count; i++ )
-		{
-			var where = $"ranks group {i + 1}";
-			var json = SuperuserJson.Item( groups, i, where );
-			SuperuserJson.Fields( json, "id,immunity,parents,allow,deny", where );
-			var immunity = SuperuserJson.Long( json, "immunity", where );
-			if ( immunity < 0 || immunity > SuperuserGroup.MaximumImmunity ) throw new Exception( $"{where}: immunity must be 0-{SuperuserGroup.MaximumImmunity}." );
-			var group = new SuperuserGroup( SuperuserJson.Text( json, "id", SuperuserKey.MaximumLength, where ), (int)immunity );
-			foreach ( var parent in SuperuserJson.Texts( json, "parents", SuperuserGroup.MaximumParents, SuperuserKey.MaximumLength, where ) ) group.Inherit( parent );
-			ReadEntries( json, group.Permissions, where );
-			ranks.AddGroup( group );
-		}
+		SuperuserJson.Fields( json, "id,immunity,parents,allow,deny", where );
+		var immunity = SuperuserJson.Long( json, "immunity", where );
+		if ( immunity < 0 || immunity > SuperuserGroup.MaximumImmunity ) throw new Exception( $"{where}: immunity must be 0-{SuperuserGroup.MaximumImmunity}." );
+		var group = new SuperuserGroup( SuperuserJson.Text( json, "id", SuperuserKey.MaximumLength, where ), (int)immunity );
+		foreach ( var parent in SuperuserJson.Texts( json, "parents", SuperuserGroup.MaximumParents, SuperuserKey.MaximumLength, where ) ) group.Inherit( parent );
+		ReadEntries( json, group.Permissions, where );
+		return group;
+	}
 
-		var users = SuperuserJson.Array( data, "users", SuperuserRanks.MaximumUsers, "ranks" );
-		for ( var i = 0; i < users.Count; i++ )
-		{
-			var where = $"ranks player {i + 1}";
-			var json = SuperuserJson.Item( users, i, where );
-			SuperuserJson.Fields( json, "steamId,groups,allow,deny", where );
-			var user = new SuperuserRankUser( SuperuserJson.Text( json, "steamId", SuperuserKey.MaximumLength, where ) );
-			foreach ( var groupId in SuperuserJson.Texts( json, "groups", SuperuserRankUser.MaximumGroups, SuperuserKey.MaximumLength, where ) ) user.Join( groupId );
-			ReadEntries( json, user.Permissions, where );
-			ranks.AddUser( user );
-		}
-
-		var problem = ranks.Validate();
-		if ( problem is not null ) throw new Exception( "ranks: " + problem );
-		return ranks;
+	/// <summary>Reads one stored player of the file; throws naming the bad field.</summary>
+	public static SuperuserRankUser ReadUser( JsonObject json, string where )
+	{
+		SuperuserJson.Fields( json, "steamId,groups,allow,deny", where );
+		var user = new SuperuserRankUser( SuperuserJson.Text( json, "steamId", SuperuserKey.MaximumLength, where ) );
+		foreach ( var groupId in SuperuserJson.Texts( json, "groups", SuperuserRankUser.MaximumGroups, SuperuserKey.MaximumLength, where ) ) user.Join( groupId );
+		ReadEntries( json, user.Permissions, where );
+		return user;
 	}
 
 	static void WriteEntries( JsonObject json, SuperuserPermissionEntries entries )
@@ -90,9 +77,11 @@ public static class SuperuserRanksFormat
 	static void ReadEntries( JsonObject json, SuperuserPermissionEntries entries, string where )
 	{
 		var max = SuperuserPermissionEntries.MaximumEntries;
-		foreach ( var key in SuperuserJson.Texts( json, "allow", max, SuperuserKey.MaximumLength, where ) )
-			entries.Set( key, SuperuserPermissionEffect.Allow );
-		foreach ( var key in SuperuserJson.Texts( json, "deny", max, SuperuserKey.MaximumLength, where ) )
+		var allow = SuperuserJson.Texts( json, "allow", max, SuperuserKey.MaximumLength, where );
+		var deny = SuperuserJson.Texts( json, "deny", max, SuperuserKey.MaximumLength, where );
+		if ( allow.Count + deny.Count > max ) throw new Exception( $"{where}: more than {max} permission entries." );
+		foreach ( var key in allow ) entries.Set( key, SuperuserPermissionEffect.Allow );
+		foreach ( var key in deny )
 		{
 			if ( entries.Effect( key ) != SuperuserPermissionEffect.Unset ) throw new Exception( $"{where}: '{key}' is both allowed and denied." );
 			entries.Set( key, SuperuserPermissionEffect.Deny );
