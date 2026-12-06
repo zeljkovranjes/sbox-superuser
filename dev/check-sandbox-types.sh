@@ -5,7 +5,7 @@
 # SuperuserGroup.Permissions), so for those two only type-like uses count: Player p, <Player>, new Player, : Player,
 # is/as Player, Permissions.Has/Admin/All/Allows/Refresh.
 cd "$(dirname "$0")/.." || exit 2
-sandbox_only_modules="Gameplay PropProtection PlayerCommands"
+sandbox_only_modules="Gameplay PropProtection PlayerCommands Prefixes"
 strict='PlayerData|PlayerCarry|PlayerCarryEvent|PlayerInventory|PlayerDiedParams|PlayerDamageParams|ServerSettings|SandboxVoice|GameManager|BanSystem|ConnectingEvent|IConnectionEvents|ISpawnEvents|ISpawner|IPhysgunEvent|ICarryEvent|IToolActionEvents|IToolgunEvent|IAdminEvents|AdminActionEvent|IPlayerEvents|ICleanupEvents|CleanupSystem|IUndoEvents|UndoSystem|ISaveEvents|IControlEvents|IExplosionEvents|IContextMenuEvent|IMenuBarEvent|IHudEvents|Global|ToolMode|ToolInput|Physgun|BaseCombatWeapon|BaseSandboxWeapon|Scoreboard|ScoreboardRow|Nameplate|SpawnMenuHost|UISheet|UIButton|UIDropdown|UIModal|UISlider|UICheckbox|DrivenProp|CameraEntity|GamePreferences'
 both='Player|Permissions'
 pattern="(^|[^.\w])($strict)\b|<\s*($both)\s*>|\b($both)\s+[a-z_]\w*\s*[=;,)]|[:,]\s*($both)\b(?!\s*\()|\bnew\s+($both)\b|\b(is|as)\s+($both)\b|(^|[^.\w])Permissions\s*\.\s*(Has|Admin|All|Allows|Refresh)\b"
