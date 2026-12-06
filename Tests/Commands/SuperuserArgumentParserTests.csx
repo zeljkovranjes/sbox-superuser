@@ -50,6 +50,10 @@ public static class SuperuserArgumentParserTests
 		Check( failures, "integer bounds", Parse( tune, "65 1 strict", online ).Error == "'slots' must be a whole number from 1 to 64." );
 		Check( failures, "number refuses exponents and commas", Parse( tune, "1 1e0 strict", online ).Error == "'scale' must be a number from 0 to 2.5."
 			&& !Parse( tune, "1 1,5 strict", online ).IsSuccess );
+		var wide = new SuperuserCommandDescriptor( "wide", "server.wide", "Takes a large count.", SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Integer( "count", "Count." ).Between( 0, 9007199254740992d ) );
+		Check( failures, "integer bounds don't round past 2^53", !Parse( wide, "9007199254740993", online ).IsSuccess
+			&& Parse( wide, "9007199254740992", online ).IsSuccess );
 
 		CheckDuration( failures, "30m", 1800 );
 		CheckDuration( failures, "7D", 604800 );
