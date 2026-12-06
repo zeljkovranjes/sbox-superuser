@@ -56,7 +56,7 @@ public sealed class SuperuserMapsHost
 	{
 		if ( !Allowed( net, caller, false ) ) return;
 		Watch( caller );
-		net.SendState( caller, State() );
+		net.SendState( caller, State( Counts( caller ) ) );
 	}
 
 	public void AskChange( SuperuserMapsNet net, Connection caller, string map, int seconds )
@@ -74,6 +74,12 @@ public sealed class SuperuserMapsHost
 		if ( seconds != 0 && seconds != 10 && seconds != 30 && seconds != 60 )
 		{
 			net.SendRefusal( caller, "The countdown is none, 10, 30 or 60 seconds." );
+			return;
+		}
+
+		if ( seconds != 0 && !Counts( caller ) )
+		{
+			net.SendRefusal( caller, "You can't count down a map change: you need maps.change." );
 			return;
 		}
 
@@ -379,10 +385,14 @@ public sealed class SuperuserMapsHost
 
 	// ---- The state staff see
 
-	/// <summary>{"map","favourites","recent","change":{"stage","map","title","restart","left","by"}}; change is absent when none is under way.</summary>
-	string State()
+	// Whether this admin may start and cancel countdowns (maps.change)
+	static bool Counts( Connection caller ) => Superuser.Has( caller, SuperuserMapsModule.CountdownPermission );
+
+	/// <summary>{"map","favourites","recent","countdown","change":{"stage","map","title","restart","left","by"}}; change is absent when none is under way.</summary>
+	string State( bool countdown )
 	{
 		var root = new JsonObject();
+		root["countdown"] = JsonValue.Create( countdown );
 		var map = CurrentMap();
 		root["map"] = JsonValue.Create( map.Length > MostMapName ? "" : map );
 		root["favourites"] = SuperuserJson.TextArray( _lists.Favourites() );
@@ -406,7 +416,8 @@ public sealed class SuperuserMapsHost
 	void Push( SuperuserMapsNet net )
 	{
 		if ( _watchers.Count == 0 ) return;
-		var json = State();
+		string with = null;
+		string without = null;
 		for ( int i = _watchers.Count - 1; i >= 0; i-- )
 		{
 			var watcher = Online( _watchers[i] );
@@ -416,7 +427,10 @@ public sealed class SuperuserMapsHost
 				continue;
 			}
 
-			net.SendState( watcher, json );
+			var counts = Counts( watcher );
+			if ( counts && with is null ) with = State( true );
+			if ( !counts && without is null ) without = State( false );
+			net.SendState( watcher, counts ? with : without );
 		}
 	}
 

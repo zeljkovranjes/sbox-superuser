@@ -6,7 +6,7 @@
 public static class SuperuserMapsConfirm
 {
 	/// <summary>Opens it over the menu; <paramref name="confirmed"/> hears the countdown picked ("0", "10", "30", "60").</summary>
-	public static SuperuserModal Open( Sandbox.UI.Panel anyPanel, SuperuserMapsInfo map, bool restart, string seconds, System.Action<string> confirmed )
+	public static SuperuserModal Open( Sandbox.UI.Panel anyPanel, SuperuserMapsInfo map, bool restart, string seconds, bool countdowns, System.Action<string> confirmed )
 	{
 		var modal = SuperuserModal.Open( anyPanel, "m", restart ? "Restart the map?" : "Change the map?", "" );
 		modal.AddClass( "maps-confirm" );
@@ -25,9 +25,10 @@ public static class SuperuserMapsConfirm
 		row.AddChild( new Sandbox.UI.Label( "Countdown" ) ).AddClass( "maps-confirm-label" );
 		var countdown = row.AddChild( new SuperuserSegmented() );
 		countdown.Add( "0", "None", "", "Change it at once" );
-		countdown.Add( "10", "10 s", "", "Tell everyone in chat, then change it in 10 seconds" );
-		countdown.Add( "30", "30 s", "", "Tell everyone in chat, then change it in 30 seconds" );
-		countdown.Add( "60", "60 s", "", "Tell everyone in chat, then change it in a minute" );
+		if ( !countdowns ) seconds = "0";
+		else countdown.Add( "10", "10 s", "", "Tell everyone in chat, then change it in 10 seconds" );
+		if ( countdowns ) countdown.Add( "30", "30 s", "", "Tell everyone in chat, then change it in 30 seconds" );
+		if ( countdowns ) countdown.Add( "60", "60 s", "", "Tell everyone in chat, then change it in a minute" );
 		countdown.Set( seconds, false );
 
 		System.Action cancel = modal.Close;
