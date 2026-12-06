@@ -381,7 +381,7 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 			var asking = Net();
 			if ( asking is not null ) asking.AskChange( restart ? "" : ident, Seconds( picked ) );
 		};
-		SuperuserMapsConfirm.Open( _body, map, restart, _countdown, confirmed );
+		SuperuserMapsConfirm.Open( _body, map, restart, _countdown, seen.Countdown, confirmed );
 	}
 
 	static int Seconds( string picked )

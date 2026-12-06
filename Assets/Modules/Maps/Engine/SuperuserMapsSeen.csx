@@ -18,6 +18,9 @@ public sealed class SuperuserMapsSeen
 
 	public string Map { get; private set; } = "";
 
+	/// <summary>Whether this admin may start and cancel countdowns (maps.change).</summary>
+	public bool Countdown { get; private set; }
+
 	/// <summary>The change under way: "" (none), "checking", "counting" or "loading", with its map, title and who asked.</summary>
 	public string Stage { get; private set; } = "";
 	public string ChangeMap { get; private set; } = "";
@@ -41,6 +44,7 @@ public sealed class SuperuserMapsSeen
 		try
 		{
 			var root = SuperuserJson.Parse( json );
+			Countdown = root["countdown"] is JsonValue countdown && countdown.ToJsonString() == "true";
 			Map = SuperuserJson.Text( root, "map", SuperuserMapsLists.MostIdentLength * 4, "maps" );
 			_favourites = SuperuserJson.Texts( root, "favourites", SuperuserMapsLists.MostFavourites, SuperuserMapsLists.MostIdentLength, "maps" );
 			_recent = SuperuserJson.Texts( root, "recent", SuperuserMapsLists.MostRecent, SuperuserMapsLists.MostIdentLength, "maps" );

@@ -64,7 +64,7 @@ public sealed class SuperuserMapsCurrent : Sandbox.UI.Panel
 		_status.SetClass( "red", stage == "" && refusal != "" );
 		if ( stage == "counting" && seen.ChangeBy != "" ) _status.Tooltip = "Asked by " + seen.ChangeBy;
 		else _status.Tooltip = null;
-		_cancel.SetClass( "hidden", stage != "checking" && stage != "counting" );
+		_cancel.SetClass( "hidden", (stage != "checking" && stage != "counting") || !seen.Countdown );
 		_restart.SetEnabled( stage == "" && seen is not null && seen.Map != "", stage != "" ? "A map change is under way" : "The map being played isn't known" );
 		if ( stage == "" && seen is not null && seen.Map != "" ) _restart.Tooltip = "/restart";
 	}
