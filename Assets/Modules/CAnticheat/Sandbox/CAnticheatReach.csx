@@ -18,6 +18,9 @@ public static class CAnticheatReach
 	public static Physgun PhysgunOf( Connection connection )
 	{
 		if ( connection is null ) return null;
+		var player = PlayerOf( connection );
+		var owned = player is null ? null : player.GameObject.Components.Get<Physgun>( FindMode.EverythingInSelfAndDescendants );
+		if ( owned is not null ) return owned;
 		var seen = 0;
 		foreach ( var gun in Game.ActiveScene.GetAllComponents<Physgun>() )
 		{
