@@ -94,7 +94,7 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 				PropOwner( state, caller );
 				break;
 			case "cleanprops":
-				CleanProps( state );
+				CleanProps( state, caller );
 				break;
 			case "buddy":
 				Befriend( state, caller, true );
@@ -153,13 +153,13 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 			return;
 		}
 
-		Superuser.Reply( $"{Who( state, record.Owner )} ({record.Owner}) owns that{Model( record )}, tracked for {Minutes( RealTime.Now - record.TrackedAt )}.{Away( state, record.Owner )}" );
+		Superuser.Reply( $"{Who( state, record.Owner, caller )} ({record.Owner}) owns that{Model( record )}, tracked for {Minutes( RealTime.Now - record.TrackedAt )}.{Away( state, record.Owner )}" );
 	}
 
-	static void CleanProps( SuperuserPropProtectionState state )
+	static void CleanProps( SuperuserPropProtectionState state, Connection caller )
 	{
 		var target = Superuser.ArgPlayer( "target" );
-		var name = Who( state, target );
+		var name = Who( state, target, caller );
 		if ( state.Props.CountOwnedBy( target ) == 0 )
 		{
 			Superuser.Refuse( "nochange", $"{name} has no props." );
@@ -186,7 +186,7 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 
 		var owner = caller.SteamId.ToString();
 		var buddy = Superuser.ArgPlayer( "player" );
-		var name = Who( state, buddy );
+		var name = Who( state, buddy, caller );
 		string problem = null;
 		if ( add ) problem = state.Buddies.Add( owner, buddy );
 		else if ( !state.Buddies.Remove( owner, buddy ) ) problem = $"{name} isn't your buddy.";
@@ -227,7 +227,7 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 		}
 
 		var names = new List<string>();
-		foreach ( var buddy in buddies ) names.Add( Who( state, buddy ) );
+		foreach ( var buddy in buddies ) names.Add( Who( state, buddy, caller ) );
 		Superuser.Reply( "Your buddies: " + string.Join( ", ", names ) + "." );
 	}
 
@@ -244,9 +244,10 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 
 	// ---- Wording
 
-	static string Who( SuperuserPropProtectionState state, string steamId )
+	// A player hidden from the viewer (vanished) reads as if offline
+	static string Who( SuperuserPropProtectionState state, string steamId, Connection viewer )
 	{
-		var online = SuperuserPropProtectionState.Online( steamId );
+		var online = Superuser.IsHidden( steamId, viewer ) ? null : SuperuserPropProtectionState.Online( steamId );
 		if ( online is not null ) return online.DisplayName;
 		var owned = state.Props.OwnedBy( steamId );
 		return owned.Count > 0 && owned[0].OwnerName != "" ? owned[0].OwnerName : steamId;

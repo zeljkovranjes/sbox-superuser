@@ -13,7 +13,7 @@ public static class SuperuserCommandRunner
 		var actor = caller is null ? SuperuserRankResolver.Console : SuperuserHostState.PlayerId( caller );
 		if ( actor is null ) return SuperuserCommandResult.Refused( "denied", "Your Steam ID couldn't be read." );
 		var actorName = caller is null ? "Console" : caller.DisplayName;
-		var dispatch = state.Dispatcher.Prepare( actor, line, state.Resolver, state.Candidates() );
+		var dispatch = state.Dispatcher.Prepare( actor, line, state.Resolver, state.Candidates( actor ) );
 		return Finish( state, host, caller, actor, actorName, dispatch, Arguments( line ) );
 	}
 
@@ -26,7 +26,7 @@ public static class SuperuserCommandRunner
 	{
 		if ( !state.IsReady ) return SuperuserCommandResult.Refused( "unsupported", "Superuser is still starting; try again in a moment." );
 		var actor = SuperuserRankResolver.Console;
-		var dispatch = state.Dispatcher.PrepareTokens( actor, tokens, state.Resolver, state.Candidates() );
+		var dispatch = state.Dispatcher.PrepareTokens( actor, tokens, state.Resolver, state.Candidates( actor ) );
 		return Finish( state, host, null, actor, actorName, dispatch, SuperuserTokenizer.Join( tokens, 1 ) );
 	}
 

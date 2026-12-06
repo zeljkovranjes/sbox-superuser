@@ -55,6 +55,36 @@ whether it arrived.
 
 <br>
 
+## Vanish
+
+Staff with `admin.vanish` (moderators by default) can watch a player without
+being seen: `/vanish`, and `/unvanish` to come back. While you are vanished,
+players without `admin.vanish` don't see your body, hear your voice or
+footsteps, or find you on the scoreboard or a nameplate, and they can't hurt
+you. Staff who hold `admin.vanish` still see you, with the vanished icon over
+your head and on your scoreboard row. A reminder shows at the top of your
+screen.
+
+Being vanished also limits what you can do: you deal no damage, and you can't
+spawn, use tools, physgun or carry things, use, sit, drop, spray or kill
+yourself. The server refuses damage, spawns, tools, physgun and carry grabs
+itself; the rest your own game stops. `/vanish` is refused while you sit in a
+seat or vehicle, and sitting down ends a vanish. Superuser commands still
+work. A vanish ends when you leave, sit down or lose `admin.vanish`. It is
+never saved. Both commands are in the audit log. Players without
+`admin.vanish` can't name a vanished player in commands: to them they are
+offline. Vanish needs a game Superuser can hide players in (Sandbox can).
+
+What vanish can't do:
+
+- A modified game can still reveal a vanished staff member: vanish hides you
+  from ordinary players. Each player's own game does the hiding, and your
+  position still reaches every player's game.
+- Anything that isn't your body can still give you away: chat messages, props
+  you spawned before vanishing, and anything another addon announces.
+
+<br>
+
 #### License
 
 Licensed under the [MIT license](LICENSE).

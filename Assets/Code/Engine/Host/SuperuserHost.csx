@@ -16,9 +16,16 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	/// <summary>Grabs the game's adapter says the modules refuse, for every machine (in Sandbox "grabber>target" Steam ID pairs).</summary>
 	[Sync( SyncFlags.FromHost )] public string NoGrab { get; set; } = "";
 
+	/// <summary>Vanished staff, comma separated Steam IDs: every machine without admin.vanish hides their bodies.</summary>
+	[Sync( SyncFlags.FromHost )] public string Vanished { get; set; } = "";
+
+	/// <summary>Online players who may see vanished staff (they hold admin.vanish), comma separated Steam IDs; "" while nobody is vanished.</summary>
+	[Sync( SyncFlags.FromHost )] public string VanishSeers { get; set; } = "";
+
 	SuperuserHostState _state;
 	SuperuserClientState _client = new SuperuserClientState();
 	SuperuserScreenshotClient _shots;
+	SuperuserVanishView _vanish;
 
 	/// <summary>The host's state; null on other machines.</summary>
 	public SuperuserHostState State => _state;
@@ -28,6 +35,9 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 
 	/// <summary>Screenshots on this machine: answering the host as a player, what staff asked and received (every machine).</summary>
 	public SuperuserScreenshotClient Shots => _shots ??= new SuperuserScreenshotClient();
+
+	/// <summary>Vanish on this machine: the vanished bodies it hides, or marks for staff (every machine).</summary>
+	public SuperuserVanishView Vanish => _vanish ??= new SuperuserVanishView();
 
 	/// <summary>The game's adapter on this object, or null when the game has none.</summary>
 	public SuperuserGameAdapter Adapter => GameObject.Components.Get<SuperuserGameAdapter>();
@@ -46,6 +56,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 
 		_client.Update( this );
 		Shots.Update( this );
+		Vanish.Update( this );
 	}
 
 	// The object is going away (scene change, shutdown): save what is still unsaved
@@ -53,6 +64,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	{
 		if ( _state is not null ) _state.Flush();
 		if ( _shots is not null ) _shots.Stop();
+		if ( _vanish is not null ) _vanish.Clear( this );
 	}
 
 	/// <summary>A player's command request (see <see cref="SuperuserRequest"/>); validated, rate limited and answered privately.</summary>
@@ -219,7 +231,14 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 
 	public void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
-		if ( _state is not null ) _state.Modules.Damaging( _state, e );
+		if ( _state is null ) return;
+		if ( _state.Vanish.Shields( Adapter, e.Victim, e.Instigator ) )
+		{
+			e.Cancelled = true;
+			return;
+		}
+
+		_state.Modules.Damaging( _state, e );
 	}
 
 	// The engine tells the host here while the leaving connection still has its Steam ID

@@ -15,7 +15,7 @@ public static class SuperuserPlayerCommandsServerCommands
 			case "restart": Map( net, server, "" ); return;
 			case "lock": Lock( server, true ); return;
 			case "unlock": Lock( server, false ); return;
-			case "whitelist": Whitelist( server ); return;
+			case "whitelist": Whitelist( server, caller ); return;
 			case "announce": Announce( net ); return;
 		}
 
@@ -121,14 +121,14 @@ public static class SuperuserPlayerCommandsServerCommands
 		Superuser.Reply( locking ? "Locked the server: nobody new can join; players here stay." : "Unlocked the server: anyone can join." );
 	}
 
-	static void Whitelist( SuperuserPlayerCommandsServer server )
+	static void Whitelist( SuperuserPlayerCommandsServer server, Connection caller )
 	{
 		var action = Superuser.ArgText( "action" );
 		var gate = server.Gate;
 		if ( action == "list" )
 		{
 			var listed = gate.Listed();
-			Superuser.Reply( listed.Count == 0 ? "The whitelist is empty." : $"Whitelist ({listed.Count}, {(gate.Mode == SuperuserPlayerCommandsGate.Whitelist ? "on" : "off")}): " + string.Join( ", ", listed.Select( id => Label( id ) ) ) );
+			Superuser.Reply( listed.Count == 0 ? "The whitelist is empty." : $"Whitelist ({listed.Count}, {(gate.Mode == SuperuserPlayerCommandsGate.Whitelist ? "on" : "off")}): " + string.Join( ", ", listed.Select( id => Label( id, caller ) ) ) );
 			return;
 		}
 
@@ -145,10 +145,10 @@ public static class SuperuserPlayerCommandsServerCommands
 			return;
 		}
 
-		List( server, action == "add" );
+		List( server, action == "add", caller );
 	}
 
-	static void List( SuperuserPlayerCommandsServer server, bool add )
+	static void List( SuperuserPlayerCommandsServer server, bool add, Connection caller )
 	{
 		if ( !Superuser.HasArg( "player" ) )
 		{
@@ -171,7 +171,7 @@ public static class SuperuserPlayerCommandsServerCommands
 
 		if ( !changed )
 		{
-			Superuser.Refuse( "nochange", add ? $"{Label( id )} is already on the whitelist." : $"{Label( id )} isn't on the whitelist." );
+			Superuser.Refuse( "nochange", add ? $"{Label( id, caller )} is already on the whitelist." : $"{Label( id, caller )} isn't on the whitelist." );
 			return;
 		}
 
@@ -184,7 +184,7 @@ public static class SuperuserPlayerCommandsServerCommands
 			return;
 		}
 
-		Superuser.Reply( add ? $"Added {Label( id )} to the whitelist." : $"Removed {Label( id )} from the whitelist." );
+		Superuser.Reply( add ? $"Added {Label( id, caller )} to the whitelist." : $"Removed {Label( id, caller )} from the whitelist." );
 		Superuser.Undo( (add ? "whitelist remove " : "whitelist add ") + id );
 	}
 
@@ -222,10 +222,10 @@ public static class SuperuserPlayerCommandsServerCommands
 		Superuser.Reply( "Announced to everyone." );
 	}
 
-	// An online player's name with their Steam ID, else the Steam ID
-	static string Label( string steamId )
+	// An online player's name with their Steam ID, else the Steam ID (also for a player hidden from the viewer)
+	static string Label( string steamId, Connection viewer )
 	{
-		var online = SuperuserPlayerCommandsBodies.Find( steamId );
+		var online = Superuser.IsHidden( steamId, viewer ) ? null : SuperuserPlayerCommandsBodies.Find( steamId );
 		return online is null ? steamId : $"{online.DisplayName} ({steamId})";
 	}
 }

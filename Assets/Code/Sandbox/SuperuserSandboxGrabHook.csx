@@ -12,7 +12,7 @@ public sealed class SuperuserSandboxGrabHook : Component, IPhysgunEvent, ICarryE
 		if ( host is null ) return;
 		var refused = host.State is null
 			? SuperuserSandboxGrabs.Refused( host.NoGrab, e.Grabber, GameObject )
-			: host.State.Modules.Grabbing( host.State, e.Grabber, GameObject, false );
+			: host.State.Modules.Grabbing( host.State, host.Adapter, e.Grabber, GameObject, false );
 		if ( refused ) e.Cancelled = true;
 	}
 
@@ -22,7 +22,7 @@ public sealed class SuperuserSandboxGrabHook : Component, IPhysgunEvent, ICarryE
 		var host = SuperuserHost.Find( Scene );
 		if ( host is null || host.State is null ) return;
 		var player = e.Player is null ? null : e.Player.Network.Owner;
-		if ( host.State.Modules.Grabbing( host.State, player, GameObject, true ) ) e.Cancelled = true;
+		if ( host.State.Modules.Grabbing( host.State, host.Adapter, player, GameObject, true ) ) e.Cancelled = true;
 	}
 
 	/// <summary>Hooks an object's root on this machine (once).</summary>

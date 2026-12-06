@@ -78,6 +78,7 @@ public sealed class SuperuserHostState
 	SuperuserScreenshots _screenshots;
 	SuperuserRankExpiry _rankExpiry;
 	SuperuserWarningDelivery _warnings;
+	SuperuserVanish _vanish;
 
 	public SuperuserModules Modules { get; private set; } = new SuperuserModules();
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
@@ -104,6 +105,9 @@ public sealed class SuperuserHostState
 
 	/// <summary>Warnings on their way to the warned players (shown now, or on their next join).</summary>
 	public SuperuserWarningDelivery Warnings => _warnings ??= new SuperuserWarningDelivery();
+
+	/// <summary>Staff who vanished: hidden from players without admin.vanish while online.</summary>
+	public SuperuserVanish Vanish => _vanish ??= new SuperuserVanish();
 
 	/// <summary>Now as UTC Unix seconds, the clock every record is on.</summary>
 	public static long Now() => SuperuserUtc.Seconds( DateTime.UtcNow );
@@ -274,6 +278,7 @@ public sealed class SuperuserHostState
 		ForgetCatalog( key );
 		_slowNoticed.Remove( key );
 		Screenshots.Left( this, host, connection );
+		Vanish.Left( this, host, connection );
 		_catalogsDirty = true;
 		Settings.Left( connection );
 		Evasion.Left( connection );
@@ -336,14 +341,18 @@ public sealed class SuperuserHostState
 		return players;
 	}
 
-	/// <summary>The online players, as player arguments can name them.</summary>
-	public List<SuperuserPlayerCandidate> Candidates()
+	/// <summary>
+	/// The online players, as <c>actor</c>'s player arguments can name them: vanished players are left out (they read
+	/// as offline) unless the actor may find them (the console, holders of admin.vanish).
+	/// </summary>
+	public List<SuperuserPlayerCandidate> Candidates( string actor )
 	{
 		var players = new List<SuperuserPlayerCandidate>();
+		var all = Vanish.Count == 0 || Vanish.MayFind( this, actor );
 		foreach ( var connection in _online.Values )
 		{
 			var id = PlayerId( connection );
-			if ( id is not null ) players.Add( new SuperuserPlayerCandidate( id, connection.DisplayName ) );
+			if ( id is not null && (all || !Vanish.IsVanished( id )) ) players.Add( new SuperuserPlayerCandidate( id, connection.DisplayName ) );
 		}
 
 		return players;
@@ -355,6 +364,9 @@ public sealed class SuperuserHostState
 		var connection = FindPlayer( steamId );
 		return connection is null ? steamId : $"{connection.DisplayName} ({steamId})";
 	}
+
+	/// <summary><see cref="Who"/> as <c>viewer</c> may read it: a vanished player they can't find reads as offline (the Steam ID).</summary>
+	public string WhoFor( string steamId, string viewer ) => Vanish.IsVanished( steamId ) && !Vanish.MayFind( this, viewer ) ? steamId : Who( steamId );
 
 	// ---- Ranks
 
@@ -428,6 +440,7 @@ public sealed class SuperuserHostState
 	void GrantNewKeys()
 	{
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Screenshot ) ) GrantDefault( "superuser", SuperuserPermissions.Screenshot, "moderator" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Vanish ) ) GrantDefault( "superuser", SuperuserPermissions.Vanish, "moderator" );
 	}
 
 	// Journaled and audited as the module's default grant; a failure is retried at the module's next start
@@ -488,6 +501,7 @@ public sealed class SuperuserHostState
 		}
 
 		SyncGags( host );
+		Vanish.Sync( this, host );
 	}
 
 	// A catalog counts as delivered only once the player confirms its number; until then it is sent again now and then

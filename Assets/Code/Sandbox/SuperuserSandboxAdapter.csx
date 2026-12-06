@@ -1,17 +1,20 @@
 /// <summary>
 /// Superuser in Sandbox: Sandbox's admins are owners, a banned player is turned away before loading in, a gag mutes the
-/// player in Sandbox's voice mute list on every machine, and Sandbox's spawn, tool, physgun and carry events reach the
-/// modules. Lives on Superuser's object, so it exists on every machine.
+/// player in Sandbox's voice mute list on every machine, Sandbox's spawn, tool, physgun and carry events reach the
+/// modules, and vanished staff are hidden from Sandbox's scoreboard and kept from shooting, using, dropping, spraying
+/// or dying on their own machine. Lives on Superuser's object, so it exists on every machine.
 /// </summary>
-public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents
+public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents, Global.IPlayerEvents
 {
 	const float WatchSeconds = 1f;
 	const int MaximumGagged = 256;
 
 	HashSet<string> _silenced = new HashSet<string>();
 	SuperuserSandboxGrabs _grabs = new SuperuserSandboxGrabs();
-	float _watchedAt = -100f;
 	SuperuserSandboxSettingsCache _settings = new SuperuserSandboxSettingsCache();
+	SuperuserSandboxScoreboard _scoreboard = new SuperuserSandboxScoreboard();
+	List<string> _quietActions = new List<string> { "attack1", "attack2", "reload", "use", "drop", "die", "spray" };
+	float _watchedAt = -100f;
 
 	public override bool IsGameAdmin( Connection connection ) => Permissions.Has( connection, Permissions.Admin );
 
@@ -42,6 +45,62 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	}
 
 	public override void Watch( GameObject target ) => SuperuserSandboxGrabHook.Attach( target );
+
+	public override bool CanVanish() => true;
+
+	// The player's own object: a seated player's root is the seat or vehicle, which must never be hidden
+	public override GameObject Body( Connection player )
+	{
+		if ( player is null ) return null;
+		var body = Player.FindForConnection( player );
+		return body is null || !body.IsValid() ? null : body.GameObject;
+	}
+
+	// The player whose body this is part of (also while seated), else whoever owns the object's root
+	public override Connection PlayerOf( GameObject target )
+	{
+		if ( target is null || !target.IsValid() ) return null;
+		var player = target.Components.GetInAncestorsOrSelf<Player>();
+		return player is not null ? player.Network.Owner : target.Root.Network.Owner;
+	}
+
+	public override bool IsSeated( Connection player )
+	{
+		// Player.IsSeated is a cache only the player's own machine fills; the seat parent replicates, so the host reads that
+		var body = player is null ? null : Player.FindForConnection( player );
+		return body is not null && body.IsValid() && body.GetComponentInParent<BaseChair>( false ) is not null;
+	}
+
+	// The controller's OnEnabled turns the body to face along its root and resets the eyes; the network sends them only
+	// when they change, so what this machine last received is put back
+	public override void Reveal( GameObject body )
+	{
+		var controller = body.Components.Get<PlayerController>( FindMode.EverythingInSelfAndDescendants );
+		if ( controller is null )
+		{
+			body.Enabled = true;
+			return;
+		}
+
+		var eyes = controller.EyeAngles;
+		var facing = body.WorldRotation;
+		var renderer = controller.Renderer;
+		var turned = renderer is null ? facing : renderer.WorldRotation;
+		body.Enabled = true;
+		controller.EyeAngles = eyes;
+		body.WorldRotation = facing;
+		if ( renderer is not null ) renderer.WorldRotation = turned;
+	}
+
+	public override void ShowVanished( HashSet<Guid> vanished, bool canSee )
+	{
+		_scoreboard.Show( Scene, vanished, canSee );
+	}
+
+	public override void Quiet()
+	{
+		foreach ( var action in _quietActions ) Input.Clear( action );
+	}
 
 	public override string GameSettings() => SuperuserSandboxSettings.List( _settings );
 
@@ -82,9 +141,18 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 		{
 			_watchedAt = RealTime.Now;
 			foreach ( var player in Scene.GetAllComponents<Player>() ) SuperuserSandboxGrabHook.Attach( player.GameObject );
+			if ( host.State is not null && host.State.Vanish.Count > 0 ) SuperuserSandboxVanishGrab.AttachAll( Scene );
 		}
 
 		if ( host.State is not null && host.State.IsReady ) _grabs.Sweep( host.State, host );
+	}
+
+	// The host re-asks for a player's carry (PlayerCarry.CanCarry), which raises this: a vanished player carries nothing
+	public void OnPlayerCarry( PlayerCarryEvent e )
+	{
+		var state = State();
+		if ( state is null || e.Cancelled || e.Player is null ) return;
+		if ( state.Vanish.Quiets( e.Player.Network.Owner ) ) e.Cancelled = true;
 	}
 
 	public void OnConnecting( ConnectingEvent e )
