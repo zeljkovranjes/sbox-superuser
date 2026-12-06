@@ -1,20 +1,22 @@
 /// <summary>
-/// One save of the moderation ledger spread over several calls (one a frame), so no frame serializes or writes the
-/// whole file at once: the records pruned since the last save go to their archive file first (serialized a batch a
-/// call, then written and read back), then the ledger (serialized a batch a call, written on one call, read back on
-/// the next). It saves the ledger as it was when the save began, records changed in place since included; anything
-/// changed meanwhile is saved by the next save.
+/// One save of the moderation ledger spread over several calls (one a frame), so no frame serializes, joins, writes
+/// and reads back the whole file at once: the records pruned since the last save go to their archive file first
+/// (serialized a batch a call, written, then read back on the next call), then the ledger (serialized a batch a call,
+/// joined, written, read back, a call each). It saves the ledger as it was when the save began, records changed in
+/// place since included; anything changed meanwhile is saved by the next save.
 /// </summary>
 public sealed class SuperuserModerationSave
 {
-	/// <summary>Records serialized per call: about 4 ms of script work at the longest reasons.</summary>
+	/// <summary>Records serialized per call: about 3 ms of script work at long reasons.</summary>
 	public const int RecordsPerStep = 400;
 
 	const int Archiving = 0;
-	const int Building = 1;
-	const int Writing = 2;
-	const int Verifying = 3;
-	const int Finished = 4;
+	const int ArchiveVerifying = 1;
+	const int Building = 2;
+	const int Joining = 3;
+	const int Writing = 4;
+	const int Verifying = 5;
+	const int Finished = 6;
 
 	SuperuserDocumentFile _file;
 	List<SuperuserModerationRecord> _pruned;
@@ -23,6 +25,7 @@ public sealed class SuperuserModerationSave
 	SuperuserStagedText _archive;
 	SuperuserStagedText _ledger;
 	string _archivePath;
+	string _text;
 	long _generation;
 	int _stage;
 
@@ -58,7 +61,9 @@ public sealed class SuperuserModerationSave
 			switch ( _stage )
 			{
 				case Archiving: return Archive( store );
-				case Building: Build( _records, Writing ); return null;
+				case ArchiveVerifying: return VerifyArchive( store );
+				case Building: Build( _records, Joining ); return null;
+				case Joining: Join(); return null;
 				case Writing: return Write( store );
 				case Verifying: return Verify( store );
 			}
@@ -71,7 +76,7 @@ public sealed class SuperuserModerationSave
 		return null;
 	}
 
-	// Serializes the pruned records a batch a call; once all are, writes and reads back the archive
+	// Serializes the pruned records a batch a call; once all are, writes the archive
 	string Archive( SuperuserStore store )
 	{
 		if ( _texts.Count < _pruned.Count )
@@ -80,14 +85,24 @@ public sealed class SuperuserModerationSave
 			return null;
 		}
 
-		var text = _archive.Join( _texts );
-		var failed = store.Write( _archivePath, text );
-		if ( failed is null && store.Read( _archivePath ) != text ) failed = $"{_archivePath} didn't read back as written.";
-		if ( failed is not null ) return "Couldn't archive pruned moderation records, so the moderation file wasn't saved: " + failed;
+		_text = _archive.Join( _texts );
 		_texts = new List<string>();
+		var failed = store.Write( _archivePath, _text );
+		if ( failed is not null ) return ArchiveFailed( failed );
+		_stage = ArchiveVerifying;
+		return null;
+	}
+
+	string VerifyArchive( SuperuserStore store )
+	{
+		var text = _text;
+		_text = null;
+		if ( store.Read( _archivePath ) != text ) return ArchiveFailed( $"{_archivePath} didn't read back as written." );
 		_stage = Building;
 		return null;
 	}
+
+	static string ArchiveFailed( string why ) => "Couldn't archive pruned moderation records, so the moderation file wasn't saved: " + why;
 
 	// One batch of records serialized; moves on to the next stage after the last
 	void Build( List<SuperuserModerationRecord> list, int next )
@@ -97,11 +112,19 @@ public sealed class SuperuserModerationSave
 		if ( _texts.Count == list.Count ) _stage = next;
 	}
 
+	void Join()
+	{
+		_text = _ledger.Join( _texts );
+		_texts = null;
+		_stage = Writing;
+	}
+
 	string Write( SuperuserStore store )
 	{
-		var failed = _file.Write( store, _ledger.Join( _texts ), _generation );
+		var text = _text;
+		_text = null;
+		var failed = _file.Write( store, text, _generation );
 		if ( failed is not null ) return "Couldn't save the moderation: " + failed;
-		_texts = null;
 		_stage = Verifying;
 		return null;
 	}
