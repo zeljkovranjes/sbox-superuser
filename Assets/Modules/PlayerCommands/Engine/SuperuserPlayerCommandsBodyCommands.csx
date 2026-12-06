@@ -64,9 +64,13 @@ public static class SuperuserPlayerCommandsBodyCommands
 		var damage = Superuser.HasArg( "damage" ) ? Superuser.ArgInteger( "damage" ) : 0;
 		var angle = Game.Random.Float( 0f, MathF.PI * 2f );
 		var push = new Vector3( MathF.Cos( angle ), MathF.Sin( angle ), 0f ) * SlapSpeed + Vector3.Up * SlapSpeed;
+		var before = body.Health + body.Armour;
 		if ( damage > 0 ) body.OnDamage( new DamageInfo( damage, null, null ) );
+		var taken = (long)MathF.Round( before - (body.IsValid() ? body.Health + body.Armour : 0f) );
 		net.SendPush( target, push );
-		Superuser.Reply( damage > 0 ? $"Slapped {name} for {damage} damage." : $"Slapped {name}." );
+		if ( damage == 0 ) Superuser.Reply( $"Slapped {name}." );
+		else if ( taken > 0 ) Superuser.Reply( $"Slapped {name} for {taken} damage." );
+		else Superuser.Reply( $"Slapped {name}; nothing let the {damage} damage through (god mode, spawn protection or a module)." );
 	}
 
 	static void Ignite( SuperuserPlayerCommandsWorld world, Player body, string id, string name, string undoTarget )
