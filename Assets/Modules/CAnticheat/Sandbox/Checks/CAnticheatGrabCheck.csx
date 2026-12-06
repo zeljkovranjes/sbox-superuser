@@ -12,6 +12,8 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 	// A hold the host stops asking about for this long has ended (it asks every physics step)
 	const double HoldGap = 0.5;
 	const int MostCarries = 256;
+	// Carries already going when carrying is turned off, or begun before players' games hear of it, are left alone
+	const double OffGrace = 2;
 
 	Dictionary<Guid, Guid> _holding = new Dictionary<Guid, Guid>();
 	Dictionary<Guid, double> _holdSeen = new Dictionary<Guid, double>();
@@ -24,6 +26,7 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 	List<PlayerCarryEvent> _carries = new List<PlayerCarryEvent>();
 	List<GameObject> _carryRoots = new List<GameObject>();
 	List<Guid> _gone = new List<Guid>();
+	double _offAt = -1;
 
 	public override string Id() => "grab";
 	public override string Title() => "Physgun and carry";
@@ -184,10 +187,13 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 		if ( PlayerCarry.AllowCarry )
 		{
 			_carryOff.Clear();
+			_offAt = -1;
 			return;
 		}
 
-		// Carrying turned off: the player's game doesn't pick anything up, so anything held was picked up anyway
+		if ( _offAt < 0 ) _offAt = now;
+		var grace = now - _offAt < OffGrace;
+		// Carrying turned off: the player's game doesn't pick anything up, so a carry begun since was picked up anyway
 		var seen = 0;
 		foreach ( var carry in Game.ActiveScene.GetAllComponents<PlayerCarry>() )
 		{
@@ -202,6 +208,7 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 
 			if ( _carryOff.Contains( who.Id ) || !Watching( who ) ) continue;
 			_carryOff.Add( who.Id );
+			if ( grace ) continue;
 			var name = CAnticheatReach.Name( carry.Held );
 			FlagWith( who, $"carried {name} while carrying is turned off", new CAnticheatFacts().Text( "object", name ).Json() );
 		}
