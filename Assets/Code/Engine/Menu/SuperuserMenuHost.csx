@@ -40,6 +40,10 @@ public sealed class SuperuserMenuHost
 	float _pingedAt = -100f;
 	int _settingsVersion = -1;
 	string _pushError = "";
+	string _tooLarge = "";
+
+	// Who is staff, worked out once per push round (every subscriber's online part asks for every player)
+	Dictionary<string, bool> _roundStaff = new Dictionary<string, bool>();
 
 	/// <summary>When the host started (UTC Unix seconds).</summary>
 	public long Started { get; private set; } = SuperuserHostState.Now();
@@ -263,9 +267,13 @@ public sealed class SuperuserMenuHost
 			_changed = true;
 		}
 
+		// A hello inside the few seconds after the last reset was kept for when they have passed
+		foreach ( var subscriber in _subscribers.Values )
+			if ( subscriber.ResetDue( now ) ) _changed = true;
 		if ( !_changed || now - _pushedAt < PushSeconds ) return;
 		_pushedAt = now;
 		_changed = false;
+		_roundStaff.Clear();
 		Enlist( state );
 		foreach ( var subscriber in _subscribers.Values.ToList() )
 		{
@@ -326,19 +334,41 @@ public sealed class SuperuserMenuHost
 			Send( host, subscriber.Connection, SuperuserMenuParts.Revoked() );
 			return;
 		}
-
+		subscriber.ApplyReset( RealTime.Now );
 		var message = SuperuserMenuParts.Changes( state, host, this, subscriber );
 		if ( message is null ) return;
-		if ( message.Length > MaximumMessage )
+		if ( message.Length <= MaximumMessage )
 		{
-			// Nothing is marked sent: the parts go again with the next change, once a part shrinks or is split
-			subscriber.Discard();
-			Log.Warning( $"Superuser: the menu's data for {subscriber.SteamId} is {message.Length} characters, over {MaximumMessage}; not sent." );
+			Send( host, subscriber.Connection, message );
+			subscriber.Commit();
 			return;
 		}
 
-		Send( host, subscriber.Connection, message );
-		subscriber.Commit();
+		// Too large as one: each part goes as its own message; only a part over the cap by itself stays unsent (and goes
+		// again with its next change)
+		for ( var i = 0; i < subscriber.PendingCount; i++ )
+		{
+			var part = subscriber.PendingMessage( i );
+			if ( part.Length > MaximumMessage )
+			{
+				var warning = $"Superuser: the menu's {subscriber.PendingPart( i )} part for {subscriber.SteamId} is {part.Length} characters, over {MaximumMessage}; not sent.";
+				if ( warning != _tooLarge ) Log.Warning( warning );
+				_tooLarge = warning;
+				continue;
+			}
+			Send( host, subscriber.Connection, part );
+			subscriber.CommitPending( i );
+		}
+		subscriber.Discard();
+	}
+
+	/// <summary>Whether the player is staff, asked once per push round.</summary>
+	public bool IsStaffThisRound( SuperuserHostState state, string steamId )
+	{
+		if ( _roundStaff.ContainsKey( steamId ) ) return _roundStaff[steamId];
+		var staff = state.IsStaff( steamId );
+		_roundStaff[steamId] = staff;
+		return staff;
 	}
 
 	// ---- Requests
@@ -366,7 +396,7 @@ public sealed class SuperuserMenuHost
 			_subscribers[key] = new SuperuserMenuSubscriber( caller, id );
 		}
 
-		_subscribers[key].Reset( RealTime.Now );
+		_subscribers[key].Reset();
 		_changed = true;
 	}
 

@@ -15,6 +15,7 @@ public static class SuperuserRankDefinitionActions
 		var id = arguments.Text( "rank" ).ToLowerInvariant();
 		var rest = arguments.Has( "value" ) ? arguments.Text( "value" ).Trim() : "";
 		var group = state.Data.Ranks.Group( id );
+		if ( action == "restore" ) return Restore( state, host, id, group );
 		if ( action != "create" && action != "limit" && group is null ) return SuperuserCommandResult.Refused( "notfound", $"There is no rank '{id}'." );
 		SuperuserRankEdit edit;
 		string done;
@@ -25,10 +26,7 @@ public static class SuperuserRankDefinitionActions
 				edit = Create( id, rest );
 				done = $"Created rank '{id}'.";
 				break;
-			case "delete":
-				edit = SuperuserRankEdit.Delete( id );
-				done = $"Deleted rank '{id}'.";
-				break;
+			case "delete": return Delete( state, host, id, group );
 			case "immunity":
 				edit = Immunity( rest ) < 0 ? null : SuperuserRankEdit.Of( group ).WithImmunity( Immunity( rest ) );
 				done = $"Rank '{id}' has immunity {rest} now.";
@@ -52,6 +50,42 @@ public static class SuperuserRankDefinitionActions
 		if ( parts.Count != 2 || Immunity( parts[0] ) < 0 ) return null;
 		var parents = Parents( parts[1] );
 		return parents is null ? null : SuperuserRankEdit.Define( id, Immunity( parts[0] ), parents, new List<string>(), new List<string>() );
+	}
+
+	const int MostDeleted = 64;
+
+	// The rank goes; its definition and limits are kept so the Undo, one /group restore, makes it again whole
+	static SuperuserCommandResult Delete( SuperuserHostState state, SuperuserHost host, string id, SuperuserGroup group )
+	{
+		var restore = new List<SuperuserRankEdit> { SuperuserRankEdit.Of( group ) };
+		foreach ( var kind in new[] { SuperuserModerationKind.Ban, SuperuserModerationKind.VoiceGag } )
+		{
+			var limit = state.Data.Punishment.Limits.Limit( id, kind );
+			if ( limit is not null ) restore.Add( SuperuserRankEdit.Limit( id, kind, limit.Text() ) );
+		}
+
+		var refused = state.Commit( SuperuserJournalChange.Edit( SuperuserRankEdit.Delete( id ) ) );
+		if ( refused is not null ) return refused;
+		state.Rebuild( host );
+		if ( state.DeletedRanks.Count >= MostDeleted && !state.DeletedRanks.ContainsKey( id ) ) state.DeletedRanks.Clear();
+		state.DeletedRanks[id] = restore;
+		return SuperuserCommandResult.Undoable( $"Deleted rank '{id}'.", "group restore " + id );
+	}
+
+	static SuperuserCommandResult Restore( SuperuserHostState state, SuperuserHost host, string id, SuperuserGroup group )
+	{
+		if ( group is not null ) return SuperuserCommandResult.Refused( "conflict", $"Rank '{id}' already exists." );
+		if ( !state.DeletedRanks.ContainsKey( id ) )
+			return SuperuserCommandResult.Refused( "notfound", $"Rank '{id}' wasn't deleted since the server started, so it can't be brought back." );
+		foreach ( var edit in state.DeletedRanks[id] )
+		{
+			var refused = state.Commit( SuperuserJournalChange.Edit( edit ) );
+			if ( refused is not null ) return refused;
+		}
+
+		state.DeletedRanks.Remove( id );
+		state.Rebuild( host );
+		return SuperuserCommandResult.Success( $"Rank '{id}' is back with its permissions and limits." );
 	}
 
 	static int Immunity( string text )

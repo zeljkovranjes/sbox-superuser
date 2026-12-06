@@ -128,7 +128,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	}
 
 	/// <summary>Menu data for this staff member (only they receive it): pushed parts or a page they asked for.</summary>
-	[Rpc.Broadcast( NetFlags.HostOnly )]
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
 	public void Menu( string json )
 	{
 		if ( !FromHost() ) return;

@@ -19,7 +19,7 @@ public static class SuperuserMenuPlayerLists
 		{
 			var connection = matches[i];
 			var id = SuperuserHostState.PlayerId( connection );
-			var row = Row( state, actor, id, connection.DisplayName, true, now );
+			var row = Row( state, actor, id, connection.DisplayName, true, now, state.IsStaff( id ) );
 			row["ping"] = JsonValue.Create( (int)connection.Ping );
 			row["joined"] = JsonValue.Create( SuperuserMenuJson.Ticks( state.Menu.JoinedAt( id ) ) );
 			items.Add( row );
@@ -31,18 +31,33 @@ public static class SuperuserMenuPlayerLists
 	/// <summary>
 	/// Every player online, pushed to staff (the command bar's and forms' player names, Home's staff online, the
 	/// players count): the same row as a page's, in join order, without the ping (which moves every few seconds).
+	/// Staff who may not see the players get only the staff online, by ID and name. Who is staff is worked out once a
+	/// push round (<paramref name="menu"/>), not once per subscriber.
 	/// </summary>
-	public static JsonArray Pushed( SuperuserHostState state, string actor )
+	public static JsonArray Pushed( SuperuserHostState state, SuperuserMenuHost menu, string actor )
 	{
 		var now = SuperuserHostState.Now();
 		var rows = new JsonArray();
+		var sees = state.SeesPlayers( actor );
 		var players = state.Players();
 		for ( int i = 0; i < players.Count && i < SuperuserArgumentParser.MaximumOnlinePlayers; i++ )
 		{
 			var connection = players[i];
 			var id = SuperuserHostState.PlayerId( connection );
 			if ( id is null ) continue;
-			var row = Row( state, actor, id, connection.DisplayName, true, now );
+			var staff = menu.IsStaffThisRound( state, id );
+			if ( !sees )
+			{
+				if ( !staff ) continue;
+				var bare = new JsonObject();
+				bare["steamId"] = JsonValue.Create( id );
+				bare["name"] = JsonValue.Create( connection.DisplayName ?? "" );
+				bare["staff"] = JsonValue.Create( true );
+				bare["online"] = JsonValue.Create( true );
+				rows.Add( bare );
+				continue;
+			}
+			var row = Row( state, actor, id, connection.DisplayName, true, now, staff );
 			row["joined"] = JsonValue.Create( SuperuserMenuJson.Ticks( state.Menu.JoinedAt( id ) ) );
 			rows.Add( row );
 		}
@@ -61,7 +76,7 @@ public static class SuperuserMenuPlayerLists
 		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
 		{
 			var departed = matches[i];
-			var row = Row( state, actor, departed.SteamId, departed.Name, false, now );
+			var row = Row( state, actor, departed.SteamId, departed.Name, false, now, state.IsStaff( departed.SteamId ) );
 			row["joined"] = JsonValue.Create( SuperuserMenuJson.Ticks( departed.Joined ) );
 			row["left"] = JsonValue.Create( SuperuserMenuJson.Ticks( departed.Left ) );
 			items.Add( row );
@@ -70,8 +85,9 @@ public static class SuperuserMenuPlayerLists
 		return SuperuserMenuJson.Page( items, matches.Count );
 	}
 
-	// What every player row holds: rank, restrictions in force, warnings (history readers only) and the caller's actions
-	static JsonObject Row( SuperuserHostState state, string actor, string id, string name, bool online, long now )
+	// What every player row holds: rank, restrictions in force, warnings (history readers only; points from the
+	// ledger's index, no scan per row) and the caller's actions
+	static JsonObject Row( SuperuserHostState state, string actor, string id, string name, bool online, long now, bool staff )
 	{
 		var resolver = state.Resolver;
 		var rank = resolver.RankGroup( id );
@@ -81,7 +97,7 @@ public static class SuperuserMenuPlayerLists
 		json["rank"] = JsonValue.Create( rank );
 		json["rankTitle"] = JsonValue.Create( SuperuserMenuJson.Title( rank ) );
 		json["rankEnds"] = JsonValue.Create( RankEnds( state, id ) );
-		json["staff"] = JsonValue.Create( state.IsStaff( id ) );
+		json["staff"] = JsonValue.Create( staff );
 		json["online"] = JsonValue.Create( online );
 		json["warnings"] = JsonValue.Create( state.Has( actor, SuperuserPermissions.History ) ? state.Data.Ledger.WarningPoints( id, 0 ) : -1 );
 		// A ban's facts only to who may see bans; a gag's reason and actor only to who may see gags (that a player is gagged, every machine knows)

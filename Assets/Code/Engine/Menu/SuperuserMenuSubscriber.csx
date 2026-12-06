@@ -15,6 +15,7 @@ public sealed class SuperuserMenuSubscriber
 	List<string> _pendingParts = new List<string>();
 	List<string> _pendingTexts = new List<string>();
 	float _resetAt = -100f;
+	bool _resetWanted;
 
 	public SuperuserMenuSubscriber( Connection connection, string steamId )
 	{
@@ -39,6 +40,21 @@ public sealed class SuperuserMenuSubscriber
 		Discard();
 	}
 
+	/// <summary>How many parts wait for <see cref="Commit"/> or <see cref="Discard"/>.</summary>
+	public int PendingCount => _pendingParts.Count;
+
+	/// <summary>Pending part <paramref name="index"/>'s name.</summary>
+	public string PendingPart( int index ) => _pendingParts[index];
+
+	/// <summary>Pending part <paramref name="index"/> as a message of its own ({"op":"state","part":…}).</summary>
+	public string PendingMessage( int index ) => "{\"op\":\"state\",\"" + _pendingParts[index] + "\":" + _pendingTexts[index] + "}";
+
+	/// <summary>Pending part <paramref name="index"/> went out on its own.</summary>
+	public void CommitPending( int index )
+	{
+		_sent[_pendingParts[index]] = _pendingTexts[index];
+	}
+
 	/// <summary>The message didn't go: its parts stay unsent.</summary>
 	public void Discard()
 	{
@@ -46,10 +62,20 @@ public sealed class SuperuserMenuSubscriber
 		_pendingTexts.Clear();
 	}
 
-	/// <summary>Everything goes out again (the client's menu was made again), at most once every few seconds.</summary>
-	public void Reset( float now )
+	/// <summary>Everything goes out again (the client's menu was made again), at most once every few seconds: one asked for sooner waits until then.</summary>
+	public void Reset()
 	{
-		if ( now - _resetAt < ResetSeconds ) return;
+		_resetWanted = true;
+	}
+
+	/// <summary>Whether an asked-for reset may now be applied.</summary>
+	public bool ResetDue( float now ) => _resetWanted && now - _resetAt >= ResetSeconds;
+
+	/// <summary>Applies an asked-for reset once its time has come.</summary>
+	public void ApplyReset( float now )
+	{
+		if ( !ResetDue( now ) ) return;
+		_resetWanted = false;
 		_resetAt = now;
 		_sent.Clear();
 	}

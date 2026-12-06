@@ -38,6 +38,8 @@ public sealed class SuperuserHostState
 	List<string> _modulePermissionOwners = new List<string>();
 	Dictionary<string, string> _permissionTitles = new Dictionary<string, string>();
 	bool _settingKeysDropped;
+	// Every server setting's own key (admin.settings.<key>) as of the last rebuild: holding one makes staff
+	List<string> _settingKeys = new List<string>();
 	Dictionary<string, string> _permissionDescriptions = new Dictionary<string, string>();
 	HashSet<string> _runtimeOwners = new HashSet<string>();
 	Dictionary<string, Connection> _online = new Dictionary<string, Connection>();
@@ -103,6 +105,9 @@ public sealed class SuperuserHostState
 	public SuperuserJoinWatch JoinWatch => _joinWatch ??= new SuperuserJoinWatch();
 
 	public SuperuserMenuHost Menu { get; private set; } = new SuperuserMenuHost();
+
+	/// <summary>Ranks deleted since the host started, each as the edits that make it again (definition, then limits): /group restore.</summary>
+	public Dictionary<string, List<SuperuserRankEdit>> DeletedRanks { get; private set; } = new Dictionary<string, List<SuperuserRankEdit>>();
 
 	/// <summary>Why the last save failed ("" when saving works), and the last backup.</summary>
 	public string SaveError => _saveError;
@@ -426,7 +431,8 @@ public sealed class SuperuserHostState
 		foreach ( var key in _modulePermissions )
 			if ( !known.Contains( key ) ) known.Add( key );
 		var dropped = 0;
-		foreach ( var key in SuperuserPermissions.Settings( Settings.Keys( host ) ) )
+		_settingKeys = SuperuserPermissions.Settings( Settings.Keys( host ) );
+		foreach ( var key in _settingKeys )
 		{
 			if ( known.Contains( key ) ) continue;
 			if ( known.Count < SuperuserRankResolver.MaximumPermissions ) known.Add( key );
@@ -476,8 +482,8 @@ public sealed class SuperuserHostState
 	List<string> StaffKeys()
 	{
 		var keys = SuperuserPermissions.Staff();
-		foreach ( var key in KnownPermissions() )
-			if ( key.StartsWith( "admin.settings." ) && !keys.Contains( key ) ) keys.Add( key );
+		foreach ( var key in _settingKeys )
+			if ( !keys.Contains( key ) ) keys.Add( key );
 		foreach ( var key in Menu.ListPermissions() )
 			if ( key != "" && !keys.Contains( key ) ) keys.Add( key );
 		return keys;
@@ -555,6 +561,8 @@ public sealed class SuperuserHostState
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Screenshot ) ) GrantDefault( "superuser", SuperuserPermissions.Screenshot, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Vanish ) ) GrantDefault( "superuser", SuperuserPermissions.Vanish, "moderator" );
 		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.Unwarn ) ) GrantDefault( "superuser", SuperuserPermissions.Unwarn, "moderator" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.PlayersView ) ) GrantDefault( "superuser", SuperuserPermissions.PlayersView, "moderator" );
+		if ( !_data.Ranks.IsDefaulted( SuperuserPermissions.ModulesView ) ) GrantDefault( "superuser", SuperuserPermissions.ModulesView, "admin" );
 	}
 
 	// Journaled and audited as the module's default grant; a failure is retried at the module's next start

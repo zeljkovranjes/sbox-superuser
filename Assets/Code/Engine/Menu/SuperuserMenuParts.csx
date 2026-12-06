@@ -30,7 +30,7 @@ public static class SuperuserMenuParts
 		var any = false;
 		if ( Add( message, subscriber, "access", Access( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "server", Server( state, menu ) ) ) any = true;
-		if ( Add( message, subscriber, "online", SuperuserMenuPlayerLists.Pushed( state, id ) ) ) any = true;
+		if ( Add( message, subscriber, "online", SuperuserMenuPlayerLists.Pushed( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "problems", Problems( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "activity", Activity( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "commands", SuperuserMenuCommandsJson.Catalog( state, id ) ) ) any = true;

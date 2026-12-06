@@ -153,7 +153,7 @@ public static class SuperuserCommands
 				.Argument( SuperuserArgumentDescriptor.Text( "name", "The preset's name." ).Optional() )
 				.Argument( SuperuserArgumentDescriptor.Text( "group", "Load only this settings group." ).Optional() ),
 			new SuperuserCommandDescriptor( "group", SuperuserPermissions.RanksDefine, "Create, change or delete a rank (owners).", SuperuserExecutionPolicy.ChangesState )
-				.Argument( SuperuserArgumentDescriptor.Choice( "action", "What to change.", new List<string> { "create", "delete", "immunity", "parents", "allow", "deny", "unset", "limit" } ) )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "What to change.", new List<string> { "create", "delete", "restore", "immunity", "parents", "allow", "deny", "unset", "limit" } ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank's id." ) )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "value", "Immunity and parents (create), immunity, parents, a permission key, or ban|gag and a length (limit)." ).Optional() ),
 			new SuperuserCommandDescriptor( "user", SuperuserPermissions.RanksDefine, "Allow, deny or unset a permission for one player directly (owners).", SuperuserExecutionPolicy.ChangesState )

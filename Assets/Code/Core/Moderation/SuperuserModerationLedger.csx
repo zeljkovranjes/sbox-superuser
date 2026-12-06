@@ -41,6 +41,9 @@ public sealed class SuperuserModerationLedger
 
 	// IP bans (records with an address hash), oldest first; few, so lookups walk them
 	List<SuperuserModerationRecord> _ipBans = new List<SuperuserModerationRecord>();
+	// Every player's warning points counted forever, made in one pass when first asked after a change (null: stale);
+	// the menu reads it for every player row
+	Dictionary<string, int> _points;
 
 	// Count windows from the punishment settings: until set, warnings and every template count forever
 	int _warningDays;
@@ -87,6 +90,7 @@ public sealed class SuperuserModerationLedger
 		if ( _tallies.Count >= MaximumTallies ) return $"More than {MaximumTallies} tallies.";
 		if ( !_tallyIds.Add( tally.Id ) ) return $"Tally {tally.Id} appears twice.";
 		_tallies.Add( tally );
+		_points = null;
 		return null;
 	}
 
@@ -180,12 +184,34 @@ public sealed class SuperuserModerationLedger
 	/// <summary>The player's warning points from warnings made after <c>since</c>; lifted warnings don't count.</summary>
 	public int WarningPoints( string target, long since )
 	{
+		if ( since <= 0 )
+		{
+			var all = AllPoints();
+			return target is not null && all.ContainsKey( target ) ? all[target] : 0;
+		}
 		var points = 0;
 		foreach ( var record in _records )
 			if ( record.Target == target && record.Kind == SuperuserModerationKind.Warn && record.Created > since && !record.IsRevoked ) points += record.Points;
 		foreach ( var tally in _tallies )
 			if ( tally.Target == target && tally.Created > since ) points += tally.Points;
 		return points;
+	}
+
+	Dictionary<string, int> AllPoints()
+	{
+		if ( _points is not null ) return _points;
+		var points = new Dictionary<string, int>();
+		foreach ( var record in _records )
+			if ( record.Kind == SuperuserModerationKind.Warn && record.Created > 0 && !record.IsRevoked ) AddPoints( points, record.Target, record.Points );
+		foreach ( var tally in _tallies )
+			if ( tally.Created > 0 ) AddPoints( points, tally.Target, tally.Points );
+		_points = points;
+		return points;
+	}
+
+	static void AddPoints( Dictionary<string, int> points, string target, int add )
+	{
+		points[target] = points.ContainsKey( target ) ? points[target] + add : add;
 	}
 
 	/// <summary>Lifts a player's active restriction of this kind; the record stays in their history.</summary>
@@ -212,6 +238,7 @@ public sealed class SuperuserModerationLedger
 		var problem = CheckUnwarn( target, id, actor, reason );
 		if ( problem is not null ) return problem;
 		Warning( target, id ).Revoke( actor, reason, now );
+		_points = null;
 		return null;
 	}
 
@@ -368,6 +395,7 @@ public sealed class SuperuserModerationLedger
 		try
 		{
 			record.Amend( edit );
+			_points = null;
 			return null;
 		}
 		catch ( Exception e )
@@ -398,6 +426,7 @@ public sealed class SuperuserModerationLedger
 		var problem = CheckRevoke( recordId, actor, reason );
 		if ( problem is not null ) return problem;
 		record.Revoke( actor, reason, now );
+		_points = null;
 		return null;
 	}
 
@@ -479,6 +508,7 @@ public sealed class SuperuserModerationLedger
 	{
 		_records.Add( record );
 		_byId[record.Id] = record;
+		_points = null;
 		if ( record.IsRestriction ) _latest[(int)record.Kind][record.Target] = record;
 		if ( record.Ip != "" ) _ipBans.Add( record );
 	}
@@ -512,6 +542,7 @@ public sealed class SuperuserModerationLedger
 		var record = _records[index];
 		_records.RemoveAt( index );
 		_byId.Remove( record.Id );
+		_points = null;
 		if ( record.IsRestriction && _latest[(int)record.Kind].ContainsKey( record.Target ) && _latest[(int)record.Kind][record.Target].Id == record.Id )
 			_latest[(int)record.Kind].Remove( record.Target );
 		if ( record.Ip != "" ) DropIpBan( record.Id );
@@ -541,6 +572,7 @@ public sealed class SuperuserModerationLedger
 
 		_tallyIds.Add( tally.Id );
 		_tallies.Add( tally );
+		_points = null;
 	}
 
 	// The pruned record's id, made unique among the tallies (a record replayed after it was pruned can be pruned again)

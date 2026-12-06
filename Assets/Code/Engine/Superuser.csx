@@ -242,6 +242,7 @@ public static class Superuser
 		if ( (permission ?? "") != "" && !state.IsPermission( permission ) ) throw new Exception( $"Menu list '{list}': register its permission '{permission}' first." );
 		var problem = state.Menu.RegisterList( owner, list, permission );
 		if ( problem is not null ) throw new Exception( problem );
+		state.StaffKeysChanged();
 	}
 
 	/// <summary>One of the module's menu lists changed (host only, any time): staff showing it fetch their page again.</summary>

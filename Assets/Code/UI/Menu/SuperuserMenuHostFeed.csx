@@ -1,5 +1,6 @@
 /// <summary>
-/// The menu's real data: the host's. On every machine it says hello to the host (again whenever ranks change); the
+/// The menu's real data: the host's. On every machine it says hello to the host once per host (the host enlists
+/// anyone made staff later itself); the
 /// host answers only staff, pushing what they may see as it changes, and the version of every paged list. Requests
 /// the menu queues go to the host as commands (answered to the menu, not the chat box); pages screens ask for go one
 /// at a time, the next page fetched ahead once; a list whose version moved is fetched again only where screens still
@@ -14,7 +15,6 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 
 	Guid _hostId;
 	bool _hello;
-	string _ranks;
 	List<float> _askedTimes = new List<float>();
 	int _nextId = 1;
 	List<int> _askedIds = new List<int>();
@@ -34,12 +34,10 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 		if ( menu is null ) return;
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is null ) return;
-		var ranks = host.Ranks ?? "";
-		if ( !_hello || !_hostId.Equals( host.Id ) || ranks != _ranks )
+		if ( !_hello || !_hostId.Equals( host.Id ) )
 		{
 			_hello = true;
 			_hostId = host.Id;
-			_ranks = ranks;
 			Send( host, "{\"op\":\"hello\"}" );
 		}
 

@@ -56,7 +56,9 @@ public static class SuperuserMenuModuleLists
 		return json;
 	}
 
-	static bool Bundled( string id ) => id == "canticheat" || id == "gameplay" || id == "playercommands" || id == "propprotection" || id == "prefixes" || id == "chatbox";
+	// The modules that ship in this package (author chomnr), whatever the Workshop says
+	static bool Bundled( string id ) => id == "canticheat" || id == "gameplay" || id == "playercommands" || id == "propprotection" || id == "prefixes"
+		|| id == "chatbox" || id == "maps";
 
 	static string Added( int commands, int permissions )
 	{

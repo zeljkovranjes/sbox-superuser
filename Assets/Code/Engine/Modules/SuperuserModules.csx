@@ -159,6 +159,7 @@ public sealed class SuperuserModules
 		state.Settings.Registry.Unregister( id );
 		state.Settings.Changed();
 		state.Menu.UnregisterLists( id );
+		state.StaffKeysChanged();
 	}
 
 	/// <summary>An owner switched a module: saved, and the modules restart on the next scan.</summary>
