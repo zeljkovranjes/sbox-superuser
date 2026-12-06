@@ -1,7 +1,8 @@
 /// <summary>
 /// What Superuser needs from the game it runs in, beyond the engine. A game's adapter derives from this and sits on
 /// Superuser's object next to <see cref="SuperuserHost"/> (so it exists on every machine); members name only engine
-/// types. Without one, Superuser runs with no game admins, no voice gag, no grab hooks and no game settings.
+/// types. Without one, Superuser runs with no game admins, no voice gag, no grab hooks, no game settings and no
+/// vanish (there are no bodies to hide).
 /// </summary>
 public class SuperuserGameAdapter : Component
 {
@@ -38,4 +39,41 @@ public class SuperuserGameAdapter : Component
 	/// Null when it changed, else why not in plain words.
 	/// </summary>
 	public virtual string ChangeGameSetting( Connection caller, string key, string value ) => "This game has no settings Superuser can change.";
+
+	/// <summary>
+	/// On every machine: the player's body (the root object of their pawn) while it is in the scene and active, or
+	/// null (dead, not spawned yet, or hidden here already). Vanish hides and refuses damage to this object.
+	/// </summary>
+	public virtual GameObject Body( Connection player ) => null;
+
+	/// <summary>
+	/// On a machine that may not see a vanished player: hides their body here, as the engine's own network culling
+	/// would (the object goes inactive: no rendering, collision, sounds, voice or nameplate).
+	/// </summary>
+	public virtual void Conceal( GameObject body )
+	{
+		body.Enabled = false;
+	}
+
+	/// <summary>Shows a body <see cref="Conceal"/> hid again (the vanish ended, or this player may see them now).</summary>
+	public virtual void Reveal( GameObject body )
+	{
+		body.Enabled = true;
+	}
+
+	/// <summary>
+	/// On every machine, each frame while anyone is vanished (and once more with an empty set after): hide the
+	/// vanished players from the game's own player lists (<c>canSee</c> false), or mark them there for staff.
+	/// </summary>
+	public virtual void ShowVanished( HashSet<string> vanished, bool canSee )
+	{
+	}
+
+	/// <summary>
+	/// On a vanished player's own machine, at the start of each tick before their controller reads the input: take
+	/// away the actions that would show them or touch the world (shooting, using, dropping, spraying).
+	/// </summary>
+	public virtual void Quiet()
+	{
+	}
 }
