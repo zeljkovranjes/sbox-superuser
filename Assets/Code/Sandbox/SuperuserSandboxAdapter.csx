@@ -47,11 +47,19 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public override string ChangeGameSetting( Connection caller, string key, string value ) => SuperuserSandboxSettings.Change( _settings, key, value );
 
-	// A setting changed through Sandbox's own settings page (or its console) rather than Superuser: logged in the audit
+	// A setting changed through Sandbox's own settings page (or its console) rather than Superuser: logged in the audit.
+	// Superuser's own change only marks that Sandbox took it (set audits it).
 	public void OnAdminActionDone( AdminActionEvent e )
 	{
-		if ( e.Action != AdminAction.ChangeSetting || _settings.Applying ) return;
+		if ( e.Action != AdminAction.ChangeSetting ) return;
 		_settings.Text = null;
+		SuperuserSandboxSettings.Saw( _settings, e.Setting, e.Value );
+		if ( _settings.Applying is not null && _settings.Applying == e.Setting )
+		{
+			_settings.Applied = true;
+			return;
+		}
+
 		var state = State();
 		if ( state is null || !state.IsReady ) return;
 		var actor = e.Caller is null ? SuperuserRankResolver.Console : SuperuserHostState.PlayerId( e.Caller ) ?? SuperuserRankResolver.Console;
