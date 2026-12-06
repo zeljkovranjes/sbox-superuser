@@ -43,8 +43,8 @@
 	.modules-author { width: 100px; flex-shrink: 0; }
 	.modules-version { width: 72px; flex-shrink: 0; }
 	.modules-source { width: 88px; flex-shrink: 0; }
-	.modules-state { width: 180px; flex-shrink: 0; }
-	.modules-added { width: 150px; flex-shrink: 0; }
+	.modules-state { width: 160px; flex-shrink: 0; }
+	.modules-added { width: 130px; flex-shrink: 0; }
 	.header-cell.grow { flex-grow: 1; flex-basis: 0; }
 
 	.modules-version, .modules-source, .modules-added { color: $text-2; }
@@ -61,7 +61,7 @@
 		height: 100%;
 	}
 
-	.modules-name { flex-shrink: 0; font-weight: 600; color: $text; }
+	.modules-name { flex-shrink: 0; overflow: visible; text-overflow: clip; font-weight: 600; color: $text; }
 	.modules-description { flex-shrink: 1; min-width: 0; color: $text-2; }
 
 	// The state: the words in the outcome's colour
