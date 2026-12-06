@@ -25,8 +25,8 @@ public sealed class SuperuserPrefixesModule : SuperuserModule
 
 	public override void Start()
 	{
-		Superuser.Permission( ManagePermission, "Manage prefixes", "Make, edit and delete prefixes, and give them to ranks.", "admin" );
-		Superuser.Permission( AssignPermission, "Assign prefixes", "Give existing prefixes to players of a lower rank, or take them away; /prefixes lists them.", "moderator" );
+		Superuser.Permission( ManagePermission, "Manage prefixes", "Make, edit and delete prefixes, and give them to ranks below yours (owners: any).", "admin" );
+		Superuser.Permission( AssignPermission, "Assign prefixes", "Give players of a lower rank an existing prefix that no rank at or above yours wears, or take theirs away; /prefixes lists them.", "moderator" );
 		Settings();
 		SuperuserPrefixesCommands.Register();
 		var net = SuperuserPrefixesNet.Ensure( Game.ActiveScene );

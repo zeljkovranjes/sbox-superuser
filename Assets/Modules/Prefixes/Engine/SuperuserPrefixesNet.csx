@@ -2,7 +2,8 @@
 /// Prefixes on the network: one object the host spawns while the module runs. <see cref="Display"/> (synced from the
 /// host) tells every machine what to draw: the display settings, the prefixes worn by players online and who wears
 /// which; each machine with a screen draws it (<see cref="View"/>). Staff ask the host for the Prefixes page's state
-/// (<see cref="AskState"/>) and save a prefix from the editor (<see cref="AskSave"/>); the host checks each request
+/// (<see cref="AskState"/>, <see cref="Watch"/>), save a prefix from the editor (<see cref="AskSave"/>), delete one, and
+/// run the page's Undo lines and assignments (<see cref="AskRun"/>); the host checks each request
 /// (rate, permission, values) in <see cref="Host"/> and answers only the staff member who asked.
 /// </summary>
 public sealed class SuperuserPrefixesNet : Component
@@ -76,15 +77,34 @@ public sealed class SuperuserPrefixesNet : Component
 		if ( host is not null ) host.AskState( this, Caller(), page );
 	}
 
-	/// <summary>Saves a prefix from the editor (<see cref="SuperuserPrefixesFormat.PrefixJson"/> as text): checked, then run as /prefix save.</summary>
+	/// <summary>The page is still on screen (every few seconds), or it left it: only staff looking at it get its state.</summary>
 	[Rpc.Host]
-	public void AskSave( string json )
+	public void Watch( bool on )
 	{
 		var host = Host;
-		if ( host is not null ) host.AskSave( this, Caller(), json );
+		if ( host is not null ) host.Watch( this, Caller(), on );
 	}
 
-	/// <summary>Deletes a prefix from the page, run as /prefix delete; answered with the revision that undoes it.</summary>
+	/// <summary>
+	/// Saves a prefix from the editor (<see cref="SuperuserPrefixesFormat.PrefixJson"/> as text; <paramref name="isNew"/>:
+	/// made as a new one, refused when the id is taken): checked, then run as /prefix save.
+	/// </summary>
+	[Rpc.Host]
+	public void AskSave( string json, bool isNew )
+	{
+		var host = Host;
+		if ( host is not null ) host.AskSave( this, Caller(), json, isNew );
+	}
+
+	/// <summary>Runs a /prefix restore, set or clear line from the page (an Undo, or the Ranks and Players tabs).</summary>
+	[Rpc.Host]
+	public void AskRun( string line )
+	{
+		var host = Host;
+		if ( host is not null ) host.AskRun( this, Caller(), line );
+	}
+
+	/// <summary>Deletes a prefix from the page, run as /prefix delete; answered with the line that undoes it.</summary>
 	[Rpc.Host]
 	public void AskDelete( string id )
 	{
@@ -103,12 +123,12 @@ public sealed class SuperuserPrefixesNet : Component
 		_seen.Told( json );
 	}
 
-	/// <summary>How a save from the editor went: <paramref name="ok"/>, the words, and the revision that undoes it (0 none).</summary>
+	/// <summary>How a change from the page went: <paramref name="ok"/>, the words, and the line that undoes it ("" none).</summary>
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
-	public void Answered( bool ok, string text, long revision )
+	public void Answered( bool ok, string text, string undo )
 	{
 		if ( !FromHost() ) return;
-		_seen.Answered( ok, text, revision );
+		_seen.Answered( ok, text, undo );
 	}
 
 	public void SendState( Connection to, string json )
@@ -117,10 +137,10 @@ public sealed class SuperuserPrefixesNet : Component
 		using ( Rpc.FilterInclude( to ) ) Told( json );
 	}
 
-	public void SendAnswer( Connection to, bool ok, string text, long revision )
+	public void SendAnswer( Connection to, bool ok, string text, string undo )
 	{
 		if ( to is null ) return;
-		using ( Rpc.FilterInclude( to ) ) Answered( ok, text, revision );
+		using ( Rpc.FilterInclude( to ) ) Answered( ok, text, undo );
 	}
 
 	static bool FromHost() => Rpc.Caller is null || Rpc.Caller.IsHost;

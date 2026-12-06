@@ -1,33 +1,43 @@
 /// <summary>
 /// <c>/prefix set &lt;player&gt; &lt;prefix&gt;</c> and <c>/prefix clear &lt;player&gt;</c>: a player's own prefix, which beats
 /// their rank's. The player is named as everywhere (an online player's exact name, or a Steam ID, online or not); the
-/// caller needs prefixes.assign over them by rank (never themself: players can't set their own prefix).
+/// caller needs prefixes.assign over them by rank (never themself: players can't set their own prefix), and may hand
+/// out only prefixes no rank at or above theirs wears (no one is made to look like staff above them). The player is
+/// named in the audit.
 /// </summary>
 public static class SuperuserPrefixesPlayerCommands
 {
 	public static void Run( SuperuserPrefixesHost host, Connection caller, bool set )
 	{
-		var steamId = Target( Superuser.ArgText( "target" ) );
+		var steamId = Target( host, Superuser.ArgText( "target" ) );
 		if ( steamId is null ) return;
+		Superuser.Target( steamId );
 		var id = Superuser.HasArg( "value" ) ? Superuser.ArgText( "value" ).Trim().ToLowerInvariant() : "";
 		if ( Superuser.HasArg( "more" ) || (set && id == "") || (!set && id != "") )
 		{
-			Superuser.Refuse( "invalid", set ? "Usage: /prefix set <player> <prefix>" : "Usage: /prefix clear <player>" );
+			SuperuserPrefixesCommands.Refuse( host, "invalid", set ? "Usage: /prefix set <player> <prefix>" : "Usage: /prefix clear <player>" );
 			return;
 		}
 
-		if ( !MayChange( caller, steamId ) ) return;
+		if ( !MayChange( host, caller, steamId ) ) return;
 		var catalog = host.Book.Catalog;
 		if ( set && catalog.Find( id ) is null )
 		{
-			Superuser.Refuse( "notfound", $"There is no prefix called '{id}'. /prefixes lists them." );
+			SuperuserPrefixesCommands.Refuse( host, "notfound", $"There is no prefix called '{SuperuserPrefixesHost.Bounded( id )}'. /prefixes lists them." );
+			return;
+		}
+
+		var higher = set ? host.HigherWearer( caller, id, null ) : null;
+		if ( higher is not null )
+		{
+			SuperuserPrefixesCommands.Refuse( host, "denied", $"{id} is the {higher} rank's prefix: only ranks above {higher} (or an owner) can hand it out." );
 			return;
 		}
 
 		var before = catalog.UserPrefix( steamId );
 		if ( before == (set ? id : null) )
 		{
-			Superuser.Refuse( "nochange", set ? $"They already wear {id} as their own." : "They have no prefix of their own." );
+			SuperuserPrefixesCommands.Refuse( host, "nochange", set ? $"They already wear {id} as their own." : "They have no prefix of their own." );
 			return;
 		}
 
@@ -40,24 +50,24 @@ public static class SuperuserPrefixesPlayerCommands
 		catch ( Exception e )
 		{
 			host.Revert( catalogBefore, historyBefore );
-			Superuser.Refuse( "invalid", e.Message );
+			SuperuserPrefixesCommands.Refuse( host, "invalid", e.Message );
 			return;
 		}
 
 		if ( !SuperuserPrefixesCommands.Saved( host, false, catalogBefore, historyBefore ) ) return;
 		var who = Who( steamId );
-		Superuser.Reply( set ? $"{who} now wears {SuperuserPrefixesCommands.Shown( catalog, id )}." : $"{who} wears their rank's prefix again." );
-		Superuser.Undo( before is null ? $"prefix clear {steamId}" : $"prefix set {steamId} {before}" );
+		SuperuserPrefixesCommands.Done( host, set ? $"{who} now wears {SuperuserPrefixesCommands.Shown( catalog, id )}." : $"{who} wears their rank's prefix again.",
+			before is null ? $"prefix clear {steamId}" : $"prefix set {steamId} {before}" );
 	}
 
 	// The Steam ID the text names, parsed as any player argument; null (refused) when it names nobody
-	static string Target( string text )
+	static string Target( SuperuserPrefixesHost host, string text )
 	{
 		var descriptor = new SuperuserCommandDescriptor( "prefix", SuperuserPrefixesModule.AssignPermission, "Whose prefix.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Player( "player", "Whose prefix.", SuperuserTargetPolicy.PunitiveAnyPlayer ) );
 		var result = SuperuserArgumentParser.Parse( descriptor, new List<string> { text }, Online() );
 		if ( result.IsSuccess ) return result.Arguments.Player( "player" );
-		Superuser.Refuse( "notfound", result.Error );
+		SuperuserPrefixesCommands.Refuse( host, "notfound", result.Error );
 		return null;
 	}
 
@@ -74,17 +84,15 @@ public static class SuperuserPrefixesPlayerCommands
 		return players;
 	}
 
-	static bool MayChange( Connection caller, string steamId )
+	static bool MayChange( SuperuserPrefixesHost host, Connection caller, string steamId )
 	{
 		if ( caller is null ) return true;
-		if ( caller.SteamId.ToString() == steamId )
-		{
-			Superuser.Refuse( "denied", "You can't set your own prefix: another staff member sets it, or your rank's prefix shows." );
-			return false;
-		}
-
-		if ( Superuser.MayAct( caller, SuperuserPrefixesModule.AssignPermission, steamId ) ) return true;
-		Superuser.Refuse( "denied", "You can't change that player's prefix: their rank is as high as yours or higher." );
+		var refusal = !Superuser.Has( caller, SuperuserPrefixesModule.AssignPermission ) ? "You can't do that: giving players prefixes needs prefixes.assign."
+			: caller.SteamId.ToString() == steamId ? "You can't set your own prefix: another staff member sets it, or your rank's prefix shows."
+			: !Superuser.MayAct( caller, SuperuserPrefixesModule.AssignPermission, steamId ) ? "You can't change that player's prefix: their rank is as high as yours or higher."
+			: null;
+		if ( refusal is null ) return true;
+		SuperuserPrefixesCommands.Refuse( host, "denied", refusal );
 		return false;
 	}
 

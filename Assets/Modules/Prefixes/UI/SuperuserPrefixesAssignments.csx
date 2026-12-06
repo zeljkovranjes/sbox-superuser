@@ -2,7 +2,8 @@
 /// The Prefixes page's Ranks and Players lists. Ranks: each rank that has a prefix, with a picker to change it or
 /// clear it, and a row to give another rank one (prefixes.manage). Players: the players online with the prefix they
 /// wear and their own prefix, picked from the existing ones or "Rank's prefix" to clear it (prefixes.assign; the host
-/// refuses players of your rank or higher, and yourself). Every change is a command with Undo.
+/// refuses players of your rank or higher, and yourself). Only ranks below yours can be changed, and only prefixes no rank
+/// at or above yours wears are offered. Every change is a command with Undo, run on the host through the page.
 /// </summary>
 public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 {
@@ -15,8 +16,10 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 	SuperuserDropdown _rankPrefix;
 	Sandbox.UI.Label _empty;
 	bool _players;
-	SuperuserPrefixesSeen _seen;
 	string _shape = "";
+
+	/// <summary>Told to run a /prefix line (set, clear) on the host.</summary>
+	public System.Action<string> RunAsked { get; set; }
 
 	public SuperuserPrefixesAssignments( bool players )
 	{
@@ -44,7 +47,6 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 	/// <summary>Shows what the host last said, rebuilding only when it changed.</summary>
 	public void Show( SuperuserPrefixesSeen seen )
 	{
-		_seen = seen;
 		var shape = Shape( seen );
 		if ( shape == _shape ) return;
 		_shape = shape;
@@ -56,14 +58,14 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 	string Shape( SuperuserPrefixesSeen seen )
 	{
 		var text = new StringBuilder();
-		text.Append( seen.Manage ).Append( seen.Assign ).Append( string.Join( ",", seen.Ids ) ).Append( '|' );
+		text.Append( seen.Manage ).Append( seen.Assign ).Append( string.Join( ",", seen.Ids ) ).Append( '|' ).Append( string.Join( ",", seen.Giveable ) ).Append( '|' );
 		if ( _players )
 		{
 			for ( var i = 0; i < seen.PlayerIds.Count; i++ ) text.Append( seen.PlayerIds[i] ).Append( seen.PlayerNames[i] ).Append( seen.PlayerOwn[i] ).Append( seen.PlayerWorn[i] );
 		}
 		else
 		{
-			for ( var i = 0; i < seen.Ranks.Count; i++ ) text.Append( seen.Ranks[i] ).Append( '=' ).Append( seen.RankPrefixes[i] ).Append( ';' );
+			for ( var i = 0; i < seen.Ranks.Count; i++ ) text.Append( seen.Ranks[i] ).Append( '=' ).Append( seen.RankPrefixes[i] ).Append( seen.RankMine[i] ).Append( ';' );
 		}
 
 		return text.ToString();
@@ -76,16 +78,15 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 			var rank = seen.Ranks[i];
 			var row = Row( rank, "rank" );
 			var picker = Picker( row, seen, seen.RankPrefixes[i], "No prefix" );
-			var before = seen.RankPrefixes[i];
-			System.Action<string> changed = value => { ChangeRank( rank, before, value ); };
+			System.Action<string> changed = value => { ChangeRank( rank, value ); };
 			picker.Changed = changed;
-			Enable( picker, seen.Manage, "Giving ranks prefixes needs prefixes.manage." );
+			Enable( picker, seen.Manage && seen.RankMine[i], !seen.Manage ? "Giving ranks prefixes needs prefixes.manage." : $"Only ranks above {rank} (or an owner) can give it a prefix." );
 		}
 
 		_empty.Text = seen.Ranks.Count == 0 ? "No rank has a prefix." : "";
 		_rankPrefix.ClearChoices();
-		for ( var i = 0; i < seen.Ids.Count; i++ ) _rankPrefix.Add( seen.Ids[i], seen.Labels[i] );
-		if ( seen.Ids.Count > 0 ) _rankPrefix.Set( seen.Ids[0], false );
+		for ( var i = 0; i < seen.Giveable.Count; i++ ) _rankPrefix.Add( seen.Giveable[i], seen.LabelOf( seen.Giveable[i] ) );
+		if ( seen.Giveable.Count > 0 ) _rankPrefix.Set( seen.Giveable[0], false );
 		_add.SetClass( "hidden", !seen.Manage );
 	}
 
@@ -99,7 +100,7 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 			worn.AddClass( "prefixes-quiet" );
 			var own = seen.PlayerOwn[i];
 			var picker = Picker( row, seen, own, "Rank's prefix" );
-			System.Action<string> changed = value => { ChangePlayer( steamId, own, value ); };
+			System.Action<string> changed = value => { ChangePlayer( steamId, value ); };
 			picker.Changed = changed;
 			var self = Connection.Local is not null && Connection.Local.SteamId.ToString() == steamId;
 			Enable( picker, seen.Assign && !self, self ? "Players can't set their own prefix." : "Setting players' prefixes needs prefixes.assign." );
@@ -117,12 +118,14 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 		return row;
 	}
 
+	// The prefixes this staff member may give, and the current one (shown even when they may not give it)
 	static SuperuserDropdown Picker( Sandbox.UI.Panel row, SuperuserPrefixesSeen seen, string current, string noneLabel )
 	{
 		var picker = row.AddChild( new SuperuserDropdown() );
 		picker.AddClass( "prefixes-assign-picker" );
 		picker.Add( None, noneLabel );
-		for ( var i = 0; i < seen.Ids.Count; i++ ) picker.Add( seen.Ids[i], seen.Labels[i] );
+		for ( var i = 0; i < seen.Ids.Count; i++ )
+			if ( seen.Ids[i] == current || seen.Giveable.Contains( seen.Ids[i] ) ) picker.Add( seen.Ids[i], seen.Labels[i] );
 		picker.Set( current == "" ? None : current, false );
 		return picker;
 	}
@@ -134,18 +137,22 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 		if ( !on ) picker.Tooltip = why;
 	}
 
-	void ChangeRank( string rank, string before, string value )
+	void ChangeRank( string rank, string value )
 	{
 		var line = value == None ? $"prefix clear --rank {rank}" : $"prefix set --rank {rank} {value}";
-		var undo = before == "" ? $"prefix clear --rank {rank}" : $"prefix set --rank {rank} {before}";
-		SuperuserMenuSections.Change( this, line, "", undo );
+		Run( line );
 	}
 
-	void ChangePlayer( string steamId, string before, string value )
+	void ChangePlayer( string steamId, string value )
 	{
 		var line = value == None ? $"prefix clear {steamId}" : $"prefix set {steamId} {value}";
-		var undo = before == "" ? $"prefix clear {steamId}" : $"prefix set {steamId} {before}";
-		SuperuserMenuSections.Change( this, line, "", undo );
+		Run( line );
+	}
+
+	void Run( string line )
+	{
+		var asked = RunAsked;
+		if ( asked is not null ) asked( line );
 	}
 
 	void Give()
@@ -153,10 +160,7 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 		var rank = (_rank.Text ?? "").Trim().ToLowerInvariant();
 		var prefix = _rankPrefix.Value;
 		if ( rank == "" || prefix == "" ) return;
-		var before = "";
-		for ( var i = 0; _seen is not null && i < _seen.Ranks.Count; i++ )
-			if ( _seen.Ranks[i] == rank ) before = _seen.RankPrefixes[i];
-		ChangeRank( rank, before, prefix );
+		ChangeRank( rank, prefix );
 		_rank.Text = "";
 	}
 }

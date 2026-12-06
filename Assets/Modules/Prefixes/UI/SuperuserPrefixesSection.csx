@@ -11,6 +11,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	public const string StyleSheetPath = "/Modules/Prefixes/UI/SuperuserPrefixes.scss";
 	const float FindSeconds = 1f;
 	const float AskSeconds = 3f;
+	const float WatchSeconds = 20f;
 
 	Sandbox.UI.Panel _body;
 	SuperuserSegmented _tabs;
@@ -27,6 +28,9 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	SuperuserPrefixesNet _net;
 	float _foundAt = -100f;
 	float _askedAt = -100f;
+	float _watchedAt;
+	bool _askNow;
+	string _savedNew = "";
 	int _page;
 	int _shownVersion = -1;
 	int _shownAnswers;
@@ -113,7 +117,10 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	SuperuserPrefixesAssignments Assignments( bool players )
 	{
 		_shownVersion = -1;
-		return _body.AddChild( new SuperuserPrefixesAssignments( players ) );
+		var tab = _body.AddChild( new SuperuserPrefixesAssignments( players ) );
+		System.Action<string> run = Run;
+		tab.RunAsked = run;
+		return tab;
 	}
 
 	SuperuserPrefixesNet Net()
@@ -138,6 +145,8 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		BuildEditor();
 		_shownVersion = -1;
 		_askedAt = -100f;
+		_askNow = true;
+		_watchedAt = RealTime.Now;
 	}
 
 	public override void Hidden()
@@ -146,6 +155,9 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		foreach ( var row in _rows ) row.Release( view );
 		if ( _editor is not null ) _editor.Release( view );
 		_shownVersion = -1;
+		// Off the screen: the host stops sending the state until the page asks again
+		var net = Net();
+		if ( net is not null && net.Seen.Heard ) net.Watch( false );
 	}
 
 	public override void Update()
@@ -160,7 +172,13 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		}
 
 		var seen = net.Seen;
-		if ( !seen.Heard && RealTime.Now - _askedAt > AskSeconds ) Ask( net );
+		if ( (!seen.Heard || _askNow) && RealTime.Now - _askedAt > AskSeconds ) Ask( net );
+		if ( seen.Heard && RealTime.Now - _watchedAt > WatchSeconds )
+		{
+			_watchedAt = RealTime.Now;
+			net.Watch( true );
+		}
+
 		if ( seen.Version != _shownVersion )
 		{
 			_shownVersion = seen.Version;
@@ -178,6 +196,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 
 	void Ask( SuperuserPrefixesNet net )
 	{
+		_askNow = false;
 		_askedAt = RealTime.Now;
 		net.AskState( _page );
 	}
@@ -235,7 +254,29 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		var net = Net();
 		if ( net is null ) return;
 		SuperuserToasts.ShowReplacing( _body, "prefixes-save", "Saving", "info", "", null );
-		net.AskSave( json );
+		_savedNew = "";
+		if ( _editor.IsNew )
+		{
+			try
+			{
+				_savedNew = _editor.Draft().Id;
+			}
+			catch ( Exception )
+			{
+				_savedNew = "";
+			}
+		}
+
+		net.AskSave( json, _editor.IsNew );
+	}
+
+	// An Undo, or a change from the Ranks and Players tabs: run on the host as this staff member
+	void Run( string line )
+	{
+		var net = Net();
+		if ( net is null || line == "" ) return;
+		SuperuserToasts.ShowReplacing( _body, "prefixes-save", "Working on it", "info", "", null );
+		net.AskRun( line );
 	}
 
 	void Answered( SuperuserPrefixesSeen seen )
@@ -246,20 +287,11 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 			return;
 		}
 
-		var undo = "prefix restore " + seen.AnswerRevision;
-		System.Action action = () => { SuperuserMenuSections.Change( _body, undo, "", "" ); };
-		SuperuserToasts.ShowReplacing( _body, "prefixes-save", seen.AnswerText, "ok", "Undo", action );
-		if ( _editor.IsNew )
-		{
-			try
-			{
-				_picked = _editor.Draft().Id;
-			}
-			catch ( Exception )
-			{
-				_picked = "";
-			}
-		}
+		var undo = seen.AnswerUndo;
+		System.Action action = () => { Run( undo ); };
+		SuperuserToasts.ShowReplacing( _body, "prefixes-save", seen.AnswerText, "ok", undo == "" ? "" : "Undo", undo == "" ? null : action );
+		if ( _savedNew != "" ) _picked = _savedNew;
+		_savedNew = "";
 	}
 
 	void Delete( string id )

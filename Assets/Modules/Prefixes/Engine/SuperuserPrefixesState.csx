@@ -1,7 +1,8 @@
 /// <summary>
 /// The Prefixes page's state for one staff member, as the host sends it: what they may do, one page of
 /// <see cref="SuperuserMenuPage.PageSize"/> prefixes in full (for the list and the editor), every prefix's id, name and
-/// tag (for pickers), the rank assignments, and the players online with their own prefix and the one they wear.
+/// tag (for pickers), which of them they may give (no rank at or above theirs wears it), the rank assignments (and
+/// which ranks are below theirs), and the players online with their own prefix and the one they wear.
 /// </summary>
 public static class SuperuserPrefixesState
 {
@@ -23,6 +24,7 @@ public static class SuperuserPrefixesState
 		root["count"] = JsonValue.Create( prefixes.Count );
 		var full = new JsonArray();
 		var all = new JsonArray();
+		var give = new JsonArray();
 		for ( var i = 0; i < prefixes.Count; i++ )
 		{
 			if ( i >= page * size && i < (page + 1) * size ) full.Add( SuperuserPrefixesFormat.PrefixJson( prefixes[i] ) );
@@ -31,17 +33,19 @@ public static class SuperuserPrefixesState
 			item["name"] = JsonValue.Create( prefixes[i].Name );
 			item["tag"] = JsonValue.Create( prefixes[i].Tag );
 			all.Add( item );
+			if ( host.HigherWearer( to, prefixes[i].Id, null ) is null ) give.Add( JsonValue.Create( prefixes[i].Id ) );
 		}
 
 		root["prefixes"] = full;
 		root["all"] = all;
-		root["ranks"] = Ranks( catalog );
+		root["give"] = give;
+		root["ranks"] = Ranks( catalog, to );
 		root["players"] = Players( host );
 		root["overrides"] = JsonValue.Create( catalog.Users().Count );
 		return root.ToJsonString();
 	}
 
-	static JsonArray Ranks( SuperuserPrefixCatalog catalog )
+	static JsonArray Ranks( SuperuserPrefixCatalog catalog, Connection to )
 	{
 		var groups = catalog.Groups();
 		var ranks = groups.Keys.ToList();
@@ -52,6 +56,7 @@ public static class SuperuserPrefixesState
 			var item = new JsonObject();
 			item["rank"] = JsonValue.Create( rank );
 			item["prefix"] = JsonValue.Create( groups[rank] );
+			item["mine"] = JsonValue.Create( Superuser.RankBelow( to, rank ) );
 			array.Add( item );
 		}
 

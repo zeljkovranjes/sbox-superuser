@@ -24,9 +24,10 @@ public sealed class SuperuserPrefixesSeen
 	public List<string> Ids { get; private set; } = new List<string>();
 	public List<string> Labels { get; private set; } = new List<string>();
 
-	/// <summary>Rank assignments: Ranks[i] wears RankPrefixes[i].</summary>
+	/// <summary>Rank assignments: Ranks[i] wears RankPrefixes[i]; RankMine[i]: this staff member ranks above it.</summary>
 	public List<string> Ranks { get; private set; } = new List<string>();
 	public List<string> RankPrefixes { get; private set; } = new List<string>();
+	public List<bool> RankMine { get; private set; } = new List<bool>();
 
 	/// <summary>Players online: Steam ID, name, their own prefix ("" none) and the one they wear ("" none).</summary>
 	public List<string> PlayerIds { get; private set; } = new List<string>();
@@ -34,11 +35,14 @@ public sealed class SuperuserPrefixesSeen
 	public List<string> PlayerOwn { get; private set; } = new List<string>();
 	public List<string> PlayerWorn { get; private set; } = new List<string>();
 
-	/// <summary>The answer to the last save: a number that goes up with each, whether it saved, its words and the revision that undoes it.</summary>
+	/// <summary>The answer to the last change from the page: a number that goes up with each, whether it was done, its words and the line that undoes it.</summary>
 	public int Answers { get; private set; }
 	public bool AnswerOk { get; private set; }
 	public string AnswerText { get; private set; } = "";
-	public long AnswerRevision { get; private set; }
+	public string AnswerUndo { get; private set; } = "";
+
+	/// <summary>The prefixes this staff member may give players and lower ranks (no rank at or above theirs wears them).</summary>
+	public List<string> Giveable { get; private set; } = new List<string>();
 
 	public void Told( string json )
 	{
@@ -80,13 +84,17 @@ public sealed class SuperuserPrefixesSeen
 
 		var ranks = new List<string>();
 		var rankPrefixes = new List<string>();
+		var rankMine = new List<bool>();
 		var pairs = SuperuserJson.Array( root, "ranks", SuperuserPrefixCatalog.MaximumGroupAssignments, Where );
 		for ( var i = 0; i < pairs.Count; i++ )
 		{
 			var item = SuperuserJson.Item( pairs, i, Where );
 			ranks.Add( SuperuserJson.Text( item, "rank", 64, Where ) );
 			rankPrefixes.Add( SuperuserJson.Text( item, "prefix", SuperuserPrefix.MaximumIdLength, Where ) );
+			rankMine.Add( Flag( item, "mine" ) );
 		}
+
+		var giveable = SuperuserJson.Texts( root, "give", SuperuserPrefixCatalog.MaximumPrefixes, SuperuserPrefix.MaximumIdLength, Where );
 
 		ReadPlayers( root );
 		Prefixes = prefixes;
@@ -94,6 +102,8 @@ public sealed class SuperuserPrefixesSeen
 		Labels = labels;
 		Ranks = ranks;
 		RankPrefixes = rankPrefixes;
+		RankMine = rankMine;
+		Giveable = giveable;
 	}
 
 	void ReadPlayers( JsonObject root )
@@ -124,11 +134,11 @@ public sealed class SuperuserPrefixesSeen
 		return root[name].GetValue<bool>();
 	}
 
-	public void Answered( bool ok, string text, long revision )
+	public void Answered( bool ok, string text, string undo )
 	{
 		AnswerOk = ok;
 		AnswerText = text ?? "";
-		AnswerRevision = revision;
+		AnswerUndo = undo ?? "";
 		Answers++;
 		Version++;
 	}

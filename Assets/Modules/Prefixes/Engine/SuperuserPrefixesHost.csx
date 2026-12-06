@@ -17,6 +17,11 @@ public sealed class SuperuserPrefixesHost
 	const int MostSaveLength = 16384;
 	const int MostDisplayLength = 200000;
 	const int MostOnline = 256;
+	const int MostRunLength = 256;
+	const float WatchSeconds = 60f;
+
+	/// <summary>The catalog file's most characters: under a module file's 512 KB.</summary>
+	public const int MostCatalogLength = 500000;
 
 	SuperuserPrefixesBook _book = SuperuserPrefixesBook.Starter();
 	SuperuserPrefixesSettings _settings = new SuperuserPrefixesSettings();
@@ -24,11 +29,10 @@ public sealed class SuperuserPrefixesHost
 	Dictionary<string, string> _worn = new Dictionary<string, string>();
 	List<Guid> _watchers = new List<Guid>();
 	Dictionary<Guid, int> _watchPage = new Dictionary<Guid, int>();
+	Dictionary<Guid, float> _watchAt = new Dictionary<Guid, float>();
 	Dictionary<string, SuperuserPrefix> _staged = new Dictionary<string, SuperuserPrefix>();
 	Dictionary<string, string> _stagedBy = new Dictionary<string, string>();
 	Dictionary<string, float> _stagedAt = new Dictionary<string, float>();
-	Dictionary<string, string> _stagedAnswer = new Dictionary<string, string>();
-	Dictionary<string, long> _stagedRevision = new Dictionary<string, long>();
 	bool _dirty = true;
 	bool _locked;
 	bool _trimmedLogged;
@@ -39,9 +43,10 @@ public sealed class SuperuserPrefixesHost
 
 	public SuperuserPrefixesBook Book => _book;
 
-	/// <summary>The revision the last prefix change made (0: it was refused), and its words, for answers to the page.</summary>
+	/// <summary>The last prefix command's revision (0: none), its words and its Undo line ("": refused), for answers to the page.</summary>
 	public long LastRevision { get; set; }
 	public string LastText { get; set; } = "";
+	public string LastUndo { get; set; } = "";
 
 	/// <summary>Reads the saved prefixes (the starter ones when there are none yet) and their history, and the settings.</summary>
 	public void Load()
@@ -95,6 +100,7 @@ public sealed class SuperuserPrefixesHost
 			_polledAt = now;
 			if ( Poll() ) _dirty = true;
 			Expire( now );
+			Expired( now );
 		}
 
 		if ( !_dirty ) return;
@@ -175,6 +181,32 @@ public sealed class SuperuserPrefixesHost
 	public string Refusal() => _locked ? Problem : null;
 
 	/// <summary>
+	/// A rank that wears prefix <paramref name="id"/> (or one of <paramref name="more"/>, ranks a restore would give it
+	/// to) that <paramref name="caller"/> doesn't rank above, so they may not change it or hand it out; null when there is
+	/// none. Never one for the console and owners; ranks the server no longer has don't count.
+	/// </summary>
+	public string HigherWearer( Connection caller, string id, List<string> more )
+	{
+		if ( caller is null || id is null ) return null;
+		var groups = _book.Catalog.Groups();
+		foreach ( var rank in groups.Keys )
+			if ( groups[rank] == id && Above( caller, rank ) ) return rank;
+		if ( more is null ) return null;
+		for ( var i = 0; i < more.Count && i < SuperuserPrefixCatalog.MaximumGroupAssignments; i++ )
+			if ( Above( caller, more[i] ) ) return more[i];
+		return null;
+	}
+
+	static bool Above( Connection caller, string rank ) => Superuser.IsRank( rank ) && !Superuser.RankBelow( caller, rank );
+
+	/// <summary>Text a client sent, cut to an id's length before it is echoed back.</summary>
+	public static string Bounded( string text )
+	{
+		text = text ?? "";
+		return text.Length <= SuperuserPrefix.MaximumIdLength ? text : text.Substring( 0, SuperuserPrefix.MaximumIdLength ) + "…";
+	}
+
+	/// <summary>
 	/// Saves the catalog (and the history when <paramref name="history"/>), journaled with A/B copies. On a failure the
 	/// book goes back to <paramref name="catalogBefore"/> / <paramref name="historyBefore"/> and the reason comes back.
 	/// </summary>
@@ -202,12 +234,12 @@ public sealed class SuperuserPrefixesHost
 
 	// ---- The editor's save: checked here, then run as /prefix save <id> <token> as the staff member
 
-	public void AskSave( SuperuserPrefixesNet net, Connection caller, string json )
+	public void AskSave( SuperuserPrefixesNet net, Connection caller, string json, bool isNew )
 	{
 		if ( !Allowed( net, caller ) ) return;
 		if ( !Superuser.Has( caller, SuperuserPrefixesModule.ManagePermission ) )
 		{
-			net.SendAnswer( caller, false, "You can't edit prefixes: you need prefixes.manage.", 0 );
+			net.SendAnswer( caller, false, "You can't edit prefixes: you need prefixes.manage.", "" );
 			return;
 		}
 
@@ -218,7 +250,8 @@ public sealed class SuperuserPrefixesHost
 			try
 			{
 				prefix = SuperuserPrefixesFormat.PrefixFromText( json );
-				problem = Mistake( "tag", prefix.TagStyle ) ?? Mistake( "name", prefix.NameStyle );
+				problem = Mistake( "tag", prefix.TagStyle ) ?? Mistake( "name", prefix.NameStyle )
+					?? (isNew && _book.Catalog.Find( prefix.Id ) is not null ? $"there is already a prefix called '{prefix.Id}'; pick it in the list to edit it." : null);
 			}
 			catch ( Exception e )
 			{
@@ -228,7 +261,7 @@ public sealed class SuperuserPrefixesHost
 
 		if ( problem is not null )
 		{
-			net.SendAnswer( caller, false, "Not saved: " + problem, 0 );
+			net.SendAnswer( caller, false, "Not saved: " + problem, "" );
 			return;
 		}
 
@@ -248,19 +281,27 @@ public sealed class SuperuserPrefixesHost
 		_staged[token] = prefix;
 		_stagedBy[token] = caller.SteamId.ToString();
 		_stagedAt[token] = RealTime.Now;
+		RunFor( net, caller, $"prefix save {prefix.Id} {token}", "Not saved: the save was refused." );
+		Forget( token );
+	}
+
+	// Runs a /prefix line as the staff member and answers them with its words and Undo
+	void RunFor( SuperuserPrefixesNet net, Connection caller, string line, string refused )
+	{
+		LastText = refused;
+		LastUndo = "";
+		LastRevision = 0;
 		try
 		{
-			Superuser.Run( caller, $"prefix save {prefix.Id} {token}" );
+			Superuser.Run( caller, line );
 		}
 		catch ( Exception e )
 		{
-			_stagedAnswer[token] = "Not saved: " + e.Message;
+			LastText = refused + " " + e.Message;
+			LastUndo = "";
 		}
 
-		var saved = _stagedRevision.ContainsKey( token );
-		var answer = _stagedAnswer.ContainsKey( token ) ? _stagedAnswer[token] : "Not saved: the save was refused.";
-		net.SendAnswer( caller, saved, answer, saved ? _stagedRevision[token] : 0 );
-		Forget( token );
+		net.SendAnswer( caller, LastUndo != "", LastText, LastUndo );
 	}
 
 	/// <summary>/prefix save: the prefix staged under <paramref name="token"/> by this caller, or null (taken once).</summary>
@@ -270,14 +311,6 @@ public sealed class SuperuserPrefixesHost
 		var prefix = _staged[token];
 		_staged.Remove( token );
 		return prefix;
-	}
-
-	/// <summary>How /prefix save went for a staged token, for the editor's answer.</summary>
-	public void StagedAnswer( string token, string text, long revision )
-	{
-		if ( token is null || !_stagedBy.ContainsKey( token ) ) return;
-		_stagedAnswer[token] = text;
-		if ( revision > 0 ) _stagedRevision[token] = revision;
 	}
 
 	void Expire( float now )
@@ -293,36 +326,41 @@ public sealed class SuperuserPrefixesHost
 		_staged.Remove( token );
 		_stagedBy.Remove( token );
 		_stagedAt.Remove( token );
-		_stagedAnswer.Remove( token );
-		_stagedRevision.Remove( token );
 	}
 
-	/// <summary>The page's Delete: run as /prefix delete as the staff member, answered with the revision that undoes it.</summary>
+	/// <summary>The page's Delete: run as /prefix delete as the staff member, answered with the Undo.</summary>
 	public void AskDelete( SuperuserPrefixesNet net, Connection caller, string id )
 	{
 		if ( !Allowed( net, caller ) ) return;
 		id = (id ?? "").Trim();
 		var refusal = !Superuser.Has( caller, SuperuserPrefixesModule.ManagePermission ) ? "You can't delete prefixes: you need prefixes.manage."
-			: _book.Catalog.Find( id ) is null ? $"There is no prefix called '{id}'."
+			: _book.Catalog.Find( id ) is null ? $"There is no prefix called '{Bounded( id )}'."
 			: Refusal();
 		if ( refusal is not null )
 		{
-			net.SendAnswer( caller, false, refusal, 0 );
+			net.SendAnswer( caller, false, refusal, "" );
 			return;
 		}
 
-		LastRevision = 0;
-		LastText = "The prefix couldn't be deleted.";
-		try
+		RunFor( net, caller, "prefix delete " + id, "The prefix couldn't be deleted." );
+	}
+
+	/// <summary>
+	/// The page's Undo buttons and its Ranks and Players tabs: a /prefix restore, set or clear line run as the staff
+	/// member (every check of the command applies), answered with its words and Undo.
+	/// </summary>
+	public void AskRun( SuperuserPrefixesNet net, Connection caller, string line )
+	{
+		if ( !Allowed( net, caller ) ) return;
+		line = line ?? "";
+		var known = line.StartsWith( "prefix restore " ) || line.StartsWith( "prefix set " ) || line.StartsWith( "prefix clear " );
+		if ( !known || line.Length > MostRunLength || line.Contains( "\n" ) )
 		{
-			Superuser.Run( caller, "prefix delete " + id );
-		}
-		catch ( Exception e )
-		{
-			LastText = "The prefix couldn't be deleted: " + e.Message;
+			net.SendAnswer( caller, false, "The page can only undo or assign prefixes.", "" );
+			return;
 		}
 
-		net.SendAnswer( caller, LastRevision > 0, LastText, LastRevision );
+		RunFor( net, caller, line, "That wasn't done." );
 	}
 
 	// ---- The Prefixes page's state, for staff who asked
@@ -332,18 +370,46 @@ public sealed class SuperuserPrefixesHost
 		if ( !Allowed( net, caller ) ) return;
 		if ( !IsStaff( caller ) )
 		{
-			net.SendAnswer( caller, false, "You can't see the prefixes page: you need prefixes.assign or prefixes.manage.", 0 );
+			net.SendAnswer( caller, false, "You can't see the prefixes page: you need prefixes.assign or prefixes.manage.", "" );
 			return;
 		}
 
-		if ( !_watchers.Contains( caller.Id ) )
-		{
-			if ( _watchers.Count >= MostWatchers ) _watchers.RemoveAt( 0 );
-			_watchers.Add( caller.Id );
-		}
-
+		Watching( caller.Id );
 		_watchPage[caller.Id] = Math.Clamp( page, 0, SuperuserPrefixCatalog.MaximumPrefixes );
 		net.SendState( caller, SuperuserPrefixesState.Write( this, caller, _watchPage[caller.Id] ) );
+	}
+
+	/// <summary>The page is still on this staff member's screen (<paramref name="on"/>, every few seconds), or it left it.</summary>
+	public void Watch( SuperuserPrefixesNet net, Connection caller, bool on )
+	{
+		if ( !Allowed( net, caller ) ) return;
+		if ( !on ) Unwatch( caller.Id );
+		else if ( _watchPage.ContainsKey( caller.Id ) ) _watchAt[caller.Id] = RealTime.Now;
+	}
+
+	void Watching( Guid id )
+	{
+		if ( !_watchers.Contains( id ) )
+		{
+			if ( _watchers.Count >= MostWatchers ) Unwatch( _watchers[0] );
+			_watchers.Add( id );
+		}
+
+		_watchAt[id] = RealTime.Now;
+	}
+
+	void Unwatch( Guid id )
+	{
+		_watchers.Remove( id );
+		_watchPage.Remove( id );
+		_watchAt.Remove( id );
+	}
+
+	// Staff whose page stopped saying it is on screen (closed without a word, a lost connection)
+	void Expired( float now )
+	{
+		for ( var i = _watchers.Count - 1; i >= 0; i-- )
+			if ( now - _watchAt[_watchers[i]] > WatchSeconds ) Unwatch( _watchers[i] );
 	}
 
 	// Every watcher still online and still staff gets the state again
@@ -354,8 +420,7 @@ public sealed class SuperuserPrefixesHost
 			var connection = Connection.Find( _watchers[i] );
 			if ( connection is null || !IsStaff( connection ) )
 			{
-				_watchPage.Remove( _watchers[i] );
-				_watchers.RemoveAt( i );
+				Unwatch( _watchers[i] );
 				continue;
 			}
 
@@ -375,7 +440,12 @@ public sealed class SuperuserPrefixesHost
 	/// <summary>A player left: their request budget goes.</summary>
 	public void Left( Connection player )
 	{
-		if ( player is not null ) _limits.Forget( player.Id.ToString() );
+		if ( player is not null )
+		{
+			_limits.Forget( player.Id.ToString() );
+			Unwatch( player.Id );
+		}
+
 		_dirty = true;
 	}
 }
