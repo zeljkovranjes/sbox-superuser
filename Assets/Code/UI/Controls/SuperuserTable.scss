@@ -4,6 +4,7 @@
 .superuser-table
 {
 	flex-direction: column;
+	flex-grow: 1;
 	flex-shrink: 1;
 	min-height: 0;
 
@@ -22,15 +23,18 @@
 		gap: 4px;
 		min-width: 0;
 		padding: 0 8px;
+		overflow: hidden;
 
 		&.grow { flex-grow: 1; flex-basis: 0; }
 		&.right { justify-content: flex-end; }
 		&.sortable { cursor: pointer; }
 		&.sortable:hover { background-color: $tone-hover; .header-title { color: $text; } }
 
+		// Never shrunk: a title label shrunk once (a narrow window) kept that width after the window grew again
+		// ("N…"). A column narrower than its title clips it instead.
 		.header-title
 		{
-			min-width: 0;
+			flex-shrink: 0;
 			font-family: $font-ui;
 			font-size: $fs-kbd;
 			font-weight: 500;
@@ -38,8 +42,6 @@
 			text-transform: uppercase;
 			color: $text-2;
 			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
 		}
 
 		.sort-mark { width: 10px; height: 10px; display: none; }
@@ -49,7 +51,8 @@
 		&.sorted.descending .sort-mark { transform: rotate( 0deg ); }
 	}
 
-	.table-body { flex-direction: column; flex-shrink: 1; min-height: 0; }
+	// Rows scroll under the header when the page doesn't fit; the pager stays below them
+	.table-body { flex-direction: column; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow: scroll; }
 
 	.table-row
 	{
