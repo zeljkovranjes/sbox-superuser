@@ -23,8 +23,8 @@ sealed class SuperuserTestResolver : IResolver
 		typeof( JsonNode ), typeof( JsonObject ), typeof( JsonArray ), typeof( JsonValue ),
 		typeof( ValueTuple<> ), typeof( ValueTuple<,> ), typeof( ValueTuple<,,> ), typeof( ValueTuple<,,,> ), typeof( ValueTuple<,,,,> ),
 		typeof( ValueTuple<,,,,,> ), typeof( ValueTuple<,,,,,,> ), typeof( ValueTuple<,,,,,,,> ),
-		// Not in the list, but `foreach` over a Dictionary reads pair.Key/Value in the game (Picasso's PicassoFxMembers)
-		typeof( KeyValuePair<,> ),
+		// KeyValuePair<,> isn't in the list: the editor refuses pair.Key / pair.Value (seen on the VM, 2026-12-05), so
+		// iterate a dictionary's Keys or Values instead
 	};
 
 	// TypeLibrary.WhitelistedSystemMembers: these types expose only the named members (".ctor" = public constructors)
