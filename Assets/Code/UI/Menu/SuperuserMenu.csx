@@ -34,6 +34,9 @@ public sealed class SuperuserMenu : PanelComponent
 	bool _prewarmDone;
 	bool _noFeedSaid;
 	bool _held;
+	// An Escape the game saw (when), backed out on the next frame unless a control kept it meanwhile
+	bool _escapeWaiting;
+	float _escapeSeenAt;
 	bool _openedByPress;
 	float _downAt;
 
@@ -84,6 +87,7 @@ public sealed class SuperuserMenu : PanelComponent
 		var open = root.IsOpen;
 		root.Delete( true );
 		MakeRoot();
+		_prewarmDone = false;
 		Log.Info( "Superuser menu: made again after a script reload" );
 		if ( open && Data.IsAdmin() ) _root.SetOpen( true );
 	}
@@ -152,7 +156,7 @@ public sealed class SuperuserMenu : PanelComponent
 		if ( feed is null )
 		{
 			// No data, so nobody is an admin here and nothing is built; never made-up data
-			if ( !_noFeedSaid ) Log.Warning( "Superuser menu: no data feed is loaded; the menu stays closed." );
+			if ( !_noFeedSaid ) Log.Info( "Superuser menu: no data feed is loaded; the menu stays closed." );
 			_noFeedSaid = true;
 			return;
 		}
@@ -181,13 +185,20 @@ public sealed class SuperuserMenu : PanelComponent
 	{
 		if ( Input.Keyboard.Pressed( _key ) ) KeyDown( root );
 		if ( _held && !Input.Keyboard.Down( _key ) ) KeyUp( root );
+		// The press seen last frame backs out one level now, unless a control kept it for itself (SuperuserEscape): the
+		// focused control's escape event runs after the game tick, so only the next frame knows
+		if ( _escapeWaiting )
+		{
+			_escapeWaiting = false;
+			if ( SuperuserEscape.TakenAt() < _escapeSeenAt ) root.Back();
+		}
 		if ( !root.IsOpen ) return;
-		// Escape while the game has the keyboard: taken from the game (no pause menu) and backs out one level
-		// The one place Escape is handled; a control that kept it for itself (SuperuserEscape) is left alone
+		// Escape while the game has the keyboard: taken from the game at once (no pause menu); the one place it is handled
 		if ( Input.EscapePressed )
 		{
 			Input.EscapePressed = false;
-			if ( !SuperuserEscape.Taken() ) root.Back();
+			_escapeSeenAt = RealTime.Now;
+			_escapeWaiting = true;
 		}
 		if ( Input.Keyboard.Pressed( "k" ) && (Input.Keyboard.Down( "ctrl" ) || Input.Keyboard.Down( "lctrl" ) || Input.Keyboard.Down( "rctrl" )) )
 			root.TogglePalette();
