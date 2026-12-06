@@ -21,7 +21,7 @@ static class SuperuserCompiler
 		var problems = new List<CompileProblem>();
 		var remaining = new Dictionary<string, string>( sources, StringComparer.Ordinal );
 		var droppedTypes = new HashSet<string>( StringComparer.Ordinal );
-		for ( int round = 0; round <= sources.Count; round++ )
+		for ( int round = 0; round <= sources.Count && remaining.Count > 0; round++ )
 		{
 			var found = new List<CompileProblem>();
 			var generated = engine.GenerateFiles( remaining, found );
