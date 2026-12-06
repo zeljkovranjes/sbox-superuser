@@ -1,13 +1,17 @@
 /// <summary>
 /// Out of world: a player's own machine says where they are, so a game that ignores collision can stand outside the
 /// map or put its eyes inside the walls to look through them. This check flags a player beyond the map's bounds (the
-/// map's own extent, or that of its static geometry) for a while, and eyes inside the map's walls for a while, unless
-/// Sandbox allows them noclip or something moves them (a seat, a physgun, an explosion, a staff command).
+/// map's own extent unioned with its static scene geometry) for a while, and eyes inside the map's static walls (never
+/// props, even frozen ones) for a while, unless Sandbox allows them noclip or something moves them (a seat, a physgun,
+/// an explosion, a staff command).
 /// </summary>
 public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 {
+	const int MostMaps = 64;
 	const int MostColliders = 8192;
+	const int MostTraceHits = 16;
 	const double BoundsSeconds = 60;
+	const double RetrySeconds = 5;
 	// A staff command putting a player somewhere odd (bring, goto, send) is forgiven for this long
 	const double StaffSeconds = 5;
 	const float EyeRadius = 2f;
@@ -15,6 +19,7 @@ public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 	Vector3 _mins;
 	Vector3 _maxs;
 	bool _hasBounds;
+	bool _mapReady;
 	double _boundsAt = -1000;
 	Scene _boundsScene;
 	Dictionary<Guid, double> _outSince = new Dictionary<Guid, double>();
@@ -23,7 +28,7 @@ public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 	public override string Id() => "world";
 	public override string Title() => "Out of world";
 	public override string Description() => "A player outside the map's bounds, or with their eyes inside the map's walls, for a while without noclip. Log only out of the box: holes in a map can drop honest players out of it.";
-	public override string Blind() => "Players inside props, doors or anything that moves (only the map's static walls count), short trips within the time allowed, and players allowed noclip.";
+	public override string Blind() => "Players inside props (moving or frozen), doors or anything that moves (only the map's static walls count), short trips within the time allowed, and players allowed noclip.";
 	public override string DefaultAction() => "log";
 	public override string Actions() => "log,kick,ban";
 
@@ -89,13 +94,8 @@ public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 	void Inside( Connection player, Player owner, double now )
 	{
 		var id = player.Id;
-		var eye = owner.EyeTransform.Position;
-		var trace = owner.Scene.Trace.Sphere( EyeRadius, eye, eye )
-			.IgnoreDynamic()
-			.WithoutTags( "player", "playercontroller", "trigger", "playerclip", "ragdoll" )
-			.IgnoreGameObjectHierarchy( owner.GameObject.Root )
-			.Run();
-		if ( !trace.StartedSolid )
+		var wall = InsideMapWall( owner );
+		if ( wall is null )
 		{
 			_insideSince.Remove( id );
 			return;
@@ -110,31 +110,59 @@ public sealed class CAnticheatWorldCheck : CAnticheatMotionCheck
 		var time = now - _insideSince[id];
 		if ( time < Number( "inside" ) ) return;
 		_insideSince[id] = now;
-		var wall = trace.GameObject is null ? "the world" : trace.GameObject.Name;
 		var facts = new CAnticheatFacts().Text( "wall", wall ).Add( "for (s)", Math.Round( time, 1 ) );
 		FlagWith( player, $"kept their eyes inside a wall ({wall}) for {Math.Round( time, 1 )} s", facts.Json() );
 	}
 
-	// The map's extent: its map instances' bounds, else those of its static colliders (looked up again every minute)
+	static string InsideMapWall( Player owner )
+	{
+		var eye = owner.EyeTransform.Position;
+		var query = owner.Scene.Trace.Sphere( EyeRadius, eye, eye )
+			.IgnoreDynamic()
+			.WithoutTags( "player", "playercontroller", "trigger", "playerclip", "ragdoll", "camera_entity", "noclip", "superuser_jail" )
+			.IgnoreGameObjectHierarchy( owner.GameObject.Root );
+		var seen = 0;
+		foreach ( var hit in query.RunAll() )
+		{
+			if ( ++seen > MostTraceHits ) break;
+			if ( hit.StartedSolid && CAnticheatReach.IsMapSolid( hit.GameObject ) )
+				return hit.GameObject is null ? "the world" : hit.GameObject.Name;
+		}
+
+		return null;
+	}
+
+	// The map's extent: map instances unioned with static non-prop scene colliders; retries quickly while a map loads
 	void Bounds( Scene scene, double now )
 	{
-		if ( scene == _boundsScene && now - _boundsAt < BoundsSeconds ) return;
+		var refresh = _mapReady ? BoundsSeconds : RetrySeconds;
+		if ( scene == _boundsScene && now - _boundsAt < refresh ) return;
 		_boundsScene = scene;
 		_boundsAt = now;
 		_hasBounds = false;
+		_mapReady = false;
+		var hasMap = false;
+		var maps = 0;
 		foreach ( var map in scene.GetAllComponents<MapInstance>() )
 		{
+			if ( ++maps > MostMaps ) break;
+			hasMap = true;
 			var box = map.Bounds;
-			if ( box.Size.Length > 1f ) Grow( box );
+			if ( box.Size.Length > 1f )
+			{
+				Grow( box );
+				_mapReady = true;
+			}
 		}
 
-		if ( _hasBounds ) return;
 		var seen = 0;
 		foreach ( var collider in scene.GetAllComponents<Collider>() )
 		{
-			if ( ++seen > MostColliders ) return;
-			if ( collider.Static ) Grow( collider.GetWorldBounds() );
+			if ( ++seen > MostColliders ) break;
+			if ( collider.Static && CAnticheatReach.IsMapSolid( collider.GameObject ) ) Grow( collider.GetWorldBounds() );
 		}
+
+		if ( !hasMap && _hasBounds ) _mapReady = true;
 	}
 
 	void Grow( BBox box )

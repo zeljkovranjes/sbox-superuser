@@ -1,8 +1,8 @@
 /// <summary>
 /// Prop surf and prop fly: riding something the player moves themselves. Standing on a prop their own hand carries, one
-/// their own physgun holds, or an object their own game moves (one their machine owns), and being lifted or carried by
-/// it; or a body fixed to something that isn't a seat (sitting fixes the body to the seat; anything else carries the
-/// player wherever it goes, and the movement checks take it for a seat).
+/// their own physgun holds (including props welded to it), or an object their own game moves (one their machine owns),
+/// and being lifted or carried by it; or a body fixed to something that isn't a seat (sitting fixes the body to the
+/// seat; anything else carries the player wherever it goes, and the movement checks take it for a seat).
 /// </summary>
 public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 {
@@ -12,10 +12,12 @@ public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 	Dictionary<Guid, double> _rideSince = new Dictionary<Guid, double>();
 	Dictionary<Guid, Vector3> _rideFrom = new Dictionary<Guid, Vector3>();
 	Dictionary<Guid, double> _fixedSince = new Dictionary<Guid, double>();
+	List<GameObject> _scratchRoots = new List<GameObject>();
+	HashSet<Guid> _scratchVisited = new HashSet<Guid>();
 
 	public override string Id() => "surf";
 	public override string Title() => "Prop surf";
-	public override string Description() => "Riding something the player moves themselves: a prop their own hand carries, one their own physgun holds, or an object their own game moves, lifting or carrying them; or a body fixed to something that isn't a seat. Log only out of the box.";
+	public override string Description() => "Riding something the player moves themselves: a prop their own hand carries, one their own physgun holds (or something welded to it), or an object their own game moves, lifting or carrying them; or a body fixed to something that isn't a seat. Log only out of the box.";
 	public override string Blind() => "Riding props other players move or hold (the movement checks excuse those), contraptions (thrusters, hoverballs: the server moves them), and addon rides that fix the player to something other than a seat.";
 	public override string DefaultAction() => "log";
 	public override string Actions() => "log,kick,ban";
@@ -49,15 +51,23 @@ public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 		Ride( player, body, root, how, now );
 	}
 
-	// What makes the ridden object the player's own doing (null when nothing does)
+	// What makes the ridden object (or a prop welded to it) the player's own doing (null when nothing does)
 	string Ridden( Connection player, Player owner, GameObject root )
 	{
 		if ( root == owner.GameObject.Root ) return null;
 		if ( root.Network.Owner is not null && root.Network.Owner.Id == player.Id ) return "move with their own game";
 		var carry = owner.Components.Get<PlayerCarry>();
 		var held = carry is null ? null : carry.Held;
-		if ( held is not null && held.IsValid() && held.Root == root ) return "carry";
-		return CAnticheatReach.Holds( CAnticheatReach.PhysgunOf( player ), root ) ? "hold with the physgun" : null;
+		if ( held is not null && held.IsValid() && CAnticheatReach.Connected( root, held.Root, _scratchRoots, _scratchVisited ) ) return "carry";
+		var gun = CAnticheatReach.PhysgunOf( player );
+		if ( gun is null ) return null;
+		if ( CAnticheatReach.ActivelyHolds( gun, root ) ) return "hold with the physgun";
+		var grabbed = gun._state.GameObject;
+		if ( grabbed is not null && grabbed.IsValid() && CAnticheatReach.Connected( root, grabbed.Root, _scratchRoots, _scratchVisited ) ) return "hold with the physgun";
+		var hovered = gun._stateHovered;
+		if ( hovered.Pulling && hovered.GameObject is not null && hovered.GameObject.IsValid()
+			&& CAnticheatReach.Connected( root, hovered.GameObject.Root, _scratchRoots, _scratchVisited ) ) return "hold with the physgun";
+		return null;
 	}
 
 	void Ride( Connection player, GameObject body, GameObject root, string how, double now )

@@ -3,7 +3,7 @@
 /// few seconds after it was let go). Behaviour, not proof, so it flags for review. Props a player's blast flung
 /// (Gameplay's flung tag) aren't throws; servers whose prop protection lets prop kills through, and servers with PvP
 /// off (nobody can be hurt), are left alone. Prop protection's prop-kill rule stops the damage itself; this check
-/// records who keeps trying. Blocking stops the hit.
+/// records who keeps trying, deduplicating rapid bounces from one incident. Blocking stops the hit.
 /// </summary>
 public sealed class CAnticheatPropKillCheck : CAnticheatCheck
 {
@@ -12,9 +12,15 @@ public sealed class CAnticheatPropKillCheck : CAnticheatCheck
 	// PropProtection's prop-kill rule: "off" lets prop kills through on purpose
 	const string PropKillSetting = "propprotection.prop_kill";
 	const double ReadSeconds = 5;
-	const int MostJoints = 8;
+	// One bouncing or multi-part prop hitting the same victim within this window counts as one incident
+	const double HitCooldown = 1.0;
+	const int MostPairs = 512;
 
 	CAnticheatRate _hits = new CAnticheatRate();
+	Dictionary<string, double> _lastHit = new Dictionary<string, double>();
+	List<string> _expired = new List<string>();
+	List<GameObject> _connected = new List<GameObject>();
+	HashSet<Guid> _visited = new HashSet<Guid>();
 	bool _killsAllowed;
 	double _readAt = -100;
 
@@ -46,8 +52,11 @@ public sealed class CAnticheatPropKillCheck : CAnticheatCheck
 		var who = thrower is null ? null : thrower.Network.Owner;
 		var hurt = target.Network.Owner;
 		if ( who is null || (hurt is not null && hurt.Id == who.Id) || !Watching( who ) || Allowed() ) return;
+		var now = RealTime.Now;
+		var victimId = hurt is null ? victim.Root.Id.ToString() : hurt.Id.ToString();
+		if ( Debounced( who.Id.ToString() + "|" + victimId, now ) ) return;
 		var window = Number( "window" );
-		var count = _hits.Hit( who.Id.ToString(), RealTime.Now, window );
+		var count = _hits.Hit( who.Id.ToString(), now, window );
 		if ( count < Number( "hits" ) ) return;
 		var name = CAnticheatReach.Name( prop );
 		var victimName = hurt is null ? CAnticheatReach.Name( victim.Root ) : hurt.DisplayName;
@@ -60,21 +69,36 @@ public sealed class CAnticheatPropKillCheck : CAnticheatCheck
 		if ( FlagWith( who, $"hit players with props they threw or held {count} times in {window} s (latest: {name} into {victimName})", facts.Json() ) ) e.Cancelled = true;
 	}
 
-	// Handled by a player in the last seconds (Sandbox's throw memory), or welded directly to one
-	static bool Handled( GameObject prop )
+	bool Debounced( string pair, double now )
 	{
-		if ( DamageBlame.GetThrownVelocity( prop ).HasValue ) return true;
-		var joints = 0;
-		foreach ( var joint in prop.Components.GetAll<Joint>( FindMode.EverythingInSelfAndDescendants ) )
+		if ( _lastHit.ContainsKey( pair ) && now - _lastHit[pair] < HitCooldown ) return true;
+		if ( _lastHit.Count >= MostPairs && !_lastHit.ContainsKey( pair ) ) PrunePairs( now );
+		if ( _lastHit.Count < MostPairs || _lastHit.ContainsKey( pair ) ) _lastHit[pair] = now;
+		return false;
+	}
+
+	void PrunePairs( double now )
+	{
+		_expired.Clear();
+		foreach ( var key in _lastHit.Keys )
+			if ( now - _lastHit[key] >= HitCooldown ) _expired.Add( key );
+		for ( int i = 0; i < _expired.Count; i++ ) _lastHit.Remove( _expired[i] );
+		if ( _lastHit.Count >= MostPairs ) _lastHit.Clear();
+	}
+
+	// Handled by a player in the last seconds (Sandbox's throw memory), or bidirectionally joined to one (and not blast-flung)
+	bool Handled( GameObject prop )
+	{
+		CAnticheatReach.CollectConnected( prop, _connected, _visited );
+		var handled = false;
+		for ( int i = 0; i < _connected.Count; i++ )
 		{
-			if ( ++joints > MostJoints ) break;
-			var other = joint.Body;
-			if ( other is null || !other.IsValid() ) continue;
-			var root = other.Root;
-			if ( !root.Tags.Has( FlungTag ) && DamageBlame.GetThrownVelocity( root ).HasValue ) return true;
+			var root = _connected[i];
+			if ( root.Tags.Has( FlungTag ) ) return false;
+			if ( DamageBlame.GetThrownVelocity( root ).HasValue ) handled = true;
 		}
 
-		return false;
+		return handled;
 	}
 
 	// PvP off (nobody can be hurt) or prop protection letting prop kills through: the server allows it
@@ -100,6 +124,11 @@ public sealed class CAnticheatPropKillCheck : CAnticheatCheck
 
 	public override void OnLeave( Connection player )
 	{
-		_hits.Forget( player.Id.ToString() );
+		var prefix = player.Id.ToString();
+		_hits.Forget( prefix );
+		_expired.Clear();
+		foreach ( var key in _lastHit.Keys )
+			if ( key.StartsWith( prefix + "|" ) || key.EndsWith( "|" + prefix ) ) _expired.Add( key );
+		for ( int i = 0; i < _expired.Count; i++ ) _lastHit.Remove( _expired[i] );
 	}
 }
