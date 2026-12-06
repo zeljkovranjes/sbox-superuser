@@ -14,6 +14,7 @@ public static class SuperuserMapsConfirm
 		var head = modal.Body.AddChild<Sandbox.UI.Panel>( "maps-confirm-map" );
 		var thumb = head.AddChild<Sandbox.UI.Panel>( "maps-confirm-thumb" );
 		if ( map.Thumb != "" ) thumb.Style.SetBackgroundImage( map.Thumb );
+		else SuperuserIcons.Add( thumb, "flag" ).AddClass( "maps-thumb-glyph" );
 		var words = head.AddChild<Sandbox.UI.Panel>( "maps-confirm-words" );
 		SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( map.Title ) ) ).AddClass( "maps-confirm-title" );
 		SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( map.Ident ) ) ).AddClass( "maps-confirm-ident" );

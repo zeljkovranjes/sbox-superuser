@@ -46,8 +46,6 @@
 		align-items: center;
 	}
 
-	.maps-current-glyph { font-size: 24px; color: $text-3; &.hidden { display: none; } }
-
 	.maps-current-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
 
 	.maps-current-label
@@ -177,6 +175,8 @@
 }
 
 // The change dialog lives on the menu's layer, outside the page: SuperuserMapsConfirm loads this sheet on it
+.maps-thumb-glyph { font-size: 24px; color: $text-3; &.hidden { display: none; } }
+
 .maps-confirm
 {
 	.maps-confirm-map { flex-direction: row; align-items: center; gap: $s-3; }
@@ -186,6 +186,8 @@
 		flex-shrink: 0;
 		width: 160px;
 		height: 90px;
+		justify-content: center;
+		align-items: center;
 		background-color: $bg-well;
 		background-size: cover;
 		background-position: center;
