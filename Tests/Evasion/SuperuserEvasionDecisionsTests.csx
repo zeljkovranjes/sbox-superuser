@@ -40,11 +40,33 @@ public static class SuperuserEvasionDecisionsTests
 		var gone = data.Identities.Prune( Now, 180 );
 		Check( failures, "retention forgets only unpinned accounts without decisions", gone == 1 && data.Identities.Find( Old ) is null
 			&& data.Identities.Find( Bob ) is not null && data.Identities.Find( Robert ) is not null );
+		data.Identities.Prune( Now + 400 * Day, 180 );
+		var kept = data.Identities.Find( Dave );
+		Check( failures, "past retention a decided player keeps only the decision, a banned one everything", kept.IsLinked( Bob ) && kept.Names().Count == 0
+			&& kept.Tokens().Count == 0 && kept.Ips().Count == 0 && data.Identities.Find( Bob ).Tokens().Count == 1 );
 
 		var change = SuperuserJournalChange.Read( SuperuserJournalChange.Evasion( SuperuserEvasionChanges.Link( Dave, Bob, "unlink" ) ).Write(), "test" );
 		Check( failures, "a decision reads back from the journal and applies", change.Apply( data, Now ) is null && data.Identities.Find( Dave ).IsDismissed( Bob )
 			&& !data.Identities.Find( Bob ).IsLinked( Dave ) );
+		Cap( failures );
 		return failures;
+	}
+
+	// At the cap a new join evicts neither a staff decision nor a banned account (pinned as the ban is applied)
+	static void Cap( List<string> failures )
+	{
+		var data = new SuperuserData();
+		for ( var i = 0; i < SuperuserEvasionIdentities.MaximumAccounts; i++ )
+			Apply( data, SuperuserEvasionChanges.Identity( "765611990" + (10000000 + i), "P", "", "", "", "", Now + i ) );
+		var decided = "76561199010000000";
+		var banned = "76561199010000001";
+		Apply( data, SuperuserEvasionChanges.Link( decided, "76561199010000005", "unlink" ) );
+		var ban = data.Ledger.DraftRestriction( Guid.NewGuid().ToString(), SuperuserModerationKind.Ban, banned, SuperuserRankResolver.Console, "Cheating", "",
+			SuperuserDuration.Permanent(), Now );
+		Check( failures, "a ban record applies", SuperuserJournalChange.Record( ban ).Apply( data, Now ) is null );
+		Apply( data, SuperuserEvasionChanges.Identity( "76561199020000000", "New", "", "", "", "", Now + 9000 ) );
+		Check( failures, "a join at the cap keeps the staff decision and the banned account", data.Identities.Find( decided ) is not null
+			&& data.Identities.Find( banned ) is not null && data.Identities.Find( "76561199010000002" ) is null && data.Identities.Find( "76561199020000000" ) is not null );
 	}
 
 	static void Apply( SuperuserData data, JsonObject change )

@@ -1,6 +1,7 @@
 /// <summary>
 /// The identities kept for ban-evasion matching, one per account, with the server's salt for network hashes. At most
-/// <see cref="MaximumAccounts"/> (its file must save within one frame): a newly seen account replaces the one seen longest ago that isn't pinned (banned).
+/// <see cref="MaximumAccounts"/> (its file must save within one frame): a newly seen account replaces the one seen longest ago that isn't pinned (banned)
+/// and holds no staff decision.
 /// </summary>
 public sealed class SuperuserEvasionIdentities
 {
@@ -23,7 +24,7 @@ public sealed class SuperuserEvasionIdentities
 	public SuperuserEvasionIdentity Find( string steamId ) => steamId is not null && _byId.ContainsKey( steamId ) ? _byId[steamId] : null;
 
 	/// <summary>
-	/// The account's identity, made when new and marked seen at <c>now</c>. Null when every place holds a pinned identity.
+	/// The account's identity, made when new and marked seen at <c>now</c>. Null when every place holds a pinned or decided identity.
 	/// </summary>
 	public SuperuserEvasionIdentity Seen( string steamId, long now )
 	{
@@ -34,7 +35,7 @@ public sealed class SuperuserEvasionIdentities
 
 	/// <summary>
 	/// The account's identity, made (never seen) when new, e.g. for a link staff make to an account that never joined.
-	/// Null when every place holds a pinned identity.
+	/// Null when every place holds a pinned or decided identity.
 	/// </summary>
 	public SuperuserEvasionIdentity Known( string steamId )
 	{
@@ -57,18 +58,25 @@ public sealed class SuperuserEvasionIdentities
 	}
 
 	/// <summary>
-	/// Forgets accounts last seen more than <c>retentionDays</c> days before <c>now</c>; pinned (banned) ones and those
-	/// holding a staff decision (a link or a dismissal) stay. Returns how many went.
+	/// Forgets accounts last seen more than <c>retentionDays</c> days before <c>now</c>; pinned (banned) ones stay whole,
+	/// and those holding a staff decision (a link or a dismissal) keep only the decision. Returns how many went or were
+	/// stripped.
 	/// </summary>
 	public int Prune( long now, int retentionDays )
 	{
 		if ( retentionDays < 1 ) return 0;
 		var cutoff = now - retentionDays * SuperuserDuration.Day;
 		var gone = new List<string>();
+		var stripped = 0;
 		foreach ( var identity in _byId.Values )
-			if ( !identity.Pinned && !identity.HasDecisions && identity.LastSeen < cutoff ) gone.Add( identity.SteamId );
+		{
+			if ( identity.Pinned || identity.LastSeen >= cutoff ) continue;
+			if ( !identity.HasDecisions ) gone.Add( identity.SteamId );
+			else if ( identity.KeepDecisionsOnly() ) stripped++;
+		}
+
 		foreach ( var id in gone ) _byId.Remove( id );
-		return gone.Count;
+		return gone.Count + stripped;
 	}
 
 	/// <summary>Every identity (a copy, for saving).</summary>
@@ -78,7 +86,7 @@ public sealed class SuperuserEvasionIdentities
 	{
 		SuperuserEvasionIdentity oldest = null;
 		foreach ( var identity in _byId.Values )
-			if ( !identity.Pinned && (oldest is null || identity.LastSeen < oldest.LastSeen) ) oldest = identity;
+			if ( !identity.Pinned && !identity.HasDecisions && (oldest is null || identity.LastSeen < oldest.LastSeen) ) oldest = identity;
 		if ( oldest is null ) return false;
 		_byId.Remove( oldest.SteamId );
 		return true;

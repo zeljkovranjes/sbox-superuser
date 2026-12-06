@@ -130,6 +130,7 @@ public static class SuperuserEvasionChanges
 	static string Seen( JsonObject change, SuperuserData data )
 	{
 		var identity = data.Identities.Seen( Text( change, "steamId" ), SuperuserJson.Long( change, "time", "change" ) );
+		data.IdentitiesFull( identity is null );
 		if ( identity is null ) return null;
 		identity.AddName( Text( change, "name" ) );
 		identity.AddFamilyOwner( Text( change, "owner" ) );

@@ -182,8 +182,17 @@ public sealed class SuperuserJournalChange
 	{
 		if ( data.Ledger.Contains( _record.Id ) ) return null;
 		var problem = data.Ledger.Admit( _record, now );
-		if ( problem is null ) data.MarkModeration();
-		return problem;
+		if ( problem is not null ) return problem;
+		data.MarkModeration();
+		// A banned account's identity is kept from now on (lifts unpin at the next ban-evasion prune)
+		var identity = _record.Kind == SuperuserModerationKind.Ban ? data.Identities.Find( _record.Target ) : null;
+		if ( identity is not null && !identity.Pinned )
+		{
+			identity.Pin( true );
+			data.MarkIdentities();
+		}
+
+		return null;
 	}
 
 	// Only the record lifted then, and only while it is still in force as it was then

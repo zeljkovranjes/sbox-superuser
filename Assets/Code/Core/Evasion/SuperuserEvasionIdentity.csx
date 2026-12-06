@@ -121,6 +121,21 @@ public sealed class SuperuserEvasionIdentity
 		Count( _links.Remove( steamId ) );
 	}
 
+	/// <summary>Forgets everything but the staff decisions (names, tokens, hashes, lenders); false when there was nothing else.</summary>
+	public bool KeepDecisionsOnly()
+	{
+		var had = _names.Count + _tokens.Count + _ips.Count + _subnets.Count + _familyOwners.Count > 0;
+		if ( !had ) return false;
+		_names.Clear();
+		_normalized.Clear();
+		_tokens.Clear();
+		_ips.Clear();
+		_subnets.Clear();
+		_familyOwners.Clear();
+		Changes++;
+		return true;
+	}
+
 	public List<string> Names() => _names.ToList();
 	public List<string> Tokens() => _tokens.Values();
 	public List<string> Ips() => _ips.Values();

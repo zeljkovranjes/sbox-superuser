@@ -42,6 +42,12 @@ public sealed class SuperuserEvasionSeen
 		return true;
 	}
 
+	public void Clear()
+	{
+		_order.Clear();
+		_values.Clear();
+	}
+
 	/// <summary>Oldest first (a copy, for saving).</summary>
 	public List<string> Values() => _order.ToList();
 }

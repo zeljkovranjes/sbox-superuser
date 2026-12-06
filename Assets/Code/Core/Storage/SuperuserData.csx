@@ -40,6 +40,7 @@ public sealed class SuperuserData
 	long _identitiesStarted;
 	bool _identitiesDirty;
 	List<string> _warnings = new List<string>();
+	bool _identitiesFullSaid;
 	int _stage;
 	int _cursor;
 	long _archiveTime;
@@ -89,6 +90,17 @@ public sealed class SuperuserData
 	public void MarkPunishment() => _punishmentDirty = true;
 	public void MarkModules() => _modulesDirty = true;
 	public void MarkIdentities() => _identitiesDirty = true;
+
+	/// <summary>
+	/// Whether a join found every identity place held by a banned account or a staff decision (true) or found room
+	/// (false); staff hear it once each time it fills.
+	/// </summary>
+	public void IdentitiesFull( bool full )
+	{
+		if ( full && !_identitiesFullSaid )
+			_warnings.Add( $"All {SuperuserEvasionIdentities.MaximumAccounts} ban-evasion identities belong to banned accounts or hold staff decisions: new joins aren't recorded for matching until some are unbanned or reset." );
+		_identitiesFullSaid = full;
+	}
 
 	/// <summary>The punishment rules become <c>settings</c>: the ledger counts by their windows, and they are saved.</summary>
 	public void UsePunishment( SuperuserPunishmentSettings settings )
@@ -381,7 +393,7 @@ public sealed class SuperuserData
 			if ( file.Text is not null ) AddBackup( file.Name, file.Text, null );
 		BackupSharded( store, day, _ranksFile );
 		BackupSharded( store, day, _moderationFile );
-		BackupSharded( store, day, _identitiesFile );
+		// Ban-evasion identities stay out: their salt and hashes would make every backup a copy of pseudonymous IP data
 	}
 
 	// A day whose manifest backup reads is complete; else its shards are (re)written, then the manifest. A kind whose
