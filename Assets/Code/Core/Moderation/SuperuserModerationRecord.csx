@@ -48,6 +48,9 @@ public sealed class SuperuserModerationRecord
 	public bool IsPermanent => IsRestriction && Expires == 0;
 	public bool IsRevoked => Revoked != 0;
 
+	/// <summary>Bans and gags are lifted, warnings removed (their points stop counting); notes and kicks stay as they are.</summary>
+	public bool Liftable => IsRestriction || Kind == SuperuserModerationKind.Warn;
+
 	/// <summary>A restriction that wasn't lifted and hasn't expired at <c>now</c>.</summary>
 	public bool IsActive( long now ) => IsRestriction && !IsRevoked && (Expires == 0 || Expires > now);
 
@@ -68,7 +71,7 @@ public sealed class SuperuserModerationRecord
 		if ( Expires != 0 && (!IsRestriction || Expires <= Created || Expires > SuperuserUtc.MaximumSeconds) )
 			return "Only bans and gags expire, after they are made and before the year 10000.";
 		if ( !IsRevoked ) return null;
-		if ( !IsRestriction || Revoked < Created || Revoked > SuperuserUtc.MaximumSeconds ) return "Only restrictions are lifted, after they are made.";
+		if ( !Liftable || Revoked < Created || Revoked > SuperuserUtc.MaximumSeconds ) return "Only restrictions and warnings are lifted, after they are made.";
 		if ( RevokedBy != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( RevokedBy ) ) return "Whoever lifted it isn't a valid Steam ID.";
 		return IsReason( RevokeReason ) ? null : $"A lift reason of 1-{MaximumReasonLength} printable characters is required.";
 	}
@@ -80,6 +83,7 @@ public sealed class SuperuserModerationRecord
 	public void Revoke( string actor, string reason, long now )
 	{
 		if ( IsRevoked ) throw new Exception( "This restriction was already lifted." );
+		if ( !Liftable ) throw new Exception( "Only restrictions and warnings are lifted." );
 		if ( actor != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( actor ) ) throw new Exception( "Whoever lifts it must be a valid Steam ID or the console." );
 		if ( !IsReason( reason ) ) throw new Exception( $"A lift reason of 1-{MaximumReasonLength} printable characters is required." );
 		Revoked = Math.Max( now, Created );

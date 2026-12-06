@@ -1,6 +1,6 @@
 /// <summary>
 /// One change to Superuser's data as the journal holds it: a new moderation record (ban, gag, warning, note, kick), a
-/// lifted restriction, a player's rank (a group, "player", or "owner") or a module switch. The same <see cref="Apply"/>
+/// lifted restriction or removed warning, a player's rank (a group, "player", or "owner") or a module switch. The same <see cref="Apply"/>
 /// makes the change live, right after the journal has it, and again at startup from the journal, where a change
 /// already in the data changes nothing. <see cref="Check"/> refuses before anything is written.
 /// </summary>
@@ -48,6 +48,10 @@ public sealed class SuperuserJournalChange
 		return new SuperuserJournalChange( LiftType, null, target, kind, active is null ? "" : active.Id, actor, reason, now, "", false );
 	}
 
+	/// <summary>Removing one of the player's warnings (by its record id): a lift of kind Warn.</summary>
+	public static SuperuserJournalChange Unwarn( string target, string recordId, string actor, string reason, long now ) =>
+		new SuperuserJournalChange( LiftType, null, target, SuperuserModerationKind.Warn, recordId, actor, reason, now, "", false );
+
 	/// <summary>The player's rank becomes <c>rank</c>: a group (theirs alone), "player" (no group), or "owner".</summary>
 	public static SuperuserJournalChange Rank( string target, string rank ) =>
 		new SuperuserJournalChange( RankType, null, target, SuperuserModerationKind.Note, "", "", "", 0, rank, false );
@@ -63,7 +67,9 @@ public sealed class SuperuserJournalChange
 			case RecordType:
 				return WriteProblem( data ) ?? (data.Ledger.Contains( _record.Id ) ? $"Record {_record.Id} already exists." : null);
 			case LiftType:
-				return WriteProblem( data ) ?? (_recordId == "" ? $"{_target} has nothing to lift." : data.Ledger.CheckLift( _target, _kind, _actor, _reason, now ));
+				return WriteProblem( data ) ?? (_recordId == "" ? $"{_target} has nothing to lift." : _kind == SuperuserModerationKind.Warn
+					? data.Ledger.CheckUnwarn( _target, _recordId, _actor, _reason )
+					: data.Ledger.CheckLift( _target, _kind, _actor, _reason, now ));
 			case RankType: return WriteProblem( data ) ?? CheckRank( data );
 		}
 
@@ -128,9 +134,20 @@ public sealed class SuperuserJournalChange
 	// Only the record lifted then, and only while it is still in force as it was then
 	string ApplyLift( SuperuserData data )
 	{
+		if ( _kind == SuperuserModerationKind.Warn ) return ApplyUnwarn( data );
 		var active = data.Ledger.Active( _target, _kind, _time );
 		if ( active is null || active.Id != _recordId ) return null;
 		var problem = data.Ledger.Lift( _target, _kind, _actor, _reason, _time );
+		if ( problem is null ) data.MarkModeration();
+		return problem;
+	}
+
+	// Only a warning still counting: removed already (a replay) changes nothing
+	string ApplyUnwarn( SuperuserData data )
+	{
+		var warning = data.Ledger.Warning( _target, _recordId );
+		if ( warning is null || warning.IsRevoked ) return null;
+		var problem = data.Ledger.Unwarn( _target, _recordId, _actor, _reason, _time );
 		if ( problem is null ) data.MarkModeration();
 		return problem;
 	}
