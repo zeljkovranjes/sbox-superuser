@@ -323,6 +323,8 @@ public sealed class CAnticheatModule : SuperuserModule
 		{
 			_flaggedAt.Remove( id + "|" + _checks[i].Id() );
 			_enforced.Remove( id + "|" + _checks[i].Id() );
+			_flaggedAt.Remove( id + "|" + _checks[i].Id() + "|note" );
+			_enforced.Remove( id + "|" + _checks[i].Id() + "|note" );
 		}
 
 		Each( Leaving, player, null, null );
@@ -343,19 +345,25 @@ public sealed class CAnticheatModule : SuperuserModule
 
 	public bool IsStaff( Connection player ) => player is not null && _players.IsStaff( Game.ActiveScene, player.SteamId.ToString() );
 
-	/// <summary>A check's flag (<see cref="CAnticheatCheck.Flag"/>): true when what was flagged is to be stopped.</summary>
-	public bool Raise( CAnticheatCheck check, Connection player, string reason, string facts )
+	/// <summary>
+	/// A check's flag (<see cref="CAnticheatCheck.Flag"/>): true when what was flagged is to be stopped.
+	/// <paramref name="logOnly"/> (<see cref="CAnticheatCheck.Note"/>): recorded and alerted, no strike, nothing done,
+	/// with its own cooldown so a note never holds back a real flag.
+	/// </summary>
+	public bool Raise( CAnticheatCheck check, Connection player, string reason, string facts, bool logOnly )
 	{
 		if ( !Watching( check, player ) ) return false;
 		var steamId = player.SteamId.ToString();
-		var key = steamId + "|" + check.Id();
+		var key = steamId + "|" + check.Id() + (logOnly ? "|note" : "");
 		var now = RealTime.Now;
 		if ( _flaggedAt.ContainsKey( key ) && now - _flaggedAt[key] < _settings.Cooldown ) return _enforced.ContainsKey( key ) && _enforced[key];
-		// Strikes come only from flags that act (block or stronger), never from log-only checks or a dry run
+		// Strikes come only from flags that act (block or stronger), never from notes, log-only checks or a dry run
 		var own = _settings.CheckAction( check.Id() );
-		var counts = CAnticheatActions.Counts( own, _settings.Action, check.Actions(), _settings.DryRun );
+		var counts = !logOnly && CAnticheatActions.Counts( own, _settings.Action, check.Actions(), _settings.DryRun );
 		var strikes = counts ? _strikes.Add( steamId, _settings.CheckStrikes( check.Id() ), UnixSeconds(), _settings.Decay ) : _strikes.Current( steamId, UnixSeconds(), _settings.Decay );
-		var decision = CAnticheatActions.Decide( own, _settings.Action, check.Actions(), strikes, counts ? _settings.KickAt : 0, counts ? _settings.BanAt : 0, _settings.DryRun );
+		var decision = logOnly
+			? new CAnticheatDecision( CAnticheatActions.Log, "the check only logs this one", _settings.DryRun )
+			: CAnticheatActions.Decide( own, _settings.Action, check.Actions(), strikes, counts ? _settings.KickAt : 0, counts ? _settings.BanAt : 0, _settings.DryRun );
 		var flag = Record( check, player, reason, facts, strikes, decision );
 		_flaggedAt[key] = now;
 		_enforced[key] = decision.Enforced;

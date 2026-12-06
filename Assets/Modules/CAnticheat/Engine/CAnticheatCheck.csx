@@ -168,7 +168,7 @@ public class CAnticheatCheck
 	public virtual bool Flag( Connection player, string reason )
 	{
 		var module = _module as CAnticheatModule;
-		return module is not null && module.Raise( this, player, reason, "" );
+		return module is not null && module.Raise( this, player, reason, "", false );
 	}
 
 	/// <summary>
@@ -179,7 +179,17 @@ public class CAnticheatCheck
 	public virtual bool FlagWith( Connection player, string reason, string facts )
 	{
 		var module = _module as CAnticheatModule;
-		return module is not null && module.Raise( this, player, reason, facts );
+		return module is not null && module.Raise( this, player, reason, facts, false );
+	}
+
+	/// <summary>
+	/// <see cref="FlagWith"/> that only records and alerts, whatever the check's action: no strike, nothing done to
+	/// the player. For flags the check isn't sure enough to act on (e.g. right after a spawn).
+	/// </summary>
+	public virtual void Note( Connection player, string reason, string facts )
+	{
+		var module = _module as CAnticheatModule;
+		if ( module is not null ) module.Raise( this, player, reason, facts, true );
 	}
 
 	/// <summary>

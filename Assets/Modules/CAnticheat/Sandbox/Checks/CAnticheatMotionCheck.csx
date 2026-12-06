@@ -1,7 +1,8 @@
 /// <summary>
-/// Shared base of the Sandbox movement checks (teleport, speed, fly, fake lag); not a check itself (no id). Looks at
-/// a few players each tick, tells its check when a player can move in ways walking can't, and why:
-/// seated or driving (the host moves them), held by a physgun, just thrown by an explosion, or a new body (respawn).
+/// Shared base of the Sandbox movement checks (teleport, speed, fly, fake lag, air jump); not a check itself (no id).
+/// Looks at a few players each tick, tells its check when a player can move in ways walking can't, and why:
+/// seated or driving (the host moves them), held by a physgun, just thrown by an explosion or put back by CAnticheat
+/// (both kept in the player's history, so every movement check sees them), or a new body (respawn).
 /// Staff commands that may move players (bring, goto, send) are noted so a teleport right after one is forgiven.
 /// </summary>
 public class CAnticheatMotionCheck : CAnticheatCheck
@@ -66,7 +67,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 			var bodyId = body.Id.ToString();
 			var fresh = !_bodies.ContainsKey( id ) || _bodies[id] != bodyId;
 			_bodies[id] = bodyId;
-			Look( owner, body, now, Excused( id, player, now ), fresh );
+			Look( owner, body, now, Excused( id, owner, player, now ), fresh );
 		}
 	}
 
@@ -81,14 +82,16 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		}
 	}
 
-	bool Excused( string id, Player player, double now )
+	bool Excused( string id, Connection owner, Player player, double now )
 	{
 		// Seated: Sandbox parents a sitting player to the seat, so their body is no longer a root object
 		var seated = player.GameObject.Root.Id.ToString() != player.GameObject.Id.ToString() || (player.Driving is not null && player.Driving.IsValid());
 		var held = _held.Contains( player.GameObject.Root.Id.ToString() );
 		if ( seated ) Excuse( id, now + SeatSeconds );
 		if ( held ) Excuse( id, now + HeldSeconds );
-		return seated || held || (_excusedUntil.ContainsKey( id ) && now < _excusedUntil[id]);
+		var history = History( owner ) as CAnticheatHistory;
+		var shared = history is not null && now < history.ExcusedUntil;
+		return seated || held || shared || (_excusedUntil.ContainsKey( id ) && now < _excusedUntil[id]);
 	}
 
 	void Excuse( string id, double until )
@@ -119,13 +122,30 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		return Math.Max( player.Controller.RunSpeed, player.Controller.WalkSpeed );
 	}
 
-	// An explosion throws whoever it hits: their odd movement for a few seconds is the blast's
+	// An explosion throws whoever it hits: their odd movement for a few seconds is the blast's (every movement check's)
 	public override void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
 		var info = e.DamageInfo;
 		if ( info is null || !info.IsExplosion || e.Victim is null || !e.Victim.IsValid() ) return;
 		var owner = e.Victim.Root.Network.Owner;
-		if ( owner is not null ) Excuse( owner.Id.ToString(), RealTime.Now + LaunchSeconds );
+		if ( owner is null ) return;
+		var history = History( owner ) as CAnticheatHistory;
+		if ( history is not null ) history.Excuse( RealTime.Now + LaunchSeconds );
+	}
+
+	/// <summary>On or by a ladder (Sandbox climbs anything tagged "ladder").</summary>
+	public virtual bool OnLadder( Vector3 at )
+	{
+		var trace = Game.ActiveScene.Trace.Sphere( 40f, at + Vector3.Up * 36f, at + Vector3.Up * 36f ).WithTag( "ladder" ).Run();
+		return trace.Hit || trace.StartedSolid;
+	}
+
+	/// <summary>In water (the engine swims in triggers tagged "water").</summary>
+	public virtual bool InWater( Vector3 at )
+	{
+		var box = new BBox( new Vector3( -16f, -16f, 0f ), new Vector3( 16f, 16f, 64f ) );
+		var trace = Game.ActiveScene.Trace.Box( box, at, at ).HitTriggers().WithTag( "water" ).Run();
+		return trace.Hit || trace.StartedSolid;
 	}
 
 	public override void OnRequest( Connection player )
