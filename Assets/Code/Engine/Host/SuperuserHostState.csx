@@ -274,9 +274,6 @@ public sealed class SuperuserHostState
 
 	public bool Has( string actor, string permission ) => _resolver is not null && _resolver.Explain( actor, permission ).IsAllowed;
 
-	/// <summary>Whether the actor is an owner (saved, or the host or a Sandbox admin while online) or the console.</summary>
-	public bool IsOwner( string actor ) => actor == SuperuserRankResolver.Console || (_resolver is not null && _resolver.RankGroup( actor ) == SuperuserGroup.OwnerId);
-
 	/// <summary>Registers a module's permission key. Null when registered, else why not.</summary>
 	public string RegisterPermission( string owner, string key )
 	{
