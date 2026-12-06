@@ -10,7 +10,8 @@ using System.Reflection;
 // Prints `error|lint|warning path(line,column): CODE message`; exits 1 on any error or lint finding (warnings are
 // house rules that don't reproduce as failures, see SuperuserLint.HouseRules).
 // The engine comes from SUPERUSER_SANDBOX_MANAGED (s&box's bin/managed folder), else the usual Steam install; the
-// Sandbox game from SUPERUSER_SANDBOX_GAME, else the package the install built under addons/sandbox/.bin.
+// Sandbox game from SUPERUSER_SANDBOX_GAME, else the package the install built under addons/sandbox/.bin (required: the
+// check refuses to run without it).
 // Usage: dotnet run [-- [--fixtures] [--no-lint] [extra .csx files or folders]]
 //        dotnet run -- --calibrate   (the tool against the failures in Calibration/, after changing it)
 
@@ -39,8 +40,13 @@ static class Check
 			return 2;
 		}
 
+		// Without the game every Sandbox type would count as unavailable: refuse to check rather than report noise
 		var game = SuperuserEngine.FindGame( managed );
-		if ( game is null ) Console.WriteLine( "warning: the Sandbox game (package.facepunch.sandbox.dll) wasn't found; its types count as unavailable. Set SUPERUSER_SANDBOX_GAME." );
+		if ( game is null )
+		{
+			Console.WriteLine( $"The Sandbox game (package.facepunch.sandbox.dll) wasn't found under {Path.GetFullPath( Path.Combine( managed, "..", "..", "addons", "sandbox", ".bin" ) )}: open the Sandbox game once in the installed editor so it builds it, or set SUPERUSER_SANDBOX_GAME to the dll." );
+			return 2;
+		}
 		var engine = SuperuserEngine.Load( managed, game );
 		var breen = typeof( Breen.ScriptModule ).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split( '+' )[0];
 		if ( args.Contains( "--calibrate" ) ) return Calibrate( engine, Path.Combine( root, "Tools", "SuperuserCompile", "Calibration" ) );
@@ -50,7 +56,7 @@ static class Check
 		if ( args.Contains( "--fixtures" ) ) folders.Add( Path.Combine( root, "Fixtures" ) );
 		folders.AddRange( args.Where( a => !a.StartsWith( "--" ) ).Select( Path.GetFullPath ) );
 		var sources = Sources( root, folders, out var locations );
-		Console.WriteLine( $"{sources.Count} scripts, Breen {breen}, game {(game is null ? "none" : Path.GetFileName( Path.GetDirectoryName( game ) ))}" );
+		Console.WriteLine( $"{sources.Count} scripts, Breen {breen}, game {Path.GetRelativePath( Path.Combine( managed, "..", ".." ), game )} ({File.GetLastWriteTimeUtc( game ):yyyy-MM-dd HH:mm} UTC)" );
 
 		var (errors, findings, warnings) = Problems( engine, sources, lint );
 		foreach ( var p in Sort( errors ) ) Console.WriteLine( $"error {Where( p, locations )}: {p.Code} {p.Message}" );
