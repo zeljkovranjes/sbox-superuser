@@ -22,6 +22,11 @@ public sealed class SuperuserMapsLookup
 	const int MostMissing = 64;
 	const float MissingSeconds = 600f;
 
+	// Package.Fetch answers null both for "no such package" and for "sbox.game can't be reached": a null counts as
+	// missing only while another lookup answered lately, so an outage isn't remembered as missing maps
+	const float ReachedSeconds = 60f;
+	float _reachedAt = -1000f;
+
 	/// <summary>Goes up whenever an answer arrives.</summary>
 	public int Version { get; private set; }
 
@@ -49,7 +54,9 @@ public sealed class SuperuserMapsLookup
 	/// <summary>Keeps a map sbox.game already described (a search result), so it isn't asked for again.</summary>
 	public void Keep( SuperuserMapsInfo info )
 	{
-		if ( info is null || !info.Known || _known.ContainsKey( info.Ident ) ) return;
+		if ( info is null || !info.Known ) return;
+		_reachedAt = RealTime.Now;
+		if ( _known.ContainsKey( info.Ident ) ) return;
 		if ( _known.Count >= MostKept ) _known.Clear();
 		_known[info.Ident] = info;
 	}
@@ -70,7 +77,8 @@ public sealed class SuperuserMapsLookup
 			_askedAt.RemoveAt( at );
 		}
 
-		if ( package is null ) Missing( ident );
+		if ( package is not null ) _reachedAt = RealTime.Now;
+		else if ( RealTime.Now - _reachedAt < ReachedSeconds ) Missing( ident );
 		var info = package is null ? SuperuserMapsInfo.Unknown( ident ) : SuperuserMapsInfo.From( package );
 		info.Ident = ident;
 		info.Known = true;
