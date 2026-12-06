@@ -36,9 +36,13 @@ public sealed class CAnticheatEnforcer
 		return null;
 	}
 
-	/// <summary>Runs a few queued actions (each tick); one that doesn't happen is recorded on its flag in <paramref name="log"/>.</summary>
-	public void Run( CAnticheatSettings settings, CAnticheatFlagLog log )
+	/// <summary>
+	/// Runs a few queued actions (each tick); one that doesn't happen is recorded on its flag in <paramref name="log"/>.
+	/// True when a flag changed so.
+	/// </summary>
+	public bool Run( CAnticheatSettings settings, CAnticheatFlagLog log )
 	{
+		var changed = false;
 		for ( int i = 0; i < RunsPerTick && _ids.Count > 0; i++ )
 		{
 			var id = _ids[0];
@@ -59,8 +63,12 @@ public sealed class CAnticheatEnforcer
 				problem = e.Message;
 			}
 
-			if ( problem is not null ) Failed( settings, log, flag, id, action, problem );
+			if ( problem is null ) continue;
+			Failed( settings, log, flag, id, action, problem );
+			changed = true;
 		}
+
+		return changed;
 	}
 
 	static string Kick( string steamId, string reason )
