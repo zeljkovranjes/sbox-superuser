@@ -22,6 +22,8 @@ public sealed class CAnticheatFlag
 	public bool HasEvidence { get; set; }
 	/// <summary>Why the kick or ban this flag decided didn't happen ("" when it did, or nothing was to be done).</summary>
 	public string Failed { get; set; } = "";
+	/// <summary>The screenshot requested when this flag was raised ("" when none was taken).</summary>
+	public string ScreenshotId { get; set; } = "";
 
 	/// <summary>The flag as saved and as a row of a menu page (the evidence itself is fetched on its own).</summary>
 	public JsonObject Row()
@@ -39,6 +41,7 @@ public sealed class CAnticheatFlag
 		json["dryRun"] = JsonValue.Create( DryRun );
 		json["evidence"] = JsonValue.Create( HasEvidence );
 		if ( Failed != "" ) json["failed"] = JsonValue.Create( Failed );
+		if ( ScreenshotId != "" ) json["screenshot"] = JsonValue.Create( ScreenshotId );
 		return json;
 	}
 
@@ -60,6 +63,10 @@ public sealed class CAnticheatFlag
 		flag.HasEvidence = json["evidence"].GetValue<bool>();
 		// Older logs have no "failed"
 		flag.Failed = json["failed"] is null ? "" : Text( json, "failed", MostReason, where );
+		// Older logs have no "screenshot"
+		flag.ScreenshotId = json["screenshot"] is null ? "" : Text( json, "screenshot", SuperuserScreenshotRecord.MaximumIdLength, where );
+		if ( flag.ScreenshotId != "" && !SuperuserScreenshotRecord.IsId( flag.ScreenshotId ) )
+			throw new Exception( where + ": 'screenshot' isn't a valid screenshot id." );
 		if ( flag.Id == "" || !CAnticheatActions.IsValid( flag.Action ) ) throw new Exception( where + ": a flag needs an id and a known action." );
 		return flag;
 	}
