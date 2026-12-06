@@ -33,6 +33,7 @@ public sealed class SuperuserRankResolver
 	Dictionary<string, List<string>> _applicable = new Dictionary<string, List<string>>();
 	Dictionary<string, int> _immunity = new Dictionary<string, int>();
 	Dictionary<string, string> _rank = new Dictionary<string, string>();
+	Dictionary<string, List<string>> _top = new Dictionary<string, List<string>>();
 	Dictionary<string, Dictionary<string, SuperuserRankDecision>> _decisions = new Dictionary<string, Dictionary<string, SuperuserRankDecision>>();
 	int _cachedDecisions;
 
@@ -87,6 +88,38 @@ public sealed class SuperuserRankResolver
 		if ( _owners.Contains( actor ) ) return SuperuserGroup.OwnerId;
 		Profile( actor );
 		return _rank[actor];
+	}
+
+	/// <summary>
+	/// Every applicable group at the player's highest immunity, by id (a copy): rank limits look at all of them, so a
+	/// group tied with the rank can't lift its limit. Empty for owners and the console.
+	/// </summary>
+	public List<string> RankGroups( string actor )
+	{
+		if ( actor == Console || _owners.Contains( actor ) ) return new List<string>();
+		Profile( actor );
+		return _top[actor].ToList();
+	}
+
+	/// <summary>
+	/// Does one of the player's groups grant this permission, with no group denying it? False when only a direct
+	/// player entry allows it (rank limits then can't come from the player's own groups).
+	/// </summary>
+	public bool GrantedByGroups( string actor, string permission )
+	{
+		if ( actor == Console || _owners.Contains( actor ) ) return true;
+		if ( !SuperuserSteamId.IsValid( actor ) ) return false;
+		Profile( actor );
+		var granted = false;
+		foreach ( var groupId in _applicable[actor] )
+		{
+			var entries = _groupEntries[groupId];
+			if ( !entries.ContainsKey( permission ) ) continue;
+			if ( entries[permission] == SuperuserPermissionEffect.Deny ) return false;
+			granted = true;
+		}
+
+		return granted;
 	}
 
 	/// <summary>May the actor (a Steam ID or <see cref="Console"/>) use this permission at all? Repeated answers are cached.</summary>
@@ -162,6 +195,7 @@ public sealed class SuperuserRankResolver
 			_applicable.Clear();
 			_immunity.Clear();
 			_rank.Clear();
+			_top.Clear();
 		}
 
 		var groups = new HashSet<string>( _ancestors[SuperuserRanks.PlayerGroup] );
@@ -179,9 +213,14 @@ public sealed class SuperuserRankResolver
 			level = _groupImmunity[groupId];
 		}
 
+		var top = new List<string>();
+		foreach ( var groupId in applicable )
+			if ( _groupImmunity[groupId] == level ) top.Add( groupId );
+
 		_applicable[actor] = applicable;
 		_immunity[actor] = Math.Max( 0, level );
 		_rank[actor] = best;
+		_top[actor] = top;
 	}
 
 	static Dictionary<string, SuperuserPermissionEffect> Copy( SuperuserPermissionEntries entries )
