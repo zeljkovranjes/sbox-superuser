@@ -56,13 +56,18 @@ public static class SuperuserPermissions
 	/// <summary>Turn modules on and off; owners only (no group has it by default).</summary>
 	public const string ModulesManage = "admin.modules.manage";
 
+	/// <summary>Create, change and delete ranks and direct entries; owners only (no group has it by default).</summary>
+	public const string RanksDefine = "admin.ranks.define";
+
+	/// <summary>Set how long the audit log is kept and export it; owners only (no group has it by default).</summary>
+	public const string AuditManage = "admin.audit.manage";
+
 	/// <summary>All of the above, for registering them with the resolver.</summary>
 	public static List<string> All() => new List<string>
 	{
 		Help, ResultsOwn, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, History, Screenshot, Ip, Report, ReportsRead,
 		ReportsHandle, LimitsBypass, EvasionReview, EvasionBypass, AuditRead, PermissionsExplain, SecurityManage,
-		SettingsEdit, SettingsPresets,
-		PrefixesManage, RanksManage, ModulesManage,
+		SettingsEdit, SettingsPresets, PrefixesManage, RanksManage, ModulesManage, RanksDefine, AuditManage,
 	};
 
 	/// <summary>
