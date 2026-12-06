@@ -3,8 +3,12 @@ public static class SuperuserStoragePaths
 {
 	public const string Root = "superuser";
 
-	/// <summary>Hand-editable owner list (one copy).</summary>
-	public const string Owners = "superuser/owners.json";
+	/// <summary>
+	/// Where a host owner writes an owner list by hand (the owners envelope, see <see cref="SuperuserOwnersFormat"/>).
+	/// On start its owners are added to the A/B copies (superuser/owners.a.json, .b.json) and the file is removed, so a
+	/// crash mid-write never costs the owner list.
+	/// </summary>
+	public const string OwnersImport = "superuser/owners.json";
 
 	/// <summary>Part <c>part</c> of the day's audit log (UTC day): superuser/audit/2026-12-05.json, then 2026-12-05.1.json, ...</summary>
 	public static string AuditDay( long utcSeconds, int part ) => DayFile( "audit", utcSeconds, part );

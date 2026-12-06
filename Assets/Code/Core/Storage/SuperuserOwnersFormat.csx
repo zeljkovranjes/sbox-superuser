@@ -1,6 +1,7 @@
 /// <summary>
-/// superuser/owners.json's data (kind "owners", schema 1): {"owners":["7656…"]}. One hand-editable copy; the host
-/// of a listen server is an owner without being listed.
+/// The owners file's data (kind "owners", schema 1): {"owners":["7656…"]}, kept in A/B copies like every kind and
+/// imported from a hand-written <see cref="SuperuserStoragePaths.OwnersImport"/>. The host of a listen server is an
+/// owner without being listed.
 /// </summary>
 public static class SuperuserOwnersFormat
 {
