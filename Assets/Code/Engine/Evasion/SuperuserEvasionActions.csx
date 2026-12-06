@@ -17,7 +17,7 @@ public static class SuperuserEvasionActions
 		var arguments = dispatch.Arguments;
 		var what = arguments.Text( "what" ).Trim();
 		var verb = what.ToLowerInvariant();
-		if ( verb != "link" && verb != "unlink" && verb != "reset" ) return Show( state, what, arguments.Has( "player" ) );
+		if ( verb != "link" && verb != "unlink" && verb != "reset" ) return Show( state, actor, what, arguments.Has( "player" ) );
 		if ( !arguments.Has( "player" ) ) return SuperuserCommandResult.Refused( "invalid", $"Name the player: /evasion {verb} <player> [banned account]." );
 		var player = arguments.Player( "player" );
 		var account = arguments.Has( "account" ) ? arguments.Player( "account" ) : Pointed( state, player );
@@ -34,12 +34,12 @@ public static class SuperuserEvasionActions
 	}
 
 	// "/evasion <player>": the player by name or Steam ID, read-only (no immunity check)
-	static SuperuserCommandResult Show( SuperuserHostState state, string what, bool extra )
+	static SuperuserCommandResult Show( SuperuserHostState state, string actor, string what, bool extra )
 	{
 		if ( extra ) return SuperuserCommandResult.Refused( "invalid", "Use /evasion <player>, or /evasion link|unlink|reset <player> [banned account]." );
 		var shape = new SuperuserCommandDescriptor( "evasion", SuperuserPermissions.EvasionReview, "Ban evasion.", SuperuserExecutionPolicy.ReadOnly )
 			.Argument( SuperuserArgumentDescriptor.Player( "player", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) );
-		var parsed = SuperuserArgumentParser.Parse( shape, new List<string> { what }, state.Candidates() );
+		var parsed = SuperuserArgumentParser.Parse( shape, new List<string> { what }, state.Candidates( actor ) );
 		if ( !parsed.IsSuccess ) return SuperuserCommandResult.Refused( "invalid", parsed.Error + Choices( parsed ) );
 		return Shown( state, parsed.Arguments.Player( "player" ) );
 	}
