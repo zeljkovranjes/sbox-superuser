@@ -25,11 +25,31 @@ public static class SuperuserMenuKey
 		return true;
 	}
 
-	/// <summary>Whether the key can open the menu: not Escape, not a function key (the engine keeps F1-F12), not a mouse button.</summary>
+	/// <summary>
+	/// Whether the key can open the menu: not Escape, not a function key (the engine keeps F1-F12), not a mouse button,
+	/// not a modifier (Shift would toggle the menu on every sprint, Ctrl clashes with Ctrl+K).
+	/// </summary>
 	public static bool Usable( string name )
 	{
-		if ( name == "" || name == "escape" || name.StartsWith( "mouse" ) ) return false;
+		if ( name == "" || name == "escape" || name.StartsWith( "mouse" ) || IsModifier( name ) ) return false;
 		return !(name.Length >= 2 && name[0] == 'f' && char.IsDigit( name[1] ));
+	}
+
+	static bool IsModifier( string name )
+	{
+		switch ( name )
+		{
+			case "shift":
+			case "rshift":
+			case "ctrl":
+			case "rctrl":
+			case "alt":
+			case "ralt":
+			case "lwin":
+			case "rwin":
+				return true;
+		}
+		return false;
 	}
 
 	/// <summary>
