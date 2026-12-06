@@ -62,6 +62,9 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 	/// <summary>The screenshot shown ("" while one is awaited).</summary>
 	public string ScreenshotId => _id;
 
+	/// <summary>What it shows, in one line: the screenshot's id, its position ("21 / 25") and the words in the image's place.</summary>
+	public string Shown => $"{_id}|{_position.Text}|{_message.Text}";
+
 	/// <summary>
 	/// Shows the kept screenshot <paramref name="id"/> of the player <paramref name="steamId"/>, or (id "") their newest
 	/// one, in the viewer of the root holding <paramref name="anyPanel"/> (made, or brought to the front).
@@ -407,9 +410,17 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 
 	// ---- Actions
 
-	void ShowOlder() => Step( 1 );
+	/// <summary>The player's next older screenshot (the next page's first past this page's end), as the Older button.</summary>
+	public void ShowOlder()
+	{
+		Step( 1 );
+	}
 
-	void ShowNewer() => Step( -1 );
+	/// <summary>The player's next newer screenshot, as the Newer button.</summary>
+	public void ShowNewer()
+	{
+		Step( -1 );
+	}
 
 	void Step( int by )
 	{
