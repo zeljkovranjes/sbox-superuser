@@ -14,6 +14,7 @@ White 1.5-stroke line art on a 24 grid, tinted by the stylesheet (`background-ti
 | arrow-left.svg | Lucide `arrow-left` (lucide-static 1.82.0, https://lucide.dev) | ISC |
 | eye.svg | Lucide `eye` (lucide-static 0.468.0, https://lucide.dev) | ISC |
 | eye-off.svg | Lucide `eye-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| module.svg | Lucide `blocks`, sharp corners (lucide-static 0.468.0, https://lucide.dev) | ISC |
 | home.svg | Lucide `house`, simplified, sharp corners (https://lucide.dev) | ISC |
 | pop-out.svg | Lucide `external-link`, sharp corners (https://lucide.dev) | ISC |
 
