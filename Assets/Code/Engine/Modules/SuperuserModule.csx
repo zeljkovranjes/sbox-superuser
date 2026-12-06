@@ -63,10 +63,12 @@ public class SuperuserModule
 	{
 	}
 
+	/// <summary>On the host: a player finished joining (banned players never get here).</summary>
 	public virtual void OnJoin( Connection player )
 	{
 	}
 
+	/// <summary>On the host, once per <see cref="OnJoin"/>: that player left, was kicked or timed out. <c>player</c> still has its Steam ID.</summary>
 	public virtual void OnLeave( Connection player )
 	{
 	}
