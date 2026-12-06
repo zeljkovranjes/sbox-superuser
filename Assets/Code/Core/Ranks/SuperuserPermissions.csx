@@ -1,0 +1,46 @@
+/// <summary>
+/// Every permission key Superuser itself uses, in one place: commands, the menu and the host checks name these
+/// constants, never string literals. Modules register their own keys under their module id.
+/// </summary>
+public static class SuperuserPermissions
+{
+	public const string Help = "admin.help";
+	public const string ResultsOwn = "admin.results.own";
+
+	public const string Kick = "admin.players.kick";
+	public const string Warn = "admin.players.warn";
+	public const string Note = "admin.players.note";
+	public const string Mute = "admin.players.mute";
+	public const string Unmute = "admin.players.unmute";
+	public const string Gag = "admin.players.gag";
+	public const string Ungag = "admin.players.ungag";
+	public const string Ban = "admin.players.ban";
+	public const string Unban = "admin.players.unban";
+	public const string History = "admin.players.history";
+
+	/// <summary>A player files a report about another player.</summary>
+	public const string Report = "admin.players.report";
+	public const string ReportsRead = "admin.reports.read";
+	public const string ReportsHandle = "admin.reports.handle";
+
+	/// <summary>Use punishment lengths past the caller's rank limits.</summary>
+	public const string LimitsBypass = "admin.limits.bypass";
+	public const string EvasionReview = "admin.evasion.review";
+
+	public const string ChatRead = "admin.chat.read";
+	public const string AuditRead = "admin.audit.read";
+	public const string PermissionsExplain = "admin.permissions.explain";
+	public const string SecurityManage = "admin.security.manage";
+	public const string SettingsGet = "admin.settings.get";
+	public const string SettingsSet = "admin.settings.set";
+	public const string SettingsReset = "admin.settings.reset";
+	public const string PrefixesManage = "admin.prefixes.manage";
+
+	/// <summary>All of the above, for registering them with the resolver.</summary>
+	public static List<string> All() => new List<string>
+	{
+		Help, ResultsOwn, Kick, Warn, Note, Mute, Unmute, Gag, Ungag, Ban, Unban, History, Report, ReportsRead, ReportsHandle,
+		LimitsBypass, EvasionReview, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsGet, SettingsSet,
+		SettingsReset, PrefixesManage,
+	};
+}
