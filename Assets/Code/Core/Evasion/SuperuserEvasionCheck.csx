@@ -59,7 +59,7 @@ public sealed class SuperuserEvasionCheck
 		{
 			var account = _accounts[_next];
 			_next++;
-			units += 1 + account.NamePairs( _normalized.Count );
+			units += 1 + account.Identity.NamePairs( _normalized.Count );
 			Consider( account );
 		}
 
@@ -72,8 +72,8 @@ public sealed class SuperuserEvasionCheck
 		if ( account.SteamId == _player.SteamId ) return;
 		if ( _settings.IgnoreBansOlderThanDays > 0 && _now - account.BannedAt > _settings.IgnoreBansOlderThanDays * SuperuserDuration.Day ) return;
 		var close = _closeBudget > 0;
-		var similar = account.SimilarName( _normalized, _names, close );
-		if ( close ) _closeBudget -= account.NamePairs( _normalized.Count );
+		var similar = account.Identity.SimilarName( _normalized, _names, close );
+		if ( close ) _closeBudget -= account.Identity.NamePairs( _normalized.Count );
 		if ( similar is null && !IsLinked( account ) ) return;
 
 		var evidence = Links( account, similar );
@@ -91,8 +91,8 @@ public sealed class SuperuserEvasionCheck
 	bool IsLinked( SuperuserEvasionBannedAccount account )
 	{
 		var owner = _player.FamilyShareOwner;
-		return owner == account.SteamId || account.HasFamilyOwner( owner ) || account.HasToken( _player.ClientToken ) || account.HasIp( _player.IpHash )
-			|| account.HasSubnet( _player.SubnetHash ) || account.IsLinked( _player.SteamId ) || _player.IsFriend( account.SteamId );
+		return owner == account.SteamId || account.Identity.HasFamilyOwner( owner ) || account.Identity.HasToken( _player.ClientToken ) || account.Identity.HasIp( _player.IpHash )
+			|| account.Identity.HasSubnet( _player.SubnetHash ) || account.Identity.IsLinked( _player.SteamId ) || _player.IsFriend( account.SteamId );
 	}
 
 	List<SuperuserEvasionEvidence> Links( SuperuserEvasionBannedAccount account, string similar )
@@ -102,12 +102,12 @@ public sealed class SuperuserEvasionCheck
 		var owner = _player.FamilyShareOwner;
 		if ( owner == id )
 			Add( rows, SuperuserEvasionSignal.FamilyShareOwner, $"Plays a game family-shared by {id}, banned {Ago( account.BannedAt )} for '{account.Reason}'." );
-		else if ( account.HasFamilyOwner( owner ) )
+		else if ( account.Identity.HasFamilyOwner( owner ) )
 			Add( rows, SuperuserEvasionSignal.FamilyShareOwner, $"Plays a game family-shared by {owner}, who also shared it with banned {id}." );
-		if ( account.HasToken( _player.ClientToken ) ) Add( rows, SuperuserEvasionSignal.ClientToken, $"Same client token as banned {id}." );
-		if ( account.HasIp( _player.IpHash ) ) Add( rows, SuperuserEvasionSignal.IpAddress, $"Same IP address (hashed) as banned {id}." );
-		else if ( account.HasSubnet( _player.SubnetHash ) ) Add( rows, SuperuserEvasionSignal.Subnet, $"Same network (subnet) as banned {id}." );
-		if ( account.IsLinked( _player.SteamId ) ) Add( rows, SuperuserEvasionSignal.LinkedAlt, $"Linked to banned {id} by staff or an earlier match." );
+		if ( account.Identity.HasToken( _player.ClientToken ) ) Add( rows, SuperuserEvasionSignal.ClientToken, $"Same client token as banned {id}." );
+		if ( account.Identity.HasIp( _player.IpHash ) ) Add( rows, SuperuserEvasionSignal.IpAddress, $"Same IP address (hashed) as banned {id}." );
+		else if ( account.Identity.HasSubnet( _player.SubnetHash ) ) Add( rows, SuperuserEvasionSignal.Subnet, $"Same network (subnet) as banned {id}." );
+		if ( account.Identity.IsLinked( _player.SteamId ) ) Add( rows, SuperuserEvasionSignal.LinkedAlt, $"Linked to banned {id} by staff or an earlier match." );
 		if ( _player.IsFriend( id ) ) Add( rows, SuperuserEvasionSignal.FriendOrParty, $"Friends or in a party with banned {id}." );
 		if ( similar is not null ) Add( rows, SuperuserEvasionSignal.NameSimilar, similar + $" (banned {id})." );
 		return rows;
