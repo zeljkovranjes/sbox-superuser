@@ -39,7 +39,7 @@ public static class CAnticheatFlagLogTests
 		texts.Add( log.Part( 4 ) );
 		texts.Reverse();
 
-		var copy = CAnticheatFlagLog.Read( texts );
+		var copy = CAnticheatFlagLog.Read( texts, 4, new List<string>() );
 		Check( failures, "the saved parts read back, evidence only on the newest", copy.Count == log.Count && copy.Last( "" ).Id == "f500"
 			&& !copy.Find( "f50" ).HasEvidence && copy.Find( "f51" ).HasEvidence && copy.WithEvidence().Count == CAnticheatFlagLog.MostWithEvidence
 			&& copy.Find( "f3" ).Check == "names" && copy.DirtyParts().Count == 0 );
@@ -53,17 +53,14 @@ public static class CAnticheatFlagLogTests
 		full.Deleted( 1 );
 		Check( failures, "deleted parts aren't offered again", full.ObsoleteParts().Count == 0 );
 
-		var refused = false;
-		try
-		{
-			CAnticheatFlagLog.Read( new List<string> { texts[0].Replace( "\"schema\":2", "\"schema\":3" ) } );
-		}
-		catch ( Exception )
-		{
-			refused = true;
-		}
-
-		Check( failures, "a newer schema is refused", refused );
+		// Part 4 damaged, part 3 from a newer version: the rest is kept, and new flags go after the highest part on disk
+		var problems = new List<string>();
+		// texts are parts 4, 3, 2, 1, 0
+		var damaged = new List<string> { texts[0].Substring( 0, 40 ), texts[1].Replace( "\"schema\":2", "\"schema\":3" ), texts[2], texts[3], texts[4] };
+		var kept = CAnticheatFlagLog.Read( damaged, 4, problems );
+		kept.Add( Flag( 502, "floods" ) );
+		Check( failures, "an unreadable part is left out, the others kept, numbering after it", problems.Count == 2 && kept.Count == 151
+			&& kept.Find( "f502" ).Seq == 250 && kept.DirtyParts()[0] == 5 );
 		return failures;
 	}
 

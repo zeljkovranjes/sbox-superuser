@@ -49,6 +49,9 @@ public sealed class CAnticheatFlagLog
 
 	// ---- Saving in parts
 
+	/// <summary>Whether any part changed since it was last saved (asked every frame: no list made).</summary>
+	public bool IsDirty => _dirty.Count > 0;
+
 	/// <summary>The parts changed since they were last saved, oldest first.</summary>
 	public List<long> DirtyParts()
 	{
@@ -93,13 +96,26 @@ public sealed class CAnticheatFlagLog
 	}
 
 	/// <summary>
-	/// Reads saved parts (any order); throws (keeping nothing) when one isn't a part this version can read. Keeps the
-	/// newest <see cref="MostFlags"/>, and evidence only on the newest <see cref="MostWithEvidence"/> that had it.
+	/// Reads saved parts (any order). A part this version can't read (damaged, or from a newer version) is left out and
+	/// said why in <paramref name="problems"/>; the others are kept. Keeps the newest <see cref="MostFlags"/>, and evidence
+	/// only on the newest <see cref="MostWithEvidence"/> that had it. New flags are numbered after
+	/// <paramref name="highestPart"/> (the highest part number on disk, -1 for none), so no part left out is overwritten.
 	/// </summary>
-	public static CAnticheatFlagLog Read( List<string> parts )
+	public static CAnticheatFlagLog Read( List<string> parts, long highestPart, List<string> problems )
 	{
 		var flags = new List<CAnticheatFlag>();
-		for ( int p = 0; p < parts.Count && p < MostParts * 2; p++ ) ReadPart( parts[p], flags );
+		for ( int p = 0; p < parts.Count && p < MostParts * 2; p++ )
+		{
+			try
+			{
+				ReadPart( parts[p], flags );
+			}
+			catch ( Exception e )
+			{
+				if ( problems is not null ) problems.Add( e.Message );
+			}
+		}
+
 		flags.Sort( ( a, b ) => a.Seq.CompareTo( b.Seq ) );
 		var log = new CAnticheatFlagLog();
 		var first = Math.Max( 0, flags.Count - MostFlags );
@@ -111,6 +127,7 @@ public sealed class CAnticheatFlagLog
 
 		for ( int i = first; i < flags.Count; i++ ) log._flags.Add( flags[i] );
 		log._nextSeq = flags.Count == 0 ? 0 : flags[flags.Count - 1].Seq + 1;
+		if ( highestPart >= 0 && log._nextSeq < (highestPart + 1) * PartSize && (problems is null || problems.Count > 0) ) log._nextSeq = (highestPart + 1) * PartSize;
 		log._cleanBelow = log._flags.Count == 0 ? log._nextSeq / PartSize : log._flags[0].Seq / PartSize - MostParts;
 		if ( log._cleanBelow < 0 ) log._cleanBelow = 0;
 		return log;
@@ -126,14 +143,18 @@ public sealed class CAnticheatFlagLog
 		var part = root["part"].GetValue<long>();
 		var list = root["flags"] as JsonArray;
 		if ( list is null || list.Count > PartSize ) throw new Exception( $"Part {part} of the flag log is missing its list or too long." );
+		// All of a part or none of it
+		var read = new List<CAnticheatFlag>();
 		for ( int i = 0; i < list.Count; i++ )
 		{
 			var item = list[i] as JsonObject;
 			if ( item is null ) throw new Exception( $"Part {part}, flag {i + 1} isn't an object." );
 			var flag = CAnticheatFlag.Read( item, $"Part {part}, flag {i + 1}" );
 			if ( flag.Seq / PartSize != part ) throw new Exception( $"Part {part}, flag {i + 1} belongs to another part." );
-			flags.Add( flag );
+			read.Add( flag );
 		}
+
+		flags.AddRange( read );
 	}
 
 	// ---- Reading for the menu

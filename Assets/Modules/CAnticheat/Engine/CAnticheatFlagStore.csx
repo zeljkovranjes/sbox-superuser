@@ -17,30 +17,54 @@ public sealed class CAnticheatFlagStore
 	double _strikesChangedAt = -1;
 	string _lastError = "";
 
-	/// <summary>The saved log, or an empty one when there is none yet or it can't be read (said in the log).</summary>
+	/// <summary>
+	/// The saved log (an empty one when there is none yet). A part that can't be read is left out, with a warning and a
+	/// problem on Home for staff; the rest is kept, and new flags never overwrite the part left out.
+	/// </summary>
 	public CAnticheatFlagLog Load()
 	{
-		try
+		var files = Superuser.ModuleFiles( CAnticheatSettings.Module );
+		var parts = new List<string>();
+		var problems = new List<string>();
+		long highest = -1;
+		for ( int i = 0; i < files.Count && i < MostSweep; i++ )
 		{
-			var files = Superuser.ModuleFiles( CAnticheatSettings.Module );
-			var parts = new List<string>();
-			for ( int i = 0; i < files.Count && i < MostSweep; i++ )
+			var name = "canticheat." + files[i];
+			if ( !name.StartsWith( PartPrefix ) || parts.Count >= CAnticheatFlagLog.MostParts * 2 ) continue;
+			var number = PartNumber( name.Substring( PartPrefix.Length ) );
+			if ( number > highest ) highest = number;
+			try
 			{
-				var name = "canticheat." + files[i];
-				if ( !name.StartsWith( PartPrefix ) || parts.Count >= CAnticheatFlagLog.MostParts * 2 ) continue;
 				var text = Superuser.ModuleRead( name );
 				if ( text is not null ) parts.Add( text );
 			}
+			catch ( Exception e )
+			{
+				problems.Add( e.Message );
+			}
+		}
 
-			var log = CAnticheatFlagLog.Read( parts );
-			Sweep( log, files );
-			return log;
-		}
-		catch ( Exception e )
+		var log = CAnticheatFlagLog.Read( parts, highest, problems );
+		Sweep( log, files );
+		if ( problems.Count == 0 ) return log;
+		Log.Warning( $"CAnticheat: {problems.Count} part(s) of the flag log couldn't be read and were left out: {problems[0]}" );
+		Superuser.MenuProblem( "canticheat.flaglog", "canticheat.view", "amber", $"CAnticheat: {problems.Count} part(s) of the flag log couldn't be read",
+			"Older flags in them aren't shown; the files are kept. " + problems[0], CAnticheatSettings.Module, "" );
+		return log;
+	}
+
+	// The part number in a part file's name, or -1
+	static long PartNumber( string digits )
+	{
+		if ( digits.Length == 0 || digits.Length > 18 ) return -1;
+		long number = 0;
+		for ( int i = 0; i < digits.Length; i++ )
 		{
-			Log.Warning( "CAnticheat: the flag log couldn't be read, starting a new one: " + e.Message );
-			return new CAnticheatFlagLog();
+			if ( digits[i] < '0' || digits[i] > '9' ) return -1;
+			number = number * 10 + (digits[i] - '0');
 		}
+
+		return number;
 	}
 
 	// Evidence files whose flag is gone or lost its evidence (a run that stopped between writes)
@@ -88,11 +112,11 @@ public sealed class CAnticheatFlagStore
 	/// <summary>Writes the changed parts some seconds after a change (a burst of flags is one write); <paramref name="force"/> writes now.</summary>
 	public void Save( CAnticheatFlagLog log, bool force )
 	{
-		var dirty = log.DirtyParts();
-		if ( dirty.Count == 0 ) return;
+		if ( !log.IsDirty ) return;
 		var now = RealTime.Now;
 		if ( _changedAt < 0 ) _changedAt = now;
 		if ( !force && now - _changedAt < SaveSeconds ) return;
+		var dirty = log.DirtyParts();
 		for ( int i = 0; i < dirty.Count; i++ )
 		{
 			var problem = Superuser.ModuleWrite( PartPrefix + dirty[i], log.Part( dirty[i] ) );
