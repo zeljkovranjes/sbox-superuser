@@ -15,11 +15,15 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 	Sandbox.UI.Panel _rowsPanel;
 	Sandbox.UI.Label _empty;
 	SuperuserModulesDetail _detail;
+	SuperuserPager _pager;
 	Dictionary<string, SuperuserModulesRow> _rows = new Dictionary<string, SuperuserModulesRow>();
 	List<string> _gone = new List<string>();
+	HashSet<string> _onPage = new HashSet<string>();
+	SuperuserMenuQuery _query = new SuperuserMenuQuery();
 	string _typed = "";
 	string _open = "";
 	int _shownVersion = -1;
+	int _stamp = -1;
 
 	public override string Id() => "modules";
 	public override string Title() => "Modules";
@@ -65,6 +69,20 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		_rowsPanel = table.AddChild<Sandbox.UI.Panel>( "table-body" );
 		_empty = _rowsPanel.AddChild( new Sandbox.UI.Label( "" ) );
 		_empty.AddClass( "table-empty" );
+		_pager = table.AddChild( new SuperuserPager() );
+		System.Action<int> turned = number => { Ask( _typed, number ); };
+		_pager.Changed = turned;
+		_query.List = "modules";
+	}
+
+	// A new search or page: asked for at the next update
+	void Ask( string search, int number )
+	{
+		_query = new SuperuserMenuQuery();
+		_query.List = "modules";
+		_query.Search = search.Trim();
+		_query.Page = number;
+		_shownVersion = -1;
 	}
 
 	static void Header( Sandbox.UI.Panel header, string title, string kind )
@@ -77,6 +95,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 	public override void Shown()
 	{
 		_shownVersion = -1;
+		_stamp = -1;
 	}
 
 	public override void Update()
@@ -84,56 +103,66 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		if ( _body is null ) return;
 		var data = SuperuserMenuSections.Data( _body );
 		var typed = _search.Text ?? "";
-		var version = data.Version();
-		if ( version == _shownVersion && typed == _typed ) return;
-		_shownVersion = version;
-		_typed = typed;
-		ShowRows( data );
-		if ( _open != "" ) _detail.TakeIn( data, _open );
-	}
-
-	// Failed modules first, then the rest in the server's order; the search hides rows that don't match
-	void ShowRows( SuperuserMenuData data )
-	{
-		var modules = data.Modules();
-		var query = _typed.Trim().ToLowerInvariant();
-		var may = data.Has( SuperuserPermissions.ModulesManage );
-		var shown = 0;
-		var failed = 0;
-		var running = 0;
-		var at = 0;
-		for ( int pass = 0; pass < 2; pass++ )
+		if ( typed != _typed )
 		{
-			for ( int i = 0; i < modules.Count && i < SuperuserModulesRules.MostModules; i++ )
-			{
-				var module = modules[i];
-				var bad = SuperuserModulesRules.State( module ) == "failed";
-				if ( bad != (pass == 0) ) continue;
-				if ( pass == 0 ) failed++;
-				if ( module.Running ) running++;
-				var row = Row( module.Id );
-				_rowsPanel.SetChildIndex( row, at++ );
-				var match = query == "" || Matches( module, query );
-				row.SetClass( "hidden", !match );
-				if ( match ) row.Show( module, shown++ % 2 == 1, may );
-			}
+			_typed = typed;
+			Ask( typed, 0 );
 		}
-		Forget( modules );
-		_empty.Text = modules.Count == 0 ? "No modules are installed" : "No modules match \"" + query + "\"";
-		_empty.SetClass( "hidden", shown > 0 );
-		_summary.Text = Summary( modules.Count, running, failed );
-		_summary.SetClass( "error", failed > 0 );
+		if ( data.Version() == _shownVersion ) return;
+		_shownVersion = data.Version();
+		var page = data.Page( _query );
+		if ( page is not null && page.State != "pending" && page.Stamp != _stamp )
+		{
+			_stamp = page.Stamp;
+			ShowRows( data, page );
+		}
+		if ( _open != "" ) _detail.Pulse( data );
 	}
 
-	static string Summary( int total, int running, int failed )
+	// The page's modules, in the host's order (failed ones first); rows of modules no longer on it go
+	void ShowRows( SuperuserMenuData data, SuperuserMenuPage page )
 	{
-		var text = total + (total == 1 ? " module, " : " modules, ") + running + " running";
+		var may = data.Has( SuperuserPermissions.ModulesManage );
+		_onPage.Clear();
+		var shown = 0;
+		for ( int i = 0; i < page.Items.Count && i < SuperuserMenuPage.PageSize; i++ )
+		{
+			var module = page.Items[i] as SuperuserMenuModule;
+			if ( module is null ) continue;
+			_onPage.Add( module.Id );
+			var row = Row( module.Id );
+			_rowsPanel.SetChildIndex( row, shown );
+			row.Show( module, shown % 2 == 1, may );
+			shown++;
+		}
+		Forget();
+		var failed = page.State == "failed";
+		_empty.Text = failed ? page.Problem : _query.Search != "" ? "No modules match \"" + _query.Search + "\"" : "No modules are installed";
+		_empty.SetClass( "hidden", shown > 0 && !failed );
+		_empty.SetClass( "error", failed );
+		_pager.Set( _query.Page, Math.Max( 1, page.Pages ) );
+		_pager.SetClass( "hidden", page.Pages <= 1 );
+		_summary.Text = Summary( data.Modules() );
+		_summary.SetClass( "error", Failed( data.Modules() ) > 0 );
+	}
+
+	// "6 modules, 4 running, 1 failed", from the snapshot of every module the rail uses
+	static string Summary( List<SuperuserMenuModule> modules )
+	{
+		var running = 0;
+		for ( int i = 0; i < modules.Count && i < SuperuserModulesRules.MostModules; i++ ) if ( modules[i].Running ) running++;
+		var failed = Failed( modules );
+		var text = modules.Count + (modules.Count == 1 ? " module, " : " modules, ") + running + " running";
 		return failed == 0 ? text : text + ", " + failed + " failed";
 	}
 
-	static bool Matches( SuperuserMenuModule module, string query )
-		=> module.Title.ToLowerInvariant().Contains( query ) || module.Id.Contains( query )
-			|| module.Author.ToLowerInvariant().Contains( query ) || module.Description.ToLowerInvariant().Contains( query );
+	static int Failed( List<SuperuserMenuModule> modules )
+	{
+		var failed = 0;
+		for ( int i = 0; i < modules.Count && i < SuperuserModulesRules.MostModules; i++ )
+			if ( SuperuserModulesRules.State( modules[i] ) == "failed" ) failed++;
+		return failed;
+	}
 
 	SuperuserModulesRow Row( string id )
 	{
@@ -143,13 +172,13 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		return row;
 	}
 
-	// Rows of modules no longer installed go
-	void Forget( List<SuperuserMenuModule> modules )
+	// Rows of modules not on this page go
+	void Forget()
 	{
-		if ( _rows.Count <= modules.Count ) return;
+		if ( _rows.Count == _onPage.Count ) return;
 		_gone.Clear();
 		foreach ( var id in _rows.Keys )
-			if ( SuperuserModulesRules.Find( SuperuserMenuSections.Data( _body ), id ) is null ) _gone.Add( id );
+			if ( !_onPage.Contains( id ) ) _gone.Add( id );
 		for ( int i = 0; i < _gone.Count; i++ )
 		{
 			_rows[_gone[i]].Delete( true );
@@ -181,7 +210,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		_open = SuperuserModulesRules.Find( data, key ?? "" ) is null ? "" : key;
 		_list.SetClass( "hidden", _open != "" );
 		_detail.SetClass( "hidden", _open == "" );
-		if ( _open != "" ) _detail.TakeIn( data, _open );
+		if ( _open != "" ) _detail.Open( _open );
 	}
 
 	/// <summary>Escape: the details close, then the search clears.</summary>
