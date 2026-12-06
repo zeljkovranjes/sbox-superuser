@@ -167,7 +167,10 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 	}
 
 	/// <summary>Shows it as wrong (a red ring) until it changes.</summary>
-	public void MarkInvalid( bool invalid ) => SetClass( "invalid", invalid );
+	public void MarkInvalid( bool invalid )
+	{
+		SetClass( "invalid", invalid );
+	}
 
 	public void FocusFirst()
 	{
