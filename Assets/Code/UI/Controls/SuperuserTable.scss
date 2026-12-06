@@ -86,14 +86,15 @@
 		&.right { text-align: right; font-family: $font-ui; font-size: $fs-label; font-variant-numeric: tabular-nums; }
 	}
 
-	// A player column: the avatar, then the name (clipped with an ellipsis)
+	// A player column: the avatar, then the name filling the rest (clipped with an ellipsis only when the column is full;
+	// sized by the column, not by the text, which measured as its first word)
 	.player-cell
 	{
 		flex-direction: row;
 		align-items: center;
 		gap: 8px;
 
-		.player-name { flex-shrink: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		.player-name { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	}
 
 	// A cell's status (SuperuserTableRow.Tones): the words themselves in the outcome's colour, kept on a selected row
