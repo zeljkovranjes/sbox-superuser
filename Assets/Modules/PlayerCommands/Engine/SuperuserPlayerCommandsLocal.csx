@@ -13,6 +13,7 @@ public sealed class SuperuserPlayerCommandsLocal
 	string _mode = "";
 	Vector3 _anchor;
 	string _watching = "";
+	SuperuserPlayerCommandsIds _ids = new SuperuserPlayerCommandsIds();
 	Angles _watchAngles;
 	SuperuserPlayerCommandsBanner _banner;
 	List<string> _frozenActions = new List<string> { "jump", "duck", "run", "walk", "attack1", "attack2", "reload", "use", "noclip", "die", "drop", "undo", "flashlight" };
@@ -126,7 +127,7 @@ public sealed class SuperuserPlayerCommandsLocal
 	public void Spectate( SuperuserPlayerCommandsNet net )
 	{
 		if ( _watching == "" ) return;
-		var connection = SuperuserPlayerCommandsBodies.Find( _watching );
+		var connection = _ids.Find( _watching );
 		if ( connection is null )
 		{
 			_watching = "";
