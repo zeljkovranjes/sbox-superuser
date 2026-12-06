@@ -74,13 +74,6 @@ public static class SuperuserRanksRules
 		return Math.Max( 1L, minutes ) + "m";
 	}
 
-	/// <summary>The rank line that puts <paramref name="member"/> back as they are now (their rank and time left).</summary>
-	public static string RestoreLine( SuperuserMenuRankMember member )
-	{
-		var length = Remaining( member.ExpiresTicks );
-		return "rank " + member.SteamId + " " + member.Rank + (length == "" ? "" : " " + length);
-	}
-
 	/// <summary>Whether <paramref name="ancestor"/> is <paramref name="id"/> or among the ranks it inherits (bounded stack, no recursion).</summary>
 	public static bool Inherits( List<SuperuserMenuRank> ranks, string id, string ancestor )
 	{

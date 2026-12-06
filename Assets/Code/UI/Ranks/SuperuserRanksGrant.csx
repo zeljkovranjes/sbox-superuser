@@ -210,6 +210,7 @@ public sealed class SuperuserRanksGrant : Sandbox.UI.Panel
 		var done = rank == SuperuserRanksRules.Player ? _name + " no longer has a rank"
 			: _name + " is now " + _context.Title( rank ) + SuperuserRanksUi.ForWords( length );
 		var line = "rank " + _steamId + " " + rank + (length == "" ? "" : " " + length);
-		if ( SuperuserMenuSections.Change( this, line, done, SuperuserRanksRules.RestoreLine( _member ) ) != 0 ) _modal.Close();
+		// The host's Undo: it carries the exact end and the ranks they go back to after it
+		if ( SuperuserMenuSections.Change( this, line, done, "" ) != 0 ) _modal.Close();
 	}
 }

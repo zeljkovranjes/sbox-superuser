@@ -111,12 +111,6 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		SuperuserModulesParts.Docs( _info, this, module );
 	}
 
-	/// <summary>The switch back to <paramref name="on"/> for module <paramref name="id"/> (the admin kept it on).</summary>
-	public void ShowSwitch( string id, bool on )
-	{
-		if ( id == _module ) _toggle.Set( on, false );
-	}
-
 	// Why it failed and its errors, in red, before anything else
 	void Problems( SuperuserMenuModule module )
 	{

@@ -186,20 +186,13 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		}
 	}
 
-	/// <summary>A row's switch was flipped: on or off on the host (off asks first when other modules need it).</summary>
+	/// <summary>A row's switch was flipped: on or off on the host at once, with Undo.</summary>
 	public void Switched( string id, bool on )
 	{
 		var data = SuperuserMenuSections.Data( _body );
 		var module = SuperuserModulesRules.Find( data, id );
 		if ( module is null ) return;
-		System.Action kept = () => { KeptOn( id ); };
-		SuperuserModulesRules.Switch( _body, data, module, on, kept );
-	}
-
-	void KeptOn( string id )
-	{
-		if ( _rows.ContainsKey( id ) ) _rows[id].ShowSwitch( true );
-		_detail.ShowSwitch( id, true );
+		SuperuserModulesRules.Switch( _body, data, module, on );
 	}
 
 	/// <summary>Opens module <paramref name="key"/>'s details ("" back to the table).</summary>

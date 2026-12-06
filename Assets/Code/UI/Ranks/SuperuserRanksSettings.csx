@@ -188,12 +188,7 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 	{
 		var rank = _definition;
 		if ( rank is null || SuperuserRanksRules.DeleteRefusal( _context.Data, _context.Ranks, _rank ) != "" ) return;
-		var undo = new List<string>();
-		undo.Add( "group create " + rank.Id + " " + rank.Immunity + " " + SuperuserRanksRules.ParentsArgument( rank.Parents ) );
-		for ( int i = 0; i < rank.Allowed.Count && i < 1024; i++ ) undo.Add( "group allow " + rank.Id + " " + rank.Allowed[i] );
-		for ( int i = 0; i < rank.Denied.Count && i < 1024; i++ ) undo.Add( "group deny " + rank.Id + " " + rank.Denied[i] );
-		if ( rank.BanLimit != "" ) undo.Add( "group limit " + rank.Id + " ban " + rank.BanLimit );
-		if ( rank.GagLimit != "" ) undo.Add( "group limit " + rank.Id + " gag " + rank.GagLimit );
-		SuperuserMenuSections.Change( this, "group delete " + rank.Id, "Deleted " + SuperuserRanksRules.Title( rank ), string.Join( "\n", undo ) );
+		// The host's Undo: one command that makes it again with everything it had
+		SuperuserMenuSections.Change( this, "group delete " + rank.Id, "Deleted " + SuperuserRanksRules.Title( rank ), "" );
 	}
 }

@@ -124,7 +124,7 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		if ( member is null || _refusal != "" ) return;
 		var name = SuperuserRanksRules.Name( member );
 		var done = _rank.Id == SuperuserRanksRules.Owner ? name + " is no longer an owner" : name + " is no longer " + SuperuserRanksRules.Title( _rank );
-		SuperuserMenuSections.Change( this, "rank " + steamId + " " + SuperuserRanksRules.Player, done, SuperuserRanksRules.RestoreLine( member ) );
+		SuperuserMenuSections.Change( this, "rank " + steamId + " " + SuperuserRanksRules.Player, done, "" );
 	}
 
 	/// <summary>Once a frame while shown: the page follows the data and the search; times left tick every few seconds.</summary>

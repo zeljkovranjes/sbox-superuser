@@ -70,10 +70,10 @@ public static class SuperuserModulesRules
 	}
 
 	/// <summary>
-	/// Switches <paramref name="module"/> on or off. Off with running modules that need it asks first (they stop
-	/// too); <paramref name="kept"/> runs when the admin keeps it on. Undo switches it (and those) back.
+	/// Switches <paramref name="module"/> on or off at once. Off also stops the running modules that need it; the toast
+	/// names them, and Undo switches it (and those) back.
 	/// </summary>
-	public static void Switch( Sandbox.UI.Panel anyPanel, SuperuserMenuData data, SuperuserMenuModule module, bool on, System.Action kept )
+	public static void Switch( Sandbox.UI.Panel anyPanel, SuperuserMenuData data, SuperuserMenuModule module, bool on )
 	{
 		var title = module.Title != "" ? module.Title : module.Id;
 		if ( on )
@@ -82,17 +82,6 @@ public static class SuperuserModulesRules
 			return;
 		}
 		var dependents = Dependents( data, module.Id, true );
-		if ( dependents.Count == 0 )
-		{
-			SuperuserMenuSections.Change( anyPanel, "module " + module.Id + " off", title + " is off", "module " + module.Id + " on" );
-			return;
-		}
-		Warn( anyPanel, module, title, dependents, kept );
-	}
-
-	// "Turn off CAnticheat? Prop protection needs it and stops too."
-	static void Warn( Sandbox.UI.Panel anyPanel, SuperuserMenuModule module, string title, List<SuperuserMenuModule> dependents, System.Action kept )
-	{
 		var names = new List<string>();
 		var undo = "module " + module.Id + " on";
 		for ( int i = 0; i < dependents.Count && i < MostModules; i++ )
@@ -100,23 +89,12 @@ public static class SuperuserModulesRules
 			names.Add( dependents[i].Title != "" ? dependents[i].Title : dependents[i].Id );
 			undo += "\nmodule " + dependents[i].Id + " on";
 		}
-		var list = names.Count == 1 ? names[0] : string.Join( ", ", names.GetRange( 0, names.Count - 1 ) ) + " and " + names[names.Count - 1];
-		var text = list + (names.Count == 1 ? " needs it and stops" : " need it and stop") + " too. Undo turns them back on.";
-		var modal = SuperuserModal.Open( anyPanel, "m", "Turn off " + title + "?", "" );
-		modal.Body.AddChild( new Sandbox.UI.Label( text ) ).AddClass( "modal-text" );
-		var done = title + " is off; " + (names.Count == 1 ? "so is " : "so are ") + list;
-		// Closed any way but Turn off (Keep it on, Escape, the scrim): the switch shows it on again
-		var turnedOff = false;
-		System.Action closed = () => { if ( !turnedOff && kept is not null ) kept(); };
-		modal.Layer.Closed = closed;
-		System.Action keep = modal.Close;
-		modal.AddAction( "Keep it on", "secondary", keep );
-		System.Action off = () =>
+		var done = title + " is off";
+		if ( names.Count > 0 )
 		{
-			turnedOff = true;
-			modal.Close();
-			SuperuserMenuSections.Change( anyPanel, "module " + module.Id + " off", done, undo );
-		};
-		modal.AddAction( "Turn off", "destructive", off );
+			var list = names.Count == 1 ? names[0] : string.Join( ", ", names.GetRange( 0, names.Count - 1 ) ) + " and " + names[names.Count - 1];
+			done += "; " + (names.Count == 1 ? "so is " : "so are ") + list + ", which need" + (names.Count == 1 ? "s" : "") + " it";
+		}
+		SuperuserMenuSections.Change( anyPanel, "module " + module.Id + " off", done, undo );
 	}
 }
