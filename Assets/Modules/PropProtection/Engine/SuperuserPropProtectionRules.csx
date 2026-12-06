@@ -17,10 +17,14 @@ public sealed class SuperuserPropProtectionRules
 	List<string> _owners = new List<string>();
 	List<string> _away = new List<string>();
 	List<string> _sorted = new List<string>();
-	HashSet<string> _allowed = new HashSet<string>();
-	HashSet<string> _buddies = new HashSet<string>();
-	HashSet<string> _allowedSent = new HashSet<string>();
-	HashSet<string> _buddiesSent = new HashSet<string>();
+	// One flag per (actor, owner) pair of this sweep, and the lists and flags last published: a sweep that changed
+	// nothing allocates nothing
+	List<bool> _allowed = new List<bool>();
+	List<bool> _buddies = new List<bool>();
+	List<bool> _allowedSent = new List<bool>();
+	List<bool> _buddiesSent = new List<bool>();
+	List<string> _idsSent = new List<string>();
+	List<string> _ownersSent = new List<string>();
 	string _allowedText = "";
 	string _buddiesText = "";
 	bool _sweeping;
@@ -52,16 +56,21 @@ public sealed class SuperuserPropProtectionRules
 			if ( actorId == ownerId ) continue;
 			if ( state.Buddies.Has( ownerId, actorId ) )
 			{
-				_buddies.Add( ownerId + ">" + actorId );
-				_allowed.Add( actorId + ">" + ownerId );
+				_buddies[_pair - 1] = true;
+				_allowed[_pair - 1] = true;
 			}
-			else if ( state.MayBypass( _players[actor], ownerId ) ) _allowed.Add( actorId + ">" + ownerId );
+			else if ( state.MayBypass( _players[actor], ownerId ) ) _allowed[_pair - 1] = true;
 		}
 
 		if ( _pair < total ) return;
 		_sweeping = false;
-		if ( !_allowed.SetEquals( _allowedSent ) ) _allowedText = Joined( _allowed, _allowedSent );
-		if ( !_buddies.SetEquals( _buddiesSent ) ) _buddiesText = Joined( _buddies, _buddiesSent );
+		if ( Changed() )
+		{
+			_allowedText = Joined( _allowed, false );
+			_buddiesText = Joined( _buddies, true );
+			Remember();
+		}
+
 		net.Publish( _allowedText, _buddiesText, Guards( state.Settings ) );
 	}
 
@@ -86,16 +95,59 @@ public sealed class SuperuserPropProtectionRules
 			if ( !_owners.Contains( id ) ) _owners.Add( id );
 		_allowed.Clear();
 		_buddies.Clear();
+		var total = _ids.Count * _owners.Count;
+		for ( var i = 0; i < total; i++ )
+		{
+			_allowed.Add( false );
+			_buddies.Add( false );
+		}
+
 		_pair = 0;
 	}
 
-	// The pairs, sorted, as published text; remembered as sent
-	string Joined( HashSet<string> pairs, HashSet<string> sent )
+	bool Changed() => !SameIds( _ids, _idsSent ) || !SameIds( _owners, _ownersSent ) || !SameFlags( _allowed, _allowedSent ) || !SameFlags( _buddies, _buddiesSent );
+
+	void Remember()
 	{
-		sent.Clear();
-		sent.UnionWith( pairs );
+		_idsSent.Clear();
+		_idsSent.AddRange( _ids );
+		_ownersSent.Clear();
+		_ownersSent.AddRange( _owners );
+		_allowedSent.Clear();
+		_allowedSent.AddRange( _allowed );
+		_buddiesSent.Clear();
+		_buddiesSent.AddRange( _buddies );
+	}
+
+	static bool SameIds( List<string> a, List<string> b )
+	{
+		if ( a.Count != b.Count ) return false;
+		for ( var i = 0; i < a.Count; i++ )
+			if ( a[i] != b[i] ) return false;
+		return true;
+	}
+
+	static bool SameFlags( List<bool> a, List<bool> b )
+	{
+		if ( a.Count != b.Count ) return false;
+		for ( var i = 0; i < a.Count; i++ )
+			if ( a[i] != b[i] ) return false;
+		return true;
+	}
+
+	// The flagged pairs, sorted, as published text: "actor>owner", or "owner>actor" for buddies
+	string Joined( List<bool> pairs, bool ownerFirst )
+	{
+		var owners = _owners.Count;
 		_sorted.Clear();
-		_sorted.AddRange( pairs );
+		for ( var i = 0; i < pairs.Count; i++ )
+		{
+			if ( !pairs[i] ) continue;
+			var actorId = _ids[i / owners];
+			var ownerId = _owners[i % owners];
+			_sorted.Add( ownerFirst ? ownerId + ">" + actorId : actorId + ">" + ownerId );
+		}
+
 		_sorted.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
 		return string.Join( ",", _sorted );
 	}

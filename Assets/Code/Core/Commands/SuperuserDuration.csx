@@ -37,6 +37,19 @@ public sealed class SuperuserDuration
 		return Seconds + "s";
 	}
 
+	/// <summary>A length for people, its two largest units: "45s", "12m", "1h 20m", "3d 4h", "2w 1d" (≤ 0 is "0s").</summary>
+	public static string Span( long seconds )
+	{
+		if ( seconds <= 0 ) return "0s";
+		if ( seconds < Minute ) return seconds + "s";
+		if ( seconds < Hour ) return seconds / Minute + "m";
+		if ( seconds < Day ) return Pair( seconds / Hour, "h", seconds % Hour / Minute, "m" );
+		if ( seconds < Week ) return Pair( seconds / Day, "d", seconds % Day / Hour, "h" );
+		return Pair( seconds / Week, "w", seconds % Week / Day, "d" );
+	}
+
+	static string Pair( long major, string majorUnit, long minor, string minorUnit ) => minor == 0 ? major + majorUnit : $"{major}{majorUnit} {minor}{minorUnit}";
+
 	/// <summary>True when this is at most <c>limit</c>; permanent exceeds every finite limit.</summary>
 	public bool IsWithin( SuperuserDuration limit )
 	{

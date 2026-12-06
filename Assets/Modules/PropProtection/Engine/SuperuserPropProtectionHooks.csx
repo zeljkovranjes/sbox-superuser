@@ -32,6 +32,7 @@ public sealed class SuperuserPropProtectionHooks
 			var ownable = _owned[i];
 			if ( !ownable.IsValid() ) continue;
 			var root = ownable.GameObject;
+			if ( SuperuserPropProtectionProps.IsWeapon( root ) ) continue;
 			var owner = ownable.Owner;
 			if ( running && owner is not null && state.Own( root, owner ) is not null ) continue;
 			SuperuserPropProtectionHook.Attach( root );

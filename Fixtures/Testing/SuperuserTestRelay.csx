@@ -26,6 +26,29 @@ public sealed class SuperuserTestRelay : Component
 		Report( $"{question}: answers=[{answers}] muted=[{string.Join( ",", muted )}] catalog={catalog.Length} ranks={host?.Ranks} gagged={host?.Gagged}" );
 	}
 
+	/// <summary>
+	/// The host asks the player named <c>name</c> to use their screenshot client: "take" (arg: Steam ID), "fetch" /
+	/// "delete" (arg: id), "list" (arg: Steam ID or ""), "view" (arg: Steam ID, opens the viewer) or "state" (arg: id);
+	/// they answer with <see cref="Report"/>, with what their last capture cost.
+	/// </summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void Shots( string name, string action, string arg )
+	{
+		if ( Networking.IsHost || Connection.Local is null || Connection.Local.DisplayName != name ) return;
+		var host = SuperuserHost.Find( Scene );
+		var shots = host.Shots;
+		if ( action == "take" ) shots.Take( host, arg, "relay" );
+		else if ( action == "fetch" ) shots.Fetch( host, arg );
+		else if ( action == "delete" ) shots.Delete( arg );
+		else if ( action == "list" ) shots.Browse( host, arg, 1 );
+		else if ( action == "view" ) SuperuserScreenshotScreen.Show( Scene, arg, "" );
+		var record = shots.Record( arg );
+		var picture = shots.Picture( arg );
+		Report( $"shots {action} {arg}: record={(record is null ? "none" : record.Status)} image={(picture is null ? "none" : picture.Width + "x" + picture.Height)}"
+			+ $" problem='{shots.Problem( arg )}' refused='{shots.Refused( arg )}' pending='{shots.Pending( arg )}' listed={shots.Listed( arg ).Count}/{shots.ListedTotal( arg )}"
+			+ $" version={shots.Version} capture='{shots.CaptureTimings}'" );
+	}
+
 	[Rpc.Host]
 	public void Report( string text )
 	{

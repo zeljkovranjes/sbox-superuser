@@ -22,6 +22,67 @@ public static class Superuser
 		else host.SendAnswer( caller, SuperuserCommandRunner.ResultJson( "", result ) );
 	}
 
+	const int MostReason = 256;
+	const int MostLabel = 32;
+
+	/// <summary>
+	/// Kicks an online player as the server (host only): /kick's checks (the target's rank), journal, audit and
+	/// moderation history, as if the console typed it, with <c>actorLabel</c> (e.g. your module's title) as the actor in
+	/// the audit. The reason may hold any text; control characters become spaces. Null when they were kicked, else why
+	/// not in plain words.
+	/// </summary>
+	public static string Kick( Connection player, string reason, string actorLabel )
+	{
+		var id = SuperuserHostState.PlayerId( player );
+		if ( id is null ) return "There is no player to kick, or their Steam ID couldn't be read.";
+		return RunAs( actorLabel, Tokens( "kick", id, "", reason ) );
+	}
+
+	/// <summary>
+	/// Bans a player by Steam ID, online or not, for <c>seconds</c> (0 for good), as the server (host only), the same
+	/// way as <see cref="Kick"/>: /ban's checks, journal, audit, moderation history and ban screen. Null when banned,
+	/// else why not in plain words.
+	/// </summary>
+	public static string Ban( string steamId, long seconds, string reason, string actorLabel )
+	{
+		if ( !SuperuserSteamId.IsValid( steamId ) ) return $"'{steamId}' isn't a Steam ID.";
+		if ( seconds < 0 ) return "A ban can't last less than nothing.";
+		var length = seconds == 0 ? SuperuserDuration.Permanent() : SuperuserDuration.OfSeconds( seconds );
+		return RunAs( actorLabel, Tokens( "ban", steamId, length.Text(), reason ) );
+	}
+
+	static List<string> Tokens( string command, string target, string length, string reason )
+	{
+		var tokens = new List<string> { command, target };
+		if ( length != "" ) tokens.Add( length );
+		var text = Plain( reason, MostReason );
+		if ( text != "" ) tokens.Add( text );
+		return tokens;
+	}
+
+	static string RunAs( string actorLabel, List<string> tokens )
+	{
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( host is null || host.State is null ) throw new Exception( "This part of Superuser runs on the host only." );
+		var label = Plain( actorLabel, MostLabel );
+		var result = SuperuserCommandRunner.RunAs( host.State, host, label == "" ? "Console" : label, tokens );
+		Log.Info( "Superuser: " + result.Message );
+		return result.Outcome == "success" ? null : result.Message;
+	}
+
+	// Control characters become spaces; trimmed and cut to fit
+	static string Plain( string text, int most )
+	{
+		var plain = new StringBuilder();
+		foreach ( var character in text ?? "" )
+		{
+			if ( plain.Length >= most ) break;
+			plain.Append( char.IsControl( character ) ? ' ' : character );
+		}
+
+		return plain.ToString().Trim();
+	}
+
 	/// <summary>Registers a command of the module being started; its permission must be Superuser's or the module's own.</summary>
 	public static void Command( SuperuserCommandDescriptor command )
 	{
@@ -229,6 +290,17 @@ public static class Superuser
 		return id is not null && state.Resolver is not null && state.Resolver.MayAct( id, permission, target ).IsAllowed;
 	}
 
+	/// <summary>
+	/// Tells every module (<see cref="SuperuserModule.OnMoved"/>) that your module just moved this player on purpose: a
+	/// teleport, a push. Host only; does nothing elsewhere.
+	/// </summary>
+	public static void Moved( Connection player )
+	{
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( player is null || host is null || host.State is null ) return;
+		host.State.Modules.Moved( player );
+	}
+
 	/// <summary>A line in the player's chat box.</summary>
 	public static void Notify( Connection player, string text )
 	{
@@ -244,6 +316,31 @@ public static class Superuser
 		var adapter = host.Adapter;
 		if ( adapter is not null ) adapter.Watch( target );
 	}
+
+	/// <summary>
+	/// Asks a player's machine for a screenshot of what their game shows (on the host), e.g. as evidence for a flag.
+	/// The id of the screenshot to come, or null when it can't be asked now (not online, one already on its way,
+	/// asked too often). The host keeps it with "Taken by: Module" and the reason; staff with
+	/// admin.players.screenshot open it by id. It shows the game's own rendered frame: overlays drawn outside the game
+	/// never appear, and a modified client can send a fake image; a client that never answers is recorded as
+	/// "no answer". Follow it with <see cref="ScreenshotStatus"/>.
+	/// </summary>
+	public static string RequestScreenshot( Connection target, string reason )
+	{
+		var state = State();
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		var request = state.Screenshots.Request( state, host, null, "Module", target, reason );
+		if ( request is null ) return null;
+		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Module", SuperuserScreenshots.Command, request.Id,
+			new List<string> { request.Target }, "success", "A module asked for a screenshot: " + request.Reason );
+		return request.Id;
+	}
+
+	/// <summary>
+	/// Where a screenshot is: "waiting" (asked, not here yet), "ok" (kept with its image), "noanswer", "left" (the
+	/// player left first), "failed", or "" for an id the host doesn't keep (never asked, or removed since).
+	/// </summary>
+	public static string ScreenshotStatus( string id ) => State().Screenshots.Status( id );
 
 	static SuperuserHostState State()
 	{

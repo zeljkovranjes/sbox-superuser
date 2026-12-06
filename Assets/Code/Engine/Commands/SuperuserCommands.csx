@@ -23,6 +23,7 @@ public static class SuperuserCommands
 			case "help": return Help( state, actor, arguments );
 			case "claim": return state.Claim.Run( state, host, actor, arguments.Text( "code" ) );
 			case "rank": return SuperuserRankActions.Rank( state, host, actor, arguments );
+			case "rankof": return SuperuserCommandResult.Success( SuperuserRankActions.Describe( state, arguments.Player( "target" ), SuperuserHostState.Now() ) );
 			case "kick": return SuperuserModerationActions.Kick( state, actor, arguments );
 			case "ban": return SuperuserModerationActions.Restrict( state, host, actor, arguments, SuperuserModerationKind.Ban );
 			case "gag": return SuperuserModerationActions.Restrict( state, host, actor, arguments, SuperuserModerationKind.VoiceGag );
@@ -35,6 +36,8 @@ public static class SuperuserCommands
 			case "punishments": return SuperuserPunishActions.Rules( state );
 			case "punishment": return SuperuserPunishActions.Edit( state, arguments );
 			case "evasion": return SuperuserEvasionActions.Run( state, actor, dispatch );
+			case "screenshot": return Screenshot( state, host, caller, arguments );
+			case "screenshots": return Screenshots( state, host, caller, arguments );
 			case "modules": return state.Modules.List();
 			case "module": return state.Modules.Toggle( state, host, arguments.Text( "id" ), arguments.Text( "state" ) == "on" );
 			case "set": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, false );
@@ -52,7 +55,13 @@ public static class SuperuserCommands
 		return new List<SuperuserCommandDescriptor>
 		{
 			Read( "help", SuperuserPermissions.Help, "List your commands, or explain one." ).Argument( SuperuserArgumentDescriptor.Text( "command", "The command to explain." ).Optional() ),
-			Change( "rank", SuperuserPermissions.RanksManage, "Set a player's rank (player, a group, or owner).", anyone ).Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank to give." ) ),
+			Change( "rank", SuperuserPermissions.RanksManage, "Set a player's rank (player, a group, or owner), for good or for a length of time.", anyone )
+				.Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank to give." ) )
+				.Argument( SuperuserArgumentDescriptor.Duration( "length", "For how long: 30m, 2h, 7d; perm or left out for good. Then they go back to the rank they had." ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Text( "back", "After a length: the ranks to go back to instead, comma-separated (player for none)." ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Integer( "until", "After back: end at this time (UTC Unix seconds) instead of after the length." ).Between( 1, SuperuserUtc.MaximumSeconds ).Optional() ),
+			Read( "rankof", SuperuserPermissions.RanksManage, "Show a player's rank, and how long a temporary one has left." )
+				.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose rank: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) ),
 			Change( "kick", SuperuserPermissions.Kick, "Remove a player from the server.", players ).Argument( Reason() ),
 			Change( "ban", SuperuserPermissions.Ban, "Ban a player, online or not, for a length of time or for good.", anyone ).Argument( Length() ).Argument( Reason() ),
 			Change( "unban", SuperuserPermissions.Unban, "Lift a player's ban.", SuperuserTargetPolicy.AnyPlayer ).Argument( Reason() ),
@@ -61,6 +70,10 @@ public static class SuperuserCommands
 			Change( "warn", SuperuserPermissions.Warn, "Warn a player; enough warnings punish on their own.", anyone ).Argument( Reason() ),
 			Change( "note", SuperuserPermissions.Note, "Leave a note on a player for staff; they never see it.", anyone )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "text", "The note." ) ),
+			Change( "screenshot", SuperuserPermissions.Screenshot, "See what a player's game shows: their machine sends a screenshot of its own rendered frame.", players )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "reason", "Why, for the record." ).Optional() ),
+			Read( "screenshots", SuperuserPermissions.Screenshot, "Open a player's kept screenshots in the viewer, online or not." )
+				.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose screenshots: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) ),
 			Read( "history", SuperuserPermissions.History, "A player's bans, gags, warnings, notes and kicks, newest first." )
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose history.", SuperuserTargetPolicy.AnyPlayer ) )
 				.Argument( SuperuserArgumentDescriptor.Integer( "page", "The page, from 1." ).Between( 1, 1000 ).Optional() ),
@@ -120,6 +133,23 @@ public static class SuperuserCommands
 	static SuperuserArgumentDescriptor Reason() => SuperuserArgumentDescriptor.Remainder( "reason", "Why, for the record and the player." ).Optional();
 
 	static SuperuserArgumentDescriptor Length() => SuperuserArgumentDescriptor.Duration( "length", "How long: 30m, 2h, 7d or perm." );
+
+	static SuperuserCommandResult Screenshot( SuperuserHostState state, SuperuserHost host, Connection caller, SuperuserArguments arguments )
+	{
+		var target = state.FindPlayer( arguments.Player( "target" ) );
+		var request = state.Screenshots.Request( state, host, caller, "Console", target, arguments.Has( "reason" ) ? arguments.Text( "reason" ) : "" );
+		if ( request is null ) return SuperuserCommandResult.Refused( "conflict", state.Screenshots.Refusal );
+		var where = caller is null ? $"it is kept in {SuperuserScreenshots.Folder}/" : "it opens for you when it arrives";
+		return SuperuserCommandResult.Success( $"Asked {request.TargetName} for a screenshot ({request.Id}); {where}." );
+	}
+
+	static SuperuserCommandResult Screenshots( SuperuserHostState state, SuperuserHost host, Connection caller, SuperuserArguments arguments )
+	{
+		if ( caller is null ) return SuperuserCommandResult.Refused( "unsupported", "Screenshots open in the game's viewer; the console can't show them." );
+		var target = arguments.Player( "target" );
+		state.Screenshots.Open( host, caller, target );
+		return SuperuserCommandResult.Success( $"Opening the kept screenshots of {target}." );
+	}
 
 	static SuperuserCommandResult Help( SuperuserHostState state, string actor, SuperuserArguments arguments )
 	{

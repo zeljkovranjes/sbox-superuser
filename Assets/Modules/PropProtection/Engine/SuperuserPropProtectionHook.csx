@@ -16,7 +16,7 @@ public sealed class SuperuserPropProtectionHook : Component, IPhysgunEvent, ICar
 
 	public void OnPhysgunGrab( IPhysgunEvent.GrabEvent e )
 	{
-		if ( e.Cancelled ) return;
+		if ( e.Cancelled || Carried ) return;
 		var net = SuperuserPropProtectionNet.Find( Scene );
 		if ( net is null ) return;
 		if ( !net.MayTouch( e.Grabber, GameObject, SuperuserPropProtectionNet.GuardPhysgun, Owner ) ) e.Cancelled = true;
@@ -35,7 +35,7 @@ public sealed class SuperuserPropProtectionHook : Component, IPhysgunEvent, ICar
 
 	public void OnCarryGrab( PlayerCarryEvent e )
 	{
-		if ( e.Cancelled ) return;
+		if ( e.Cancelled || Carried ) return;
 		var net = SuperuserPropProtectionNet.Find( Scene );
 		var player = e.Player is null ? null : e.Player.Network.Owner;
 		if ( net is not null && !net.MayTouch( player, GameObject, SuperuserPropProtectionNet.GuardCarry, Owner ) ) e.Cancelled = true;
@@ -53,13 +53,18 @@ public sealed class SuperuserPropProtectionHook : Component, IPhysgunEvent, ICar
 
 	public void OnToolgunSelect( IToolgunEvent.SelectEvent e )
 	{
-		if ( e.Cancelled ) return;
+		if ( e.Cancelled || Carried ) return;
 		var net = SuperuserPropProtectionNet.Find( Scene );
 		if ( net is not null && !net.MayTouch( e.User, GameObject, SuperuserPropProtectionNet.GuardToolgun, Owner ) ) e.Cancelled = true;
 	}
 
+	// Sandbox asks a player's whole hierarchy: a hook that ended up inside another object (an old one on a weapon
+	// someone picked up) must not answer for its carrier
+	bool Carried => GameObject.Root.Id != GameObject.Id;
+
 	void Handled( bool held )
 	{
+		if ( Carried ) return;
 		var net = SuperuserPropProtectionNet.Find( Scene );
 		if ( net is not null ) net.Handled( GameObject, held );
 	}
@@ -94,6 +99,6 @@ public sealed class SuperuserPropProtectionHook : Component, IPhysgunEvent, ICar
 		hook = root.Components.Create<SuperuserPropProtectionHook>();
 		hook.Flags = hook.Flags | ComponentFlags.NotSaved;
 		hook.Owner = owner;
-		if ( root.Network.Active ) root.Network.Refresh();
+		if ( root.Network.Active ) root.Network.Refresh( hook );
 	}
 }

@@ -50,10 +50,12 @@ sealed class SuperuserEngine
 		return folders.FirstOrDefault( f => !string.IsNullOrEmpty( f ) && File.Exists( Path.Combine( f, "Breen.dll" ) ) );
 	}
 
+	// The Sandbox game the editor loads for a project whose parent is facepunch.sandbox: the package the install builds
+	// from its own addons/sandbox under addons/sandbox/.bin/<hash>/ (the newest if several). Null when there is none.
 	public static string FindGame( string managed )
 	{
 		var given = Environment.GetEnvironmentVariable( "SUPERUSER_SANDBOX_GAME" );
-		if ( !string.IsNullOrEmpty( given ) ) return given;
+		if ( !string.IsNullOrEmpty( given ) ) return File.Exists( given ) ? given : null;
 		var bin = new DirectoryInfo( Path.Combine( managed, "..", "..", "addons", "sandbox", ".bin" ) );
 		if ( !bin.Exists ) return null;
 		return bin.GetFiles( "package.facepunch.sandbox.dll", SearchOption.AllDirectories ).OrderByDescending( f => f.LastWriteTimeUtc ).FirstOrDefault()?.FullName;

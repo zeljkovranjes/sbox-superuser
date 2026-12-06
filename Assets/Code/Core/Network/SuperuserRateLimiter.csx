@@ -41,6 +41,13 @@ public sealed class SuperuserRateLimiter
 		return true;
 	}
 
+	/// <summary>Whether <c>key</c> could spend <c>cost</c> at <c>now</c>, without spending it.</summary>
+	public bool Has( string key, double now, double cost )
+	{
+		if ( key is null ) return false;
+		return !_tokens.ContainsKey( key ) ? _capacity >= cost : Refilled( key, now ) >= cost;
+	}
+
 	/// <summary>Forgets a key (the player left).</summary>
 	public void Forget( string key )
 	{

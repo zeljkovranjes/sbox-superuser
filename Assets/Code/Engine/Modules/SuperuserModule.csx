@@ -78,6 +78,14 @@ public class SuperuserModule
 	}
 
 	/// <summary>
+	/// On the host: a module moved this player on purpose (a teleport, a push) and said so with Superuser.Moved, so what
+	/// their movement does next is that module's doing (an anticheat forgives it).
+	/// </summary>
+	public virtual void OnMoved( Connection player )
+	{
+	}
+
+	/// <summary>
 	/// One of the module's settings changed (a value, a rank's own value, a reset or a preset load), on the host, after
 	/// it was saved in memory: read it again with Superuser.SettingValue / SettingFor.
 	/// </summary>

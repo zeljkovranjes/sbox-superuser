@@ -18,12 +18,16 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 
 	SuperuserHostState _state;
 	SuperuserClientState _client = new SuperuserClientState();
+	SuperuserScreenshotClient _shots;
 
 	/// <summary>The host's state; null on other machines.</summary>
 	public SuperuserHostState State => _state;
 
 	/// <summary>What this machine heard from the host (every machine).</summary>
 	public SuperuserClientState Client => _client;
+
+	/// <summary>Screenshots on this machine: answering the host as a player, what staff asked and received (every machine).</summary>
+	public SuperuserScreenshotClient Shots => _shots ??= new SuperuserScreenshotClient();
 
 	/// <summary>The game's adapter on this object, or null when the game has none.</summary>
 	public SuperuserGameAdapter Adapter => GameObject.Components.Get<SuperuserGameAdapter>();
@@ -41,12 +45,14 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		}
 
 		_client.Update( this );
+		Shots.Update( this );
 	}
 
 	// The object is going away (scene change, shutdown): save what is still unsaved
 	protected override void OnDestroy()
 	{
 		if ( _state is not null ) _state.Flush();
+		if ( _shots is not null ) _shots.Stop();
 	}
 
 	/// <summary>A player's command request (see <see cref="SuperuserRequest"/>); validated, rate limited and answered privately.</summary>
@@ -122,6 +128,70 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		using ( Rpc.FilterInclude( to ) ) Notice( text );
 	}
 
+	/// <summary>The host asks this player's machine for a screenshot (only they receive it); it answers with <see cref="ScreenshotPart"/>.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ScreenshotCapture( string nonce )
+	{
+		if ( !FromHost() ) return;
+		Shots.Capture( this, nonce );
+	}
+
+	/// <summary>
+	/// A player's machine sends part <c>index</c> of <c>count</c> of the screenshot the host asked for with
+	/// <c>nonce</c> (base64 text; the first part carries its details as JSON), or a count of 0 and why it couldn't.
+	/// </summary>
+	[Rpc.Host]
+	public void ScreenshotPart( string nonce, int index, int count, string text, string details )
+	{
+		if ( _state is null || !_state.IsReady ) return;
+		_state.Screenshots.Part( _state, this, Rpc.Caller ?? Connection.Local, nonce, index, count, text, details );
+	}
+
+	/// <summary>A staff machine asks to take, list, fetch or delete screenshots (JSON, see <see cref="SuperuserScreenshots.Ask"/>).</summary>
+	[Rpc.Host]
+	public void ScreenshotAsk( string json )
+	{
+		if ( _state is null || !_state.IsReady ) return;
+		_state.Screenshots.Ask( _state, this, Rpc.Caller ?? Connection.Local, json );
+	}
+
+	/// <summary>Screenshot news for this staff member (only they receive it): a record, a list, a request waiting, a refusal.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ScreenshotNews( string json )
+	{
+		if ( !FromHost() ) return;
+		Shots.Heard( json );
+	}
+
+	/// <summary>Part of a screenshot's image for this staff member (only they receive it).</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void ScreenshotPiece( string id, int index, int count, string text )
+	{
+		if ( !FromHost() ) return;
+		Shots.Piece( id, index, count, text );
+	}
+
+	/// <summary>The host: asks one player's machine for a screenshot.</summary>
+	public void SendScreenshotCapture( Connection to, string nonce )
+	{
+		if ( to is null ) return;
+		using ( Rpc.FilterInclude( to ) ) ScreenshotCapture( nonce );
+	}
+
+	/// <summary>The host: screenshot news for one staff member.</summary>
+	public void SendScreenshotNews( Connection to, string json )
+	{
+		if ( to is null ) return;
+		using ( Rpc.FilterInclude( to ) ) ScreenshotNews( json );
+	}
+
+	/// <summary>The host: part of an image for one staff member.</summary>
+	public void SendScreenshotPiece( Connection to, string id, int index, int count, string text )
+	{
+		if ( to is null ) return;
+		using ( Rpc.FilterInclude( to ) ) ScreenshotPiece( id, index, count, text );
+	}
+
 	static bool FromHost() => Rpc.Caller is null || Rpc.Caller.IsHost;
 
 	public void OnDamaging( Component.IDamageable.DamageEvent e )
@@ -132,7 +202,7 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 	// The engine tells the host here while the leaving connection still has its Steam ID
 	public void OnDisconnected( Connection channel )
 	{
-		if ( _state is not null ) _state.Disconnected( channel );
+		if ( _state is not null ) _state.Disconnected( this, channel );
 	}
 
 	/// <summary>The Superuser object in a scene, or null.</summary>

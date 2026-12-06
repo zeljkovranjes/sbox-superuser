@@ -13,12 +13,30 @@ public static class SuperuserCommandRunner
 		var actor = caller is null ? SuperuserRankResolver.Console : SuperuserHostState.PlayerId( caller );
 		if ( actor is null ) return SuperuserCommandResult.Refused( "denied", "Your Steam ID couldn't be read." );
 		var actorName = caller is null ? "Console" : caller.DisplayName;
-
 		var dispatch = state.Dispatcher.Prepare( actor, line, state.Resolver, state.Candidates() );
+		return Finish( state, host, caller, actor, actorName, dispatch, Arguments( line ) );
+	}
+
+	/// <summary>
+	/// Runs a command given as tokens (its name first) as the server console, with <paramref name="actorName"/> (e.g. a
+	/// module's title) as the actor's name in the audit: the same checks, journal, audit and moderation history as a
+	/// typed line, without quoting anything (see <see cref="Superuser.Kick"/>).
+	/// </summary>
+	public static SuperuserCommandResult RunAs( SuperuserHostState state, SuperuserHost host, string actorName, List<string> tokens )
+	{
+		if ( !state.IsReady ) return SuperuserCommandResult.Refused( "unsupported", "Superuser is still starting; try again in a moment." );
+		var actor = SuperuserRankResolver.Console;
+		var dispatch = state.Dispatcher.PrepareTokens( actor, tokens, state.Resolver, state.Candidates() );
+		return Finish( state, host, null, actor, actorName, dispatch, SuperuserTokenizer.Join( tokens, 1 ) );
+	}
+
+	static SuperuserCommandResult Finish( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string actorName,
+		SuperuserDispatch dispatch, string arguments )
+	{
 		if ( !dispatch.IsReady )
 		{
 			if ( dispatch.Outcome == "denied" && dispatch.Command is not null )
-				state.AuditRefusal( actor + "|" + dispatch.Command.Name, actor, actorName, dispatch.Command.Name, Arguments( line ), null, dispatch.Message );
+				state.AuditRefusal( actor + "|" + dispatch.Command.Name, actor, actorName, dispatch.Command.Name, arguments, null, dispatch.Message );
 			return SuperuserCommandResult.Refused( dispatch.Outcome, dispatch.Message + Choices( dispatch ) );
 		}
 
@@ -26,23 +44,23 @@ public static class SuperuserCommandRunner
 		var gated = SuperuserSettingActions.Gate( state, actor, dispatch );
 		if ( gated is not null )
 		{
-			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, Arguments( line ), null, gated.Message );
+			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, arguments, null, gated.Message );
 			return gated;
 		}
 
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
 		var id = Guid.NewGuid().ToString();
-		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, "", "" ) );
+		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, arguments, dispatch.Targets, "", "" ) );
 		var result = Execute( state, host, caller, actor, actorName, dispatch, audited );
 		if ( audited )
 		{
-			var outcome = state.Audit( id, SuperuserAuditStage.Outcome, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, result.Outcome, result.Message );
+			var outcome = state.Audit( id, SuperuserAuditStage.Outcome, actor, actorName, command.Name, arguments, dispatch.Targets, result.Outcome, result.Message );
 			state.Journal.End( state.Store, outcome );
 		}
 		else if ( result.Outcome == "denied" )
 		{
 			// A read-only command refused for rank: recorded like the dispatcher's own refusals, throttled per actor and command
-			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, result.Message );
+			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, arguments, dispatch.Targets, result.Message );
 		}
 
 		if ( audited && result.Outcome == "success" ) state.AwaitSave( caller );

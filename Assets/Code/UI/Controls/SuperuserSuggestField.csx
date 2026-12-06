@@ -68,6 +68,7 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 		set
 		{
 			_field.Text = value ?? "";
+			_field.CaretPosition = _field.Text.Length;
 			_typed = _field.Text;
 			_typedAt = -1f;
 		}
@@ -88,6 +89,12 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 	public void FocusField()
 	{
 		_field.Focus();
+	}
+
+	/// <summary>Gives the keyboard back: a field taken out of the panel tree keeps the focus (and every key) otherwise.</summary>
+	public void BlurField()
+	{
+		_field.Blur();
 	}
 
 	/// <summary>The owner's rows for <paramref name="asked"/> (at most 8 shown). An answer for text no longer typed is ignored.</summary>

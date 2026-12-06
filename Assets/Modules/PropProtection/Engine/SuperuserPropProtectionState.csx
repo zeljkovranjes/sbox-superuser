@@ -15,12 +15,19 @@ public sealed class SuperuserPropProtectionState
 	const int MaximumSpawned = 1024;
 	const int MaximumPlayers = 128;
 
+	/// <summary>The last records before the cap go only to players below their share, so one player's spam can't block everyone.</summary>
+	const int ReserveProps = 1024;
+
 	float _passedAt = -100f;
 	float _departedAt = -100f;
 	float _aimedAt = -100f;
 	bool _shielding;
 	bool _saving;
 	bool _fullNoted;
+	float _adoptedFrame = -1f;
+	bool _adoptAgain;
+	Guid _breaking;
+	string _breakingFor = "";
 	SuperuserPropProtectionRules _rules = new SuperuserPropProtectionRules();
 	List<SuperuserPropProtectionProp> _passing = new List<SuperuserPropProtectionProp>();
 	List<BBox> _bodies = new List<BBox>();
@@ -63,6 +70,14 @@ public sealed class SuperuserPropProtectionState
 		if ( !Running ) return;
 		var scene = net.Scene;
 		if ( _saving ) AfterSave( scene );
+		if ( _adoptAgain )
+		{
+			// more tool actions came in the frame of the last pass: one more pass covers them all
+			_adoptAgain = false;
+			_adoptedFrame = Time.Now;
+			if ( Settings.GuardDamage ) Props.AdoptHealth();
+		}
+
 		StepShields();
 		if ( RealTime.Now - _passedAt >= PassSeconds )
 		{
@@ -99,7 +114,6 @@ public sealed class SuperuserPropProtectionState
 	/// <summary>Whether the player outranks the owner (per the immunity rules) and holds propprotection.bypass.</summary>
 	public bool MayBypass( Connection actor, string owner ) => Superuser.MayAct( actor, Bypass, owner );
 
-	/// <summary>Whether whoever is behind this attacker (a player, or the owner of a thrown prop) may damage the prop.</summary>
 	/// <summary>
 	/// Whether the player behind this attacker may damage the prop: the attacker itself, or whoever Sandbox blames for it
 	/// (who held or threw a prop in the last seconds, a vehicle's driver), never a prop's owner as such (a griefer could
@@ -107,12 +121,26 @@ public sealed class SuperuserPropProtectionState
 	/// </summary>
 	public bool MayDamage( GameObject attacker, SuperuserPropProtectionProp record )
 	{
-		if ( !attacker.IsValid() ) return false;
+		var player = Blamed( attacker );
+		return player is not null && MayTouch( player.Network.Owner, record );
+	}
+
+	/// <summary>The Steam ID of the player behind this attacker (see <see cref="MayDamage"/>); "" for nobody.</summary>
+	public string PlayerId( GameObject attacker )
+	{
+		var player = Blamed( attacker );
+		var connection = player is null ? null : player.Network.Owner;
+		return connection is null ? "" : connection.SteamId.ToString();
+	}
+
+	static Player Blamed( GameObject attacker )
+	{
+		if ( !attacker.IsValid() ) return null;
 		var root = attacker.Root;
-		if ( root is null ) return false;
+		if ( root is null ) return null;
 		var player = root.Components.Get<Player>();
 		if ( player is null ) player = DamageBlame.Find( new DamageInfo( 0f, attacker, null ) );
-		return player.IsValid() && MayTouch( player.Network.Owner, record );
+		return player.IsValid() ? player : null;
 	}
 
 	/// <summary>The player object of an online player, by Steam ID; null when they aren't in the game.</summary>
@@ -154,7 +182,7 @@ public sealed class SuperuserPropProtectionState
 	{
 		if ( _fullNoted ) return;
 		_fullNoted = true;
-		Log.Warning( $"Superuser: prop protection holds {SuperuserPropProtectionProps.MaximumProps} objects, its most: new spawns are refused until some are removed." );
+		Log.Warning( $"Superuser: prop protection holds {SuperuserPropProtectionProps.MaximumProps} objects, its most: new spawns are refused until some are removed (/cleanprops)." );
 	}
 
 	/// <summary>A player finished joining: back within the grace period, their props are theirs again (Sandbox's ownership too, which forgot them when they left).</summary>
@@ -255,17 +283,17 @@ public sealed class SuperuserPropProtectionState
 
 	// ---- Spawning
 
-	/// <summary>Refuses spawns when the records are full (nothing new may stand unprotected), pastes when the duplicator is blocked for the rank, and blocked models and entities.</summary>
+	/// <summary>Refuses spawns near the record cap (nothing new may stand unprotected; see Crowded), pastes when the duplicator is blocked for the rank, and blocked models and entities.</summary>
 	public void Spawning( Global.ISpawnEvents.SpawnData e )
 	{
 		var spawner = e.Spawner;
 		var player = e.Player;
 		if ( spawner is null || player is null ) return;
-		if ( Props.IsFull )
+		var crowded = Crowded( player );
+		if ( crowded is not null )
 		{
 			e.Cancelled = true;
-			NoteFull();
-			Notice( player, $"You can't spawn anything right now: prop protection is full ({SuperuserPropProtectionProps.MaximumProps} objects). Remove some first." );
+			Notice( player, crowded );
 			return;
 		}
 
@@ -286,6 +314,25 @@ public sealed class SuperuserPropProtectionState
 		if ( !SuperuserPropProtectionBlocklist.Blocks( Settings.Blocked( key, player ), spawner.Data ) ) return;
 		e.Cancelled = true;
 		Notice( player, $"You can't spawn {spawner.DisplayName}: it's blocked for your rank." );
+	}
+
+	// Near the cap a player at or above their share (the records left for everyone online) is refused; the rest still
+	// spawn into the reserve. Only a full table refuses everyone. Null when the spawn may go ahead
+	string Crowded( Connection player )
+	{
+		var count = Props.Count;
+		var limit = SuperuserPropProtectionProps.MaximumProps;
+		if ( count < limit - ReserveProps ) return null;
+		if ( Props.IsFull )
+		{
+			NoteFull();
+			return $"You can't spawn anything right now: prop protection is full ({limit} objects). Remove some first.";
+		}
+
+		var owned = Props.CountOwnedBy( player.SteamId.ToString() );
+		var share = (limit - ReserveProps) / Math.Max( 1, Connection.All.Count );
+		if ( owned < share ) return null;
+		return $"You can't spawn more: you have {owned} objects, your share while the server is this full. Remove some first.";
 	}
 
 	/// <summary>
@@ -372,7 +419,36 @@ public sealed class SuperuserPropProtectionState
 		Notice( player, $"The {tool.Name} tool is blocked for your rank." );
 	}
 
+	/// <summary>A tool (an addon's unbreakable/health tool) may just have given a closed shield health: adopt it now, before anyone's shot lands.</summary>
+	public void Tooled( IToolActionEvents.PostActionData e )
+	{
+		if ( !Settings.GuardDamage ) return;
+		if ( _adoptedFrame == Time.Now ) _adoptAgain = true;
+		else
+		{
+			_adoptedFrame = Time.Now;
+			Props.AdoptHealth();
+		}
+	}
+
 	// ---- Prop kills and passing through players
+
+	/// <summary>A shielded prop breaking from a fire whose igniter died or left (Steam ID), for the length of its explosion; empty after.</summary>
+	public void Breaking( Guid prop, string igniter )
+	{
+		_breaking = prop;
+		_breakingFor = igniter;
+	}
+
+	// That explosion hurting another player while PvP is off: Sandbox would refuse it had the igniter an object to blame
+	bool AbsentIgniterPvp( GameObject victim, DamageInfo info )
+	{
+		if ( _breakingFor == "" || ServerSettings.AllowPvp ) return false;
+		// any weapon: the bracket spans only Kill's synchronous call tree, which is that explosion and the chain it sets off
+		var player = victim.Components.Get<Player>();
+		var connection = player is null ? null : player.Network.Owner;
+		return connection is not null && connection.SteamId.ToString() != _breakingFor;
+	}
 
 	/// <summary>A physgun or hand let go of (or took) an object; prop kills count while held and for a while after.</summary>
 	public void Handled( GameObject root, bool held )
@@ -396,13 +472,20 @@ public sealed class SuperuserPropProtectionState
 		if ( Settings.PropKillMode == SuperuserPropProtectionSettings.PropKillPassThrough ) SuperuserPropProtectionProps.SetPass( record, true );
 	}
 
-	/// <summary>An object hitting a player: no damage when a player held or threw it recently (or Sandbox blames one).</summary>
+	/// <summary>An object hitting a player: no damage when a player held or threw it recently (or Sandbox blames one); and PvP-off for a fire's explosion whose igniter is gone.</summary>
 	public void Damaging( Component.IDamageable.DamageEvent e )
 	{
-		if ( Settings.PropKillMode == SuperuserPropProtectionSettings.PropKillOff ) return;
 		var victim = e.Victim;
 		var info = e.DamageInfo;
-		if ( !victim.IsValid() || info is null || victim.Components.Get<Player>() is null || !info.Tags.Has( "impact" ) ) return;
+		if ( !victim.IsValid() || info is null ) return;
+		if ( AbsentIgniterPvp( victim, info ) )
+		{
+			e.Cancelled = true;
+			return;
+		}
+
+		if ( Settings.PropKillMode == SuperuserPropProtectionSettings.PropKillOff ) return;
+		if ( victim.Components.Get<Player>() is null || !info.Tags.Has( "impact" ) ) return;
 		var attacker = info.Attacker;
 		if ( !attacker.IsValid() ) return;
 		var root = attacker.Root;

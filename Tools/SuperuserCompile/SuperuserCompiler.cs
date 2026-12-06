@@ -149,13 +149,17 @@ static class SuperuserCompiler
 	// Breen compiles a name it can't resolve inside a method as a late-bound module name: it publishes, and a read
 	// (LoadName) fails with SCR_NAME only when the line runs, while a write (StoreName) quietly makes a module-wide
 	// variable that every instance shares (a field lost in an edit, a misspelt helper). Resolve each such name now, as
-	// ScriptModule.ReadName would; `known` are the top-level variables and the types of files left out.
+	// ScriptModule.ReadName would; `known` are the top-level variables and the types of files left out. Type
+	// operations (`is T`, `as T`, casts, typed foreach and declarations) are late-bound too: a type that doesn't exist
+	// (one the game removed) publishes and throws "Type 'T' is unavailable" when the line runs. Resolve each now, as
+	// TypeOperationSite.Resolve does.
 	static List<CompileProblem> UnresolvedNames( ScriptModule module, object code, HashSet<string> known )
 	{
 		var problems = new List<CompileProblem>();
 		var runtime = typeof( ScriptModule ).GetProperty( "FileRuntime", Instance ).GetValue( module );
 		var resolve = code.GetType().GetMethod( "ResolveReceiverType", Instance );
 		var names = (string[])Get( code, "Names" );
+		var constants = (Array)Get( code, "Constants" );
 		var document = (ScriptDocument)Get( code, "Document" );
 		var locate = typeof( ScriptDocument ).GetMethod( "LocateDiagnostic", Instance );
 		// A method group (Superuser.Reply( Now )) is lowered as a name too; those bind to the script types' own methods
@@ -164,22 +168,46 @@ static class SuperuserCompiler
 			foreach ( var method in ((Type)Get( scriptType, "Type" )).GetMethods( Instance | BindingFlags.Static | BindingFlags.DeclaredOnly ) )
 				methods.Add( method.Name );
 		var seen = new HashSet<(int, int)>();
+		void Report( object instruction, string code, string message )
+		{
+			var span = (SourceSpan)Get( instruction, "Span" );
+			if ( !seen.Add( (span.Start, span.Length) ) ) return;
+			problems.Add( From( (Diagnostic)locate.Invoke( document, new object[] { new Diagnostic( code, Severity.Error, message, span ) } ) ) );
+		}
 		foreach ( var instruction in (Array)Get( code, "Instructions" ) )
 		{
 			var op = Get( instruction, "Op" ).ToString();
+			if ( op == "TypeOperation" )
+			{
+				if ( TypeProblem( constants.GetValue( (int)Get( instruction, "ConstantIndex" ) ), runtime ) is { } problem && !known.Any( t => problem.Contains( $"'{t}'" ) ) )
+					Report( instruction, "SCR_TYPE", problem + " (fails when this line runs)" );
+				continue;
+			}
 			var store = op is "StoreName" or "StoreNameBound";
 			if ( !store && op is not ("LoadName" or "LoadModuleName") ) continue;
 			var name = names[(int)Get( instruction, "Slot" )];
 			if ( known.Contains( name ) || methods.Contains( name ) || (!store && resolve.Invoke( code, new[] { runtime, instruction } ) != null) ) continue;
-			var span = (SourceSpan)Get( instruction, "Span" );
-			if ( !seen.Add( (span.Start, span.Length) ) ) continue;
-			var message = store
+			Report( instruction, "SCR_NAME", store
 				? $"Assignment to '{name}', which nothing declares: it makes a module-wide variable shared by every instance, not a field."
-				: $"Name '{name}' is unavailable in this script module (fails when this line runs).";
-			var located = (Diagnostic)locate.Invoke( document, new object[] { new Diagnostic( "SCR_NAME", Severity.Error, message, span ) } );
-			problems.Add( From( located ) );
+				: $"Name '{name}' is unavailable in this script module (fails when this line runs)." );
 		}
 		return problems;
+	}
+
+	// Why a type operation's type won't resolve when it runs, or null
+	static string TypeProblem( object constant, object runtime )
+	{
+		var site = constant.GetType().GetMethod( "ToObject" )?.Invoke( constant, null );
+		if ( site is null || site.GetType().Name != "TypeOperationSite" ) return null;
+		try
+		{
+			site.GetType().GetMethod( "Resolve", Instance ).Invoke( site, new[] { runtime } );
+			return null;
+		}
+		catch ( TargetInvocationException e ) when ( e.InnerException is ScriptException failure )
+		{
+			return failure.Message;
+		}
 	}
 
 	// Compiles every method body to IL now, as the editor's background warmup does; a body that fails throws when the

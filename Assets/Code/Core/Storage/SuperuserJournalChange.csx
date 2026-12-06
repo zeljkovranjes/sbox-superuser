@@ -1,8 +1,9 @@
 /// <summary>
 /// One change to Superuser's data as the journal holds it: a new moderation record (ban, gag, warning, note, kick), a
-/// lifted restriction, a player's rank (a group, "player", or "owner"), a module switch, a change to a module's
-/// saved state (settings, presets, files: see <see cref="SuperuserModuleChanges"/>), or a ban-evasion identity, an
-/// evasion link or the punishment rules (see <see cref="SuperuserEvasionChanges"/>). The same <see cref="Apply"/>
+/// lifted restriction, a player's rank (a group, "player", or "owner"; for good or until a time), the end of a
+/// temporary rank, a module switch, a change to a module's saved state (settings, presets, files: see
+/// <see cref="SuperuserModuleChanges"/>), or a ban-evasion identity, an evasion link or the punishment rules (see
+/// <see cref="SuperuserEvasionChanges"/>). The same <see cref="Apply"/>
 /// makes the change live, right after the journal has it, and again at startup from the journal (<see cref="Replay"/>),
 /// where a change already in the data changes nothing. <see cref="Check"/> refuses before anything is written.
 /// </summary>
@@ -13,6 +14,7 @@ public sealed class SuperuserJournalChange
 	const string RankType = "rank";
 	const string ModuleType = "module";
 	const string GrantType = "grant";
+	const string RankEndType = "rankend";
 
 	string _type;
 	SuperuserModerationRecord _record;
@@ -26,6 +28,8 @@ public sealed class SuperuserJournalChange
 	bool _enabled;
 	JsonObject _moduleChange;
 	JsonObject _evasionChange;
+	// The groups a temporary rank goes back to (_time is when it ends)
+	List<string> _restore = new List<string>();
 
 	SuperuserJournalChange( string type, SuperuserModerationRecord record, string target, SuperuserModerationKind kind, string recordId, string actor,
 		string reason, long time, string value, bool enabled )
@@ -56,6 +60,18 @@ public sealed class SuperuserJournalChange
 	/// <summary>The player's rank becomes <c>rank</c>: a group (theirs alone), "player" (no group), or "owner".</summary>
 	public static SuperuserJournalChange Rank( string target, string rank ) =>
 		new SuperuserJournalChange( RankType, null, target, SuperuserModerationKind.Note, "", "", "", 0, rank, false );
+
+	/// <summary>The player's rank becomes <c>rank</c> (a group, or "player") until <c>until</c>, then the groups <c>restore</c> again.</summary>
+	public static SuperuserJournalChange TemporaryRank( string target, string rank, long until, List<string> restore )
+	{
+		var change = new SuperuserJournalChange( RankType, null, target, SuperuserModerationKind.Note, "", "", "", until, rank, false );
+		change._restore = restore is null ? new List<string>() : restore.ToList();
+		return change;
+	}
+
+	/// <summary>The temporary rank ending at <c>until</c> ends: the player goes back to the groups it held before. Nothing when it changed since.</summary>
+	public static SuperuserJournalChange RankEnd( string target, long until ) =>
+		new SuperuserJournalChange( RankEndType, null, target, SuperuserModerationKind.Note, "", "", "", until, "", false );
 
 	public static SuperuserJournalChange Module( string id, bool enabled ) =>
 		new SuperuserJournalChange( ModuleType, null, "", SuperuserModerationKind.Note, "", "", "", 0, id, enabled );
@@ -98,6 +114,7 @@ public sealed class SuperuserJournalChange
 				return WriteProblem( data ) ?? (_recordId == "" ? $"{_target} has nothing to lift." : data.Ledger.CheckLift( _target, _kind, _actor, _reason, now ));
 			case RankType: return WriteProblem( data ) ?? CheckRank( data );
 			case GrantType: return WriteProblem( data ) ?? CheckGrant( data );
+			case RankEndType: return WriteProblem( data ) ?? CheckRankEnd( data );
 		}
 
 		return WriteProblem( data ) ?? (SuperuserKey.IsValid( _value ) ? null : $"Module id '{_value}' must be a lowercase key.");
@@ -116,7 +133,9 @@ public sealed class SuperuserJournalChange
 			case LiftType:
 				return data.WriteProblem( SuperuserModerationFormat.Kind );
 			case RankType: return RankWriteProblem( data );
-			case GrantType: return data.WriteProblem( SuperuserRanksFormat.Kind );
+			case GrantType:
+			case RankEndType:
+				return data.WriteProblem( SuperuserRanksFormat.Kind );
 		}
 
 		if ( _moduleChange is not null )
@@ -152,6 +171,7 @@ public sealed class SuperuserJournalChange
 				case LiftType: return ApplyLift( data );
 				case RankType: return ApplyRank( data );
 				case GrantType: return ApplyGrant( data );
+				case RankEndType: return ApplyRankEnd( data );
 			}
 
 			data.Modules.Set( _value, _enabled );
@@ -230,26 +250,43 @@ public sealed class SuperuserJournalChange
 	string CheckRank( SuperuserData data )
 	{
 		if ( _value == SuperuserGroup.OwnerId )
+		{
+			if ( _time > 0 ) return "Owner can't be a temporary rank.";
 			return data.Owners.Contains( _target ) || data.Owners.Count < SuperuserOwners.MaximumOwners ? null : $"At most {SuperuserOwners.MaximumOwners} owners.";
+		}
+
+		if ( _time > 0 && data.Owners.Contains( _target ) ) return "Owners can't be given a temporary rank; give them a rank for good first.";
 		if ( data.Owners.Contains( _target ) && data.Owners.Count == 1 ) return "The last owner can't be removed.";
 		if ( _value != SuperuserRanks.PlayerGroup && data.Ranks.Group( _value ) is null ) return $"There is no rank '{_value}'.";
-		if ( _value != SuperuserRanks.PlayerGroup && data.Ranks.User( _target ) is null && data.Ranks.Users().Count >= SuperuserRanks.MaximumUsers )
+		foreach ( var groupId in _restore )
+			if ( data.Ranks.Group( groupId ) is null ) return $"There is no rank '{groupId}' to go back to.";
+		var stored = _value != SuperuserRanks.PlayerGroup || _time > 0;
+		if ( stored && data.Ranks.User( _target ) is null && data.Ranks.Users().Count >= SuperuserRanks.MaximumUsers )
 			return $"At most {SuperuserRanks.MaximumUsers} stored players.";
 		return null;
 	}
 
-	// The player keeps only the new group ("player" means none) and stops being an owner; owner adds them to the owners
+	// The player keeps only the new group ("player" means none), for good or until _time, and stops being an owner;
+	// owner adds them to the owners
 	string ApplyRank( SuperuserData data )
 	{
 		if ( _value == SuperuserGroup.OwnerId )
 		{
+			// An owner holds no temporary rank (its end would tell them their rank changed)
+			var user = data.Ranks.User( _target );
+			if ( user is not null && user.IsTemporary )
+			{
+				user.Permanent();
+				data.MarkRanks();
+			}
+
 			if ( data.Owners.Contains( _target ) ) return null;
 			data.Owners.Add( _target );
 			data.MarkOwners();
 			return null;
 		}
 
-		var problem = Assign( data.Ranks, _target, _value );
+		var problem = Assign( data.Ranks, _target, _value, _time, _restore );
 		if ( problem is not null ) return problem;
 		data.MarkRanks();
 		if ( !data.Owners.Contains( _target ) ) return null;
@@ -258,26 +295,61 @@ public sealed class SuperuserJournalChange
 		return null;
 	}
 
-	// A failed change leaves the player's groups as they were
-	static string Assign( SuperuserRanks ranks, string target, string rank )
+	string CheckRankEnd( SuperuserData data )
+	{
+		var user = data.Ranks.User( _target );
+		return user is not null && user.Until == _time ? null : $"{_target} has no temporary rank ending then.";
+	}
+
+	// Only the temporary rank that ends at _time: a later change (another rank, a new end) stays
+	string ApplyRankEnd( SuperuserData data )
+	{
+		var user = data.Ranks.User( _target );
+		if ( user is null || !user.IsTemporary || user.Until != _time ) return null;
+		var problem = Assign( data.Ranks, _target, "", 0, user.Restore() );
+		if ( problem is null ) data.MarkRanks();
+		return problem;
+	}
+
+	// The player's groups become `rank` alone (none for "player"; "" for the groups in `restore`), for good when `until`
+	// is 0, else until then with `restore` to go back to. A failed change leaves everything as it was.
+	static string Assign( SuperuserRanks ranks, string target, string rank, long until, List<string> restore )
 	{
 		var user = ranks.User( target );
 		if ( user is null )
 		{
-			if ( rank == SuperuserRanks.PlayerGroup ) return null;
+			if ( rank == SuperuserRanks.PlayerGroup && until == 0 ) return null;
 			user = new SuperuserRankUser( target );
 			ranks.AddUser( user );
 		}
 
 		var previous = user.Groups();
-		foreach ( var group in previous ) user.Leave( group );
-		if ( rank != SuperuserRanks.PlayerGroup ) user.Join( rank );
-		var problem = ranks.Validate();
+		var previousUntil = user.Until;
+		var previousRestore = user.Restore();
+		var groups = rank == "" ? restore.ToList() : new List<string>();
+		if ( rank != "" && rank != SuperuserRanks.PlayerGroup ) groups.Add( rank );
+		var problem = Set( user, groups, until, restore );
+		if ( problem is null ) problem = ranks.Validate();
 		if ( problem is null ) return null;
-		foreach ( var group in user.Groups() ) user.Leave( group );
-		foreach ( var group in previous ) user.Join( group );
+		Set( user, previous, previousUntil, previousRestore );
 		ranks.Validate();
 		return problem;
+	}
+
+	static string Set( SuperuserRankUser user, List<string> groups, long until, List<string> restore )
+	{
+		try
+		{
+			foreach ( var group in user.Groups() ) user.Leave( group );
+			foreach ( var group in groups ) user.Join( group );
+			if ( until > 0 ) user.Temporary( until, restore );
+			else user.Permanent();
+			return null;
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
 	}
 
 	public JsonObject Write()
@@ -297,8 +369,10 @@ public sealed class SuperuserJournalChange
 			json["time"] = JsonValue.Create( _time );
 		}
 
-		if ( _type == RankType || _type == GrantType ) json["target"] = JsonValue.Create( _target );
+		if ( _type == RankType || _type == GrantType || _type == RankEndType ) json["target"] = JsonValue.Create( _target );
 		if ( _type == RankType || _type == ModuleType || _type == GrantType ) json["value"] = JsonValue.Create( _value );
+		if ( _type == RankEndType || (_type == RankType && _time > 0) ) json["until"] = JsonValue.Create( _time );
+		if ( _type == RankType && _time > 0 ) json["restore"] = SuperuserJson.TextArray( _restore );
 		if ( _type == ModuleType ) json["enabled"] = JsonValue.Create( _enabled ? 1 : 0 );
 		return json;
 	}
@@ -316,7 +390,8 @@ public sealed class SuperuserJournalChange
 					SuperuserModerationFormat.KindOf( SuperuserJson.Text( json, "kind", length, where ), where ),
 					SuperuserJson.Text( json, "record", SuperuserModerationRecord.MaximumIdLength, where ), SuperuserJson.Text( json, "actor", length, where ),
 					SuperuserJson.Text( json, "reason", length, where ), SuperuserJson.Long( json, "time", where ), "", false );
-			case RankType: return Rank( SuperuserJson.Text( json, "target", length, where ), SuperuserJson.Text( json, "value", SuperuserKey.MaximumLength, where ) );
+			case RankType: return ReadRank( json, where );
+			case RankEndType: return RankEnd( SuperuserJson.Text( json, "target", length, where ), Until( json, where ) );
 			case GrantType: return DefaultGrant( SuperuserJson.Text( json, "target", SuperuserKey.MaximumLength, where ), SuperuserJson.Text( json, "value", SuperuserKey.MaximumLength, where ) );
 			case ModuleType: return Module( SuperuserJson.Text( json, "value", SuperuserKey.MaximumLength, where ), SuperuserJson.Long( json, "enabled", where ) == 1 );
 			case "setting":
@@ -328,5 +403,20 @@ public sealed class SuperuserJournalChange
 		}
 
 		throw new Exception( $"{where}: unknown change '{type}'." );
+	}
+
+	static SuperuserJournalChange ReadRank( JsonObject json, string where )
+	{
+		var target = SuperuserJson.Text( json, "target", SuperuserModerationRecord.MaximumReasonLength, where );
+		var rank = SuperuserJson.Text( json, "value", SuperuserKey.MaximumLength, where );
+		if ( !json.ContainsKey( "until" ) ) return Rank( target, rank );
+		return TemporaryRank( target, rank, Until( json, where ), SuperuserJson.Texts( json, "restore", SuperuserRankUser.MaximumGroups, SuperuserKey.MaximumLength, where ) );
+	}
+
+	static long Until( JsonObject json, string where )
+	{
+		var until = SuperuserJson.Long( json, "until", where );
+		if ( until <= 0 || until > SuperuserUtc.MaximumSeconds ) throw new Exception( $"{where}: 'until' must be a time." );
+		return until;
 	}
 }
