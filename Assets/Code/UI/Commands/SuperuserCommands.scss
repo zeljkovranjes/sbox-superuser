@@ -120,6 +120,7 @@
 	&.duration .command-text { flex-grow: 0; flex-basis: auto; width: 96px; }
 	.command-presets { flex-grow: 1; }
 	&.toggle { justify-content: flex-start; }
+	.superuser-avatar.hidden { display: none; }
 	&.invalid .superuser-field, &.invalid .superuser-dropdown { outline: 1px solid $red; }
 }
 

@@ -63,6 +63,8 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		_field.Close();
 		_field.FocusField();
 		ShowHint( "", -1, "" );
+		// A started line names its usage at once; its completions come as the player types on
+		if ( _field.Text != "" ) Complete( _field.Text.TrimStart() );
 	}
 
 	public void Close()
