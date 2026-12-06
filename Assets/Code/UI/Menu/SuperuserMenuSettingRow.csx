@@ -1,6 +1,7 @@
 /// <summary>
 /// One setting as a property row, the same everywhere (Settings, a module's page): a toggle for "bool", a slider for
-/// "number" (sent once it settles), a dropdown for "choice", a field for "text" (Enter sends). A change runs
+/// "number" (sent once it settles), a stepper for "integer", a dropdown for "choice", a list editor for "list" (each
+/// add or remove sends), a field for "text" (Enter sends). A change runs
 /// <c>set &lt;key&gt; &lt;value&gt;</c> on the host with the menu's feedback and an Undo back to the old value; a refused
 /// change puts the control back. <see cref="Show"/> takes a new value from the host without sending anything.
 /// </summary>
@@ -11,6 +12,8 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	SuperuserMenuSetting _setting;
 	SuperuserPropertyRow _row;
 	SuperuserTextField _field;
+	SuperuserStepper _stepper;
+	SuperuserListEditor _list;
 	string _sent = "";
 	string _waiting = "";
 	float _changedAt = -1f;
@@ -35,7 +38,9 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		var kind = setting.Kind ?? "text";
 		if ( kind == "bool" ) MakeToggle();
 		else if ( kind == "number" ) MakeSlider();
+		else if ( kind == "integer" ) MakeStepper();
 		else if ( kind == "choice" ) MakeDropdown();
+		else if ( kind == "list" ) MakeList();
 		else MakeField();
 	}
 
@@ -71,6 +76,35 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		dropdown.Set( _setting.Value ?? "", false );
 		System.Action<string> changed = value => { Want( value, true ); };
 		dropdown.Changed = changed;
+	}
+
+	void MakeStepper()
+	{
+		_stepper = AddChild( new SuperuserStepper() );
+		_stepper.Min = Whole( _setting.Min );
+		_stepper.Max = Whole( _setting.Max );
+		_stepper.Default = Whole( Number( _setting.Default ) );
+		_stepper.Set( Whole( Number( _setting.Value ) ), false );
+		System.Action<long> changed = value => { Want( value.ToString(), true ); };
+		_stepper.Changed = changed;
+		System.Func<bool> off = () => _stepper.Value != _stepper.Default;
+		_row.ChangedWhen = off;
+		System.Action reset = () => { _stepper.Set( _stepper.Default, true ); };
+		_row.ResetWith = reset;
+	}
+
+	void MakeList()
+	{
+		AddClass( "with-list" );
+		_list = AddChild( new SuperuserListEditor( "Add an item, then Enter" ) );
+		_list.Default = _setting.Default ?? "";
+		_list.Set( _setting.Value ?? "", false );
+		System.Action<string> changed = value => { Want( value, true ); };
+		_list.Changed = changed;
+		System.Func<bool> off = () => _list.Value != _list.Default;
+		_row.ChangedWhen = off;
+		System.Action reset = () => { _list.Set( _list.Default, true ); };
+		_row.ResetWith = reset;
 	}
 
 	void MakeField()
@@ -137,12 +171,16 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		if ( _row.Toggle is not null ) _row.Toggle.Set( IsTrue( value ), false );
 		else if ( _row.Slider is not null ) _row.Slider.Set( Number( value ), false );
 		else if ( _row.Dropdown is not null ) _row.Dropdown.Set( value, false );
+		else if ( _stepper is not null ) _stepper.Set( Whole( Number( value ) ), false );
+		else if ( _list is not null ) _list.Set( value, false );
 		else if ( _field is not null && !_field.HasFocus ) _field.Text = value;
 	}
 
 	static bool IsTrue( string value ) => value == "true" || value == "1" || value == "True";
 
 	static string Label( string value ) => value == "true" ? "on" : value == "false" ? "off" : value;
+
+	static long Whole( float value ) => (long)MathF.Round( value );
 
 	static bool IsWhole( float value ) => MathF.Abs( value - MathF.Round( value ) ) < 0.0001f;
 
