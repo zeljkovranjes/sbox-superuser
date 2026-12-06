@@ -60,6 +60,7 @@ public sealed class SuperuserMenuData
 		_settings.Clear();
 		_modules.Clear();
 		_results.Clear();
+		_pages.Clear();
 		_permissions.Clear();
 		_admin = false;
 		_allPermissions = false;
@@ -123,5 +124,85 @@ public sealed class SuperuserMenuData
 		result.State = ok ? "ok" : "failed";
 		result.Text = text ?? "";
 		_version++;
+	}
+
+	// Paged lists: every list that can grow comes from the host a page at a time (SuperuserMenuQuery / SuperuserMenuPage)
+	const int MostPages = 32;
+	List<SuperuserMenuPage> _pages = new List<SuperuserMenuPage>();
+	int _pageStamp;
+
+	/// <summary>
+	/// The page <paramref name="query"/> asks for: the one already kept for the same query (asked again: kept longer,
+	/// and fetched again when its list changed on the host since), else a new pending one the feed answers. At most 32
+	/// pages are kept; the one asked for longest ago goes first. Ask on a change of query or <see cref="Version"/>, not
+	/// per frame: only pages screens still ask for are fetched again. Null for a query without a list.
+	/// </summary>
+	public SuperuserMenuPage Page( SuperuserMenuQuery query )
+	{
+		if ( query is null || (query.List ?? "").Trim() == "" ) return null;
+		// Kept pages hold the cleaned query (trimmed, cut): compare the same form
+		var wanted = new SuperuserMenuQuery();
+		wanted.CopyFrom( query );
+		for ( int i = 0; i < _pages.Count; i++ )
+		{
+			if ( !_pages[i].Query.Same( wanted ) ) continue;
+			_pages[i].AskedAt = RealTime.Now;
+			if ( _pages[i].Stale )
+			{
+				_pages[i].Stale = false;
+				_pages[i].Sent = false;
+			}
+
+			return _pages[i];
+		}
+
+		var page = new SuperuserMenuPage();
+		page.Query = wanted;
+		page.AskedAt = RealTime.Now;
+		if ( _pages.Count >= MostPages ) _pages.RemoveAt( Oldest() );
+		_pages.Add( page );
+		return page;
+	}
+
+	int Oldest()
+	{
+		int oldest = 0;
+		for ( int i = 1; i < _pages.Count; i++ )
+			if ( _pages[i].AskedAt < _pages[oldest].AskedAt ) oldest = i;
+		return oldest;
+	}
+
+	/// <summary>Feeds: the pages kept (send those not <see cref="SuperuserMenuPage.Sent"/>, answer with <see cref="Answered"/>).</summary>
+	public List<SuperuserMenuPage> Pages() => _pages;
+
+	/// <summary>Feeds: an answer was written into <paramref name="page"/> (Items, Count, Pages, State, Problem): it gets a new <see cref="SuperuserMenuPage.Stamp"/>.</summary>
+	public void Answered( SuperuserMenuPage page )
+	{
+		if ( page is null ) return;
+		page.Stamp = ++_pageStamp;
+		_version++;
+	}
+
+	/// <summary>Feeds: <paramref name="list"/> changed on the host: its kept pages are fetched again when screens next ask for them (the old items show until then).</summary>
+	public void ListChanged( string list )
+	{
+		for ( int i = 0; i < _pages.Count; i++ )
+			if ( _pages[i].Query.List == list ) _pages[i].Stale = true;
+		_version++;
+	}
+
+	/// <summary>Drops the kept pages of <paramref name="list"/> ("" every list): screens asking again get new pending pages.</summary>
+	public void ForgetPages( string list )
+	{
+		var name = list ?? "";
+		for ( int i = _pages.Count - 1; i >= 0; i-- )
+			if ( name == "" || _pages[i].Query.List == name ) _pages.RemoveAt( i );
+		_version++;
+	}
+
+	/// <summary>The menu closed: every kept page is dropped (nothing stays cached while it is shut).</summary>
+	public void Closed()
+	{
+		ForgetPages( "" );
 	}
 }
