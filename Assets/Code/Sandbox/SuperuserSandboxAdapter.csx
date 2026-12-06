@@ -66,8 +66,9 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public override bool IsSeated( Connection player )
 	{
+		// Player.IsSeated is a cache only the player's own machine fills; the seat parent replicates, so the host reads that
 		var body = player is null ? null : Player.FindForConnection( player );
-		return body is not null && body.IsValid() && body.IsSeated;
+		return body is not null && body.IsValid() && body.GetComponentInParent<BaseChair>( false ) is not null;
 	}
 
 	// The controller's OnEnabled turns the body to face along its root and resets the eyes; the network sends them only

@@ -15,17 +15,30 @@ public sealed class SuperuserSandboxVanishGrab : Component, IPhysgunEvent
 		if ( host is not null && host.State is not null && host.State.Vanish.Quiets( e.Grabber ) ) e.Cancelled = true;
 	}
 
-	/// <summary>The host: every physics object's root (other than players') gets the hook, once.</summary>
+	/// <summary>
+	/// The host: every physics object's root (other than players') gets the hook, once: Rigidbody roots, and the roots of
+	/// ragdolls and corpses (ModelPhysics), whose bodies the physgun grabs through the ragdoll's root.
+	/// </summary>
 	public static void AttachAll( Scene scene )
 	{
 		var seen = 0;
 		foreach ( var body in scene.GetAllComponents<Rigidbody>() )
 		{
-			if ( ++seen > MostObjects ) break;
-			var root = body.GameObject.Root;
-			if ( root.Components.Get<Player>() is not null || root.Components.Get<SuperuserSandboxVanishGrab>() is not null ) continue;
-			var hook = root.Components.Create<SuperuserSandboxVanishGrab>();
-			hook.Flags = hook.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
+			if ( ++seen > MostObjects ) return;
+			Hook( body.GameObject.Root );
 		}
+
+		foreach ( var ragdoll in scene.GetAllComponents<ModelPhysics>() )
+		{
+			if ( ++seen > MostObjects ) return;
+			Hook( ragdoll.GameObject.Root );
+		}
+	}
+
+	static void Hook( GameObject root )
+	{
+		if ( root.Components.Get<Player>() is not null || root.Components.Get<SuperuserSandboxVanishGrab>() is not null ) return;
+		var hook = root.Components.Create<SuperuserSandboxVanishGrab>();
+		hook.Flags = hook.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
 	}
 }

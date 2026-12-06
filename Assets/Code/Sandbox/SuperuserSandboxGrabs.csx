@@ -42,7 +42,7 @@ public sealed class SuperuserSandboxGrabs
 			asked++;
 			var grabberId = SuperuserHostState.PlayerId( grabber );
 			if ( grabberId == _targetIds[target] || !_targets[target].IsValid() ) continue;
-			if ( state.Modules.Grabbing( state, grabber, _targets[target], false ) ) _refused.Add( grabberId + ">" + _targetIds[target] );
+			if ( state.Modules.Grabbing( state, host.Adapter, grabber, _targets[target], false ) ) _refused.Add( grabberId + ">" + _targetIds[target] );
 		}
 
 		if ( _pair < total ) return;

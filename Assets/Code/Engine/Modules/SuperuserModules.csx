@@ -274,9 +274,9 @@ public sealed class SuperuserModules
 	/// A physgun grab (<c>carry</c> false) or a hand pickup; true when vanish refuses it (a vanished grabber, or a
 	/// vanished player grabbed by someone who can't see them) or a module cancelled it.
 	/// </summary>
-	public bool Grabbing( SuperuserHostState state, Connection player, GameObject target, bool carry )
+	public bool Grabbing( SuperuserHostState state, SuperuserGameAdapter adapter, Connection player, GameObject target, bool carry )
 	{
-		if ( state.Vanish.RefusesGrab( player, target ) ) return true;
+		if ( state.Vanish.RefusesGrab( adapter, player, target ) ) return true;
 		for ( var i = 0; i < _entries.Count; i++ )
 		{
 			if ( !_entries[i].IsRunning ) continue;

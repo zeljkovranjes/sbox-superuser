@@ -138,12 +138,10 @@ public sealed class SuperuserVanish
 	}
 
 	/// <summary>Whether a grab of <c>target</c> by <c>grabber</c> is refused: a vanished grabber, or a vanished player grabbed by someone who can't see them.</summary>
-	public bool RefusesGrab( Connection grabber, GameObject target )
+	public bool RefusesGrab( SuperuserGameAdapter adapter, Connection grabber, GameObject target )
 	{
 		if ( _vanished.Count == 0 ) return false;
 		if ( Quiets( grabber ) ) return true;
-		var host = SuperuserHost.Find( Game.ActiveScene );
-		var adapter = host is null ? null : host.Adapter;
 		var targetId = adapter is null ? null : SuperuserHostState.PlayerId( adapter.PlayerOf( target ) );
 		if ( targetId is null || !_vanished.Contains( targetId ) ) return false;
 		var grabberId = SuperuserHostState.PlayerId( grabber );
