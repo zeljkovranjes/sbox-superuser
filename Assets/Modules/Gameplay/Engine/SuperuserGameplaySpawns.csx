@@ -56,12 +56,18 @@ public static class SuperuserGameplaySpawns
 
 	/// <summary>
 	/// What a dupe brought, judged on the objects it spawned (decoded, so nothing in its file can hide them): each
-	/// component's kind (NPC, vehicle, prop, entity) is checked against its switch. Null when every kind is allowed,
-	/// else the first refused kind, or "large" when there are more objects than the check goes through.
+	/// component's kind (NPC, vehicle, prop, entity) is checked against its switch (read once; nothing is walked when all
+	/// four allow). Null when every kind is allowed, else the first refused kind, or "large" when there are more objects
+	/// than the check goes through.
 	/// </summary>
 	public static string SpawnedRefusal( Connection player, List<GameObject> spawned )
 	{
 		if ( spawned is null ) return null;
+		var props = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnProps, player );
+		var entities = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnEntities, player );
+		var npcs = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnNpcs, player );
+		var vehicles = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnVehicles, player );
+		if ( props && entities && npcs && vehicles ) return null;
 		var stack = new List<GameObject>();
 		foreach ( var go in spawned )
 			if ( go is not null && go.IsValid() ) stack.Add( go );
@@ -75,14 +81,14 @@ public static class SuperuserGameplaySpawns
 			var whole = go.Components.Get<BaseNpc>() is not null ? "npc" : go.Components.Get<FourWheelVehicle>() is not null ? "vehicle" : null;
 			if ( whole is not null )
 			{
-				if ( !Superuser.SettingBoolFor( Key( whole ), player ) ) return whole;
+				if ( !Allows( whole, props, entities, npcs, vehicles ) ) return whole;
 				continue;
 			}
 
 			foreach ( var component in go.Components.GetAll() )
 			{
 				var kind = ComponentKind( component );
-				if ( kind is not null && !Superuser.SettingBoolFor( Key( kind ), player ) ) return kind;
+				if ( kind is not null && !Allows( kind, props, entities, npcs, vehicles ) ) return kind;
 			}
 
 			foreach ( var child in go.Children )
@@ -90,6 +96,14 @@ public static class SuperuserGameplaySpawns
 		}
 
 		return null;
+	}
+
+	static bool Allows( string kind, bool props, bool entities, bool npcs, bool vehicles )
+	{
+		if ( kind == "npc" ) return npcs;
+		if ( kind == "vehicle" ) return vehicles;
+		if ( kind == "prop" ) return props;
+		return entities;
 	}
 
 	/// <summary>The chat line for a refused kind from <see cref="SpawnedRefusal"/>.</summary>
