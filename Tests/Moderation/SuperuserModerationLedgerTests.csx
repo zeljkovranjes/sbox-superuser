@@ -23,6 +23,14 @@ public static class SuperuserModerationLedgerTests
 		Check( failures, "past the year 9999 refused",
 			ledger.Restrict( "a4", SuperuserModerationKind.TextMute, Bob, Admin, "Spam", "", SuperuserDuration.OfSeconds( SuperuserUtc.MaximumSeconds ), Now ) == "That duration is too long; use perm." );
 
+		const string Carol = "76561199000000003";
+		ledger.Restrict( "c1", SuperuserModerationKind.VoiceGag, Carol, Admin, "Mic spam", "", twoHours, Now + 20000 );
+		ledger.Lift( Carol, SuperuserModerationKind.VoiceGag, Admin, "Fixed", Now + 19997 );
+		Check( failures, "a lift after the clock stepped back still reads back", ledger.History( Carol, 0 ).Records[0].Problem() is null );
+		Check( failures, "a new gag made before the last lift's time is enforced",
+			ledger.Restrict( "c2", SuperuserModerationKind.VoiceGag, Carol, Admin, "Mic spam", "", twoHours, Now + 19995 ) is null
+			&& ledger.Active( Carol, SuperuserModerationKind.VoiceGag, Now + 19996 ) is not null );
+
 		for ( var i = 0; i < 43; i++ ) ledger.Log( "b" + i, SuperuserModerationKind.Warn, Bob, Admin, "Warning " + i, "", 1, Now + 10000 + i );
 		var last = ledger.History( Bob, 99 );
 		Check( failures, "pages of 20, newest first, clamped to the last", last.PageCount == 3 && last.Page == 2 && last.Records.Count == 5

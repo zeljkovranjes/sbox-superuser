@@ -133,13 +133,13 @@ public sealed class SuperuserModerationLedger
 		return null;
 	}
 
+	// Records arrive in the order they were made (appends, and Restore in file order), so the newest is the latest
+	// even when the clock stepped back between two of them
 	void Add( SuperuserModerationRecord record )
 	{
 		_records.Add( record );
 		_ids.Add( record.Id );
-		if ( !record.IsRestriction ) return;
-		var table = _latest[(int)record.Kind];
-		if ( !table.ContainsKey( record.Target ) || table[record.Target].Created <= record.Created ) table[record.Target] = record;
+		if ( record.IsRestriction ) _latest[(int)record.Kind][record.Target] = record;
 	}
 
 	bool DropOldestInactive( long now )

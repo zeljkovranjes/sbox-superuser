@@ -71,11 +71,16 @@ public sealed class SuperuserModerationRecord
 		return IsReason( RevokeReason ) ? null : $"A lift reason of 1-{MaximumReasonLength} printable characters is required.";
 	}
 
-	/// <summary>Lifts the restriction (the record stays in history). Throws when it was already lifted.</summary>
+	/// <summary>
+	/// Lifts the restriction (the record stays in history). A clock that stepped back can't put the lift before the
+	/// record. Throws when it was already lifted or the actor or reason is invalid.
+	/// </summary>
 	public void Revoke( string actor, string reason, long now )
 	{
 		if ( IsRevoked ) throw new Exception( "This restriction was already lifted." );
-		Revoked = now;
+		if ( actor != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( actor ) ) throw new Exception( "Whoever lifts it must be a valid Steam ID or the console." );
+		if ( !IsReason( reason ) ) throw new Exception( $"A lift reason of 1-{MaximumReasonLength} printable characters is required." );
+		Revoked = Math.Max( now, Created );
 		RevokedBy = actor;
 		RevokeReason = reason;
 	}
