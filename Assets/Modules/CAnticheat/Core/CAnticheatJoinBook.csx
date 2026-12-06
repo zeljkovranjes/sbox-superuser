@@ -23,7 +23,12 @@ public sealed class CAnticheatJoinBook
 	{
 		if ( string.IsNullOrEmpty( account ) ) return;
 		Add( _joins, account, now );
-		if ( _leftAt.ContainsKey( account ) && now - _leftAt[account] <= rejoin ) Add( _rejoins, account, now );
+		if ( _leftAt.ContainsKey( account ) )
+		{
+			if ( now - _leftAt[account] <= rejoin ) Add( _rejoins, account, now );
+			_leftAt.Remove( account );
+		}
+
 		var canonical = SuperuserNetworkHash.Address( address );
 		if ( !SuperuserNetworkHash.IsPublic( canonical ) ) return;
 		if ( !_accounts.ContainsKey( canonical ) )

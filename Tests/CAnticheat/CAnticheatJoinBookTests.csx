@@ -8,9 +8,11 @@ public static class CAnticheatJoinBookTests
 		book.Join( "a", "203.0.113.7:27015", 0, 60 );
 		book.Leave( "a", 10 );
 		book.Join( "a", "203.0.113.7:27015", 40, 60 );
+		// A second Join without another Leave does not double-count the previous Leave as another rejoin
+		book.Join( "a", "203.0.113.7:27015", 45, 60 );
 		book.Leave( "a", 50 );
 		book.Join( "a", "203.0.113.7:27015", 200, 60 );
-		Check( failures, "a join within the rejoin time after leaving is a rejoin, a later one isn't", book.Rejoins( "a", 200 ) == 1 && book.Joins( "a", 200 ) == 3 );
+		Check( failures, "a join within the rejoin time after leaving is a rejoin once, a later one isn't", book.Rejoins( "a", 200 ) == 1 && book.Joins( "a", 200 ) == 4 );
 		Check( failures, "joins older than the window are forgotten", book.Joins( "a", 200 + CAnticheatJoinBook.Window + 1 ) == 0 );
 
 		book.Join( "b", "203.0.113.7:5000", 210, 60 );
