@@ -31,6 +31,7 @@ public sealed class SuperuserHostState
 	Dictionary<string, string> _catalogs = new Dictionary<string, string>();
 	Dictionary<string, float> _slowNoticed = new Dictionary<string, float>();
 	SuperuserRateLimiter _limiter = new SuperuserRateLimiter( 8, 1 );
+	HashSet<string> _gagged = new HashSet<string>();
 	List<string> _notices = new List<string>();
 	bool _ready;
 	bool _catalogsDirty = true;
@@ -158,6 +159,16 @@ public sealed class SuperuserHostState
 		_catalogsDirty = true;
 		var id = PlayerId( connection );
 		if ( id is null ) return;
+		var ban = _data.Ledger.Active( id, SuperuserModerationKind.Ban, Now() );
+		if ( ban is not null && !connection.IsHost )
+		{
+			Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, id, connection.DisplayName, "join", "", new List<string> { id }, "denied", BanText( ban ) );
+			connection.Kick( BanText( ban ) );
+			return;
+		}
+
+		var gag = _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, Now() );
+		if ( gag is not null ) Notify( host, connection, "You are gagged " + Until( gag ) + ": " + gag.Reason + ". Other players can't hear your voice." );
 		if ( Has( id, SuperuserPermissions.AuditRead ) )
 			foreach ( var notice in _notices.Skip( Math.Max( 0, _notices.Count - NoticesOnJoin ) ) ) host.SendNotice( connection, "Superuser: " + notice );
 	}
@@ -271,6 +282,7 @@ public sealed class SuperuserHostState
 			if ( host.Ranks != ranks ) host.Ranks = ranks;
 		}
 
+		SyncGags( host );
 	}
 
 	void SendCatalog( SuperuserHost host, Connection connection )
@@ -302,6 +314,29 @@ public sealed class SuperuserHostState
 		root["players"] = players;
 		return root.ToJsonString();
 	}
+
+	// Gags start and end (lifted or expired) with a line to the player; every machine reads the list
+	void SyncGags( SuperuserHost host )
+	{
+		var now = Now();
+		var gagged = new HashSet<string>();
+		foreach ( var connection in _online.Values )
+		{
+			var id = PlayerId( connection );
+			if ( id is null ) continue;
+			if ( _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, now ) is not null ) gagged.Add( id );
+			else if ( _gagged.Contains( id ) ) Notify( host, connection, "Your gag has ended: other players can hear your voice again." );
+		}
+
+		_gagged = gagged;
+		var ids = gagged.ToList();
+		ids.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
+		var text = string.Join( ",", ids );
+		if ( host.Gagged != text ) host.Gagged = text;
+	}
+
+	/// <summary>A gag changed: the list is sent again within the frame.</summary>
+	public void GagsChanged( SuperuserHost host ) => SyncGags( host );
 
 	// ---- Requests
 
@@ -338,6 +373,23 @@ public sealed class SuperuserHostState
 		_answered.Remember( key, request.Id, request.Line, answer );
 		host.SendAnswer( caller, answer );
 	}
+
+	/// <summary>Someone is joining: a banned player is turned away before they load in.</summary>
+	public void Connecting( SuperuserHost host, ConnectingEvent e )
+	{
+		var id = _ready ? PlayerId( e.Client ) : null;
+		if ( id is null ) return;
+		var ban = _data.Ledger.Active( id, SuperuserModerationKind.Ban, Now() );
+		if ( ban is null ) return;
+		e.Cancelled = true;
+		e.Reason = BanText( ban );
+		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, id, e.Client.DisplayName, "join", "", new List<string> { id }, "denied", e.Reason );
+	}
+
+	public static string BanText( SuperuserModerationRecord ban ) => $"You are banned {Until( ban )}: {ban.Reason}";
+
+	/// <summary>"permanently" or "until 2026-12-06 14:00 UTC".</summary>
+	public static string Until( SuperuserModerationRecord record ) => record.Expires == 0 ? "permanently" : "until " + SuperuserUtc.Text( record.Expires );
 
 	// ---- Audit, notices, saving
 
