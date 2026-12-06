@@ -71,10 +71,12 @@ public sealed class SuperuserPrefixesBook
 	}
 
 	/// <summary>
-	/// Puts a prefix back as a revision recorded it: deleted when it didn't exist, else its definition and the ranks
-	/// and players that wore it. Returns the revision that undoes this. Throws when the revision is gone.
+	/// Puts a prefix back as a revision recorded it: deleted when it didn't exist, else its definition. Undoing a delete
+	/// also gives it back to the ranks and players that wore it, but only to those with no prefix of their own now (a
+	/// later decision stands) and, for players, only those in <paramref name="allowedPlayers"/> (null: all; the caller's
+	/// rank decides who). Returns the revision that undoes this. Throws when the revision is gone.
 	/// </summary>
-	public long Restore( long number )
+	public long Restore( long number, HashSet<string> allowedPlayers )
 	{
 		var target = Revision( number );
 		if ( target is null ) throw new Exception( "That change is too old to undo: only the last " + MostRevisions + " prefix changes are kept." );
@@ -85,9 +87,13 @@ public sealed class SuperuserPrefixesBook
 			return Keep( revision );
 		}
 
+		var deleted = Catalog.Find( target.Id ) is null;
 		Catalog.Save( target.Before );
-		foreach ( var rank in target.Ranks ) Catalog.AssignGroup( rank, target.Id );
-		foreach ( var player in target.Players ) Catalog.AssignUser( player, target.Id );
+		if ( !deleted ) return Keep( revision );
+		foreach ( var rank in target.Ranks )
+			if ( Catalog.GroupPrefix( rank ) is null ) Catalog.AssignGroup( rank, target.Id );
+		foreach ( var player in target.Players )
+			if ( Catalog.UserPrefix( player ) is null && (allowedPlayers is null || allowedPlayers.Contains( player )) ) Catalog.AssignUser( player, target.Id );
 		return Keep( revision );
 	}
 

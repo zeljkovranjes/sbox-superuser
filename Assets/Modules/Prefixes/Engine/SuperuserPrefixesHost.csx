@@ -19,6 +19,8 @@ public sealed class SuperuserPrefixesHost
 	const int MostOnline = 256;
 	const int MostRunLength = 256;
 	const float WatchSeconds = 60f;
+	const int MostAnswerLength = 4096;
+	const string Where = "command answer";
 
 	/// <summary>The catalog file's most characters: under a module file's 512 KB.</summary>
 	public const int MostCatalogLength = 500000;
@@ -43,10 +45,6 @@ public sealed class SuperuserPrefixesHost
 
 	public SuperuserPrefixesBook Book => _book;
 
-	/// <summary>The last prefix command's revision (0: none), its words and its Undo line ("": refused), for answers to the page.</summary>
-	public long LastRevision { get; set; }
-	public string LastText { get; set; } = "";
-	public string LastUndo { get; set; } = "";
 
 	/// <summary>Reads the saved prefixes (the starter ones when there are none yet) and their history, and the settings.</summary>
 	public void Load()
@@ -285,23 +283,29 @@ public sealed class SuperuserPrefixesHost
 		Forget( token );
 	}
 
-	// Runs a /prefix line as the staff member and answers them with its words and Undo
-	void RunFor( SuperuserPrefixesNet net, Connection caller, string line, string refused )
+	// Runs a /prefix line as the staff member and answers them with the command's own words (also a refusal before the
+	// module ran) and Undo
+	void RunFor( SuperuserPrefixesNet net, Connection caller, string line, string failed )
 	{
-		LastText = refused;
-		LastUndo = "";
-		LastRevision = 0;
+		var ok = false;
+		var text = failed;
+		var undo = "";
 		try
 		{
-			Superuser.Run( caller, line );
+			var answer = SuperuserJson.Parse( Superuser.RunAnswer( caller, line ) );
+			ok = SuperuserJson.Text( answer, "outcome", 32, Where ) == "success";
+			text = SuperuserJson.Text( answer, "text", MostAnswerLength, Where );
+			undo = answer["undo"] is null ? "" : SuperuserJson.Text( answer, "undo", MostRunLength * 2, Where );
 		}
 		catch ( Exception e )
 		{
-			LastText = refused + " " + e.Message;
-			LastUndo = "";
+			text = failed + " " + e.Message;
 		}
 
-		net.SendAnswer( caller, LastUndo != "", LastText, LastUndo );
+		// One Undo line is offered (a prefix command gives one)
+		var newline = undo.IndexOf( '\n' );
+		if ( newline >= 0 ) undo = undo.Substring( 0, newline );
+		net.SendAnswer( caller, ok, text, ok ? undo : "" );
 	}
 
 	/// <summary>/prefix save: the prefix staged under <paramref name="token"/> by this caller, or null (taken once).</summary>
@@ -385,6 +389,13 @@ public sealed class SuperuserPrefixesHost
 		if ( !Allowed( net, caller ) ) return;
 		if ( !on ) Unwatch( caller.Id );
 		else if ( _watchPage.ContainsKey( caller.Id ) ) _watchAt[caller.Id] = RealTime.Now;
+		else if ( IsStaff( caller ) )
+		{
+			// Dropped meanwhile (the watcher limit, a stall): watching again, with the state it missed
+			Watching( caller.Id );
+			_watchPage[caller.Id] = 0;
+			net.SendState( caller, SuperuserPrefixesState.Write( this, caller, 0 ) );
+		}
 	}
 
 	void Watching( Guid id )

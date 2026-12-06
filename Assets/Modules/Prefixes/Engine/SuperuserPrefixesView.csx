@@ -68,8 +68,13 @@ public sealed class SuperuserPrefixesView
 		}
 		else if ( _waiting )
 		{
-			// Scripts that waited last frame compile now
-			Rebuild();
+			// Scripts that waited last frame compile now, in the entries that waited (the others keep theirs)
+			_waiting = false;
+			for ( var i = 0; i < _drawn.Count; i++ )
+				if ( _drawn[i].Waited ) Reframe( _drawn[i] );
+			for ( var i = 0; i < _previews.Count; i++ )
+				if ( _previews[i].Waited ) Reframe( _previews[i] );
+			Relines();
 		}
 
 		var now = RealTime.Now;

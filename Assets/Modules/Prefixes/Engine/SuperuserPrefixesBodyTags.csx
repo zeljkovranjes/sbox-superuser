@@ -1,7 +1,7 @@
 /// <summary>
 /// The body tags of the other players on this machine's screen (never your own): a local screen panel, never networked,
 /// with a pooled <see cref="SuperuserPrefixesBodyTag"/> per player. The players are looked up twice a second; each tag's
-/// wall check runs every third frame, spread so a few run per frame, with one trace builder made once that skips
+/// wall check runs every third frame, spread, at most six a frame, with one trace builder made once that skips
 /// triggers and players (players aren't walls; that skips the target and the viewer too). Nothing is allocated per
 /// frame.
 /// </summary>
@@ -10,6 +10,8 @@ public sealed class SuperuserPrefixesBodyTags : PanelComponent
 	const int MostTags = 64;
 	const float PlayersSeconds = 0.5f;
 	const int TraceEvery = 3;
+	// Wall traces in one frame, whatever the number of tags (Breen spends about 1.2 KB a trace); tags past it wait a turn
+	const int MostTracesPerFrame = 6;
 	// How far up the body the chest is, from the feet (0) to the eyes (1)
 	const float ChestHeight = 0.72f;
 
@@ -74,6 +76,7 @@ public sealed class SuperuserPrefixesBodyTags : PanelComponent
 		var distance = (float)view.Settings.Distance;
 		var scale = root.ScaleFromScreen;
 		var shown = 0;
+		var traces = 0;
 		for ( var i = 0; i < _players.Count && shown < MostTags; i++ )
 		{
 			var player = _players[i];
@@ -86,7 +89,11 @@ public sealed class SuperuserPrefixesBodyTags : PanelComponent
 			var far = to.Length;
 			var ahead = Vector3.Dot( forward, to ) > 0f;
 			var sight = -1;
-			if ( tag.Wants( player, from, chest, far, ahead, distance, (_frame + shown) % TraceEvery == 0 ) ) sight = _sight.Ray( from, chest ).Run().Hit ? 1 : 0;
+			if ( tag.Wants( player, from, chest, far, ahead, distance, (_frame + shown) % TraceEvery == 0, traces < MostTracesPerFrame ) )
+			{
+				traces++;
+				sight = _sight.Ray( from, chest ).Run().Hit ? 1 : 0;
+			}
 			tag.Follow( view, player, camera.PointToScreenPixels( chest ) * scale, far, ahead, distance, sight );
 			shown++;
 		}

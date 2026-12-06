@@ -56,12 +56,10 @@ public static class SuperuserPrefixesCommands
 
 	public static void Run( SuperuserPrefixesHost host, Connection caller )
 	{
-		host.LastRevision = 0;
-		host.LastUndo = "";
 		var refused = host.Refusal();
 		if ( refused is not null )
 		{
-			Refuse( host, "failed", refused );
+			Superuser.Refuse( "failed", refused );
 			return;
 		}
 
@@ -85,22 +83,13 @@ public static class SuperuserPrefixesCommands
 	static bool Manager( SuperuserPrefixesHost host, Connection caller )
 	{
 		if ( caller is null || Superuser.Has( caller, SuperuserPrefixesModule.ManagePermission ) ) return true;
-		Refuse( host, "denied", "You can't do that: making prefixes and giving them to ranks needs prefixes.manage." );
+		Superuser.Refuse( "denied", "You can't do that: making prefixes and giving them to ranks needs prefixes.manage." );
 		return false;
 	}
 
-	/// <summary>Refuses the command and keeps its words for the page's answer.</summary>
-	public static void Refuse( SuperuserPrefixesHost host, string outcome, string text )
+	/// <summary>Answers a change done, with the line that undoes it.</summary>
+	public static void Done( string text, string undo )
 	{
-		host.LastText = text;
-		Superuser.Refuse( outcome, text );
-	}
-
-	/// <summary>Answers a change done, with its Undo, and keeps both for the page's answer.</summary>
-	public static void Done( SuperuserPrefixesHost host, string text, string undo )
-	{
-		host.LastText = text;
-		host.LastUndo = undo;
 		Superuser.Reply( text );
 		Superuser.Undo( undo );
 	}
@@ -117,19 +106,19 @@ public static class SuperuserPrefixesCommands
 		var id = Value( "more" ).ToLowerInvariant();
 		if ( rank == "" || (set && id == "") || (!set && id != "") )
 		{
-			Refuse( host, "invalid", set ? "Usage: /prefix set --rank <rank> <prefix>" : "Usage: /prefix clear --rank <rank>" );
+			Superuser.Refuse( "invalid", set ? "Usage: /prefix set --rank <rank> <prefix>" : "Usage: /prefix clear --rank <rank>" );
 			return;
 		}
 
 		if ( !Superuser.IsRank( rank ) )
 		{
-			Refuse( host, "notfound", $"There is no rank called '{SuperuserPrefixesHost.Bounded( rank )}'." );
+			Superuser.Refuse( "notfound", $"There is no rank called '{SuperuserPrefixesHost.Bounded( rank )}'." );
 			return;
 		}
 
 		if ( !Superuser.RankBelow( caller, rank ) )
 		{
-			Refuse( host, "denied", $"{SuperuserPrefixesCommands.Only( rank )} can give the {rank} rank a prefix." );
+			Superuser.Refuse( "denied", $"{SuperuserPrefixesCommands.Only( rank )} can give the {rank} rank a prefix." );
 			return;
 		}
 
@@ -137,20 +126,20 @@ public static class SuperuserPrefixesCommands
 		var before = catalog.GroupPrefix( rank );
 		if ( set && catalog.Find( id ) is null )
 		{
-			Refuse( host, "notfound", $"There is no prefix called '{SuperuserPrefixesHost.Bounded( id )}'. /prefixes lists them." );
+			Superuser.Refuse( "notfound", $"There is no prefix called '{SuperuserPrefixesHost.Bounded( id )}'. /prefixes lists them." );
 			return;
 		}
 
 		var higher = set ? host.HigherWearer( caller, id, null ) : null;
 		if ( higher is not null )
 		{
-			Refuse( host, "denied", $"{id} is the {higher} rank's prefix: {SuperuserPrefixesCommands.Only( higher ).ToLowerInvariant()} can hand it out." );
+			Superuser.Refuse( "denied", $"{id} is the {higher} rank's prefix: {SuperuserPrefixesCommands.Only( higher ).ToLowerInvariant()} can hand it out." );
 			return;
 		}
 
 		if ( before == (set ? id : null) )
 		{
-			Refuse( host, "nochange", set ? $"The {rank} rank already wears {id}." : $"The {rank} rank has no prefix." );
+			Superuser.Refuse( "nochange", set ? $"The {rank} rank already wears {id}." : $"The {rank} rank has no prefix." );
 			return;
 		}
 
@@ -158,7 +147,7 @@ public static class SuperuserPrefixesCommands
 		var historyBefore = host.Book.WriteHistory();
 		catalog.AssignGroup( rank, set ? id : null );
 		if ( !Saved( host, false, catalogBefore, historyBefore ) ) return;
-		Done( host, set ? $"The {rank} rank now wears {Shown( catalog, id )}." : $"The {rank} rank wears no prefix now.",
+		Done( set ? $"The {rank} rank now wears {Shown( catalog, id )}." : $"The {rank} rank wears no prefix now.",
 			before is null ? $"prefix clear {RankFlag} {rank}" : $"prefix set {RankFlag} {rank} {before}" );
 	}
 
@@ -168,7 +157,7 @@ public static class SuperuserPrefixesCommands
 		var id = target.Trim().ToLowerInvariant();
 		if ( host.Book.Catalog.Find( id ) is not null )
 		{
-			Refuse( host, "conflict", $"There is already a prefix called '{SuperuserPrefixesHost.Bounded( id )}'." );
+			Superuser.Refuse( "conflict", $"There is already a prefix called '{SuperuserPrefixesHost.Bounded( id )}'." );
 			return;
 		}
 
@@ -180,7 +169,7 @@ public static class SuperuserPrefixesCommands
 		}
 		catch ( Exception e )
 		{
-			Refuse( host, "invalid", e.Message );
+			Superuser.Refuse( "invalid", e.Message );
 			return;
 		}
 
@@ -195,7 +184,7 @@ public static class SuperuserPrefixesCommands
 		var prefix = host.TakeStaged( token, callerId );
 		if ( prefix is null || prefix.Id != target.Trim() )
 		{
-			Refuse( host, "invalid", "A prefix is saved from the Prefixes page, which checks it first." );
+			Superuser.Refuse( "invalid", "A prefix is saved from the Prefixes page, which checks it first." );
 			return;
 		}
 
@@ -206,7 +195,7 @@ public static class SuperuserPrefixesCommands
 	{
 		if ( !SuperuserArgumentParser.IsInteger( target ) )
 		{
-			Refuse( host, "invalid", "Usage: /prefix restore <revision>" );
+			Superuser.Refuse( "invalid", "Usage: /prefix restore <revision>" );
 			return;
 		}
 
@@ -220,7 +209,7 @@ public static class SuperuserPrefixesCommands
 		var refusal = ChangeRefusal( host, caller, id, what );
 		if ( refusal is not null )
 		{
-			Refuse( host, "denied", refusal );
+			Superuser.Refuse( "denied", refusal );
 			return 0;
 		}
 
@@ -230,20 +219,31 @@ public static class SuperuserPrefixesCommands
 		try
 		{
 			revision = what == "delete" ? book.Delete( id.Trim().ToLowerInvariant() )
-				: what.StartsWith( "restore" ) ? book.Restore( SuperuserArgumentParser.ReadInteger( what.Substring( 8 ) ) )
+				: what.StartsWith( "restore" ) ? book.Restore( SuperuserArgumentParser.ReadInteger( what.Substring( 8 ) ), Allowed( book, caller, what ) )
 				: book.Save( prefix );
 		}
 		catch ( Exception e )
 		{
 			host.Revert( catalogBefore, historyBefore );
-			Refuse( host, "invalid", e.Message );
+			Superuser.Refuse( "invalid", e.Message );
 			return 0;
 		}
 
 		if ( !Fits( host, catalogBefore, historyBefore ) || !Saved( host, true, catalogBefore, historyBefore ) ) return 0;
-		host.LastRevision = revision;
-		Done( host, Words( host.Book, what, id, revision ), "prefix restore " + revision );
+		Done( Words( host.Book, what, id, revision ), "prefix restore " + revision );
 		return revision;
+	}
+
+	// The players an undone delete may give the prefix back to: those the caller may act on (null for the console: all)
+	static HashSet<string> Allowed( SuperuserPrefixesBook book, Connection caller, string what )
+	{
+		if ( caller is null ) return null;
+		var allowed = new HashSet<string>();
+		var target = book.Revision( SuperuserArgumentParser.ReadInteger( what.Substring( 8 ) ) );
+		if ( target is null ) return allowed;
+		for ( var i = 0; i < target.Players.Count && i < SuperuserPrefixCatalog.MaximumUserAssignments; i++ )
+			if ( Superuser.MayAct( caller, SuperuserPrefixesModule.AssignPermission, target.Players[i] ) ) allowed.Add( target.Players[i] );
+		return allowed;
 	}
 
 	// Who may change, delete or restore a prefix: whoever ranks above every rank that wears it (and, for a restore, every
@@ -269,7 +269,7 @@ public static class SuperuserPrefixesCommands
 		var length = SuperuserPrefixesFormat.WriteCatalog( host.Book.Catalog ).Length;
 		if ( length <= SuperuserPrefixesHost.MostCatalogLength ) return true;
 		host.Revert( catalogBefore, historyBefore );
-		Refuse( host, "invalid", $"Prefixes would take {length / 1024} KB, the most is {SuperuserPrefixesHost.MostCatalogLength / 1024} KB: shorten effects or delete prefixes." );
+		Superuser.Refuse( "invalid", $"Prefixes would take {length / 1024} KB, the most is {SuperuserPrefixesHost.MostCatalogLength / 1024} KB: shorten effects or delete prefixes." );
 		return false;
 	}
 
@@ -289,7 +289,7 @@ public static class SuperuserPrefixesCommands
 	{
 		var problem = host.Persist( history, catalogBefore, historyBefore );
 		if ( problem is null ) return true;
-		Refuse( host, "failed", "Not saved: " + problem );
+		Superuser.Refuse( "failed", "Not saved: " + problem );
 		return false;
 	}
 

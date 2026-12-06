@@ -13,6 +13,7 @@ public static class SuperuserPrefixesBookTests
 		Files( failures );
 		Undo( failures );
 		Bounded( failures );
+		Holders( failures );
 		Display( failures );
 		return failures;
 	}
@@ -43,16 +44,16 @@ public static class SuperuserPrefixesBookTests
 		var history = book.WriteHistory();
 		var reloaded = new SuperuserPrefixesBook( SuperuserPrefixesFormat.ReadCatalog( SuperuserPrefixesFormat.WriteCatalog( book.Catalog ) ) );
 		reloaded.ReadHistory( history );
-		var undo = reloaded.Restore( deleted );
+		var undo = reloaded.Restore( deleted, null );
 		Check( failures, "restoring brings the prefix and its wearers back", reloaded.Catalog.Find( "admin" ) is not null
 			&& reloaded.Catalog.UserPrefix( Alice ) == "admin" && reloaded.Catalog.GroupPrefix( "admin" ) == "admin" );
-		reloaded.Restore( undo );
+		reloaded.Restore( undo, null );
 		Check( failures, "a restore can be undone", reloaded.Catalog.Find( "admin" ) is null );
 		var created = reloaded.Save( new SuperuserPrefix( "new", "New", "[NEW]", null, null, null, null ) );
-		reloaded.Restore( created );
+		reloaded.Restore( created, null );
 		Check( failures, "undoing a new prefix removes it", reloaded.Catalog.Find( "new" ) is null );
 		for ( var i = 0; i < SuperuserPrefixesBook.MostRevisions; i++ ) reloaded.Save( new SuperuserPrefix( "p" + i, "", "", null, null, null, null ) );
-		Check( failures, "old revisions are let go", Throws( () => { reloaded.Restore( deleted ); } ) );
+		Check( failures, "old revisions are let go", Throws( () => { reloaded.Restore( deleted, null ); } ) );
 	}
 
 	// Many wearers and long effects: the history drops old revisions so its file always fits, and the newest still undoes
@@ -70,9 +71,33 @@ public static class SuperuserPrefixesBookTests
 			longest = Math.Max( longest, book.WriteHistory().Length );
 		}
 
-		book.Restore( last );
+		book.Restore( last, null );
 		Check( failures, "the history stays under its cap and the newest change still undoes", longest <= SuperuserPrefixesBook.MostHistoryLength
 			&& book.Catalog.Find( "vip" ).Name == "VIP 12" && book.Catalog.UserPrefix( "76561199100000000" ) == "vip" );
+	}
+
+	// Undo gives a deleted prefix back only to holders with nothing newer and that the caller may act on; undoing an
+	// edit never moves anyone
+	static void Holders( List<string> failures )
+	{
+		const string Bob = "76561199000000002";
+		var book = SuperuserPrefixesBook.Starter();
+		book.Save( new SuperuserPrefix( "vip", "VIP", "[VIP]", null, null, null, null ) );
+		book.Save( new SuperuserPrefix( "gold", "Gold", "[GOLD]", null, null, null, null ) );
+		book.Catalog.AssignUser( Alice, "vip" );
+		var edit = book.Save( new SuperuserPrefix( "vip", "VIP 2", "[VIP]", null, null, null, null ) );
+		book.Catalog.AssignUser( Alice, "gold" );
+		book.Restore( edit, null );
+		Check( failures, "undoing an edit leaves a player who moved since where they are", book.Catalog.UserPrefix( Alice ) == "gold"
+			&& book.Catalog.Find( "vip" ).Name == "VIP" );
+		book.Catalog.AssignUser( Alice, "vip" );
+		book.Catalog.AssignUser( Bob, "vip" );
+		book.Catalog.AssignGroup( "moderator", "vip" );
+		var deleted = book.Delete( "vip" );
+		book.Catalog.AssignGroup( "moderator", "gold" );
+		book.Restore( deleted, new HashSet<string> { Alice } );
+		Check( failures, "undoing a delete gives it back only to holders with nothing newer that the caller may act on",
+			book.Catalog.UserPrefix( Alice ) == "vip" && book.Catalog.UserPrefix( Bob ) is null && book.Catalog.GroupPrefix( "moderator" ) == "gold" );
 	}
 
 	static void Display( List<string> failures )

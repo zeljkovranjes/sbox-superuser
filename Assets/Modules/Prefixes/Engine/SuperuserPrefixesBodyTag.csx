@@ -31,6 +31,7 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	Vector3 _from;
 	Vector3 _chest;
 	int _reuses;
+	bool _late;
 
 	public SuperuserPrefixesBodyTag()
 	{
@@ -98,19 +99,20 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	}
 
 	/// <summary>
-	/// Whether this tag wants the wall check this frame for <paramref name="player"/>, whose chest is
+	/// Whether this tag runs the wall check this frame for <paramref name="player"/>, whose chest is
 	/// <paramref name="far"/> away (<paramref name="ahead"/>: in front of the camera); <paramref name="turn"/>: its turn
-	/// in the spread. Out of reach the last answer is forgotten, so turning back to someone never trusts an old one; while
-	/// neither the camera nor the chest moved the last answer stands for up to <see cref="MostReuses"/> turns (a trace
-	/// costs Breen about 1.2 KB).
+	/// in the spread; <paramref name="room"/>: the frame has traces left (else a due check goes first next frame). Out
+	/// of reach, and for a new player, the last answer is forgotten and the tag stays hidden until a check says clear;
+	/// while neither the camera nor the chest moved the last answer stands for up to <see cref="MostReuses"/> turns (a
+	/// trace costs Breen about 1.2 KB).
 	/// </summary>
-	public bool Wants( Player player, Vector3 from, Vector3 chest, float far, bool ahead, float distance, bool turn )
+	public bool Wants( Player player, Vector3 from, Vector3 chest, float far, bool ahead, float distance, bool turn, bool room )
 	{
 		if ( player.GameObject.Id != _who )
 		{
 			// Another player in this slot: nothing of the last one carries over (their wall check above all)
 			_who = player.GameObject.Id;
-			_traced = false;
+			Forget();
 			_alpha = 0f;
 			_serial = -2;
 			_version = -1;
@@ -118,22 +120,32 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 
 		if ( far > distance || !ahead )
 		{
-			_traced = false;
+			Forget();
 			return false;
 		}
 
-		if ( _traced && !turn ) return false;
+		if ( _traced && !turn && !_late ) return false;
 		var still = (from - _from).LengthSquared < StillSquared && (chest - _chest).LengthSquared < StillSquared;
 		if ( _traced && still && _reuses < MostReuses )
 		{
 			_reuses++;
+			_late = false;
 			return false;
 		}
 
+		_late = !room;
+		if ( !room ) return false;
 		_from = from;
 		_chest = chest;
 		_reuses = 0;
 		return true;
+	}
+
+	void Forget()
+	{
+		_traced = false;
+		_clear = false;
+		_late = false;
 	}
 
 	/// <summary>
@@ -215,7 +227,7 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	public void Conceal()
 	{
 		_alpha = 0f;
-		_traced = false;
+		Forget();
 		SetShown( false );
 	}
 
