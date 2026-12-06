@@ -112,12 +112,12 @@
 		align-items: center;
 		gap: 6px;
 
-		.state-icon { width: 14px; height: 14px; background-tint: $text-2; }
+		.state-icon { width: 14px; height: 14px; font-size: 14px; color: $text-2; }
 		.state-icon.hidden { display: none; }
-		.state-icon.ok { background-tint: $green; }
-		.state-icon.warn { background-tint: $amber; }
-		.state-icon.error { background-tint: $red-text; }
-		.state-icon.muted { background-tint: $text-2; }
+		.state-icon.ok { color: $green; }
+		.state-icon.warn { color: $amber; }
+		.state-icon.error { color: $red-text; }
+		.state-icon.muted { color: $text-2; }
 	}
 
 	.table-empty

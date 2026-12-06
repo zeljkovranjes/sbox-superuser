@@ -10,7 +10,7 @@ public sealed class SuperuserTableIconCell : Sandbox.UI.Panel
 	/// <summary>Most icons a cell shows.</summary>
 	public const int MostIcons = 4;
 
-	List<Sandbox.UI.Panel> _icons = new List<Sandbox.UI.Panel>();
+	List<Sandbox.UI.Label> _icons = new List<Sandbox.UI.Label>();
 	List<string> _tones = new List<string>();
 	string _names = "";
 	string _toneText = "";
@@ -22,7 +22,7 @@ public sealed class SuperuserTableIconCell : Sandbox.UI.Panel
 		AddClass( "icon-cell" );
 		for ( int i = 0; i < MostIcons; i++ )
 		{
-			var icon = AddChild<Sandbox.UI.Panel>( "superuser-icon" );
+			var icon = SuperuserIcons.Add( this, "" );
 			icon.AddClass( "state-icon" );
 			icon.AddClass( "hidden" );
 			icon.TooltipClass = "superuser-tooltip";
@@ -51,7 +51,7 @@ public sealed class SuperuserTableIconCell : Sandbox.UI.Panel
 			var shown = i < count;
 			icon.SetClass( "hidden", !shown );
 			if ( !shown ) continue;
-			icon.Style.SetBackgroundImage( SuperuserIcons.Path( nameParts[i] ) );
+			SuperuserIcons.Set( icon, nameParts[i] );
 			var tone = i < toneParts.Length ? toneParts[i] : "";
 			if ( _tones[i] != tone )
 			{
