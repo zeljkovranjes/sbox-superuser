@@ -27,8 +27,7 @@ public static class SuperuserPrefixEffectLexer
 			}
 			else if ( c == '/' && Peek( source, length, index + 1 ) == '*' )
 			{
-				var close = SuperuserPrefixTemplate.Find( source, "*/", index + 2 );
-				if ( close + 2 > length ) close = -1;
+				var close = SuperuserPrefixTemplate.FindBefore( source, "*/", index + 2, length );
 				index = close < 0 ? length : close + 2;
 				if ( close < 0 ) diagnostics.Add( new SuperuserPrefixEffectDiagnostic( "this comment is never closed; end it with */", start, 2 ) );
 				tokens.Add( SuperuserPrefixEffectTokenKind.Comment, source.Substring( start, index - start ), start );

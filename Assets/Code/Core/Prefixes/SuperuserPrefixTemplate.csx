@@ -66,9 +66,13 @@ public static class SuperuserPrefixTemplate
 	}
 
 	/// <summary>Where <c>token</c> next occurs from <c>from</c>, compared ordinally (StringComparison is out of reach); -1 if nowhere.</summary>
-	public static int Find( string text, string token, int from )
+	public static int Find( string text, string token, int from ) => FindBefore( text, token, from, text.Length );
+
+	/// <summary>As <see cref="Find"/>, looking only at the text before <c>end</c>.</summary>
+	public static int FindBefore( string text, string token, int from, int end )
 	{
-		for ( var index = Math.Max( 0, from ); index + token.Length <= text.Length; index++ )
+		end = Math.Min( end, text.Length );
+		for ( var index = Math.Max( 0, from ); index + token.Length <= end; index++ )
 			if ( string.CompareOrdinal( text, index, token, 0, token.Length ) == 0 ) return index;
 		return -1;
 	}
