@@ -60,6 +60,7 @@ public sealed class SuperuserMenuData
 		_settings.Clear();
 		_modules.Clear();
 		_results.Clear();
+		_pages.Clear();
 		_permissions.Clear();
 		_admin = false;
 		_allPermissions = false;
