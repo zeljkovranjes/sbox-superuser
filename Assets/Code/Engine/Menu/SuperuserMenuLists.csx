@@ -111,7 +111,7 @@ public static class SuperuserMenuLists
 	static JsonObject Addresses( SuperuserHostState state, string actor, SuperuserMenuRequest request )
 	{
 		if ( !SuperuserSteamId.IsValid( request.Key ) ) return Failed( "Name a player by Steam ID." );
-		if ( !state.Has( actor, SuperuserPermissions.PlayersIp ) ) return Failed( "You can't see players' addresses." );
+		if ( !state.Has( actor, SuperuserPermissions.Ip ) ) return Failed( "You can't see players' addresses." );
 		var player = state.Menu.Seen.Player( request.Key );
 		var addresses = player is null ? new List<string>() : player.Addresses();
 		var items = new JsonArray();
