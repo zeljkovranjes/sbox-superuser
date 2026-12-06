@@ -1,6 +1,6 @@
 /// <summary>
 /// The aim rules on made-up views: where a hit lies against the view, a jump there and back against a hand's flick,
-/// the shapes of flicks, the recoil step at shots, and fires handed out once. A wrong answer here flags honest players.
+/// the shapes of flicks, and fires handed out once. A wrong answer here flags honest players.
 /// </summary>
 public static class CAnticheatAimRulesTests
 {
@@ -13,7 +13,6 @@ public static class CAnticheatAimRulesTests
 		Silent( failures );
 		SnapBack( failures );
 		Flicks( failures );
-		Recoil( failures );
 		Reactions( failures );
 		Cursor( failures );
 		return failures;
@@ -107,29 +106,6 @@ public static class CAnticheatAimRulesTests
 		Check( failures, "a closing tail outlasts the snap settle", !flick.Found );
 		flick.Measure( Path( tail ), 15, 60, 0.3 );
 		Check( failures, "the closing settle reaches past the tail", flick.Found && flick.FastestFirst && Near( flick.Ratio, 0.6, 0.01 ) );
-	}
-
-	static void Recoil( List<string> failures )
-	{
-		var kicked = new CAnticheatAimPath();
-		var clean = new CAnticheatAimPath();
-		kicked.Clear( Step );
-		clean.Clear( Step );
-		var shots = new double[8];
-		for ( int i = 0; i < 8; i++ ) shots[i] = 0.5 + i * 0.1;
-		for ( int i = 0; i < 60; i++ )
-		{
-			var t = i * Step;
-			// The mouse pulls down 3°/s; each shot kicks 0.2° up as the next update shows it
-			var steps = 0;
-			for ( int s = 0; s < 8; s++ )
-				if ( shots[s] <= t ) steps++;
-			kicked.Add( t, 3 * t - 0.2 * steps, 0 );
-			clean.Add( t, 3 * t, 0 );
-		}
-
-		Check( failures, "a 0.2° kick at each shot measures about 0.2° up", Near( kicked.Kick( shots, 8, 0 ), -0.2, 0.05 ) && kicked.Kicks == 8 );
-		Check( failures, "no kick measures about nothing", Math.Abs( clean.Kick( shots, 8, 0 ) ) < 0.01 );
 	}
 
 	static void Reactions( List<string> failures )

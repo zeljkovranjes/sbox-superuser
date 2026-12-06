@@ -10,7 +10,7 @@ public static class AimVmProbe
 	{
 		Superuser.Run( null, "preset load canticheat standard" );
 		Superuser.Run( null, "set canticheat.on true" );
-		foreach ( var id in new List<string> { "silentaim", "psilent", "aimbot", "triggerbot", "norecoil", "wallhack" } )
+		foreach ( var id in new List<string> { "silentaim", "psilent", "aimbot", "triggerbot", "wallhack" } )
 			Superuser.Run( null, $"set canticheat.{id}.on true" );
 		return "enabled";
 	}

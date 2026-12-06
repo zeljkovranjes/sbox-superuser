@@ -31,6 +31,9 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 	// The newest flag the bar has seen (null before the first answer: nothing is new then)
 	string _lastFlag;
 
+	// What no check can see, shown under the list so admins don't read silence as innocence
+	const string Blind = "No recoil can't be judged from the server in Sandbox: stock guns kick 0.1–0.5° a shot, less than normal aim noise at the 30 updates a second the server sees.";
+
 	public override string Id() => "canticheat";
 	public override string Title() => "CAnticheat";
 	public override string Icon() => "eye";
@@ -57,6 +60,7 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 		_table.AddColumn( "Flags 24h", 90, true, true );
 		_table.AddColumn( "Last flag", 110, true, false );
 		_table.Empty = "Asking the server for its checks";
+		body.AddChild( new Sandbox.UI.Label( "Can't see: " + Blind ) ).AddClass( "ac-blind" );
 		System.Action<string> picked = Picked;
 		_table.SelectionChanged = picked;
 	}

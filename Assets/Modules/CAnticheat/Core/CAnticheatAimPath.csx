@@ -14,9 +14,6 @@ public sealed class CAnticheatAimPath
 	public int Count { get; private set; }
 	public double Step { get; private set; } = 1.0 / 30.0;
 
-	/// <summary>How many shots the last <see cref="Kick"/> measured.</summary>
-	public int Kicks { get; private set; }
-
 	public double Time( int i ) => _t[i];
 	public double Pitch( int i ) => _p[i];
 	public double Yaw( int i ) => _y[i];
@@ -94,22 +91,6 @@ public sealed class CAnticheatAimPath
 		return found;
 	}
 
-	/// <summary>The pitch at <paramref name="time"/>, between the samples around it (the nearest end outside the path).</summary>
-	public double PitchAt( double time )
-	{
-		if ( Count == 0 ) return 0;
-		if ( time <= _t[0] ) return _p[0];
-		for ( int i = 1; i < Count; i++ )
-		{
-			if ( _t[i] < time ) continue;
-			var span = _t[i] - _t[i - 1];
-			var f = span <= 0 ? 0 : (time - _t[i - 1]) / span;
-			return _p[i - 1] + (_p[i] - _p[i - 1]) * f;
-		}
-
-		return _p[Count - 1];
-	}
-
 	/// <summary>
 	/// pSilent: the view jumped onto the shot's direction and straight back. Takes the sample nearest the shot
 	/// (within <paramref name="aim"/> degrees of it, from sample <paramref name="first"/> on) and looks for a sample
@@ -136,30 +117,5 @@ public sealed class CAnticheatAimPath
 		}
 
 		return best;
-	}
-
-	/// <summary>
-	/// Recoil: the mean pitch kick at the shots, each taken at its time plus <paramref name="lag"/>: the pitch change over
-	/// the step either side of the shot, less the view's own motion in the step before and after (mouse pull and
-	/// tracking). Negative is a kick upwards; <see cref="Kicks"/> says how many shots fell inside the path.
-	/// </summary>
-	public double Kick( double[] shots, int count, double lag )
-	{
-		var sum = 0.0;
-		var n = 0;
-		var h = Step;
-		for ( int i = 0; i < count && i < shots.Length; i++ )
-		{
-			var s = shots[i] + lag;
-			if ( Count < 2 || s - 2 * h < _t[0] || s + 2 * h > _t[Count - 1] ) continue;
-			var across = PitchAt( s + h ) - PitchAt( s - h );
-			var before = PitchAt( s - h ) - PitchAt( s - 2 * h );
-			var after = PitchAt( s + 2 * h ) - PitchAt( s + h );
-			sum += across - (before + after);
-			n++;
-		}
-
-		Kicks = n;
-		return n == 0 ? 0 : sum / n;
 	}
 }

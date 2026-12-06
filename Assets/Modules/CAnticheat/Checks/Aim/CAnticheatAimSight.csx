@@ -1,7 +1,7 @@
 /// <summary>
 /// What the aim checks read from the game, kept by each of them: the players' controllers (found again once a second),
 /// whether one sits in a seat or vehicle (its view is then turned with the seat, so the aim rules can't read it), eye
-/// heights, and each weapon's spread cone, pellets and recoil kick, read once per weapon from its settings.
+/// heights, and each weapon's spread cone and pellets, read once per weapon from its settings.
 /// </summary>
 public sealed class CAnticheatAimSight
 {
@@ -21,7 +21,6 @@ public sealed class CAnticheatAimSight
 	Dictionary<string, PlayerController> _controllers = new Dictionary<string, PlayerController>();
 	Dictionary<string, Connection> _byName = new Dictionary<string, Connection>();
 	Dictionary<string, double> _cones = new Dictionary<string, double>();
-	Dictionary<string, double> _kicks = new Dictionary<string, double>();
 	Dictionary<string, int> _pellets = new Dictionary<string, int>();
 	Dictionary<string, GameObject> _objects = new Dictionary<string, GameObject>();
 	double _refreshedAt = -100;
@@ -92,7 +91,7 @@ public sealed class CAnticheatAimSight
 
 	/// <summary>
 	/// Notes the weapon that just attacked (by its object's name, as the history records it) and, the first time, reads
-	/// its spread cone, pellets and recoil kick.
+	/// its spread cone and pellets.
 	/// </summary>
 	public void Remember( BaseCombatWeapon weapon )
 	{
@@ -101,7 +100,6 @@ public sealed class CAnticheatAimSight
 		if ( _objects.ContainsKey( name ) || _objects.Count < MostWeapons ) _objects[name] = weapon.GameObject;
 		if ( _cones.ContainsKey( name ) || _cones.Count >= MostWeapons ) return;
 		var cone = 0.0;
-		var kick = 0.0;
 		var pellets = 1;
 		try
 		{
@@ -113,8 +111,6 @@ public sealed class CAnticheatAimSight
 				pellets = ballistics["Pellets"] is null ? 1 : (int)Number( ballistics["Pellets"].ToString() );
 			}
 
-			// Sandbox's guns kick the view up by a random pitch in this range each shot ("-0.3,-0.1")
-			if ( values is not null && values["RecoilPitch"] is not null ) kick = -Mean( values["RecoilPitch"] );
 			cone *= weapon.SpreadScale;
 		}
 		catch ( Exception e )
@@ -123,7 +119,6 @@ public sealed class CAnticheatAimSight
 		}
 
 		_cones[name] = cone;
-		_kicks[name] = kick;
 		_pellets[name] = Math.Max( pellets, 1 );
 	}
 
@@ -138,9 +133,6 @@ public sealed class CAnticheatAimSight
 		return thing is not null && thing.IsValid() ? thing : null;
 	}
 
-	/// <summary>How much a shot kicks the view up on average (degrees; 0 for none or unknown).</summary>
-	public double Kick( string weapon ) => weapon is not null && _kicks.ContainsKey( weapon ) ? _kicks[weapon] : 0;
-
 	public int Pellets( string weapon ) => weapon is not null && _pellets.ContainsKey( weapon ) ? _pellets[weapon] : 1;
 
 	// "0.2,0.2" (x wide, y tall): the larger
@@ -151,14 +143,6 @@ public sealed class CAnticheatAimSight
 		var most = 0.0;
 		for ( int i = 0; i < parts.Length && i < 4; i++ ) most = Math.Max( most, Math.Abs( Number( parts[i] ) ) );
 		return most;
-	}
-
-	// "-0.3,-0.1" (min, max): the middle
-	static double Mean( JsonNode node )
-	{
-		var parts = node.ToString().Split( ',' );
-		if ( parts.Length < 2 ) return Number( parts[0] );
-		return (Number( parts[0] ) + Number( parts[1] )) / 2;
 	}
 
 	// A number as the engine writes it ("-0.300000012", "1E-05"); 0 when it isn't one
