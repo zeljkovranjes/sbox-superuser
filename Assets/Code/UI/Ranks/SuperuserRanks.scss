@@ -1,0 +1,235 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// Ranks: the ranks (or players) on the left, the picked one on the right; separated by space and tone, no lines.
+
+.ranks
+{
+	.hidden { display: none; }
+}
+
+.ranks-tabs { flex-shrink: 0; }
+
+.ranks-view
+{
+	flex-direction: row;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-4;
+}
+
+.ranks-side
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	width: 256px;
+	min-height: 0;
+	gap: $s-2;
+
+	&.wide { width: 360px; }
+}
+
+.ranks-bar, .ranks-toolbar
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-2;
+	min-height: $row;
+}
+
+.ranks-heading, .ranks-field-title
+{
+	font-family: $font-ui;
+	font-size: $fs-label;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+}
+
+.ranks-heading { flex-grow: 1; }
+
+.ranks-field-title { margin-top: $s-3; margin-bottom: $s-1; }
+
+.ranks-search
+{
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-width: 100px;
+}
+
+.ranks-toolbar > .superuser-button { flex-shrink: 0; }
+
+.ranks-find, .ranks-add-key
+{
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-width: 140px;
+}
+
+.ranks-toolbar > .ranks-scope { width: 184px; flex-shrink: 0; }
+
+// A host-paged table: the rows, then the pager under them
+.ranks-paged
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+
+	> .superuser-pager { flex-shrink: 0; margin-top: $s-1; }
+}
+
+.ranks-detail
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-width: 0;
+	min-height: 0;
+	gap: $s-2;
+}
+
+.ranks-detail-head
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: 2px;
+}
+
+.ranks-title
+{
+	font-family: $font-body;
+	font-size: $fs-title;
+	font-weight: 600;
+	color: $text;
+}
+
+.ranks-facts, .ranks-who-rank
+{
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text-2;
+}
+
+.ranks-detail-tabs { flex-shrink: 0; }
+
+.ranks-members, .ranks-permissions
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-2;
+}
+
+.ranks-settings
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-4;
+}
+
+.ranks-note
+{
+	padding: $s-2 0;
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text-2;
+}
+
+// Inherited ranks: tone chips with an x, then the dropdown that adds one
+.ranks-parents
+{
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: $s-1;
+	flex-shrink: 1;
+	min-width: 0;
+}
+
+.ranks-parent
+{
+	flex-direction: row;
+	align-items: center;
+	height: 24px;
+	padding-left: $s-2;
+	background-color: $bg-well;
+
+	.ranks-parent-name
+	{
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		color: $text;
+	}
+}
+
+.ranks-delete
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	padding-top: $s-2;
+}
+
+// A player in a modal or the Players tab: avatar, name, their rank now
+.ranks-who
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-2;
+	min-height: $row;
+	margin-top: $s-1;
+
+	.player-name { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
+}
+
+.ranks-person
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-3;
+
+	.ranks-person-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
+}
+
+.ranks-grant
+{
+	flex-direction: column;
+
+	.superuser-segmented, .superuser-dropdown, .superuser-user-picker, .superuser-field, .superuser-slider { width: 100%; }
+	.ranks-custom-length { margin-top: $s-2; }
+}
+
+.ranks-problem
+{
+	margin-top: $s-3;
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $red-text;
+}
+
+.ranks-check
+{
+	flex-direction: column;
+	flex-grow: 1;
+	max-width: 520px;
+
+	.superuser-user-picker, .superuser-suggest { width: 100%; }
+	.superuser-button { align-self: flex-start; margin-top: $s-3; }
+}
+
+// The host's answer, in the outcome's colour
+.ranks-answer
+{
+	margin-top: $s-3;
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text;
+
+	&.ok { color: $green; }
+	&.error { color: $red-text; }
+	&.muted { color: $text-2; }
+}
+
+.ranks-settings .superuser-dropdown.ranks-add-parent { min-width: 0; width: 120px; flex-shrink: 0; }
