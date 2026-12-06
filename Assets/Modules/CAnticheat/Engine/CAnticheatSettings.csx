@@ -81,7 +81,6 @@ public sealed class CAnticheatSettings
 		var group = "canticheat." + id;
 		var on = check.StartsOn() ? "true" : "false";
 		Superuser.Setting( group + ".on", "bool", on, 0, 0, "", group, "", "On", "Whether " + check.Title() + " looks at players.", false );
-		Presets( group + ".on", on, on, on );
 		Superuser.Setting( group + ".action", "choice", check.DefaultAction(), 0, 0, "default," + check.Actions(), group, "", "Action", "What a flag does; default follows CAnticheat's default action.", false );
 		Superuser.Setting( group + ".strikes", "number", "1", 0, 10, "", group, "", "Strikes per flag", "How much one flag counts towards the kick and ban thresholds.", true );
 		Superuser.Setting( group + ".exempt.groups", "list", "", 0, 0, "", group, "", "Exempt ranks", "Rank ids this check doesn't look at.", false );
@@ -157,6 +156,13 @@ public sealed class CAnticheatSettings
 	public string CheckAction( string id ) => _checkAction.ContainsKey( id ) && _checkAction[id] != "default" ? _checkAction[id] : "";
 
 	public double CheckStrikes( string id ) => _checkStrikes.ContainsKey( id ) ? _checkStrikes[id] : 1;
+
+	/// <summary>Whether any player or rank is exempt from everything or from this check (else nobody is: no need to ask).</summary>
+	public bool AnyExempt( string id )
+	{
+		if ( ExemptPlayers.Count > 0 || ExemptGroups.Count > 0 ) return true;
+		return (_checkPlayers.ContainsKey( id ) && _checkPlayers[id].Count > 0) || (_checkGroups.ContainsKey( id ) && _checkGroups[id].Count > 0);
+	}
 
 	/// <summary>Whether a player (Steam ID, rank id) is exempt from everything or from this check.</summary>
 	public bool Exempt( string id, string steamId, string rank )

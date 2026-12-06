@@ -16,7 +16,7 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 
 	List<GameObject> _roots = new List<GameObject>();
 	List<Connection> _owners = new List<Connection>();
-	HashSet<string> _known = new HashSet<string>();
+	HashSet<Guid> _known = new HashSet<Guid>();
 	List<Component> _found = new List<Component>();
 	HashSet<string> _kinds = new HashSet<string>();
 	int _cursor;
@@ -68,11 +68,11 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 		foreach ( var root in scene.Children )
 		{
 			if ( ++scanned > MostScanned || _roots.Count >= MostRoots ) return;
-			if ( root is null || !root.Network.Active || _known.Contains( root.Id.ToString() ) ) continue;
+			if ( root is null || !root.Network.Active || _known.Contains( root.Id ) ) continue;
 			var creator = Connection.Find( root.Network.CreatorId );
 			if ( creator is null || creator.IsHost || !creator.CanSpawnObjects ) continue;
 			if ( root.Components.Get<PlayerController>( FindMode.EverythingInSelf ) is not null ) continue;
-			_known.Add( root.Id.ToString() );
+			_known.Add( root.Id );
 			_roots.Add( root );
 			_owners.Add( creator );
 		}
@@ -95,7 +95,7 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 	void Drop( int index )
 	{
 		var root = _roots[index];
-		if ( root is not null ) _known.Remove( root.Id.ToString() );
+		if ( root is not null ) _known.Remove( root.Id );
 		_roots.RemoveAt( index );
 		_owners.RemoveAt( index );
 		if ( _cursor >= _roots.Count ) _cursor = 0;
@@ -126,7 +126,7 @@ public sealed class CAnticheatVisualCheck : CAnticheatCheck
 		{
 			if ( _owners[i] is null || _owners[i].Id.ToString() != player.Id.ToString() ) continue;
 			var root = _roots[i];
-			if ( root is not null ) _known.Remove( root.Id.ToString() );
+			if ( root is not null ) _known.Remove( root.Id );
 			_roots.RemoveAt( i );
 			_owners.RemoveAt( i );
 		}
