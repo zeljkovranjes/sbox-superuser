@@ -34,10 +34,11 @@ public sealed class SuperuserPropProtectionProp
 	public float LastHealth { get; set; }
 	public bool IsOpen { get; set; }
 
-	/// <summary>Seen catching fire; <see cref="FireAllowed"/> when someone allowed lit it (then the fire's damage counts, credited to <see cref="Igniter"/>).</summary>
+	/// <summary>Seen catching fire; <see cref="FireAllowed"/> when someone allowed lit it (then the fire's damage counts, credited to <see cref="IgniterId"/>).</summary>
 	public bool Burning { get; set; }
 	public bool FireAllowed { get; set; }
-	public GameObject Igniter { get; set; }
+	/// <summary>The Steam ID of the player credited with an allowed fire.</summary>
+	public string IgniterId { get; set; } = "";
 
 	/// <summary>Spawned inside a player: passes through players until nobody is inside it.</summary>
 	public bool Ghost { get; set; }
