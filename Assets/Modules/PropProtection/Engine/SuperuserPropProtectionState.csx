@@ -14,6 +14,8 @@ public sealed class SuperuserPropProtectionState
 	const int MaximumNoticed = 256;
 	const int MaximumSpawned = 1024;
 	const int MaximumPlayers = 128;
+	// Gameplay's tag on bodies a player's blast flung (SuperuserGameplayHooks.FlungTag; modules don't name each other)
+	const string FlungTag = "superuser_flung";
 
 	/// <summary>The last records before the cap go only to players below their share, so one player's spam can't block everyone.</summary>
 	const int ReserveProps = 1024;
@@ -493,7 +495,9 @@ public sealed class SuperuserPropProtectionState
 		var record = Props.Get( root );
 		var handled = record is not null && record.IsRecent( RealTime.Now, Settings.PropKillWindow );
 		var instigator = e.Instigator;
-		var blamed = instigator.IsValid() && instigator.Id != victim.Id && instigator.Components.Get<Player>() is not null;
+		// a body a player's blast flung (the Gameplay module tags it) is their hit, but no deliberate throw
+		var flung = root.Tags.Has( FlungTag );
+		var blamed = !flung && instigator.IsValid() && instigator.Id != victim.Id && instigator.Components.Get<Player>() is not null;
 		if ( handled || blamed ) e.Cancelled = true;
 	}
 

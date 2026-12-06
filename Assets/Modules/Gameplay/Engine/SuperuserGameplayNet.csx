@@ -59,9 +59,13 @@ public sealed class SuperuserGameplayNet : Component
 		var net = Find( scene );
 		if ( net is null ) return;
 		var hooks = net.GameObject.Components.Get<SuperuserGameplayHooks>();
-		if ( hooks is not null ) hooks.Enabled = false;
+		if ( hooks is not null )
+		{
+			hooks.Enabled = false;
+			hooks.ClearFlung();
+		}
 		SuperuserGameplayHooks.RestoreMaxima( scene );
-		SuperuserGameplayBurn.ReturnAll( scene );
+		SuperuserGameplayBurn.ReturnAll( scene, null, null );
 		net.GameObject.Destroy();
 	}
 

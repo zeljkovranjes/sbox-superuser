@@ -26,14 +26,26 @@ public sealed class SuperuserGameplayBurn : Component
 		fire.Enabled = false;
 	}
 
-	/// <summary>The host, when Gameplay stops: every fire goes back to the engine's.</summary>
-	public static void ReturnAll( Scene scene )
+	/// <summary>
+	/// The host, when Gameplay stops or before a save: every fire goes back to the engine's. With lists, each fire and
+	/// the player it named are added to them, to take back afterwards.
+	/// </summary>
+	public static void ReturnAll( Scene scene, List<FireDamage> fires, List<GameObject> attackers )
 	{
 		if ( scene is null ) return;
 		foreach ( var burn in scene.GetAllComponents<SuperuserGameplayBurn>().ToList() )
 		{
 			var fire = burn.GameObject.Components.Get<FireDamage>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf );
-			if ( fire is not null ) fire.Enabled = true;
+			if ( fire is not null )
+			{
+				fire.Enabled = true;
+				if ( fires is not null && burn.Attacker.IsValid() )
+				{
+					fires.Add( fire );
+					attackers.Add( burn.Attacker );
+				}
+			}
+
 			burn.Destroy();
 		}
 	}

@@ -3,17 +3,44 @@
 /// scaling and protection, health and armour on spawn, starting weapons, the weapon lists on pickup, what each rank may
 /// spawn and which toolgun modes it may use. A refused player is told why, at most once every few seconds per reason.
 /// </summary>
-public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IEvents, Global.IPlayerEvents, Global.ISpawnEvents, IToolActionEvents, Global.IExplosionEvents
+public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IEvents, Global.IPlayerEvents, Global.ISpawnEvents, IToolActionEvents, Global.IExplosionEvents, Global.ISaveEvents
 {
 	const float NoticeSeconds = 3f;
 	const int MaximumNotices = 512;
 	const int MaximumLoadout = 32;
 	const int MaximumChain = 64;
+	// Bodies one blast may credit, and bodies waiting for their move check or tagged as flung at once
+	const int MaximumFlung = 256;
+	const int MaximumFlungTracked = 2048;
+	// A body that moved less than this between the blast and the next physics step wasn't flung by it (units)
+	const float FlungDistance = 1f;
+	// How long a flung body stays tagged: Sandbox's throw memory (DamageBlame.ThrowMemory)
+	const float FlungSeconds = 5f;
+	// If a save never reports back, its fires are taken back after this long
+	const float SaveSeconds = 2f;
+
+	/// <summary>
+	/// On a body a player's blast flung, for as long as it counts as thrown by them: their hit for damage protection
+	/// and PvP, but not a deliberate throw (PropProtection's prop-kill rule leaves it alone).
+	/// </summary>
+	public const string FlungTag = "superuser_flung";
 
 	Dictionary<string, float> _toldAt = new Dictionary<string, float>();
 	// The attackers of the player blasts going off right now, innermost last (cleared when a frame left one behind)
 	List<GameObject> _chain;
 	float _chainAt;
+	// Bodies inside a player's blast, checked on the next physics step for whether it moved them
+	List<GameObject> _pendingRoots;
+	List<Vector3> _pendingFrom;
+	List<Player> _pendingBy;
+	// Bodies tagged as flung, and until when
+	List<GameObject> _flung;
+	List<float> _flungUntil;
+	List<FireDamage> _fires;
+	// Fires handed back to the engine for a save, to take back once it's written
+	List<FireDamage> _savedFires;
+	List<GameObject> _savedAttackers;
+	float _savedAt = -1f;
 
 	public void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
@@ -38,37 +65,52 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		e.AcceptedDamage = SuperuserGameplayDamage.Scaled( e.AcceptedDamage, overall, source, tags.Has( "head" ), head );
 	}
 
-	// An explosion nobody is named for counts as a player's when it is their dynamite or explosive prop (by owner), or
-	// when it goes off inside a blast of theirs (an unowned dynamite or grenade their explosion set off, in the same
-	// call), so damage protection, the "from players" scale and Sandbox's own PvP switch apply to it. Explosions with no
-	// player anywhere in the chain stay the world's
+	// An explosion nobody is named for counts as a player's when it goes off inside a blast of theirs (any dynamite,
+	// grenade or barrel their explosion set off, in the same call), else when it is their own dynamite or explosive
+	// prop (by owner; also when a shot set it off, since Sandbox's explosives don't say who fired), so damage protection,
+	// the "from players" scale and Sandbox's own PvP switch apply to it. Explosions with no player anywhere in the chain
+	// stay the world's
 	public void OnExplode( ExplosionEvent e )
 	{
 		if ( e.Cancelled || !SuperuserHost.IsHostMachine() ) return;
 		_chain ??= new List<GameObject>();
 		if ( _chain.Count > 0 && _chainAt != Time.Now ) _chain.Clear();
-		if ( !e.Attacker.IsValid() ) e.Attacker = OwnerPlayer( e.Source );
 		if ( !e.Attacker.IsValid() && _chain.Count > 0 ) e.Attacker = _chain[_chain.Count - 1];
+		if ( !e.Attacker.IsValid() ) e.Attacker = OwnerPlayer( e.Source );
 		if ( Blamed( e.Attacker ) is null || _chain.Count >= MaximumChain ) return;
 		_chain.Add( e.Attacker );
 		_chainAt = Time.Now;
 	}
 
-	// After a player's blast: what it set moving (map props, gibs of what it broke) counts as thrown by them for
-	// Sandbox's throw memory, so a prop it flings into someone is their hit, not the world's
+	// After a player's blast: the bodies in its reach that nobody else owns (map props, gibs of what it broke, the
+	// player's own props) are noted, and those it actually moved by the next physics step count as flung by the player
+	// (see Flung)
 	public void OnExploded( ExplosionEvent e, GameObject explosion )
 	{
 		if ( !SuperuserHost.IsHostMachine() || _chain is null || _chain.Count == 0 || e.Attacker != _chain[_chain.Count - 1] ) return;
 		_chain.RemoveAt( _chain.Count - 1 );
 		var player = Blamed( e.Attacker );
 		if ( player is null ) return;
-		var roots = new HashSet<GameObject>();
+		_pendingRoots ??= new List<GameObject>();
+		_pendingFrom ??= new List<Vector3>();
+		_pendingBy ??= new List<Player>();
+		var owner = player.Network.Owner;
+		var added = 0;
 		foreach ( var go in Scene.FindInPhysics( new Sphere( e.Position, e.Radius ) ) )
 		{
-			if ( go is null || !go.IsValid() || !roots.Add( go.Root ) ) continue;
-			var body = go.Root.Components.Get<Rigidbody>( FindMode.EnabledInSelfAndDescendants );
-			if ( body is null || !body.MotionEnabled || go.Root.Components.Get<Player>( FindMode.EnabledInSelfAndDescendants ) is not null ) continue;
-			DamageBlame.Blame( go.Root, player );
+			if ( added >= MaximumFlung || _pendingRoots.Count >= MaximumFlungTracked ) break;
+			if ( go is null || !go.IsValid() ) continue;
+			var root = go.Root;
+			if ( _pendingRoots.Contains( root ) ) continue;
+			var body = root.Components.Get<Rigidbody>( FindMode.EnabledInSelfAndDescendants );
+			if ( body is null || !body.MotionEnabled ) continue;
+			if ( root.Components.Get<Player>( FindMode.EnabledInSelfAndDescendants ) is not null ) continue;
+			var ownable = root.Components.Get<Ownable>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf );
+			if ( ownable is not null && ownable.Owner is not null && ownable.Owner != owner ) continue;
+			_pendingRoots.Add( root );
+			_pendingFrom.Add( root.WorldPosition );
+			_pendingBy.Add( player );
+			added++;
 		}
 	}
 
@@ -93,14 +135,77 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		return player is not null && player.IsValid() ? player : null;
 	}
 
-	// A player set an unowned explosive prop alight (their dynamite, a shot, a blast they're credited with): its fire
-	// names them from here on, so its explosion is theirs too (see SuperuserGameplayBurn). Checked every tick: the
-	// engine's fire first hits 0.1 s after it starts, and that hit clears the prop's attacker
 	protected override void OnFixedUpdate()
 	{
 		if ( !SuperuserHost.IsHostMachine() ) return;
-		foreach ( var fire in Scene.GetAllComponents<FireDamage>() )
+		Flung();
+		if ( _savedAt >= 0f && RealTime.Now - _savedAt > SaveSeconds ) TakeBackSaved();
+		TakeFires();
+	}
+
+	// The bodies a player's blast moved count as thrown by them (Sandbox's throw memory), so one it flings into someone
+	// is their hit, not the world's; tagged for as long, so PropProtection can tell them from a deliberate throw
+	void Flung()
+	{
+		if ( _pendingRoots is not null && _pendingRoots.Count > 0 )
 		{
+			_flung ??= new List<GameObject>();
+			_flungUntil ??= new List<float>();
+			for ( var i = 0; i < _pendingRoots.Count; i++ )
+			{
+				var root = _pendingRoots[i];
+				var player = _pendingBy[i];
+				if ( !root.IsValid() || !player.IsValid() || root.WorldPosition.Distance( _pendingFrom[i] ) < FlungDistance ) continue;
+				DamageBlame.Blame( root, player );
+				if ( _flung.Count >= MaximumFlungTracked ) continue;
+				root.Tags.Add( FlungTag );
+				_flung.Add( root );
+				_flungUntil.Add( RealTime.Now + FlungSeconds );
+			}
+
+			_pendingRoots.Clear();
+			_pendingFrom.Clear();
+			_pendingBy.Clear();
+		}
+
+		if ( _flung is null ) return;
+		for ( var i = _flung.Count - 1; i >= 0; i-- )
+		{
+			if ( _flung[i].IsValid() && RealTime.Now < _flungUntil[i] ) continue;
+			if ( _flung[i].IsValid() ) _flung[i].Tags.Remove( FlungTag );
+			_flung.RemoveAt( i );
+			_flungUntil.RemoveAt( i );
+		}
+	}
+
+	/// <summary>The host, when the module stops: no body stays tagged as flung.</summary>
+	public void ClearFlung()
+	{
+		if ( _flung is not null )
+		{
+			for ( var i = 0; i < _flung.Count; i++ )
+				if ( _flung[i].IsValid() ) _flung[i].Tags.Remove( FlungTag );
+			_flung.Clear();
+			_flungUntil.Clear();
+		}
+
+		if ( _pendingRoots is null ) return;
+		_pendingRoots.Clear();
+		_pendingFrom.Clear();
+		_pendingBy.Clear();
+	}
+
+	// A player set an unowned explosive prop alight (their dynamite, a shot, a blast they're credited with): its fire
+	// names them from here on, so its explosion is theirs too (see SuperuserGameplayBurn). Checked every tick: the
+	// engine's fire first hits 0.1 s after it starts, and that hit clears the prop's attacker
+	void TakeFires()
+	{
+		_fires ??= new List<FireDamage>();
+		_fires.Clear();
+		Scene.GetAll<FireDamage>( _fires );
+		for ( var i = 0; i < _fires.Count; i++ )
+		{
+			var fire = _fires[i];
 			if ( !fire.Enabled ) continue;
 			var prop = fire.Components.Get<Prop>( FindMode.Enabled | FindMode.InSelf | FindMode.InAncestors );
 			if ( prop is null || !prop.IsExplosive || !prop.LastAttacker.IsValid() ) continue;
@@ -110,6 +215,50 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 			if ( player is null ) continue;
 			SuperuserGameplayBurn.Take( fire, player.GameObject );
 		}
+
+		_fires.Clear();
+	}
+
+	// A save stores the engine's fires lit, so a burning barrel loaded from it burns down; they're taken back once it's
+	// written (or, if the save never reports back, a moment later)
+	public void BeforeSave( string filename )
+	{
+		if ( !SuperuserHost.IsHostMachine() ) return;
+		_savedFires ??= new List<FireDamage>();
+		_savedAttackers ??= new List<GameObject>();
+		SuperuserGameplayBurn.ReturnAll( Scene, _savedFires, _savedAttackers );
+		_savedAt = RealTime.Now;
+	}
+
+	public void AfterSave( string filename )
+	{
+		if ( SuperuserHost.IsHostMachine() ) TakeBackSaved();
+	}
+
+	public void BeforeLoad( string filename )
+	{
+	}
+
+	// A save written while a burn had the engine's fire turned off: that fire is lit again, so the barrel burns down
+	public void AfterLoad( string filename )
+	{
+		if ( !SuperuserHost.IsHostMachine() ) return;
+		foreach ( var prop in Scene.GetAllComponents<Prop>() )
+		{
+			if ( !prop.IsOnFire ) continue;
+			var fire = prop.Components.Get<FireDamage>( FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants );
+			if ( fire is not null && fire.Components.Get<SuperuserGameplayBurn>( FindMode.EnabledInSelf ) is null ) fire.Enabled = true;
+		}
+	}
+
+	void TakeBackSaved()
+	{
+		_savedAt = -1f;
+		if ( _savedFires is null ) return;
+		for ( var i = 0; i < _savedFires.Count; i++ )
+			if ( _savedFires[i].IsValid() && _savedFires[i].Enabled ) SuperuserGameplayBurn.Take( _savedFires[i], _savedAttackers[i] );
+		_savedFires.Clear();
+		_savedAttackers.Clear();
 	}
 
 	public void OnPlayerSpawned( Player player )
@@ -161,12 +310,20 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		}
 	}
 
+	// Health and armour are clamped only when a maximum changes, so /hp and /armour above it are kept
 	static void Limit( Player player, float maxHealth, float maxArmour )
 	{
-		if ( player.MaxHealth != maxHealth ) player.MaxHealth = maxHealth;
-		if ( player.Health > player.MaxHealth ) player.Health = player.MaxHealth;
-		if ( player.MaxArmour != maxArmour ) player.MaxArmour = maxArmour;
-		if ( player.Armour > player.MaxArmour ) player.Armour = player.MaxArmour;
+		if ( player.MaxHealth != maxHealth )
+		{
+			player.MaxHealth = maxHealth;
+			if ( player.Health > maxHealth ) player.Health = maxHealth;
+		}
+
+		if ( player.MaxArmour != maxArmour )
+		{
+			player.MaxArmour = maxArmour;
+			if ( player.Armour > maxArmour ) player.Armour = maxArmour;
+		}
 	}
 
 	/// <summary>The host, after a weapon list changed: weapons players hold that their rank may no longer use are taken away.</summary>
