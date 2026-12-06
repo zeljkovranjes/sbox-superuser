@@ -6,14 +6,15 @@ public static class SuperuserPlayerCommandsHoldFile
 {
 	public const string Name = "playercommands.held";
 
-	/// <summary>Saves every hold; null when saved, else why not.</summary>
+	/// <summary>Saves every hold that holds something (a freed player is never written); null when saved, else why not.</summary>
 	public static string Save( IEnumerable<SuperuserPlayerCommandsHeld> all )
 	{
 		SuperuserPlayerCommandsHolds holds;
 		try
 		{
 			holds = new SuperuserPlayerCommandsHolds( SuperuserPlayerCommandsServer.CurrentMap() );
-			foreach ( var held in all ) holds.Add( Record( held ) );
+			foreach ( var held in all )
+				if ( held.Frozen || held.Jailed ) holds.Add( Record( held ) );
 		}
 		catch ( Exception e )
 		{
@@ -46,6 +47,7 @@ public static class SuperuserPlayerCommandsHoldFile
 
 	static SuperuserPlayerCommandsHoldRecord Record( SuperuserPlayerCommandsHeld held )
 	{
+		if ( !held.Frozen && !held.Jailed ) throw new Exception( $"{held.SteamId} holds nothing." );
 		var mode = held.Frozen && held.Jailed ? "b" : held.Frozen ? "f" : "j";
 		var tenths = new List<long>();
 		if ( held.Placed )
