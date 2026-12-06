@@ -22,7 +22,7 @@ public sealed class SuperuserMenuRecord
 	/// <summary>When a ban or gag ends (UTC ticks); 0 for permanent and for kinds without a length.</summary>
 	public long ExpiresTicks { get; set; }
 
-	/// <summary>"active", "expired" or "lifted" for bans and gags; "" for the others.</summary>
+	/// <summary>"active", "expired" or "lifted" for bans and gags; "lifted" for a removed warning; "" otherwise.</summary>
 	public string State { get; set; } = "";
 
 	/// <summary>Warning points (warnings only).</summary>

@@ -2,7 +2,7 @@
 /// The actions on one player, under their profile's header: a reason (with your last 8 reasons one click away), a
 /// length for bans and gags (30 min, 2 hours, 1 day, 7 days, permanent) and a button per action this admin may use on
 /// them, the /command only in each button's tooltip. Every action asks the host through the menu (pending, then the
-/// outcome); bans and gags come with Undo, and only a kick or a permanent ban asks to confirm first. Armed from a
+/// outcome); bans, gags and warnings come with Undo, and only a kick or a permanent ban asks to confirm first. Armed from a
 /// right-click ("Ban…"), the reason field takes the keyboard and Enter runs that action.
 /// </summary>
 public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
@@ -201,7 +201,8 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		Hint( "" );
 	}
 
-	// What undoes it: a ban or gag is lifted; a lifted one is put back for what was left of it; warnings, notes and kicks stay
+	// What undoes it: a ban or gag is lifted; a lifted one is put back for what was left of it; a warning's comes from the
+	// host (it names the warning's id); notes and kicks stay
 	string Undo( string action, string length )
 	{
 		if ( action == "ban" ) return "unban " + _steamId;
