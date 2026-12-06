@@ -110,7 +110,7 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 		{
 			var field = _fields[i];
 			field.MarkInvalid( false );
-			var value = field.Value();
+			var value = field.Typed();
 			var name = SuperuserCommandLine.Title( field.Argument.Name );
 			if ( value == "" && field.Argument.IsOptional && gap == "" ) gap = name;
 			if ( value == "" && field.Argument.IsOptional ) continue;
