@@ -115,6 +115,17 @@ public sealed class SuperuserDocumentFile
 	}
 
 	/// <summary>
+	/// The caller gave up on what is loaded without reading it through (its own bound ran out): nothing is loaded and
+	/// nothing written, with <c>error</c> as the reason.
+	/// </summary>
+	public void Refuse( string error )
+	{
+		_choice = new SuperuserDocumentChoice( null, error, null, false, "", 0 );
+		LoadedFrom = "";
+		Text = null;
+	}
+
+	/// <summary>
 	/// Saves <c>data</c> as the next generation over the copy that wasn't loaded and reads it back. Null on success;
 	/// else why, and the next save tries the same copy again.
 	/// </summary>

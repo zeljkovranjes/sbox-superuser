@@ -2,15 +2,17 @@
 /// A document too large for one file: a small manifest kept as A/B copies like every document
 /// (superuser/moderation.a.json, .b.json: the kind's own fields plus, per list, its shards with the copy and generation
 /// that count) and each list split into shard files (superuser/moderation/records-3.a.json, .b.json; see
-/// <see cref="SuperuserShardList"/>). A save writes the changed shards over their other copies and reads each back
-/// (one a call), then the manifest that names them: a save cut short anywhere leaves the last manifest and every shard
-/// it names whole. Loading reads the manifest, then each shard a call (<see cref="NextItem"/>); a shard that doesn't
-/// read falls back to its other copy, and a manifest loaded from a daily backup reads its shards from the same day.
+/// <see cref="SuperuserShardList"/>). A save writes the changed shards over their other copies (a new shard over both) and
+/// reads each back (one a call), then the manifest that names them: a save cut short anywhere leaves the last manifest and
+/// every shard it names whole. Loading reads the manifest, then each shard a call (<see cref="NextItem"/>); a shard that
+/// doesn't read falls back to its other copy, then to a daily backup of it at the generation the manifest names, and a
+/// manifest loaded from a daily backup reads its shards from the same day.
 /// A manifest older than <c>firstSharded</c> is the whole document in one file (read by the kind, saved sharded).
 /// </summary>
 public sealed class SuperuserShardedFile
 {
-	public const int MaximumRejects = 8;
+	/// <summary>Manifests tried in a row: past every candidate there is (both copies, then every backup tried), so a load always ends on one that reads or on none.</summary>
+	public const int MaximumRejects = SuperuserDocumentFile.MaximumBackupsTried + 3;
 
 	SuperuserDocumentFile _manifest;
 	int _firstSharded;
@@ -25,6 +27,8 @@ public sealed class SuperuserShardedFile
 	JsonArray _items;
 	SuperuserStore _loadStore;
 	long _loadNow;
+	List<string> _backupDays;
+	string _backupDay;
 
 	/// <summary><c>lists</c>: the comma-separated list names, in the order they load.</summary>
 	public SuperuserShardedFile( string kind, int schema, int firstSharded, string lists )
@@ -94,7 +98,8 @@ public sealed class SuperuserShardedFile
 	/// <summary>The kind's own fields of the manifest (or the whole single file); null when nothing was loaded.</summary>
 	public JsonObject Data => _manifest.Document is null ? null : _manifest.Document.Data;
 
-	// The lists' shards as the manifest names them; a manifest that doesn't read goes to the next candidate
+	// The lists' shards as the manifest names them; a manifest that doesn't read goes to the next candidate. One still
+	// loaded when the bound runs out was never checked: nothing is loaded and nothing written, so it can't pass as empty
 	void ReadManifest( SuperuserStore store, long now )
 	{
 		for ( var i = 0; i < MaximumRejects; i++ )
@@ -102,6 +107,7 @@ public sealed class SuperuserShardedFile
 			Reset();
 			NeedsSave = IsSingleFile;
 			if ( _manifest.Document is null || IsSingleFile ) return;
+			string problem;
 			try
 			{
 				foreach ( var list in _lists ) ReadRefs( list, SuperuserJson.Object( _manifest.Document.Data, list.Name, Kind ) );
@@ -111,11 +117,14 @@ public sealed class SuperuserShardedFile
 			}
 			catch ( Exception e )
 			{
-				if ( !_manifest.Reject( store, e.Message, now ) ) break;
+				problem = e.Message;
 			}
+
+			if ( !_manifest.Reject( store, problem, now ) ) break;
 		}
 
 		Reset();
+		if ( _manifest.Document is not null ) _manifest.Refuse( $"{MaximumRejects} {Kind} manifests in a row didn't read; Superuser won't load or write it until it is repaired." );
 	}
 
 	void Reset()
@@ -133,7 +142,7 @@ public sealed class SuperuserShardedFile
 	void ReadRefs( SuperuserShardList list, JsonObject json )
 	{
 		var where = $"{Kind} {list.Name}";
-		SuperuserJson.Fields( json, "next,shards", where );
+		SuperuserJson.Fields( json, "next,shards,retired", where );
 		var shards = SuperuserJson.Array( json, "shards", SuperuserShardList.MaximumShards, where );
 		for ( var i = 0; i < shards.Count; i++ )
 		{
@@ -150,6 +159,7 @@ public sealed class SuperuserShardedFile
 		}
 
 		list.UseNext( SuperuserJson.Long( json, "next", where ) );
+		foreach ( var id in SuperuserJson.Longs( json, "retired", SuperuserShardList.MaximumShards, where ) ) list.AddRetired( id );
 	}
 
 	/// <summary>
@@ -193,7 +203,8 @@ public sealed class SuperuserShardedFile
 		_warnings.Add( $"{Kind}: '{key}' was found twice; the copy in {_lists[_list].Name}-{CurrentShard.Id} was left out." );
 	}
 
-	// The copy the manifest names, else the other copy (with a notice), else nothing: throws. From a backup day, that day's copy
+	// The copy the manifest names, else the other copy (with a notice), else a backup of it at the generation the manifest
+	// names, else nothing: throws. Copies that don't read are kept first. From a backup day, that day's copy
 	JsonArray OpenShard( SuperuserShardList list, SuperuserShard shard, int expected )
 	{
 		var day = _manifest.LoadedFrom;
@@ -206,20 +217,52 @@ public sealed class SuperuserShardedFile
 			return Counted( shard, backup );
 		}
 
-		var named = ReadShard( _loadStore.Read( ShardPath( list, shard.Id, shard.Copy ) ), shard.Generation, expected, true );
+		var namedPath = ShardPath( list, shard.Id, shard.Copy );
+		var named = ReadShard( _loadStore.Read( namedPath ), shard.Generation, expected, true );
 		if ( named.Error is null ) return Counted( shard, named );
 
 		var otherCopy = shard.WriteCopy;
 		var other = ReadShard( _loadStore.Read( ShardPath( list, shard.Id, otherCopy ) ), shard.Generation, expected, false );
-		var namedPath = ShardPath( list, shard.Id, shard.Copy );
-		if ( other.Error is not null ) throw new Exception( $"{namedPath} can't be read ({named.Error}), nor its other copy ({other.Error})." );
-		var damaged = SuperuserBackups.KeepDamaged( _loadStore, ShardName( list, shard.Id ), shard.Copy, named.Text, _loadNow );
-		_warnings.Add( $"{namedPath} can't be read ({named.Error}); loaded its other copy (generation {other.Generation}) instead: "
-			+ $"the last changes in it may be missing, and the journal replays what it still holds.{(damaged is null ? "" : " The damaged copy couldn't be kept: " + damaged)}" );
-		shard.CountedAs( otherCopy, other.Generation, other.Text );
+		var kept = KeepDamaged( list, shard, shard.Copy, named.Text );
 		shard.MarkDirty();
 		NeedsSave = true;
-		return other.Items;
+		if ( other.Error is null )
+		{
+			_warnings.Add( $"{namedPath} can't be read ({named.Error}); loaded its other copy (generation {other.Generation}) instead: "
+				+ $"the last changes in it may be missing, and the journal replays what it still holds.{kept}" );
+			shard.CountedAs( otherCopy, other.Generation, other.Text );
+			return other.Items;
+		}
+
+		kept += KeepDamaged( list, shard, otherCopy, other.Text );
+		var problem = $"{namedPath} can't be read ({named.Error}), nor its other copy ({other.Error})";
+		var saved = BackupShard( list, shard, expected );
+		if ( saved is null ) throw new Exception( $"{problem}, nor a backup of it at generation {shard.Generation}.{kept}" );
+		_warnings.Add( $"{problem}; loaded it from the backup of {_backupDay}, which holds it unchanged.{kept}" );
+		return Counted( shard, saved );
+	}
+
+	// The newest daily backup holding the shard at the manifest's generation (an unchanged shard is the same file in every
+	// backup taken since it was written; its day in _backupDay); null when none does
+	SuperuserShardRead BackupShard( SuperuserShardList list, SuperuserShard shard, int expected )
+	{
+		_backupDays ??= SuperuserBackups.Days( _loadStore );
+		for ( var i = 0; i < _backupDays.Count && i < SuperuserDocumentFile.MaximumBackupsTried; i++ )
+		{
+			var read = ReadShard( _loadStore.Read( SuperuserBackups.Path( _backupDays[i], ShardName( list, shard.Id ) ) ), shard.Generation, expected, true );
+			if ( read.Error is not null ) continue;
+			_backupDay = _backupDays[i];
+			return read;
+		}
+
+		return null;
+	}
+
+	// Keeps a copy that didn't read in superuser/damaged/ before a save can write over it: "" when kept (or nothing to keep), else a sentence why not
+	string KeepDamaged( SuperuserShardList list, SuperuserShard shard, string copy, string text )
+	{
+		var failed = SuperuserBackups.KeepDamaged( _loadStore, ShardName( list, shard.Id ), copy, text, _loadNow );
+		return failed is null ? "" : $" The damaged {ShardPath( list, shard.Id, copy )} couldn't be kept: {failed}";
 	}
 
 	static JsonArray Counted( SuperuserShard shard, SuperuserShardRead read )
@@ -253,6 +296,7 @@ public sealed class SuperuserShardedFile
 	{
 		_loadStore = null;
 		_items = null;
+		_backupDays = null;
 	}
 
 	// ---- Saving
@@ -302,6 +346,7 @@ public sealed class SuperuserShardedFile
 		return null;
 	}
 
+	// The shard over its other copy, read back; a new shard over both, so every shard a manifest names has a twin to fall back to
 	string WriteShard( SuperuserStore store, SuperuserShardList list, SuperuserShard shard )
 	{
 		string text;
@@ -315,12 +360,18 @@ public sealed class SuperuserShardedFile
 			return e.Message;
 		}
 
-		var path = ShardPath( list, shard.Id, shard.WriteCopy );
-		var failed = store.Write( path, text );
-		if ( failed is not null ) return $"Couldn't write {path}: {failed}";
-		if ( store.Read( path ) != text ) return $"{path} didn't read back as written.";
+		var failed = WriteChecked( store, ShardPath( list, shard.Id, shard.WriteCopy ), text );
+		if ( failed is null && shard.Copy == "" ) failed = WriteChecked( store, ShardPath( list, shard.Id, SuperuserDocumentCopies.CopyB ), text );
+		if ( failed is not null ) return failed;
 		shard.Stage( text );
 		return null;
+	}
+
+	static string WriteChecked( SuperuserStore store, string path, string text )
+	{
+		var failed = store.Write( path, text );
+		if ( failed is not null ) return $"Couldn't write {path}: {failed}";
+		return store.Read( path ) == text ? null : $"{path} didn't read back as written.";
 	}
 
 	static JsonObject Outline()
@@ -330,30 +381,43 @@ public sealed class SuperuserShardedFile
 		return data;
 	}
 
+	// The retired shards' files go now that the manifest before this one, the last that named them, is overwritten
 	void Commit( SuperuserStore store, SuperuserShardList list )
 	{
-		var dropped = list.Dropped;
-		list.Committed();
-		foreach ( var shard in dropped )
+		foreach ( var id in list.Committed() )
 		{
-			var a = store.Delete( ShardPath( list, shard.Id, SuperuserDocumentCopies.CopyA ) );
-			var b = store.Delete( ShardPath( list, shard.Id, SuperuserDocumentCopies.CopyB ) );
-			if ( !a || !b ) _warnings.Add( $"{ShardName( list, shard.Id )}'s files couldn't be removed; nothing reads them any more." );
+			var a = store.Delete( ShardPath( list, id, SuperuserDocumentCopies.CopyA ) );
+			var b = store.Delete( ShardPath( list, id, SuperuserDocumentCopies.CopyB ) );
+			if ( (a && b) || list.KeepRetired( id ) ) continue;
+			_warnings.Add( $"{ShardName( list, id )}'s files couldn't be removed; nothing reads them any more." );
 		}
 	}
 
 	// ---- Backups
 
-	/// <summary>Every counted shard's name and text, for the daily backup (written before the manifest's).</summary>
+	/// <summary>
+	/// Whether the daily backup can pair the manifest with its shards now: not while something loaded waits to be saved
+	/// (a shard that fell back to its other copy holds another generation than the manifest names).
+	/// </summary>
+	public bool CanBackUp => !NeedsSave;
+
+	/// <summary>
+	/// Every shard the last saved manifest names, with its text at the generation named, for the daily backup (written
+	/// before the manifest's): the counted shards, and those a save under way dropped.
+	/// </summary>
 	public void BackupShards( List<string> names, List<string> texts )
 	{
 		foreach ( var list in _lists )
-			for ( var i = 0; i < list.Count; i++ )
-			{
-				var shard = list.Shard( i );
-				if ( shard.Text is null ) continue;
-				names.Add( ShardName( list, shard.Id ) );
-				texts.Add( shard.Text );
-			}
+		{
+			for ( var i = 0; i < list.Count; i++ ) AddBackup( list, list.Shard( i ), names, texts );
+			foreach ( var shard in list.Dropped ) AddBackup( list, shard, names, texts );
+		}
+	}
+
+	void AddBackup( SuperuserShardList list, SuperuserShard shard, List<string> names, List<string> texts )
+	{
+		if ( shard.Text is null ) return;
+		names.Add( ShardName( list, shard.Id ) );
+		texts.Add( shard.Text );
 	}
 }
