@@ -67,6 +67,15 @@ public class SuperuserModule
 	{
 	}
 
+	/// <summary>
+	/// A player's request reached the host (a command from the command bar or the menu), before it is rate limited or
+	/// read: for watching request rates only; nothing here can stop or change the request. Keep it cheap.
+	/// </summary>
+	public virtual void OnRequest( Connection player )
+	{
+	}
+
+
 	/// <summary>On the host: a player finished joining (banned players never get here). A module that starts while players are online gets this for each of them first.</summary>
 	public virtual void OnJoin( Connection player )
 	{

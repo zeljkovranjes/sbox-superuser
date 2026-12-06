@@ -740,6 +740,7 @@ public sealed class SuperuserHostState
 	public void Ask( SuperuserHost host, Connection caller, string json )
 	{
 		if ( caller is null ) return;
+		Modules.Requested( caller );
 		var key = caller.Id.ToString();
 		if ( !_limiter.Allow( key, RealTime.Now, 1 ) )
 		{

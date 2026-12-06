@@ -299,6 +299,23 @@ public sealed class SuperuserModules
 		return false;
 	}
 
+	/// <summary>A player's request arrived (before the rate limit): every running module hears it; one that throws is logged and changes nothing.</summary>
+	public void Requested( Connection player )
+	{
+		for ( var i = 0; i < _entries.Count; i++ )
+		{
+			if ( !_entries[i].IsRunning ) continue;
+			try
+			{
+				_instances[i].OnRequest( player );
+			}
+			catch ( Exception ex )
+			{
+				Fault( i, "OnRequest", ex );
+			}
+		}
+	}
+
 	public void Moved( Connection player )
 	{
 		for ( var i = 0; i < _entries.Count; i++ )
