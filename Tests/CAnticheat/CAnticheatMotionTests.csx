@@ -81,6 +81,12 @@ public static class CAnticheatMotionTests
 		}
 
 		Check( failures, "steady updates have no stalls, held-back ones do", steady.StallsSince( 0 ) == 0 && lagging.StallsSince( 0 ) >= 25 );
+		var ring = new CAnticheatHistory();
+		for ( int i = 0; i < CAnticheatHistory.MostTicks + 40; i++ ) ring.Tick( i * 0.01, 0, 0, 0, 0, 0, true );
+		var newest = (CAnticheatHistory.MostTicks + 39) * 0.01;
+		Check( failures, "the tick at a time is the newest at or before it, past the ring's start nothing",
+			ring.TickAt( newest + 1 ) == 0 && ring.TickAt( newest - 0.055 ) == 6 && ring.TickAt( 0.3 ) == -1
+			&& ring.TickAt( ring.TickTime( CAnticheatHistory.MostTicks - 1 ) ) == CAnticheatHistory.MostTicks - 1 );
 		return failures;
 	}
 
