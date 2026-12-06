@@ -84,6 +84,7 @@ public sealed class SuperuserMenuData
 		_logPages.Clear();
 		_auditStore = new SuperuserMenuAuditStore();
 		_owner = false;
+		_immunity = 0;
 		_version++;
 	}
 
@@ -346,6 +347,18 @@ public sealed class SuperuserMenuData
 	public void ForgetLogs()
 	{
 		_logPages.Clear();
+		_version++;
+	}
+
+	int _immunity;
+
+	/// <summary>This player's immunity (owners 100): they give and take only ranks below it.</summary>
+	public int Immunity() => _immunity;
+
+	/// <summary>Feeds: this player's immunity.</summary>
+	public void SetImmunity( int immunity )
+	{
+		_immunity = immunity;
 		_version++;
 	}
 }
