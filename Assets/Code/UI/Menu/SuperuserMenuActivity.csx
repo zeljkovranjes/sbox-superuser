@@ -1,4 +1,4 @@
-/// <summary>One staff action or server event, as the menu lists it. Plain data, filled by a <see cref="SuperuserMenuData"/> provider.</summary>
+/// <summary>One staff action or server event, as the menu lists it. Plain data, kept in <see cref="SuperuserMenuData"/> by its feed.</summary>
 public sealed class SuperuserMenuActivity
 {
 	/// <summary>When it happened (UTC ticks).</summary>

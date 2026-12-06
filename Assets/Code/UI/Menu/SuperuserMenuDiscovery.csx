@@ -1,5 +1,5 @@
 /// <summary>
-/// Finds the menu's sections and data provider among the loaded scripts (TypeLibrary: every subclass, made by name)
+/// Finds the menu's sections and data feed among the loaded scripts (TypeLibrary: every subclass, made by name)
 /// and calls into sections so that one that throws is cut off with one logged error instead of breaking the menu.
 /// </summary>
 public static class SuperuserMenuDiscovery
@@ -63,31 +63,31 @@ public static class SuperuserMenuDiscovery
 		return string.CompareOrdinal( a.Id, b.Id );
 	}
 
-	/// <summary>The loaded provider with the highest priority above 0; the empty provider when there is none.</summary>
-	public static SuperuserMenuData Provider()
+	/// <summary>The loaded feed with the highest priority above 0; null when there is none (the data stays empty).</summary>
+	public static SuperuserMenuFeed Feed()
 	{
-		SuperuserMenuData best = null;
+		SuperuserMenuFeed best = null;
 		var bestPriority = 0;
 		var seen = 0;
-		foreach ( var type in TypeLibrary.GetTypes<SuperuserMenuData>() )
+		foreach ( var type in TypeLibrary.GetTypes<SuperuserMenuFeed>() )
 		{
 			if ( ++seen > MostTypes ) break;
 			var name = type.ToString();
-			if ( name == "SuperuserMenuData" ) continue;
+			if ( name == "SuperuserMenuFeed" ) continue;
 			try
 			{
-				var data = TypeLibrary.Create<SuperuserMenuData>( name );
-				var priority = data is null ? 0 : data.Priority();
+				var feed = TypeLibrary.Create<SuperuserMenuFeed>( name );
+				var priority = feed is null ? 0 : feed.Priority();
 				if ( priority <= bestPriority ) continue;
-				best = data;
+				best = feed;
 				bestPriority = priority;
 			}
 			catch ( System.Exception e )
 			{
-				Log.Warning( "Superuser menu: data provider " + name + " couldn't be made: " + e.Message );
+				Log.Warning( "Superuser menu: data feed " + name + " couldn't be made: " + e.Message );
 			}
 		}
-		return best ?? new SuperuserMenuData();
+		return best;
 	}
 
 	/// <summary>Whether the admin may see the section now: its permission, and its module running.</summary>

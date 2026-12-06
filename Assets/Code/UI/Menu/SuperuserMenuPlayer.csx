@@ -1,4 +1,4 @@
-/// <summary>One player online, as the menu shows them. Plain data, filled by a <see cref="SuperuserMenuData"/> provider.</summary>
+/// <summary>One player online, as the menu shows them. Plain data, kept in <see cref="SuperuserMenuData"/> by its feed.</summary>
 public sealed class SuperuserMenuPlayer
 {
 	public string SteamId { get; set; } = "";
