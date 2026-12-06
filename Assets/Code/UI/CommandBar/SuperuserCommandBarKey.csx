@@ -5,7 +5,7 @@
 /// </summary>
 public static class SuperuserCommandBarKey
 {
-	public const string Default = "slash";
+	public const string Default = "/";
 	const string MemoryKey = "commandbar/key";
 
 	/// <summary>The key's button name ("slash").</summary>

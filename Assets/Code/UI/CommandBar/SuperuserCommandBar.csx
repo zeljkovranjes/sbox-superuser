@@ -57,12 +57,12 @@ public sealed class SuperuserCommandBar : PanelComponent
 	/// <summary>Whether the bar is open.</summary>
 	public bool IsOpen => _open;
 
+	// Its stylesheet is SuperuserCommandBar.csx.scss beside it, which the engine loads for the component's panel
 	protected override void OnTreeFirstBuilt()
 	{
 		base.OnTreeFirstBuilt();
 		Panel.AddClass( "superuser-command-bar-screen" );
 		_tooltip = SuperuserUiRoot.Prepare( Panel );
-		Panel.StyleSheet.Load( "/Code/UI/CommandBar/SuperuserCommandBar.scss" );
 		_bar = new SuperuserCommandBarPanel();
 	}
 
@@ -191,13 +191,5 @@ public sealed class SuperuserCommandBar : PanelComponent
 			return menu.Data;
 		}
 		return null;
-	}
-
-	protected override void OnDisabled()
-	{
-		base.OnDisabled();
-		if ( !_open || _bar is null ) return;
-		_open = false;
-		_bar.Parent = null;
 	}
 }
