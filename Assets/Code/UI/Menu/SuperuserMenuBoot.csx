@@ -1,3 +1,7 @@
+// Whether this game session already compiled the menu under the loading screen (a top-level static keeps its value
+// for the session: scenes made later, a dupe's icon render or a 3D skybox, find it set)
+static bool SuperuserMenuWarmed = false;
+
 /// <summary>
 /// Gives every machine playing a game scene its admin menu object (<see cref="SuperuserMenu.Ensure"/>), checked at the
 /// start of each scene tick until it exists, and lets the open menu steer the input there, before the player's
@@ -11,22 +15,35 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 
 	public SuperuserMenuBoot( Scene scene ) : base( scene )
 	{
-		// Under the loading screen (scene systems are made there): the menu's heaviest types compile now on machines
-		// that had the menu before, so the first build in play is short. Players who never had it pay nothing
-		if ( scene.IsEditor || !FileSystem.Data.FileExists( "superuser/ui.json" ) ) return;
+		// Under the first loading screen (scene systems are made there): the menu's heaviest types compile now on
+		// machines that had the menu before, so the first build in play is short. Players who never had it pay nothing
+		if ( SuperuserMenuWarmed || scene.IsEditor || !FileSystem.Data.FileExists( "superuser/ui.json" ) ) return;
+		SuperuserMenuWarmed = true;
+		Warm();
+	}
+
+	// A throwaway menu, the frame and every section built once: a type's methods compile on their first call, not with
+	// the type, so only running them moves the cost here (measured: a constructor alone left 360 ms steps in play).
+	// Nothing it does may stop the scene being made
+	static void Warm()
+	{
 		var started = System.DateTime.UtcNow.Ticks;
-		// A whole throwaway menu, every section built once: a type's methods compile on their first call, not with
-		// the type, so only running them moves the cost here (measured: a constructor alone left 360 ms steps in play)
-		var data = new SuperuserMenuData();
-		data.SetAccess( true, true, null );
-		var root = new SuperuserMenuRoot();
-		root.Data = data;
-		for ( int i = 0; i < 48 && !root.Built; i++ ) root.Prepare();
-		for ( int i = 0; i < 32 && root.Prewarm(); i++ )
+		SuperuserMenuRoot root = null;
+		try
 		{
+			var data = new SuperuserMenuData();
+			data.SetAccess( true, true, null );
+			root = new SuperuserMenuRoot();
+			root.Data = data;
+			root.Warm();
+			root.Delete( true );
+			Log.Info( "Superuser menu: prewarmed while loading in " + ((System.DateTime.UtcNow.Ticks - started) / 10000.0).ToString( "0" ) + " ms" );
 		}
-		root.Delete( true );
-		Log.Info( "Superuser menu: prewarmed while loading in " + ((System.DateTime.UtcNow.Ticks - started) / 10000.0).ToString( "0" ) + " ms" );
+		catch ( System.Exception e )
+		{
+			if ( root is not null ) root.Delete( true );
+			Log.Warning( "Superuser menu: the loading-screen prewarm failed and was skipped: " + e.Message );
+		}
 	}
 
 	public void Start()
