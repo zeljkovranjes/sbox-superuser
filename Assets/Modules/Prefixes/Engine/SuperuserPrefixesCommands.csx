@@ -19,17 +19,18 @@ public static class SuperuserPrefixesCommands
 
 	public static void Register()
 	{
-		var either = SuperuserPrefixesModule.AssignPermission + "|" + SuperuserPrefixesModule.ManagePermission;
 		var actions = new List<string> { "set", "clear", "create", "delete", "save", "restore" };
-		Superuser.Command( new SuperuserCommandDescriptor( "prefix", either,
+		Superuser.Command( new SuperuserCommandDescriptor( "prefix", SuperuserPrefixesModule.AssignPermission,
 				"Give a player or a rank a prefix, or take it away; admins also create, delete and restore prefixes.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Choice( "action", "set, clear, create, delete, save or restore.", actions ) )
 			.Argument( SuperuserArgumentDescriptor.Text( "target", "A player (name or Steam ID), --rank, or a prefix id." ) )
 			.Argument( SuperuserArgumentDescriptor.Text( "value", "The prefix id, or the rank after --rank." ).Optional() )
-			.Argument( SuperuserArgumentDescriptor.Remainder( "more", "The prefix id after --rank <rank>, or the rest of a tag." ).Optional() ) );
-		Superuser.Command( new SuperuserCommandDescriptor( "prefixes", either,
+			.Argument( SuperuserArgumentDescriptor.Remainder( "more", "The prefix id after --rank <rank>, or the rest of a tag." ).Optional() )
+			.OrNarrow( SuperuserPrefixesModule.ManagePermission ) );
+		Superuser.Command( new SuperuserCommandDescriptor( "prefixes", SuperuserPrefixesModule.AssignPermission,
 				"List the server's prefixes and who wears them.", SuperuserExecutionPolicy.ReadOnly )
-			.Argument( SuperuserArgumentDescriptor.Integer( "page", "Which page of 8." ).Between( 1, 100 ).Optional() ) );
+			.Argument( SuperuserArgumentDescriptor.Integer( "page", "Which page of 8." ).Between( 1, 100 ).Optional() )
+			.OrNarrow( SuperuserPrefixesModule.ManagePermission ) );
 	}
 
 	public static void List( SuperuserPrefixesHost host )
