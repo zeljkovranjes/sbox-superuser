@@ -28,6 +28,12 @@ public static class SuperuserPlayerCommandsScheduleCommands
 			return;
 		}
 
+		if ( caller is not null && !Superuser.Has( caller, SuperuserPlayerCommandsServer.ActionPermission( kind ) ) )
+		{
+			Superuser.Refuse( "denied", kind == SuperuserPlayerCommandsTask.Announce ? "You can't schedule announcements: you can't /announce." : "You can't schedule restarts or map changes: you can't /map." );
+			return;
+		}
+
 		var actor = caller is null ? "console" : SuperuserPlayerCommandsBodies.Id( caller );
 		var task = server.Schedule.Add( kind, now + seconds, detail, actor, caller is null ? "Console" : caller.DisplayName, now );
 		if ( task is null )
