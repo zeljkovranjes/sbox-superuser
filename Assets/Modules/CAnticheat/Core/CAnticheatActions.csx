@@ -38,18 +38,22 @@ public static class CAnticheatActions
 	/// <summary>
 	/// The action a flag gets: the check's own (<paramref name="checkAction"/>, "" for the default), raised to kick or
 	/// ban once the player's strikes reach a threshold (0: that threshold is off), then held to the strongest action the
-	/// check supports at or below it (<paramref name="supported"/>, comma separated; log is always possible).
+	/// check supports at or below it (<paramref name="supported"/>, comma separated; log is always possible). A flag that
+	/// only logs is never raised: strikes escalate only what already acts.
 	/// </summary>
 	public static CAnticheatDecision Decide( string checkAction, string defaultAction, string supported, double strikes, double kickAt, double banAt, bool dryRun )
 	{
-		var action = IsValid( checkAction ) ? checkAction : IsValid( defaultAction ) ? defaultAction : Log;
+		var action = Base( checkAction, defaultAction );
 		var why = IsValid( checkAction ) ? "the check's action" : "the default action";
-		if ( banAt > 0 && strikes >= banAt && Rank( action ) < Rank( Ban ) )
+		var acts = Rank( Supported( action, supported ?? "" ) ) >= 1;
+		var banning = acts && banAt > 0 && strikes >= banAt;
+		var kicking = acts && kickAt > 0 && strikes >= kickAt;
+		if ( banning && Rank( action ) < Rank( Ban ) )
 		{
 			action = Ban;
 			why = $"{Whole( strikes )} strikes reached the ban threshold ({Whole( banAt )})";
 		}
-		else if ( kickAt > 0 && strikes >= kickAt && Rank( action ) < Rank( Kick ) )
+		else if ( kicking && Rank( action ) < Rank( Kick ) )
 		{
 			action = Kick;
 			why = $"{Whole( strikes )} strikes reached the kick threshold ({Whole( kickAt )})";
@@ -59,6 +63,17 @@ public static class CAnticheatActions
 		if ( allowed != action ) why += $"; this check can't {action}, so {Title( allowed ).ToLowerInvariant()}";
 		return new CAnticheatDecision( allowed, why, dryRun );
 	}
+
+	/// <summary>
+	/// Whether a flag adds strikes: its action before any threshold (the check's own, else the default, as far as the
+	/// check supports it) is block or stronger, and it isn't a dry run.
+	/// </summary>
+	public static bool Counts( string checkAction, string defaultAction, string supported, bool dryRun )
+	{
+		return !dryRun && Rank( Supported( Base( checkAction, defaultAction ), supported ?? "" ) ) >= 1;
+	}
+
+	static string Base( string checkAction, string defaultAction ) => IsValid( checkAction ) ? checkAction : IsValid( defaultAction ) ? defaultAction : Log;
 
 	// The strongest supported action at or below the wanted one
 	static string Supported( string action, string supported )

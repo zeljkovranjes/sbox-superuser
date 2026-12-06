@@ -40,11 +40,11 @@ public sealed class CAnticheatSettings
 		Overall( "on", "bool", "true", 0, 0, "", "CAnticheat on", "The master switch: off, no check looks at anyone.", false );
 		Superuser.SettingPreset( "off", "canticheat.on", "false" );
 		foreach ( var preset in new List<string> { "lenient", "standard", "strict" } ) Superuser.SettingPreset( preset, "canticheat.on", "true" );
-		Overall( "dryrun", "bool", "false", 0, 0, "", "Dry run", "Flags are recorded and staff alerted, but nothing is done to anyone.", false );
+		Overall( "dryrun", "bool", "false", 0, 0, "", "Dry run", "Flags are recorded and staff alerted, but nothing is done to anyone and no strikes are added.", false );
 		Overall( "silent", "bool", "false", 0, 0, "", "Silent", "Players aren't told why: no notices, and kicks and bans only say the server removed them.", false );
 		Overall( "action", "choice", "log", 0, 0, Actions, "Default action", "What a flag does when its check has no action of its own.", false );
 		Overall( "ban.minutes", "integer", "1440", 0, 525600, "", "Ban length (minutes, 0 forever)", "How long a ban by CAnticheat lasts.", false );
-		Overall( "strikes.kick", "integer", "5", 0, 100, "", "Strikes to kick (0 off)", "A player who reaches this many strikes is kicked, whatever the check's action.", false );
+		Overall( "strikes.kick", "integer", "5", 0, 100, "", "Strikes to kick (0 off)", "A player who reaches this many strikes is kicked. Only flags whose action is block or stronger add strikes or are raised.", false );
 		Presets( "canticheat.strikes.kick", "8", "5", "3" );
 		Overall( "strikes.ban", "integer", "0", 0, 100, "", "Strikes to ban (0 off)", "A player who reaches this many strikes is banned.", false );
 		Presets( "canticheat.strikes.ban", "0", "0", "8" );
@@ -156,11 +156,16 @@ public sealed class CAnticheatSettings
 		return keys;
 	}
 
+	// Superuser keeps a list setting to 64 items in at most 128 comma-separated parts (empty ones included), so every
+	// item it accepts is read
+	const int MostParts = 128;
+	const int MostWords = 64;
+
 	static HashSet<string> Words( string text )
 	{
 		var words = new HashSet<string>();
 		var parts = (text ?? "").Split( ',' );
-		for ( int i = 0; i < parts.Length && i < 64; i++ )
+		for ( int i = 0; i < parts.Length && i < MostParts && words.Count < MostWords; i++ )
 		{
 			var word = parts[i].Trim();
 			if ( word != "" ) words.Add( word );
