@@ -95,11 +95,11 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		_lift.SetEnabled( !lifting && _refusal == "", lifting ? "Waiting for the server" : _refusal );
 		if ( !lifting && _refusal == "" ) _lift.Tooltip = "/" + SuperuserBansLines.Lift( restriction, "" );
 		_why.SetClass( "hidden", _refusal != "" );
-		Tick( System.DateTime.UtcNow.Ticks );
+		ShowTime( System.DateTime.UtcNow.Ticks );
 	}
 
 	/// <summary>Brings "ends in" up to <paramref name="nowTicks"/>.</summary>
-	public void Tick( long nowTicks )
+	public void ShowTime( long nowTicks )
 	{
 		if ( _shown is null ) return;
 		var by = _shown.ActorName != "" ? _shown.ActorName : "Server";
