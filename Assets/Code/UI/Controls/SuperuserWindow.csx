@@ -107,6 +107,7 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		var controls = _bar.AddChild<Sandbox.UI.Panel>( "window-controls" );
 		System.Action pin = TogglePinned;
 		_pin = controls.AddChild( new SuperuserIconButton( "window-pin", "Pin", "", pin ) );
+		_pin.AddClass( "window-pin-button" );
 		System.Action minimise = ToggleMinimised;
 		_minimise = controls.AddChild( new SuperuserIconButton( "window-minimize", "Minimise", "", minimise ) );
 		System.Action maximise = ToggleMaximised;
@@ -201,6 +202,7 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		SetClass( "pinned", pinned );
 		SetClass( "passive", !_menuOpen && pinned );
 		Place( _menuOpen || pinned );
+		if ( _restored ) UseFrame();
 	}
 
 	// Out of the tree while it isn't shown (display:none would still cost each of its panels every frame), back in when
@@ -347,7 +349,10 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		Style.Left = Sandbox.UI.Length.Pixels( maximised ? 0f : _frame.Left );
 		Style.Top = Sandbox.UI.Length.Pixels( maximised ? 0f : _frame.Top );
 		Style.Width = Sandbox.UI.Length.Pixels( maximised ? _screenWidth : _frame.Width );
-		Style.Height = Sandbox.UI.Length.Pixels( maximised ? _screenHeight : minimised ? MinimisedHeight : _frame.Height );
+		// Pinned while playing, it is only as tall as what it shows (light by design), never taller than its frame
+		var compact = !_menuOpen && _frame.Pinned && !maximised && !minimised;
+		Style.Height = compact ? null : Sandbox.UI.Length.Pixels( maximised ? _screenHeight : minimised ? MinimisedHeight : _frame.Height );
+		Style.MaxHeight = compact ? Sandbox.UI.Length.Pixels( _frame.Height ) : null;
 		_minimise.SetIcon( minimised ? "window-restore" : "window-minimize" );
 		_minimise.Rename( minimised ? "Open" : "Minimise" );
 		_maximise.SetIcon( maximised ? "window-restore" : "window-maximize" );
