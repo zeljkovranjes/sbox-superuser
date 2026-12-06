@@ -66,6 +66,11 @@ public sealed class SuperuserMenuData
 		_admin = false;
 		_allPermissions = false;
 		_server = new SuperuserMenuServer();
+		_pages.Clear();
+		_logKinds.Clear();
+		_logPages.Clear();
+		_auditStore = new SuperuserMenuAuditStore();
+		_owner = false;
 		_version++;
 	}
 
@@ -223,6 +228,91 @@ public sealed class SuperuserMenuData
 		if ( info is null || (info.Name ?? "") == "" ) return;
 		if ( !_commandInfo.ContainsKey( info.Name ) && _commandInfo.Count >= 1024 ) return;
 		_commandInfo[info.Name] = info;
+		_version++;
+	}
+
+	// Bans and Logs: the logs the host offers, their pages asked for, and the audit store (owners). Restrictions come
+	// through Page( List "restrictions" ).
+	const int MostLogPages = 16;
+	List<string> _logKinds = new List<string>();
+	List<SuperuserMenuLogPage> _logPages = new List<SuperuserMenuLogPage>();
+	int _logStamp;
+	SuperuserMenuAuditStore _auditStore = new SuperuserMenuAuditStore();
+	bool _owner;
+
+	/// <summary>Whether this player is an owner (retention and export of the audit log, rank definitions).</summary>
+	public bool IsOwner() => _admin && _owner;
+
+	/// <summary>Feeds: whether this player is an owner.</summary>
+	public void SetOwner( bool owner )
+	{
+		_owner = owner;
+		_version++;
+	}
+
+	/// <summary>The logs the host offers this admin, in tab order: "audit", then any of "connections", "kills", "spawns", "tools".</summary>
+	public List<string> LogKinds() => _logKinds;
+
+	/// <summary>The audit log's storage, for owners.</summary>
+	public SuperuserMenuAuditStore AuditStore() => _auditStore;
+
+	/// <summary>Seconds a log page may wait for its answer, and a failed one stays, before asking for it again.</summary>
+	public const float LogPageSeconds = 5f;
+
+	/// <summary>
+	/// The page <paramref name="query"/> asks for: the one already asked for with the same query, else a new pending
+	/// one the feed answers (<see cref="LogPages"/>). A kept page that failed, or got no answer, more than
+	/// <see cref="LogPageSeconds"/> after it was asked for is asked for again (a new page). Ask on a change of query or
+	/// <see cref="Version"/>, not per frame.
+	/// </summary>
+	public SuperuserMenuLogPage Log( SuperuserMenuLogQuery query )
+	{
+		if ( query is null ) return null;
+		for ( int i = 0; i < _logPages.Count; i++ )
+		{
+			var kept = _logPages[i];
+			if ( !kept.Query.Same( query ) ) continue;
+			if ( kept.State == "ok" || RealTime.Now - kept.AskedAt < LogPageSeconds ) return kept;
+			_logPages.RemoveAt( i );
+			break;
+		}
+		var page = new SuperuserMenuLogPage();
+		page.Query.Kind = query.Kind ?? "";
+		page.Query.Command = query.Command ?? "";
+		page.Query.Actor = query.Actor ?? "";
+		page.Query.Target = query.Target ?? "";
+		page.Query.Outcome = query.Outcome ?? "";
+		page.Query.Page = Math.Max( 0, query.Page );
+		page.AskedAt = RealTime.Now;
+		_logPages.Add( page );
+		if ( _logPages.Count > MostLogPages ) _logPages.RemoveAt( 0 );
+		return page;
+	}
+
+	/// <summary>Asks for <paramref name="query"/>'s page again now (Retry): the kept one, whatever it holds, goes.</summary>
+	public SuperuserMenuLogPage LogAgain( SuperuserMenuLogQuery query )
+	{
+		for ( int i = _logPages.Count - 1; i >= 0; i-- )
+			if ( _logPages[i].Query.Same( query ) ) _logPages.RemoveAt( i );
+		_version++;
+		return Log( query );
+	}
+
+	/// <summary>Feeds: the pages asked for, oldest first (answer those still pending with <see cref="LogAnswered"/>).</summary>
+	public List<SuperuserMenuLogPage> LogPages() => _logPages;
+
+	/// <summary>Feeds: an answer was written into <paramref name="page"/> (Entries, Pages, State, Problem): it gets a new <see cref="SuperuserMenuLogPage.Stamp"/>.</summary>
+	public void LogAnswered( SuperuserMenuLogPage page )
+	{
+		if ( page is null ) return;
+		page.Stamp = ++_logStamp;
+		_version++;
+	}
+
+	/// <summary>Feeds: a log changed on the host; every page is asked for again.</summary>
+	public void ForgetLogs()
+	{
+		_logPages.Clear();
 		_version++;
 	}
 }
