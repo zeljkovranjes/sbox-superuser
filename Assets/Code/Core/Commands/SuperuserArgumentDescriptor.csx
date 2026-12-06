@@ -24,8 +24,10 @@ public sealed class SuperuserArgumentDescriptor
 	public double Minimum { get; private set; }
 	public double Maximum { get; private set; }
 
-	/// <summary>The accepted values of a choice argument, matched without case.</summary>
-	public List<string> Choices { get; private set; }
+	/// <summary>The accepted values of a choice argument, matched without case (a copy).</summary>
+	public List<string> Choices => _choices.ToList();
+
+	List<string> _choices = new List<string>();
 
 	SuperuserArgumentDescriptor( string name, string description, SuperuserArgumentKind kind, SuperuserTargetPolicy policy )
 	{
@@ -39,7 +41,6 @@ public sealed class SuperuserArgumentDescriptor
 		Description = description;
 		Kind = kind;
 		TargetPolicy = policy;
-		Choices = new List<string>();
 	}
 
 	public static SuperuserArgumentDescriptor Text( string name, string description )
@@ -80,7 +81,7 @@ public sealed class SuperuserArgumentDescriptor
 		{
 			if ( string.IsNullOrWhiteSpace( choice ) || choice.Length > SuperuserKey.MaximumLength || HasWhiteSpace( choice ) || !seen.Add( choice.ToLowerInvariant() ) )
 				throw new Exception( $"Argument '{name}': choices must be unique single words." );
-			argument.Choices.Add( choice );
+			argument.AddChoice( choice );
 		}
 
 		return argument;
@@ -106,6 +107,8 @@ public sealed class SuperuserArgumentDescriptor
 		Maximum = maximum;
 		return this;
 	}
+
+	void AddChoice( string choice ) => _choices.Add( choice );
 
 	static bool HasWhiteSpace( string text )
 	{
