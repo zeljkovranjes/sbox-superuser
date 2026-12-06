@@ -124,7 +124,10 @@ public sealed class SuperuserPlayerCommandsServer
 		Player.ChangeMap( map );
 	}
 
-	/// <summary>Whether text can name a map: a package ident (org.name, optionally #version) or a path, without spaces.</summary>
+	/// <summary>
+	/// Whether text can name a map: a package ident (org.name, optionally #version), a path, or a Workshop item number
+	/// (what the scene's map instance holds for a Workshop map), without spaces.
+	/// </summary>
 	public static bool IsMapName( string text )
 	{
 		if ( string.IsNullOrEmpty( text ) || text.Length > 128 ) return false;
@@ -134,6 +137,6 @@ public sealed class SuperuserPlayerCommandsServer
 			if ( !ok ) return false;
 		}
 
-		return text.Contains( "." ) || text.Contains( "/" );
+		return text.Contains( "." ) || text.Contains( "/" ) || SuperuserSteamId.IsDigits( text );
 	}
 }
