@@ -1,9 +1,11 @@
 /// <summary>
 /// The host's record of every owned object (and of unowned props while they matter for prop kills): who owns it, the
-/// damage shield, and the pass-through tag. The shield keeps a prop's health at 0, which Sandbox's props take as
-/// unbreakable (no damage, fire or explosion). Opened (an allowed player aims at it or hits it) it holds its real
-/// health plus <see cref="Buffer"/>, so no single hit breaks it: each frame an allowed player's damage is taken off the
-/// real health (breaking it at 0) and anyone else's is put back.
+/// damage shield, and the pass-through tag. Sandbox's props raise no damage event a hit could be cancelled in, so the
+/// shield keeps a prop's health at 0, which Sandbox's props take as unbreakable (no damage, fire or explosion). Opened
+/// (an allowed player aims at it or hits it) it holds its real health plus <see cref="Buffer"/>, so no single hit
+/// breaks it: each frame an allowed player's damage is taken off the real health (breaking it at 0) and anyone else's
+/// is put back. A shielded root carries <see cref="ShieldTag"/>, so a copy of one (a dupe) is known to hold fake health;
+/// saves get the real health (<see cref="ReleaseForSave"/>).
 /// </summary>
 public sealed class SuperuserPropProtectionProps
 {
@@ -11,6 +13,9 @@ public sealed class SuperuserPropProtectionProps
 	const int InspectionsPerFrame = 64;
 	const int MaximumOpen = 256;
 	const float OpenSeconds = 3f;
+
+	/// <summary>An unowned record is forgotten once it hasn't mattered for prop kills this long.</summary>
+	const float IdleSeconds = 60f;
 
 	/// <summary>Health an open prop holds on top of its real health: above the inspector's Break (999999).</summary>
 	const float Buffer = 1000000f;
@@ -21,12 +26,16 @@ public sealed class SuperuserPropProtectionProps
 	/// </summary>
 	public const string PassTag = "camera_entity";
 
+	/// <summary>On a shielded root (host only): its health is the shield's, so a copy's 0 means "shielded", not "unbreakable".</summary>
+	public const string ShieldTag = "superuser_shield";
+
 	Dictionary<Guid, SuperuserPropProtectionProp> _byId = new Dictionary<Guid, SuperuserPropProtectionProp>();
 	List<SuperuserPropProtectionProp> _all = new List<SuperuserPropProtectionProp>();
 	List<SuperuserPropProtectionProp> _open = new List<SuperuserPropProtectionProp>();
 	int _cursor;
 
 	public int Count => _all.Count;
+	public bool IsFull => _all.Count >= MaximumProps;
 
 	public SuperuserPropProtectionProp Get( GameObject root ) => root is not null && _byId.ContainsKey( root.Id ) ? _byId[root.Id] : null;
 
@@ -34,7 +43,7 @@ public sealed class SuperuserPropProtectionProps
 	public SuperuserPropProtectionProp Ensure( GameObject root )
 	{
 		var record = Get( root );
-		if ( record is not null || _all.Count >= MaximumProps ) return record;
+		if ( record is not null || IsFull ) return record;
 		record = new SuperuserPropProtectionProp( root );
 		record.Body = root.Components.Get<Prop>();
 		_byId[root.Id] = record;
@@ -97,18 +106,23 @@ public sealed class SuperuserPropProtectionProps
 			Unshield( record );
 			record.Owner = "";
 			record.OwnerName = "";
-			if ( record.Root.IsValid() ) count++;
+			if ( !record.Root.IsValid() ) continue;
+			SuperuserPropProtectionHook.Claim( record.Root, "" );
+			count++;
 		}
 
 		return count;
 	}
 
-	/// <summary>Forgets records whose object is gone.</summary>
+	/// <summary>Forgets records whose object is gone, and unowned ones that stopped mattering for prop kills.</summary>
 	public void Prune()
 	{
+		var now = RealTime.Now;
 		for ( var i = _all.Count - 1; i >= 0; i-- )
 		{
-			if ( !_all[i].Root.IsValid() ) Forget( i );
+			var record = _all[i];
+			var idle = !record.IsOwned && !record.TagAdded && !record.Ghost && !record.IsRecent( now, IdleSeconds ) && now - record.TrackedAt > IdleSeconds;
+			if ( idle || !record.Root.IsValid() ) Forget( i );
 		}
 	}
 
@@ -129,6 +143,7 @@ public sealed class SuperuserPropProtectionProps
 			Unshield( record );
 			record.Ghost = false;
 			record.Held = false;
+			record.GrabSeenAt = -1000f;
 			record.DroppedAt = -1000f;
 			SetPass( record, false );
 		}
@@ -136,19 +151,53 @@ public sealed class SuperuserPropProtectionProps
 		_open.Clear();
 	}
 
+	/// <summary>Real health and no tags of ours on anything, for a save to capture; <see cref="ShieldAll"/> and the pass-through step put them back.</summary>
+	public void ReleaseForSave()
+	{
+		foreach ( var record in _all )
+		{
+			Unshield( record );
+			SetPass( record, false );
+		}
+
+		_open.Clear();
+	}
+
+	/// <summary>Shields every owned prop at once (the module starting, or a save captured): no gap a griefer could use.</summary>
+	public void ShieldAll()
+	{
+		foreach ( var record in _all ) Shield( record );
+	}
+
 	// ---- Shield
 
-	/// <summary>Shields an owned prop (once), keeping its real health; a duplicated or saved shielded prop gets its model's health.</summary>
+	/// <summary>
+	/// Shields an owned prop (once), keeping its real health. A copy of a shielded prop (a dupe, marked by
+	/// <see cref="ShieldTag"/>) gets its real health back: above the buffer it was open, at 0 closed (its model's health).
+	/// A prop at 0 without the mark is unbreakable (the Unbreakable tool, its model) and isn't shielded.
+	/// </summary>
 	public void Shield( SuperuserPropProtectionProp record )
 	{
 		var body = record.Body;
+		var root = record.Root;
 		if ( record.Shielded || !record.IsOwned || !body.IsValid() ) return;
-		var health = body.Health > 0f ? body.Health : ModelHealth( body );
-		if ( health <= 0f ) return;
+		var marked = root.Tags.Has( ShieldTag );
+		var health = body.Health;
+		if ( health > Buffer ) health -= Buffer;
+		else if ( health <= 0f && marked ) health = ModelHealth( body );
+		if ( health <= 0f )
+		{
+			if ( marked ) root.Tags.Remove( ShieldTag );
+			return;
+		}
+
 		record.RealHealth = health;
 		record.Shielded = true;
 		record.IsOpen = false;
+		record.Burning = false;
+		record.FireAllowed = false;
 		body.Health = 0f;
+		if ( !marked ) root.Tags.Add( ShieldTag );
 	}
 
 	public void Unshield( SuperuserPropProtectionProp record )
@@ -158,6 +207,7 @@ public sealed class SuperuserPropProtectionProps
 		Close( record );
 		var body = record.Body;
 		if ( body.IsValid() ) body.Health = record.RealHealth;
+		if ( record.Root.IsValid() ) record.Root.Tags.Remove( ShieldTag );
 	}
 
 	public void UnshieldAll()
@@ -181,12 +231,28 @@ public sealed class SuperuserPropProtectionProps
 		}
 	}
 
-	// A closed shield only notices hits by their attacker (Sandbox sets it even when the prop takes no damage): an
-	// allowed one opens it (that hit itself is lost: StepAims opens it before an aimed shot, not before splash or a throw)
+	// A closed shield can't break or explode, so nothing reads its attacker until it opens. It notices: health written
+	// from outside (the Unbreakable tool's "make breakable"), which becomes its real health; a fire (only the inspector's
+	// Ignite lights a closed prop, which only players who may select it can open on an unmodified game), which burns it
+	// down; and the attacker of a hit (Sandbox sets it even when the prop takes no damage): an allowed one opens it
+	// (that hit itself is lost: StepAims opens it before an aimed shot, not before splash or a throw)
 	void InspectClosed( SuperuserPropProtectionState state, SuperuserPropProtectionProp record )
 	{
 		var body = record.Body;
 		if ( !body.IsValid() ) return;
+		if ( body.Health > 0f )
+		{
+			record.RealHealth = body.Health > Buffer ? body.Health - Buffer : body.Health;
+			body.Health = 0f;
+		}
+
+		if ( body.IsOnFire && !record.Burning )
+		{
+			Open( record );
+			if ( record.IsOpen ) Ignited( state, record, true, null );
+			return;
+		}
+
 		var attacker = body.LastAttacker;
 		if ( attacker is null ) return;
 		body.LastAttacker = null;
@@ -208,7 +274,9 @@ public sealed class SuperuserPropProtectionProps
 		_open.Add( record );
 	}
 
-	// While open: an allowed hit (or a fire one lit) comes off the real health, anyone else's is put back
+	// While open, read once a frame (the attacker is cleared, so it names this frame's last hit; a kill gets it back in
+	// Break): a fire, the Unbreakable tool, or a hit. An allowed hit (or a fire one lit) comes off the real health,
+	// anyone else's is put back
 	void FollowOpen( SuperuserPropProtectionState state, SuperuserPropProtectionProp record )
 	{
 		var body = record.Body;
@@ -220,48 +288,77 @@ public sealed class SuperuserPropProtectionProps
 
 		var attacker = body.LastAttacker;
 		body.LastAttacker = null;
-		var allowed = attacker is null ? record.FireAllowed : state.MayDamage( attacker, record );
-		var hurt = false;
-		if ( body.IsOnFire && !record.Burning ) Ignited( record, allowed );
-		else if ( body.Health < record.LastHealth )
+		var health = body.Health;
+		if ( body.IsOnFire && !record.Burning ) Ignited( state, record, attacker is null || state.MayDamage( attacker, record ), attacker );
+		else if ( health <= 0f )
 		{
-			if ( !allowed ) body.Health = record.LastHealth;
-			else
-			{
-				hurt = true;
-				record.RealHealth -= record.LastHealth - body.Health;
-				if ( record.RealHealth <= 0f )
-				{
-					Break( record, attacker );
-					return;
-				}
-			}
+			MadeUnbreakable( record );
+			return;
 		}
+		else if ( health != record.LastHealth && health == ModelHealth( body ) )
+		{
+			record.RealHealth = health;
+			body.Health = health + Buffer;
+		}
+		else if ( health < record.LastHealth && Hurt( state, record, attacker ) ) return;
 
 		record.LastHealth = body.Health;
-		if ( hurt || (allowed && attacker is not null) ) record.OpenUntil = RealTime.Now + OpenSeconds;
 		if ( RealTime.Now < record.OpenUntil ) return;
 		body.Health = 0f;
 		Close( record );
 	}
 
-	// Sandbox set it on fire (its health becomes its model's, about): lit by someone allowed it burns down as usual;
-	// lit by anyone else it burns harmlessly
-	static void Ignited( SuperuserPropProtectionProp record, bool allowed )
+	// The frame's drop in health: an allowed attacker's (or an allowed fire's) comes off the real health and keeps it
+	// open, breaking it at 0 (true: it's gone); anyone else's is put back
+	bool Hurt( SuperuserPropProtectionState state, SuperuserPropProtectionProp record, GameObject attacker )
+	{
+		var body = record.Body;
+		var allowed = attacker is null ? record.FireAllowed : state.MayDamage( attacker, record );
+		if ( !allowed )
+		{
+			body.Health = record.LastHealth;
+			return false;
+		}
+
+		record.RealHealth -= record.LastHealth - body.Health;
+		record.OpenUntil = RealTime.Now + OpenSeconds;
+		if ( record.RealHealth > 0f ) return false;
+		var igniter = record.Igniter;
+		Break( record, attacker is not null ? attacker : igniter.IsValid() ? igniter : null );
+		return true;
+	}
+
+	// Sandbox set it on fire (its health becomes its model's, about): lit by someone allowed it burns down as usual,
+	// credited to them (or the owner, for the inspector's Ignite); lit by anyone else it burns harmlessly
+	static void Ignited( SuperuserPropProtectionState state, SuperuserPropProtectionProp record, bool allowed, GameObject attacker )
 	{
 		var body = record.Body;
 		record.Burning = true;
 		record.FireAllowed = allowed;
-		if ( allowed && body.Health > 0f ) record.RealHealth = body.Health;
+		if ( allowed ) record.Igniter = attacker is not null ? attacker : state.PlayerObject( record.Owner );
+		if ( allowed && body.Health > 0f && body.Health < Buffer ) record.RealHealth = body.Health;
 		body.Health = record.RealHealth + Buffer;
 	}
 
-	// An allowed player's damage used up the real health: it breaks as it would have (gibs, explosion)
+	// Its health went to 0 while open: the Unbreakable tool (damage can't get through the buffer). It stays that way,
+	// unshielded, until something gives it health again
+	void MadeUnbreakable( SuperuserPropProtectionProp record )
+	{
+		Close( record );
+		record.Shielded = false;
+		record.Burning = false;
+		if ( record.Root.IsValid() ) record.Root.Tags.Remove( ShieldTag );
+	}
+
+	// An allowed player's damage used up the real health: it breaks as it would have (gibs, and an explosion credited
+	// to them: Sandbox's explosion takes its attacker from LastAttacker)
 	void Break( SuperuserPropProtectionProp record, GameObject attacker )
 	{
 		var body = record.Body;
 		Close( record );
+		record.Shielded = false;
 		body.Health = 0f;
+		body.LastAttacker = attacker;
 		var damage = new DamageInfo();
 		damage.Attacker = attacker;
 		body.Kill( damage );
@@ -308,23 +405,12 @@ public sealed class SuperuserPropProtectionProps
 		if ( root.Network.Active ) root.Network.Refresh();
 	}
 
-	/// <summary>"root id&gt;owner" of the objects of these owners that still exist, at most <c>maximum</c>.</summary>
-	public void Departed( HashSet<string> owners, List<string> into, int maximum )
-	{
-		into.Clear();
-		if ( owners.Count == 0 ) return;
-		foreach ( var record in _all )
-		{
-			if ( into.Count >= maximum ) return;
-			if ( record.IsOwned && owners.Contains( record.Owner ) && record.Root.IsValid() ) into.Add( record.Id + ">" + record.Owner );
-		}
-	}
-
 	/// <summary>Records that need their pass-through looked at (ghosts, held and recently dropped props).</summary>
-	public void Passing( List<SuperuserPropProtectionProp> into )
+	public void Passing( List<SuperuserPropProtectionProp> into, float window )
 	{
 		into.Clear();
+		var now = RealTime.Now;
 		foreach ( var record in _all )
-			if ( record.TagAdded || record.Ghost || record.Held ) into.Add( record );
+			if ( record.TagAdded || record.Ghost || record.IsRecent( now, window ) ) into.Add( record );
 	}
 }

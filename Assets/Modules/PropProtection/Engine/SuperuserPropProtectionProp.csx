@@ -4,6 +4,9 @@
 /// </summary>
 public sealed class SuperuserPropProtectionProp
 {
+	/// <summary>How long a physgun hold the host only sees through Sandbox's per-tick grab check counts as held.</summary>
+	const float GrabSeconds = 0.3f;
+
 	public SuperuserPropProtectionProp( GameObject root )
 	{
 		Root = root;
@@ -31,15 +34,19 @@ public sealed class SuperuserPropProtectionProp
 	public float LastHealth { get; set; }
 	public bool IsOpen { get; set; }
 
-	/// <summary>Seen catching fire while open; <see cref="FireAllowed"/> when someone allowed lit it (then the fire's damage counts).</summary>
+	/// <summary>Seen catching fire; <see cref="FireAllowed"/> when someone allowed lit it (then the fire's damage counts, credited to <see cref="Igniter"/>).</summary>
 	public bool Burning { get; set; }
 	public bool FireAllowed { get; set; }
+	public GameObject Igniter { get; set; }
 
 	/// <summary>Spawned inside a player: passes through players until nobody is inside it.</summary>
 	public bool Ghost { get; set; }
 
-	/// <summary>Held by a physgun or by hand right now.</summary>
+	/// <summary>Held by a physgun or by hand on this machine's own events.</summary>
 	public bool Held { get; set; }
+
+	/// <summary>When Sandbox last asked to keep moving it for a joined player's physgun (RealTime): the host's only sign of such a hold.</summary>
+	public float GrabSeenAt { get; set; } = -1000f;
 
 	/// <summary>When it was last let go (RealTime); prop kills count for a while after.</summary>
 	public float DroppedAt { get; set; } = -1000f;
@@ -48,4 +55,10 @@ public sealed class SuperuserPropProtectionProp
 	public bool TagAdded { get; set; }
 
 	public bool IsOwned => Owner != "";
+
+	/// <summary>Held right now, by the host's player or (through the grab checks) a joined one.</summary>
+	public bool IsHeld( float now ) => Held || now - GrabSeenAt < GrabSeconds;
+
+	/// <summary>Held now or let go within this many seconds.</summary>
+	public bool IsRecent( float now, float window ) => IsHeld( now ) || now - DroppedAt < window;
 }
