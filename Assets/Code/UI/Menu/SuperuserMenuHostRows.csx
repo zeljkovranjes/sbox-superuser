@@ -169,6 +169,7 @@ public static class SuperuserMenuHostRows
 		profile.LinkedCount = Int( json, "linkedCount" );
 		profile.AddressCount = Int( json, "addressCount" );
 		profile.EvasionScore = Int( json, "evasionScore" );
+		profile.EvasionThreshold = Int( json, "evasionThreshold" );
 		profile.Actions = Texts( json, "actions" );
 		profile.Refused = Text( json, "refused" );
 		return profile;

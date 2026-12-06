@@ -220,7 +220,9 @@ public static class SuperuserMenuPlayerLists
 		json["notesCount"] = JsonValue.Create( history ? notes : -1 );
 		json["warningPoints"] = JsonValue.Create( history ? state.Data.Ledger.WarningPoints( steamId, 0 ) : -1 );
 		json["addressCount"] = JsonValue.Create( !state.Has( actor, SuperuserPermissions.Ip ) ? -1 : seen is null ? 0 : seen.Addresses().Count );
+		var threshold = review ? (int)Math.Clamp( state.Settings.Registry.Number( SuperuserCoreSettings.EvasionThreshold ), 1, SuperuserEvasionSettings.MaximumThreshold - 1 ) : 0;
 		json["linkedCount"] = JsonValue.Create( SuperuserEvasionMenu.VisibleCount( review, linkedCount ) );
 		json["evasionScore"] = JsonValue.Create( SuperuserEvasionMenu.VisibleScore( review, result ) );
+		json["evasionThreshold"] = JsonValue.Create( threshold );
 	}
 }

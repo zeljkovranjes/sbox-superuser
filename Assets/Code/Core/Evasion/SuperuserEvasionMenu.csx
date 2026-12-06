@@ -73,16 +73,16 @@ public static class SuperuserEvasionMenu
 		if ( identities is null || !SuperuserSteamId.IsValid( steamId ) ) return empty;
 		var identity = identities.Find( steamId );
 		var found = new Dictionary<string, SuperuserEvasionLinkedAccount>();
-		AddDirect( found, identity, steamId );
+		AddDirect( found, identities, identity, steamId );
 		AddPeers( found, identities, identity, steamId );
-		AddFlagged( found, identity, result, steamId );
+		AddFlagged( found, identities, identity, result, steamId );
 		var list = found.Values.ToList();
 		list.Sort( ( a, b ) => a.Priority != b.Priority ? a.Priority.CompareTo( b.Priority ) : string.CompareOrdinal( a.SteamId, b.SteamId ) );
 		if ( list.Count > MaximumLinked ) list.RemoveRange( MaximumLinked, list.Count - MaximumLinked );
 		return list;
 	}
 
-	static void AddDirect( Dictionary<string, SuperuserEvasionLinkedAccount> found, SuperuserEvasionIdentity identity, string steamId )
+	static void AddDirect( Dictionary<string, SuperuserEvasionLinkedAccount> found, SuperuserEvasionIdentities identities, SuperuserEvasionIdentity identity, string steamId )
 	{
 		if ( identity is null ) return;
 		var links = identity.Links();
@@ -90,7 +90,7 @@ public static class SuperuserEvasionMenu
 			Keep( found, links[i], steamId, "Linked by staff", StaffLinkPriority );
 		var owners = identity.FamilyOwners();
 		for ( var i = 0; i < owners.Count && i < SuperuserEvasionIdentity.MaximumFamilyOwners; i++ )
-			if ( !identity.IsDismissed( owners[i] ) ) Keep( found, owners[i], steamId, "Family-share owner", FamilyOwnerPriority );
+			if ( !Dismissed( identities, identity, steamId, owners[i] ) ) Keep( found, owners[i], steamId, "Family-share owner", FamilyOwnerPriority );
 	}
 
 	static void AddPeers( Dictionary<string, SuperuserEvasionLinkedAccount> found, SuperuserEvasionIdentities identities, SuperuserEvasionIdentity identity, string steamId )
@@ -147,13 +147,19 @@ public static class SuperuserEvasionMenu
 			Keep( found, id, steamId, "Same network", SubnetPriority );
 	}
 
-	static void AddFlagged( Dictionary<string, SuperuserEvasionLinkedAccount> found, SuperuserEvasionIdentity identity, SuperuserEvasionResult result, string steamId )
+	static void AddFlagged( Dictionary<string, SuperuserEvasionLinkedAccount> found, SuperuserEvasionIdentities identities, SuperuserEvasionIdentity identity, SuperuserEvasionResult result, string steamId )
 	{
-		if ( result is null || result.Score <= 0 || !SuperuserSteamId.IsValid( result.BannedSteamId ) ) return;
-		if ( identity is not null && identity.IsDismissed( result.BannedSteamId ) ) return;
+		if ( result is null || result.Score <= 0 || result.Tier == SuperuserEvasionTier.None || !SuperuserSteamId.IsValid( result.BannedSteamId ) ) return;
+		if ( Dismissed( identities, identity, steamId, result.BannedSteamId ) ) return;
 		Keep( found, result.BannedSteamId, steamId, $"Flagged match (score {result.Score})", FlaggedPriority );
 	}
 
+	static bool Dismissed( SuperuserEvasionIdentities identities, SuperuserEvasionIdentity identity, string steamId, string otherId )
+	{
+		if ( identity is not null && identity.IsDismissed( otherId ) ) return true;
+		var other = identities.Find( otherId );
+		return other is not null && other.IsDismissed( steamId );
+	}
 	static void Keep( Dictionary<string, SuperuserEvasionLinkedAccount> found, string id, string self, string why, int priority )
 	{
 		if ( !SuperuserSteamId.IsValid( id ) || id == self ) return;

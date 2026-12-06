@@ -274,7 +274,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 			player.GagEndsTicks = record.ExpiresTicks;
 			player.GagBy = record.ActorName;
 		}
-		player.Flag = head.EvasionScore >= AlertScore() ? "Ban-evasion score " + head.EvasionScore : "";
+		player.Flag = head.EvasionScore >= AlertScore( head ) ? "Ban-evasion score " + head.EvasionScore : "";
 		player.LeftTicks = head.LastSeenTicks;
 		SuperuserPlayersText.States( _states, player, !head.Online, now );
 		_stateIcons.Set( _states[0], _states[1], _states[2] );
@@ -309,7 +309,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		var scored = head.EvasionScore >= 0;
 		_score.Parent.SetClass( "hidden", !scored );
 		if ( !scored ) return;
-		var alert = AlertScore();
+		var alert = AlertScore( head );
 		_score.Text = head.EvasionScore <= 100 ? head.EvasionScore + " of 100" : head.EvasionScore.ToString();
 		_score.SetClass( "error", head.EvasionScore >= alert );
 		_score.SetClass( "warn", head.EvasionScore > 0 && head.EvasionScore < alert );
@@ -317,9 +317,10 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_score.Tooltip = "Staff are alerted at " + alert + " (Settings, Ban evasion).";
 	}
 
-	int AlertScore()
+	int AlertScore( SuperuserMenuProfile head )
 	{
 		const int DefaultThreshold = 50;
+		if ( head.EvasionThreshold > 0 ) return head.EvasionThreshold;
 		var settings = _data is null ? null : _data.Settings();
 		for ( int i = 0; settings is not null && i < settings.Count; i++ )
 		{
