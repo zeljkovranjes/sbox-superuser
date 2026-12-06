@@ -1,7 +1,7 @@
 /// <summary>
 /// The admin menu's root panel (it covers the screen): one centred main window with the SUPERUSER mark top-left, the
 /// section rail on its left and the current section beside it, plus any sections popped out into their own windows.
-/// Built the first time an admin opens the menu (<see cref="Build"/>), never for anyone else. Open, it takes the mouse
+/// Built in steps on an admin's machine (<see cref="Prepare"/>), never for anyone else. Open, it takes the mouse
 /// (the cursor shows) and the game keeps the keyboard; closed, unpinned windows leave the panel tree (nothing costs a
 /// frame) and pinned ones stay on screen, ignoring the mouse. Remembers the section, the popped-out windows and the
 /// windows' places (<see cref="SuperuserUiMemory"/>, <see cref="SuperuserWindow"/>).
@@ -34,8 +34,13 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	/// <summary>What the menu shows (<see cref="SuperuserMenu.Data"/>, set before the first frame; never null).</summary>
 	public SuperuserMenuData Data { get; set; } = new SuperuserMenuData();
 
-	/// <summary>Whether the frame was built (an admin opened it once).</summary>
+	/// <summary>Whether the frame was built (an admin's machine prepares it in steps; opening finishes it).</summary>
 	public bool Built { get; private set; }
+
+	// The next preparation step (0: nothing made yet), the time the steps took in all and each
+	int _step;
+	double _preparedMs;
+	string _stepTimes = "";
 
 	/// <summary>Whether the menu is open (the main window shown, the mouse taken).</summary>
 	public bool IsOpen { get; private set; }
@@ -52,29 +57,74 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		AddEventListener( "onescape", back );
 	}
 
-	/// <summary>Builds the frame: finds the sections, makes the main window and the rail, and puts back the remembered section and popped-out windows.</summary>
-	public void Build()
+	/// <summary>
+	/// Builds the frame one step a frame (an admin's machine calls it every frame until <see cref="Built"/>): each
+	/// script type's first use is compiled on the spot, so the whole frame at once costs a long frame (some 300 ms the
+	/// first time); in steps, each frame takes a part and the first open only shows what is ready.
+	/// </summary>
+	public void Prepare()
 	{
 		if ( Built ) return;
-		Built = true;
 		var started = System.DateTime.UtcNow.Ticks;
-		SetClass( "reduce-motion", SuperuserUiMemory.GetFlag( ReduceMotionKey, false ) );
-		_slots = SuperuserMenuDiscovery.Sections( MostSlots );
-		BuildMain();
-		_rail.Fill( _slots );
-		RefreshAllowed();
+		Step();
+		var ms = (System.DateTime.UtcNow.Ticks - started) / 10000.0;
+		_preparedMs += ms;
+		_stepTimes += (_stepTimes == "" ? "" : " ") + ms.ToString( "0" );
+		if ( Built ) Log.Info( "Superuser menu: prepared in " + _preparedMs.ToString( "0" ) + " ms (steps " + _stepTimes + " ms)" );
+	}
+
+	/// <summary>Builds what is left of the frame at once (the menu opened before it was ready).</summary>
+	public void Build()
+	{
+		for ( int i = 0; i < MostSlots + 8 && !Built; i++ ) Prepare();
+	}
+
+	// The frame in steps: the sections found; the main window; what it holds; the rail; each section's panel; then the remembered
+	// popped-out windows and section
+	void Step()
+	{
+		var step = _step++;
+		if ( step == 0 )
+		{
+			SetClass( "reduce-motion", SuperuserUiMemory.GetFlag( ReduceMotionKey, false ) );
+			_slots = SuperuserMenuDiscovery.Sections( MostSlots );
+			return;
+		}
+		if ( step == 1 )
+		{
+			// The window alone: its type's first use is the longest part (some 80 ms cold)
+			_main = AddChild( new SuperuserWindow( "Superuser", MainPlace, 640f, 420f, 980f, 620f, true ) );
+			_main.SetMenuOpen( IsOpen );
+			return;
+		}
+		if ( step == 2 )
+		{
+			BuildMain();
+			return;
+		}
+		if ( step == 3 )
+		{
+			_rail.Fill( _slots );
+			RefreshAllowed();
+			return;
+		}
+		var index = step - 4;
+		if ( index < _slots.Count )
+		{
+			if ( _slots[index].Allowed ) SuperuserMenuDiscovery.Ensure( _slots[index] );
+			return;
+		}
+		Built = true;
 		var popped = SuperuserUiMemory.Get( PoppedKey, "" ).Split( ',' );
 		for ( int i = 0; i < popped.Length && i < MostSlots; i++ )
 			if ( popped[i] != "" ) PopOut( popped[i] );
 		var wanted = SuperuserUiMemory.Get( SectionKey, "home" );
 		Show( Allowed( wanted ) ? wanted : FirstInMain() );
-		var ms = (System.DateTime.UtcNow.Ticks - started) / 10000.0;
-		Log.Info( "Superuser menu: built in " + ms.ToString( "0.0" ) + " ms (" + _slots.Count + " sections)" );
 	}
 
+	// What the main window holds: the mark, the palette and pop-out icons, the rail and the section area
 	void BuildMain()
 	{
-		_main = AddChild( new SuperuserWindow( "Superuser", MainPlace, 640f, 420f, 980f, 620f, true ) );
 		_main.AddClass( "menu-main" );
 		_main.Body.AddClass( "flush" );
 		System.Action close = () => { SetOpen( false ); };
@@ -100,6 +150,9 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		if ( IsOpen == open ) return;
 		IsOpen = open;
 		SetClass( "open", open );
+		// Open, the root takes the mouse (the cursor shows, a click beside the windows doesn't reach the game); set here
+		// rather than in the stylesheet so the cursor never depends on a stylesheet having loaded
+		Style.PointerEvents = open ? Sandbox.UI.PointerEvents.All : Sandbox.UI.PointerEvents.None;
 		if ( !open ) SuperuserLayer.CloseTop( this );
 		if ( _main is not null ) _main.SetMenuOpen( open );
 		for ( int i = 0; i < _slots.Count; i++ )
