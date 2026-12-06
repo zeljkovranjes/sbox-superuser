@@ -248,10 +248,11 @@ public sealed class CAnticheatModule : SuperuserModule
 	}
 
 	// Held props aren't floors: the host moves what a player's physgun holds and asks again each physics step, so a
-	// grab of a prop the grabber stands on or just over is refused and the prop drops (no climbing on what you hold)
+	// grab of a prop the grabber stands on or just over is refused and the prop drops (no climbing on what you hold).
+	// A dry run refuses nothing
 	public override void OnPhysgunGrab( Connection grabber, GameObject target )
 	{
-		if ( !_running || !_settings.On || !_settings.HeldFloor || grabber is null || target is null || !target.IsValid() ) return;
+		if ( !_running || !_settings.On || _settings.DryRun || !_settings.HeldFloor || grabber is null || target is null || !target.IsValid() ) return;
 		if ( Superuser.Has( grabber, "canticheat.exempt" ) ) return;
 		if ( _players.StandsOver( Game.ActiveScene, grabber, target.Root ) ) Superuser.Cancel();
 	}
@@ -261,8 +262,8 @@ public sealed class CAnticheatModule : SuperuserModule
 	{
 		if ( !_running || !_settings.On ) return;
 		var info = e.DamageInfo;
-		var attacker = info is null ? null : OwnerOf( info.Attacker );
-		if ( attacker is not null && info.Weapon is not null )
+		var attacker = Shooter( info );
+		if ( attacker is not null )
 			_players.Hit( _evidence, attacker, info.Weapon.Name, NameOf( e.Victim ), info.Origin, info.Position, info.Damage, info.Tags is not null && info.Tags.Has( "head" ) );
 		for ( int i = 0; i < _checks.Count; i++ )
 		{
@@ -282,8 +283,9 @@ public sealed class CAnticheatModule : SuperuserModule
 	public void Attacked( GameObject player, BaseCombatWeapon weapon )
 	{
 		if ( !_running || !_settings.On ) return;
+		// The weapon's own network owner fired it; one that isn't the player it sits under is nobody's to judge
 		var owner = OwnerOf( player );
-		if ( owner is null ) return;
+		if ( owner is null || weapon.Network.Owner != owner ) return;
 		_players.Attack( _evidence, owner, weapon.GameObject.Name, weapon.AimRay );
 		for ( int i = 0; i < _checks.Count; i++ )
 		{
@@ -297,6 +299,16 @@ public sealed class CAnticheatModule : SuperuserModule
 				Fault( _checks[i], ex );
 			}
 		}
+	}
+
+	// Who claimed a hit: the network owner of the weapon (whose machine the engine took the claim from), and only when
+	// the attacker credited is theirs too; otherwise the hit goes in nobody's history
+	static Connection Shooter( DamageInfo info )
+	{
+		if ( info is null || info.Weapon is null || !info.Weapon.IsValid() ) return null;
+		var weapon = info.Weapon.GetComponent<BaseCombatWeapon>( true );
+		var owner = weapon is null ? null : weapon.Network.Owner;
+		return owner is not null && owner == OwnerOf( info.Attacker ) ? owner : null;
 	}
 
 	/// <summary>The player who owns an object (its root's network owner), or null for the world, the host's own objects or nothing.</summary>
