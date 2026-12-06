@@ -211,6 +211,8 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		_list.SetClass( "hidden", _open != "" );
 		_detail.SetClass( "hidden", _open == "" );
 		if ( _open != "" ) _detail.Open( _open );
+		// The details are asked for at the next update, whether or not the data moves
+		_shownVersion = -1;
 	}
 
 	/// <summary>Escape: the details close, then the search clears.</summary>
