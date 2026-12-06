@@ -33,16 +33,18 @@ public static class SuperuserLedgerFullTests
 	public static List<string> Run( SuperuserModerationLedger ledger )
 	{
 		var failures = new List<string>();
-		var cheating = SuperuserDefaultPunishment.Create().Template( "cheating" );
+		var settings = SuperuserDefaultPunishment.Create();
+		var resolver = new SuperuserRankResolver( SuperuserDefaultRanks.Create(), new SuperuserOwners(), SuperuserPermissions.All(), false );
+		var console = SuperuserRankResolver.Console;
 		var refused = ledger.Restrict( "ffff0001", SuperuserModerationKind.Ban, Player( 9999 ), Admin, "Cheating", "", SuperuserDuration.Permanent(), Now );
 		Check( failures, "bans stop at the headroom", refused == "4500 bans and gags are in force, the most the history keeps; lift some or let them expire." );
-		Check( failures, "the ban counts before pruning", SuperuserPunishmentRules.FromTemplate( cheating, ledger, Player( 0 ), Now ).Offence == 2 );
+		Check( failures, "the ban counts before pruning", SuperuserPunishmentRules.FromTemplate( settings, "cheating", resolver, console, ledger, Player( 0 ), Now ).Offence == 2 );
 
 		// Only counted records are inactive: the oldest goes, its offence kept as a tally
 		Check( failures, "a note still fits", ledger.Log( "ffff0002", SuperuserModerationKind.Note, Player( 9998 ), Admin, "Watch him", "", 0, Now ) is null
 			&& ledger.Count == SuperuserModerationLedger.MaximumRecords );
 		Check( failures, "a pruned forever-template ban still counts",
-			SuperuserPunishmentRules.FromTemplate( cheating, ledger, Player( 0 ), Now ).Reason == "2nd offence of 'Cheating': permanent ban." );
+			SuperuserPunishmentRules.FromTemplate( settings, "cheating", resolver, console, ledger, Player( 0 ), Now ).Reason == "2nd offence of 'Cheating': permanent ban." );
 
 		// Now the note counts for nothing, so it goes before any warning
 		Check( failures, "a warning still fits", ledger.Log( "ffff0003", SuperuserModerationKind.Warn, Player( 9997 ), Admin, "Rude", "", 1, Now + 1 ) is null );
