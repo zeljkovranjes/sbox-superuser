@@ -11,7 +11,8 @@ public static class SuperuserMenuCommandsJson
 		{
 			var json = new JsonObject();
 			json["name"] = JsonValue.Create( command.Name );
-			json["permission"] = JsonValue.Create( command.Permission );
+			// The key that lets them run it (a narrow one, like unbanning their own bans, when that is what they hold)
+			json["permission"] = JsonValue.Create( command.PermissionFor( state.Resolver, id ) );
 			json["description"] = JsonValue.Create( command.Description );
 			json["changes"] = JsonValue.Create( command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState );
 			json["aliases"] = SuperuserMenuJson.Texts( command.Aliases );

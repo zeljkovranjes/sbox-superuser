@@ -9,7 +9,8 @@ public static class SuperuserMenuPlayerLists
 	{
 		var matches = new List<Connection>();
 		foreach ( var connection in state.Players() )
-			if ( SuperuserMenuJson.Matches( request.Search, connection.DisplayName, SuperuserHostState.PlayerId( connection ) ) ) matches.Add( connection );
+			if ( !Hidden( state, actor, SuperuserHostState.PlayerId( connection ) )
+				&& SuperuserMenuJson.Matches( request.Search, connection.DisplayName, SuperuserHostState.PlayerId( connection ) ) ) matches.Add( connection );
 		matches.Sort( ( a, b ) => state.Menu.JoinedAt( SuperuserHostState.PlayerId( a ) ).CompareTo( state.Menu.JoinedAt( SuperuserHostState.PlayerId( b ) ) ) );
 
 		var now = SuperuserHostState.Now();
@@ -44,7 +45,7 @@ public static class SuperuserMenuPlayerLists
 		{
 			var connection = players[i];
 			var id = SuperuserHostState.PlayerId( connection );
-			if ( id is null ) continue;
+			if ( id is null || Hidden( state, actor, id ) ) continue;
 			var staff = menu.IsStaffThisRound( state, id );
 			if ( !sees )
 			{
@@ -117,6 +118,9 @@ public static class SuperuserMenuPlayerLists
 		return json;
 	}
 
+	/// <summary>Whether <paramref name="steamId"/> vanished and <paramref name="actor"/> may not find them: offline to them everywhere.</summary>
+	public static bool Hidden( SuperuserHostState state, string actor, string steamId ) => state.Vanish.IsVanished( steamId ) && !state.Vanish.MayFind( state, actor );
+
 	/// <summary>When the player's temporary rank ends (UTC ticks); 0 for a rank held for good.</summary>
 	public static long RankEnds( SuperuserHostState state, string steamId )
 	{
@@ -156,7 +160,8 @@ public static class SuperuserMenuPlayerLists
 	{
 		if ( !SuperuserSteamId.IsValid( steamId ) ) return SuperuserMenuJson.Failed( "Name a player by Steam ID." );
 		var now = SuperuserHostState.Now();
-		var connection = state.FindPlayer( steamId );
+		// A vanished player reads as offline to who may not find them
+		var connection = Hidden( state, actor, steamId ) ? null : state.FindPlayer( steamId );
 		var seen = state.Menu.Seen.Player( steamId );
 		var rank = state.Resolver.RankGroup( steamId );
 		var history = state.Has( actor, SuperuserPermissions.History );
