@@ -34,8 +34,11 @@
 
 	.ac-preset
 	{
-		width: 360px;
+		width: auto;
 		flex-shrink: 0;
+
+		// Each tab as wide as its label (Maps' tabs, #106)
+		.cell { flex-grow: 0; flex-basis: auto; padding: 0 12px; }
 
 		&.disabled { opacity: 0.4; pointer-events: none; }
 
