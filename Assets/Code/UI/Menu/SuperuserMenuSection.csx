@@ -25,7 +25,10 @@ public class SuperuserMenuSection
 	/// </summary>
 	public virtual int Order() => 100;
 
-	/// <summary>The permission key it needs (e.g. <c>admin.bans.view</c>); "" shows it to every admin.</summary>
+	/// <summary>
+	/// The permission key it needs (e.g. <c>admin.bans.view</c>), or several separated by '|' of which any one will do
+	/// (at most 8); "" shows it to every admin.
+	/// </summary>
 	public virtual string Permission() => "";
 
 	/// <summary>The id of the module it belongs to: shown only while that module runs on the host; "" for Superuser's own.</summary>
