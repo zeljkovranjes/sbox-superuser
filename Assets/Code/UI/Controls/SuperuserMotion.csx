@@ -4,6 +4,7 @@
 /// short fades or off.
 /// - <see cref="Glow"/>: a changed row's brief glow (600ms), restarted by each change.
 /// - <see cref="FadeIn"/>: a section switching in (120ms fade).
+/// - <see cref="Reopen"/>: a window coming back on screen (150ms fade and rise, SuperuserWindow.scss).
 /// </summary>
 public static class SuperuserMotion
 {
@@ -30,6 +31,9 @@ public static class SuperuserMotion
 
 	/// <summary><paramref name="section"/> fades in (120ms), as a section switch does. A second call restarts it.</summary>
 	public static void FadeIn( Sandbox.UI.Panel section ) => Restart( section, "fade-in-a", "fade-in-b" );
+
+	/// <summary>A window coming back on screen opens again (150ms fade and rise, as when it was made).</summary>
+	public static void Reopen( Sandbox.UI.Panel window ) => Restart( window, "reopen-a", "reopen-b" );
 
 	/// <summary>Whether the root holding <paramref name="panel"/> asks for reduced motion (no counting, no glides).</summary>
 	public static bool Calm( Sandbox.UI.Panel panel )

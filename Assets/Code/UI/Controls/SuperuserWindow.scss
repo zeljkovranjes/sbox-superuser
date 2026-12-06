@@ -154,7 +154,13 @@ $window-grip: 6px;
 	}
 }
 
+// Back on screen when the menu opens (SuperuserMotion.Reopen): two names, so every reopening restarts it
+.superuser-window.reopen-a { animation: superuser-rise-a $t-open $ease-out 1; }
+.superuser-window.reopen-b { animation: superuser-rise-b $t-open $ease-out 1; }
+
 .reduce-motion .superuser-window { animation: superuser-fade 80ms linear 1; }
+.reduce-motion .superuser-window.reopen-a { animation: superuser-fade-a 80ms linear 1; }
+.reduce-motion .superuser-window.reopen-b { animation: superuser-fade-b 80ms linear 1; }
 
 @keyframes superuser-rise
 {
@@ -162,7 +168,31 @@ $window-grip: 6px;
 	100% { opacity: 1; transform: translateY( 0px ); }
 }
 
+@keyframes superuser-rise-a
+{
+	0% { opacity: 0; transform: translateY( 6px ); }
+	100% { opacity: 1; transform: translateY( 0px ); }
+}
+
+@keyframes superuser-rise-b
+{
+	0% { opacity: 0; transform: translateY( 6px ); }
+	100% { opacity: 1; transform: translateY( 0px ); }
+}
+
 @keyframes superuser-fade
+{
+	0% { opacity: 0; }
+	100% { opacity: 1; }
+}
+
+@keyframes superuser-fade-a
+{
+	0% { opacity: 0; }
+	100% { opacity: 1; }
+}
+
+@keyframes superuser-fade-b
 {
 	0% { opacity: 0; }
 	100% { opacity: 1; }

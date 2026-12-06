@@ -217,7 +217,10 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		var home = _home;
 		if ( !shown || home is null || parent is not null ) return;
 		_home = null;
-		if ( home.IsValid() ) home.AddChild( this );
+		if ( !home.IsValid() ) return;
+		home.AddChild( this );
+		// Back in the tree the engine doesn't replay the opening animation by itself
+		SuperuserMotion.Reopen( this );
 	}
 
 	public override void Tick()
