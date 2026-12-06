@@ -360,10 +360,10 @@ public sealed class SuperuserHostState
 	void ForgetPlayer( string connectionId )
 	{
 		string found = null;
-		foreach ( var pair in _players )
+		foreach ( var steamId in _players.Keys )
 		{
-			if ( pair.Value.Id.ToString() != connectionId ) continue;
-			found = pair.Key;
+			if ( _players[steamId].Id.ToString() != connectionId ) continue;
+			found = steamId;
 			break;
 		}
 		if ( found is not null ) _players.Remove( found );
