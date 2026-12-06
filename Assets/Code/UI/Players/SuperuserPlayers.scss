@@ -1,0 +1,347 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// Players: the search bar and the players table, and a player's profile (in place or in a window of its own).
+// Separation by space, tone and type; status is the coloured words themselves; no lines beyond the table header's.
+
+.players
+{
+	> .players-list, > .player-profile { flex-direction: column; flex-grow: 1; min-height: 0; gap: $s-2; }
+}
+
+.players-bar
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: $s-3;
+
+	.players-search { flex-grow: 1; min-width: 0; }
+
+	.players-mode { width: 300px; }
+}
+
+.players-count
+{
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	letter-spacing: $track;
+	color: $text-2;
+}
+
+.players-search-hint
+{
+	flex-shrink: 0;
+	font-size: $fs-body;
+	color: $text-2;
+
+	&.hidden { display: none; }
+}
+
+// A player's profile: the header, the actions, then the sections that fold (they scroll)
+.player-profile
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-3;
+
+	&.windowed { padding: $s-3; }
+
+	.hidden { display: none; }
+}
+
+.player-header
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	align-items: center;
+	gap: $s-3;
+
+	.player-back { align-self: flex-start; }
+	.player-header-spacer { flex-grow: 1; }
+}
+
+.player-words
+{
+	flex-direction: column;
+	flex-shrink: 1;
+	min-width: 0;
+	gap: 2px;
+}
+
+.profile-name
+{
+	font-family: $font-body;
+	font-size: 18px;
+	font-weight: 600;
+	color: $text;
+}
+
+.player-line
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-2;
+	min-height: 20px;
+}
+
+.player-rank, .player-id, .player-state
+{
+	font-family: $font-ui;
+	font-size: $fs-label;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+	white-space: nowrap;
+}
+
+.player-state.ok { color: $green; }
+.player-id { text-transform: none; }
+.player-copy { width: 20px; height: 20px; }
+
+.player-family
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-2;
+	font-size: $fs-body;
+	color: $text-2;
+}
+
+// A player named in a line (the lender): avatar and name, a tone lighter under the mouse
+.player-link, .player-linked
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-2;
+	cursor: pointer;
+	transition: background-color $t-hover $ease-out;
+
+	&:hover { background-color: $tone-hover; }
+}
+
+.player-link { padding: 2px 4px; .player-link-name { color: $text; font-size: $fs-body; } }
+
+// The actions: reason, length, buttons, and a line saying what to do or why not
+.player-actions
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: $s-2;
+	padding: $s-3;
+	background-color: $tone-alt;
+}
+
+.player-reason-row, .player-note-row
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-2;
+
+	.superuser-field { flex-grow: 1; min-width: 0; }
+}
+
+.player-length-row
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-3;
+
+	.player-length-label { flex-shrink: 0; width: 56px; font-size: $fs-body; color: $text-2; }
+	.player-length { flex-grow: 1; width: auto; }
+}
+
+.player-buttons
+{
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: $s-2;
+
+	// An action armed from a right-click: a lighter tone and full weight, never a line
+	.superuser-button.armed { background-color: $tone-active; font-weight: 700; }
+}
+
+.player-hint, .player-refused, .player-quiet
+{
+	font-size: $fs-body;
+	color: $text-2;
+}
+
+.player-loading
+{
+	font-size: $fs-body;
+	color: $text-2;
+	padding: $s-2 0;
+}
+
+.player-sections
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+
+	// Each part keeps its height: the column scrolls instead of squeezing them
+	> * { flex-shrink: 0; }
+	.section-rows > * { flex-shrink: 0; }
+}
+
+.player-moderation { flex-direction: column; }
+
+.player-subheading
+{
+	margin-top: $s-2;
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+}
+
+.player-restrictions, .player-list, .player-list-rows { flex-direction: column; flex-shrink: 0; }
+
+.player-list > .superuser-pager { margin-top: 4px; }
+
+// State icons beside the rank in the header, and on a linked account's row
+.player-states
+{
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+
+	.state-icon { width: 14px; height: 14px; font-size: 14px; color: $text-2; }
+	.state-icon.hidden { display: none; }
+	.state-icon.warn { color: $amber; }
+	.state-icon.error { color: $red-text; }
+	.state-icon.muted { color: $text-2; }
+}
+
+.player-restriction, .player-evidence, .player-flag, .player-linked, .player-fact
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	min-height: $row;
+	gap: $s-3;
+	padding: 0 4px;
+}
+
+.player-kind
+{
+	flex-shrink: 0;
+	width: 64px;
+	font-family: $font-ui;
+	font-size: $fs-label;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+
+	&.error { color: $red-text; }
+	&.warn { color: $amber; }
+}
+
+.player-left, .player-flag-when, .player-evidence-points
+{
+	flex-shrink: 0;
+	width: 104px;
+	font-family: $font-ui;
+	font-size: $fs-label;
+	letter-spacing: $track;
+	color: $text;
+}
+
+.player-restriction-reason, .player-evidence-words, .player-flag-detail, .player-linked-why
+{
+	flex-grow: 1;
+	min-width: 0;
+	font-size: $fs-body;
+	color: $text;
+}
+
+.player-linked-state { flex-shrink: 0; font-size: $fs-body; color: $text-2; }
+
+// Who did it: a small avatar, then the name
+.player-by
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 6px;
+
+	.player-by-words { font-size: $fs-body; color: $text-2; }
+}
+.player-linked-state.error { color: $red-text; }
+.player-linked-name { flex-shrink: 0; width: 160px; font-size: $fs-body; color: $text; }
+.player-linked-why { color: $text-2; }
+
+.player-evidence-points { width: 40px; color: $amber; }
+.player-evidence-words { flex-direction: column; padding: 4px 0; }
+.player-evidence-signal { color: $text; }
+.player-evidence-detail { color: $text-2; }
+
+.player-flag { cursor: pointer; transition: background-color $t-hover $ease-out; &:hover { background-color: $tone-hover; } }
+.player-flag-check { flex-shrink: 0; width: 140px; font-size: $fs-body; color: $amber; }
+
+.player-points
+{
+	margin-top: 4px;
+	font-size: $fs-body;
+	color: $text-2;
+
+	&.warn { color: $amber; }
+}
+
+// The history table sizes to its page (the profile scrolls, not the table)
+.player-history
+{
+	flex-grow: 0;
+	flex-shrink: 0;
+
+	.table-body { flex-grow: 0; flex-shrink: 0; overflow: visible; }
+}
+
+.player-note-line
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	padding: 4px;
+
+	gap: 2px;
+
+	.player-note-text { font-size: $fs-body; color: $text; }
+	.player-by-words { font-size: $fs-kbd; }
+}
+
+.player-note-row { margin-top: $s-2; }
+
+.player-fact
+{
+	.player-fact-name { flex-shrink: 0; width: 120px; font-size: $fs-body; color: $text-2; }
+
+	.player-fact-value
+	{
+		flex-grow: 1;
+		min-width: 0;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		color: $text;
+
+		&.ok { color: $green; }
+		&.warn { color: $amber; }
+		&.error { color: $red-text; }
+	}
+}
+
+// Copy: the text selected in a field, for Ctrl+C (scripts can't reach the clipboard)
+.players-copy
+{
+	flex-direction: column;
+	gap: $s-2;
+	padding: $s-3;
+	width: 280px;
+
+	.players-copy-title { font-family: $font-ui; font-size: $fs-kbd; letter-spacing: $track; text-transform: uppercase; color: $text-2; }
+	.players-copy-hint { font-size: $fs-body; color: $text-2; }
+}
+
+.superuser-window.players-window .window-body { min-height: 0; }

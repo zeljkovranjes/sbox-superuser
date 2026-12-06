@@ -11,7 +11,7 @@ public static class SuperuserDefaultRanks
 		ranks.AddGroup( new SuperuserGroup( SuperuserRanks.PlayerGroup, 0 )
 			.Allow( SuperuserPermissions.Help ).Allow( SuperuserPermissions.ResultsOwn ).Allow( SuperuserPermissions.Report ) );
 		ranks.AddGroup( new SuperuserGroup( "moderator", 10 ).Inherit( SuperuserRanks.PlayerGroup )
-			.Allow( SuperuserPermissions.Kick ).Allow( SuperuserPermissions.Warn ).Allow( SuperuserPermissions.Note )
+			.Allow( SuperuserPermissions.Kick ).Allow( SuperuserPermissions.Warn ).Allow( SuperuserPermissions.Unwarn ).Allow( SuperuserPermissions.Note )
 			.Allow( SuperuserPermissions.Gag ).Allow( SuperuserPermissions.Punish ).Allow( SuperuserPermissions.EvasionBypass )
 			.Allow( SuperuserPermissions.Ungag ).Allow( SuperuserPermissions.ChatRead ).Allow( SuperuserPermissions.ReportsRead )
 			.Allow( SuperuserPermissions.ReportsHandle ).Allow( SuperuserPermissions.Screenshot ).Allow( SuperuserPermissions.AmendOwn )

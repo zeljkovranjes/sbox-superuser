@@ -9,6 +9,9 @@ public static class SuperuserPermissions
 
 	public const string Kick = "admin.players.kick";
 	public const string Warn = "admin.players.warn";
+
+	/// <summary>Remove a warning (its points stop counting); the record stays in the player's history.</summary>
+	public const string Unwarn = "admin.players.unwarn";
 	public const string Note = "admin.players.note";
 	public const string Gag = "admin.players.gag";
 	public const string Ungag = "admin.players.ungag";
@@ -45,6 +48,8 @@ public static class SuperuserPermissions
 	/// Vanish (hidden from players who don't hold it), and see staff who vanished; moderators by default.
 	/// </summary>
 	public const string Vanish = "admin.vanish";
+	/// <summary>See players' IP addresses (dedicated servers) in their profile.</summary>
+	public const string Ip = "admin.players.ip";
 
 	/// <summary>A player files a report about another player.</summary>
 	public const string Report = "admin.players.report";
@@ -80,7 +85,7 @@ public static class SuperuserPermissions
 	/// <summary>All of the above, for registering them with the resolver.</summary>
 	public static List<string> All() => new List<string>
 	{
-		Help, ResultsOwn, Kick, Warn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Punish, PunishmentManage,
+		Help, ResultsOwn, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Ip, Punish, PunishmentManage,
 		Rollback, Report, ReportsRead, ReportsHandle,
 		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
 		RanksManage, ModulesManage, Vanish,

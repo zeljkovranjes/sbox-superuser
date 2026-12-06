@@ -48,6 +48,12 @@ public static class SuperuserModerationLedgerTests
 		var last = ledger.History( Bob, 99 );
 		Check( failures, "pages of 20, newest first, clamped to the last", last.PageCount == 3 && last.Page == 2 && last.Records.Count == 5
 			&& ledger.History( Bob, 0 ).Records[0].Reason == "Warning 42" && last.Records[4].Id == "a1" );
+		Check( failures, "an unwarned warning's points stop counting, its record stays",
+			ledger.Unwarn( Bob, "b0", Admin, "Mistake", Now + 20000 ) is null && ledger.WarningPoints( Bob, 0 ) == 42
+			&& ledger.Warning( Bob, "b0" ).Problem() is null && ledger.History( Bob, 0 ).Total == 45 );
+		Check( failures, "a warning is removed once, and only a warning",
+			ledger.Unwarn( Bob, "b0", Admin, "Again", Now + 20001 ) is not null && ledger.Unwarn( Bob, "a1", Admin, "Not one", Now + 20001 ) is not null
+			&& ledger.Unwarn( Carol, "b1", Admin, "Someone else's", Now + 20001 ) is not null );
 		return failures;
 	}
 
