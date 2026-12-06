@@ -180,7 +180,8 @@ public static class SuperuserMenuPlayerLists
 		json["sessions"] = JsonValue.Create( seen is null ? 0 : seen.Sessions );
 		json["playtimeMinutes"] = JsonValue.Create( seen is null ? 0 : (seen.Playtime + (seen.Since > 0 ? now - seen.Since : 0)) / 60 );
 		Counts( state, actor, steamId, history, json );
-		json["known"] = JsonValue.Create( connection is not null || seen is not null || json["historyCount"].GetValue<int>() > 0 || state.Data.Ranks.User( steamId ) is not null );
+		json["known"] = JsonValue.Create( connection is not null || seen is not null || json["historyCount"].GetValue<int>() > 0
+			|| state.Data.Ranks.User( steamId ) is not null || json["linkedCount"].GetValue<int>() > 0 || json["evasionScore"].GetValue<int>() >= 0 );
 		var ban = state.Data.Ledger.Active( steamId, SuperuserModerationKind.Ban, now );
 		var gag = state.Data.Ledger.Active( steamId, SuperuserModerationKind.VoiceGag, now );
 		var restrictions = new JsonArray();
@@ -191,7 +192,7 @@ public static class SuperuserMenuPlayerLists
 		return SuperuserMenuJson.One( json );
 	}
 
-	// History, notes and warning points with the history permission (else -1); addresses with admin.players.ip (else -1)
+	// History, notes and warning points with the history permission (else -1); addresses with admin.players.ip (else -1); evasion with admin.evasion.review (else -1)
 	static void Counts( SuperuserHostState state, string actor, string steamId, bool history, JsonObject json )
 	{
 		var records = 0;
@@ -207,11 +208,21 @@ public static class SuperuserMenuPlayerLists
 		}
 
 		var seen = state.Menu.Seen.Player( steamId );
+		var review = state.Has( actor, SuperuserPermissions.EvasionReview );
+		var result = review ? state.Evasion.Result( steamId ) : null;
+		if ( review && result is null && state.Data.Identities.Find( steamId ) is not null && !state.Evasion.IsScoring( steamId ) )
+			state.Evasion.Rescore( state, steamId );
+		var linkedCount = review ? SuperuserEvasionMenu.Linked( state.Data.Identities, result, steamId ).Count : -1;
+		var familyOwner = review ? SuperuserEvasionMenu.FamilyOwner( state.Data.Identities, steamId ) : "";
+		json["familyOwner"] = JsonValue.Create( familyOwner );
+		json["familyOwnerName"] = JsonValue.Create( familyOwner == "" ? "" : SuperuserMenuJson.Name( state, familyOwner ) );
 		json["historyCount"] = JsonValue.Create( history ? records : -1 );
 		json["notesCount"] = JsonValue.Create( history ? notes : -1 );
 		json["warningPoints"] = JsonValue.Create( history ? state.Data.Ledger.WarningPoints( steamId, 0 ) : -1 );
 		json["addressCount"] = JsonValue.Create( !state.Has( actor, SuperuserPermissions.Ip ) ? -1 : seen is null ? 0 : seen.Addresses().Count );
-		json["linkedCount"] = JsonValue.Create( -1 );
-		json["evasionScore"] = JsonValue.Create( -1 );
+		var threshold = review ? (int)Math.Clamp( state.Settings.Registry.Number( SuperuserCoreSettings.EvasionThreshold ), 1, SuperuserEvasionSettings.MaximumThreshold - 1 ) : 0;
+		json["linkedCount"] = JsonValue.Create( SuperuserEvasionMenu.VisibleCount( review, linkedCount ) );
+		json["evasionScore"] = JsonValue.Create( SuperuserEvasionMenu.VisibleScore( review, result ) );
+		json["evasionThreshold"] = JsonValue.Create( threshold );
 	}
 }

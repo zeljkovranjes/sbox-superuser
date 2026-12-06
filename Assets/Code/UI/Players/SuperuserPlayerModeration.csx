@@ -91,7 +91,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	/// <summary>Shows the head's part: the restrictions in force, the warning points, and whether a note may be added.</summary>
 	public void Fill( SuperuserMenuProfile head )
 	{
-		_name = head.Known ? head.Name : head.SteamId;
+		_name = head.Name != "" ? head.Name : head.SteamId;
 		Restrictions( head );
 		_points.Text = head.WarningPoints > 0 ? "Warning points counting now: " + head.WarningPoints : "";
 		_points.SetClass( "warn", head.WarningPoints > 0 );

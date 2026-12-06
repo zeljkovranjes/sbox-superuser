@@ -12,6 +12,7 @@ public sealed class SuperuserSeenPlayer
 
 	List<string> _names = new List<string>();
 	List<string> _addresses = new List<string>();
+	List<long> _addressTimes = new List<long>();
 
 	public string SteamId { get; private set; }
 	public string Name { get; private set; } = "";
@@ -42,11 +43,14 @@ public sealed class SuperuserSeenPlayer
 	/// <summary>Addresses, newest first.</summary>
 	public List<string> Addresses() => _addresses.ToList();
 
+	/// <summary>When each address was last seen (UTC Unix seconds), matching <see cref="Addresses"/>.</summary>
+	public List<long> AddressTimes() => _addressTimes.ToList();
+
 	/// <summary>A session begins: the name (an earlier one is kept), the address ("" when unknown) and the time.</summary>
 	public void Join( string name, string address, long now )
 	{
 		Rename( name );
-		Remember( _addresses, Clip( address, MaximumAddressLength ), KeptAddresses );
+		RememberAddress( Clip( address, MaximumAddressLength ), now );
 		Sessions++;
 		Since = now;
 		Last = Math.Max( Last, now );
@@ -66,11 +70,52 @@ public sealed class SuperuserSeenPlayer
 		Last = Math.Max( Last, now );
 	}
 
-	/// <summary>Loading: an earlier name or an address, oldest first, as saved.</summary>
-	public void Restore( List<string> names, List<string> addresses )
+	/// <summary>Drops addresses last seen more than <paramref name="retentionDays"/> days before <paramref name="now"/>; returns how many went.</summary>
+	public int PruneAddresses( long now, int retentionDays )
+	{
+		if ( retentionDays < 1 || _addresses.Count == 0 ) return 0;
+		var cutoff = now - retentionDays * SuperuserDuration.Day;
+		var removed = 0;
+		var start = Math.Min( _addresses.Count, KeptAddresses ) - 1;
+		for ( var i = start; i >= 0; i-- )
+		{
+			if ( _addressTimes[i] >= cutoff ) continue;
+			_addresses.RemoveAt( i );
+			_addressTimes.RemoveAt( i );
+			removed++;
+		}
+
+		return removed;
+	}
+
+	/// <summary>Loading: earlier names and addresses (newest first, as saved), with per-address timestamps (null for schema 1, falling back to <see cref="Last"/>).</summary>
+	public void Restore( List<string> names, List<string> addresses, List<long> addressTimes )
 	{
 		for ( var i = names.Count - 1; i >= 0; i-- ) Remember( _names, Clip( names[i], MaximumNameLength ), KeptNames );
-		for ( var i = addresses.Count - 1; i >= 0; i-- ) Remember( _addresses, Clip( addresses[i], MaximumAddressLength ), KeptAddresses );
+		for ( var i = addresses.Count - 1; i >= 0; i-- )
+		{
+			var seen = addressTimes is not null && i < addressTimes.Count ? addressTimes[i] : Last;
+			RememberAddress( Clip( addresses[i], MaximumAddressLength ), seen );
+		}
+	}
+
+	void RememberAddress( string address, long seen )
+	{
+		if ( address == "" ) return;
+		var index = _addresses.IndexOf( address );
+		if ( index >= 0 )
+		{
+			_addresses.RemoveAt( index );
+			_addressTimes.RemoveAt( index );
+		}
+
+		_addresses.Insert( 0, address );
+		_addressTimes.Insert( 0, Math.Max( 0L, seen ) );
+		for ( var i = 0; i < KeptAddresses && _addresses.Count > KeptAddresses; i++ )
+		{
+			_addresses.RemoveAt( _addresses.Count - 1 );
+			_addressTimes.RemoveAt( _addressTimes.Count - 1 );
+		}
 	}
 
 	void Rename( string name )
@@ -87,7 +132,7 @@ public sealed class SuperuserSeenPlayer
 		if ( value == "" ) return;
 		list.Remove( value );
 		list.Insert( 0, value );
-		while ( list.Count > kept ) list.RemoveAt( list.Count - 1 );
+		for ( var i = 0; i < kept && list.Count > kept; i++ ) list.RemoveAt( list.Count - 1 );
 	}
 
 	static string Clip( string text, int length )

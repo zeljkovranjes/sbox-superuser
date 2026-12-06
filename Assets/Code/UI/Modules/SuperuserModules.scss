@@ -52,7 +52,7 @@
 }
 
 // A row is as tall as its module's description: the name, and under it what it does, whole
-.modules-row
+.modules-table .table-row.modules-row
 {
 	height: auto;
 	min-height: 28px;
@@ -62,11 +62,14 @@
 		flex-direction: column;
 		justify-content: center;
 		gap: 2px;
-		padding: 5px 0;
+		padding: 5px 8px;
+		white-space: normal;
+		overflow: visible;
+		text-overflow: clip;
 	}
 
 	.modules-name { flex-shrink: 0; overflow: visible; text-overflow: clip; font-weight: 600; color: $text; }
-	.modules-description { min-width: 0; color: $text-2; white-space: normal; }
+	.modules-description { min-width: 0; color: $text-2; white-space: normal; overflow: visible; }
 
 	// The state: the words in the outcome's colour
 	.modules-state

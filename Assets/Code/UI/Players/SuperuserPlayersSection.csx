@@ -314,7 +314,9 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 	public override void Open( string key )
 	{
 		if ( _body is null ) return;
-		var id = SuperuserSteamIdText.Find( key );
+		var trimmed = (key ?? "").Trim();
+		var id = SuperuserSteamIdText.Find( trimmed );
+		if ( id == "" && trimmed.Length == 17 && SuperuserSteamId.IsValid( trimmed ) ) id = trimmed;
 		if ( id == "" )
 		{
 			ShowList();

@@ -53,7 +53,7 @@ public sealed class SuperuserMenuProfile
 
 	/// <summary>The ban-evasion score (0-100), its evidence being the "evidence" list; -1 when it was never scored.</summary>
 	public int EvasionScore { get; set; } = -1;
-
+	public int EvasionThreshold { get; set; }
 	/// <summary>What the admin may do to this player now (the host's permission and immunity check): "kick", "gag", "ungag", "warn", "ban", "unban", "note".</summary>
 	public List<string> Actions { get; set; } = new List<string>();
 
