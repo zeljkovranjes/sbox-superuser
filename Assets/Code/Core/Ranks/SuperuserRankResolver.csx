@@ -2,8 +2,11 @@
 /// Answers "may A do permission P (to player B)" with a reason. Permissions are exact keys, denied until granted:
 /// a direct player entry beats group entries, and among groups a deny beats an allow. Owners have every known
 /// permission; the server console has every known permission and may target anyone. Against a player, the actor's
-/// immunity must be higher than the target's (or equal, when <c>equalRankMayAct</c>); nobody acts on an owner but
-/// another owner, and nobody on themself.
+/// immunity must be higher than the target's (or equal, when <c>equalRankMayAct</c>); a non-owner never acts on an
+/// owner, and nobody on themself.
+/// It works on its own copy of the ranks and owners taken when it is made: later edits to them don't reach it, so
+/// apply an edit by making a new resolver and swap it in only once that succeeded. Answers are cached, so repeated
+/// checks (tools, physgun, damage) don't allocate.
 /// </summary>
 public sealed class SuperuserRankResolver
 {
@@ -12,14 +15,30 @@ public sealed class SuperuserRankResolver
 	public const int ConsoleImmunity = 1000;
 	public const int MaximumPermissions = 4096;
 
-	SuperuserRanks _ranks;
-	SuperuserOwners _owners;
+	/// <summary>Players and answers kept in the caches before they are cleared.</summary>
+	public const int MaximumCached = 8192;
+
 	HashSet<string> _known = new HashSet<string>();
+	HashSet<string> _owners = new HashSet<string>();
 	bool _equalRankMayAct;
 
+	// The copy of the ranks
+	Dictionary<string, List<string>> _ancestors = new Dictionary<string, List<string>>();
+	Dictionary<string, int> _groupImmunity = new Dictionary<string, int>();
+	Dictionary<string, Dictionary<string, SuperuserPermissionEffect>> _groupEntries = new Dictionary<string, Dictionary<string, SuperuserPermissionEffect>>();
+	Dictionary<string, List<string>> _userGroups = new Dictionary<string, List<string>>();
+	Dictionary<string, Dictionary<string, SuperuserPermissionEffect>> _userEntries = new Dictionary<string, Dictionary<string, SuperuserPermissionEffect>>();
+
+	// Per player, worked out on first use
+	Dictionary<string, List<string>> _applicable = new Dictionary<string, List<string>>();
+	Dictionary<string, int> _immunity = new Dictionary<string, int>();
+	Dictionary<string, string> _rank = new Dictionary<string, string>();
+	Dictionary<string, Dictionary<string, SuperuserRankDecision>> _decisions = new Dictionary<string, Dictionary<string, SuperuserRankDecision>>();
+	int _cachedDecisions;
+
 	/// <summary>
-	/// Resolves over validated ranks. <c>knownPermissions</c> are the keys registered by Superuser and its modules:
-	/// any other key is denied to everyone. Throws when the ranks don't validate.
+	/// Resolves over a copy of <c>ranks</c> (validated here) and <c>owners</c>. <c>knownPermissions</c> are the keys
+	/// registered by Superuser and its modules: any other key is denied to everyone. Throws when the ranks don't validate.
 	/// </summary>
 	public SuperuserRankResolver( SuperuserRanks ranks, SuperuserOwners owners, List<string> knownPermissions, bool equalRankMayAct )
 	{
@@ -30,8 +49,20 @@ public sealed class SuperuserRankResolver
 		foreach ( var permission in knownPermissions )
 			if ( !SuperuserKey.IsValid( permission ) || !_known.Add( permission ) ) throw new Exception( $"Permission '{permission}' is malformed or repeated." );
 
-		_ranks = ranks;
-		_owners = owners;
+		foreach ( var id in owners.Ids() ) _owners.Add( id );
+		foreach ( var group in ranks.Groups() )
+		{
+			_ancestors[group.Id] = ranks.Ancestors( group.Id );
+			_groupImmunity[group.Id] = group.Immunity;
+			_groupEntries[group.Id] = Copy( group.Permissions );
+		}
+
+		foreach ( var user in ranks.Users() )
+		{
+			_userGroups[user.SteamId] = user.Groups();
+			if ( user.Permissions.Count > 0 ) _userEntries[user.SteamId] = Copy( user.Permissions );
+		}
+
 		_equalRankMayAct = equalRankMayAct;
 	}
 
@@ -42,9 +73,8 @@ public sealed class SuperuserRankResolver
 	{
 		if ( actor == Console ) return ConsoleImmunity;
 		if ( _owners.Contains( actor ) ) return SuperuserOwners.OwnerImmunity;
-		var level = 0;
-		foreach ( var groupId in _ranks.ApplicableGroups( actor ) ) level = Math.Max( level, _ranks.Group( groupId ).Immunity );
-		return level;
+		Profile( actor );
+		return _immunity[actor];
 	}
 
 	/// <summary>
@@ -55,44 +85,28 @@ public sealed class SuperuserRankResolver
 	{
 		if ( actor == Console ) return Console;
 		if ( _owners.Contains( actor ) ) return SuperuserGroup.OwnerId;
-		var best = SuperuserRanks.PlayerGroup;
-		var level = -1;
-		foreach ( var groupId in _ranks.ApplicableGroups( actor ) )
-		{
-			var immunity = _ranks.Group( groupId ).Immunity;
-			if ( immunity <= level ) continue;
-			best = groupId;
-			level = immunity;
-		}
-
-		return best;
+		Profile( actor );
+		return _rank[actor];
 	}
 
-	/// <summary>May the actor (a Steam ID or <see cref="Console"/>) use this permission at all?</summary>
+	/// <summary>May the actor (a Steam ID or <see cref="Console"/>) use this permission at all? Repeated answers are cached.</summary>
 	public SuperuserRankDecision Explain( string actor, string permission )
 	{
 		if ( actor != Console && !SuperuserSteamId.IsValid( actor ) ) return Denied( "The caller couldn't be identified.", 0 );
-		var level = Immunity( actor );
-		if ( permission is null || !_known.Contains( permission ) ) return Denied( $"'{permission}' isn't a known permission.", level );
-		if ( actor == Console ) return Allowed( "The server console has every permission.", level, 0 );
-		if ( _owners.Contains( actor ) ) return Allowed( "Owners have every permission.", level, 0 );
+		if ( permission is null || !_known.Contains( permission ) ) return Denied( $"'{permission}' isn't a known permission.", Immunity( actor ) );
+		if ( _decisions.ContainsKey( actor ) && _decisions[actor].ContainsKey( permission ) ) return _decisions[actor][permission];
 
-		var user = _ranks.User( actor );
-		var direct = user is null ? SuperuserPermissionEffect.Unset : user.Permissions.Effect( permission );
-		if ( direct == SuperuserPermissionEffect.Allow ) return Allowed( $"Allowed '{permission}' for this player directly.", level, 0 );
-		if ( direct == SuperuserPermissionEffect.Deny ) return Denied( $"Denied '{permission}' for this player directly.", level );
-
-		string allowedBy = null;
-		foreach ( var groupId in _ranks.ApplicableGroups( actor ) )
+		var decision = Decide( actor, permission );
+		if ( _cachedDecisions >= MaximumCached )
 		{
-			var effect = _ranks.Group( groupId ).Permissions.Effect( permission );
-			if ( effect == SuperuserPermissionEffect.Deny ) return Denied( $"Group '{groupId}' denies '{permission}'.", level );
-			if ( effect == SuperuserPermissionEffect.Allow && allowedBy is null ) allowedBy = groupId;
+			_decisions.Clear();
+			_cachedDecisions = 0;
 		}
 
-		return allowedBy is null
-			? Denied( $"No group grants '{permission}'.", level )
-			: Allowed( $"Group '{allowedBy}' grants '{permission}'.", level, 0 );
+		if ( !_decisions.ContainsKey( actor ) ) _decisions[actor] = new Dictionary<string, SuperuserRankDecision>();
+		_decisions[actor][permission] = decision;
+		_cachedDecisions++;
+		return decision;
 	}
 
 	/// <summary>May the actor use this permission against the target player (kick, ban, mute, ...)?</summary>
@@ -113,6 +127,68 @@ public sealed class SuperuserRankResolver
 		if ( targetLevel == actorLevel && !_equalRankMayAct )
 			return Result( SuperuserRankOutcome.Immune, $"The target has your rank (immunity {targetLevel}); equal ranks can't act on each other here.", actorLevel, targetLevel );
 		return Allowed( decision.Reason, actorLevel, targetLevel );
+	}
+
+	SuperuserRankDecision Decide( string actor, string permission )
+	{
+		var level = Immunity( actor );
+		if ( actor == Console ) return Allowed( "The server console has every permission.", level, 0 );
+		if ( _owners.Contains( actor ) ) return Allowed( "Owners have every permission.", level, 0 );
+
+		var direct = _userEntries.ContainsKey( actor ) && _userEntries[actor].ContainsKey( permission ) ? _userEntries[actor][permission] : SuperuserPermissionEffect.Unset;
+		if ( direct == SuperuserPermissionEffect.Allow ) return Allowed( $"Allowed '{permission}' for this player directly.", level, 0 );
+		if ( direct == SuperuserPermissionEffect.Deny ) return Denied( $"Denied '{permission}' for this player directly.", level );
+
+		string allowedBy = null;
+		foreach ( var groupId in _applicable[actor] )
+		{
+			var entries = _groupEntries[groupId];
+			if ( !entries.ContainsKey( permission ) ) continue;
+			if ( entries[permission] == SuperuserPermissionEffect.Deny ) return Denied( $"Group '{groupId}' denies '{permission}'.", level );
+			if ( allowedBy is null ) allowedBy = groupId;
+		}
+
+		return allowedBy is null
+			? Denied( $"No group grants '{permission}'.", level )
+			: Allowed( $"Group '{allowedBy}' grants '{permission}'.", level, 0 );
+	}
+
+	// A player's applicable groups (`player`, theirs and all ancestors, by id), immunity and rank, worked out once
+	void Profile( string actor )
+	{
+		if ( _applicable.ContainsKey( actor ) ) return;
+		if ( _applicable.Count >= MaximumCached )
+		{
+			_applicable.Clear();
+			_immunity.Clear();
+			_rank.Clear();
+		}
+
+		var groups = new HashSet<string>( _ancestors[SuperuserRanks.PlayerGroup] );
+		if ( _userGroups.ContainsKey( actor ) )
+			foreach ( var groupId in _userGroups[actor] ) groups.UnionWith( _ancestors[groupId] );
+		var applicable = groups.ToList();
+		applicable.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
+
+		var best = SuperuserRanks.PlayerGroup;
+		var level = -1;
+		foreach ( var groupId in applicable )
+		{
+			if ( _groupImmunity[groupId] <= level ) continue;
+			best = groupId;
+			level = _groupImmunity[groupId];
+		}
+
+		_applicable[actor] = applicable;
+		_immunity[actor] = Math.Max( 0, level );
+		_rank[actor] = best;
+	}
+
+	static Dictionary<string, SuperuserPermissionEffect> Copy( SuperuserPermissionEntries entries )
+	{
+		var copy = new Dictionary<string, SuperuserPermissionEffect>();
+		foreach ( var key in entries.Keys() ) copy[key] = entries.Effect( key );
+		return copy;
 	}
 
 	static SuperuserRankDecision Allowed( string reason, int actor, int target ) => Result( SuperuserRankOutcome.Allowed, reason, actor, target );

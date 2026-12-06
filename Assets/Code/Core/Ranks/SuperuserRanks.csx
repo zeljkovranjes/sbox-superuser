@@ -1,7 +1,7 @@
 /// <summary>
-/// Every group and stored player, at one revision. Call <see cref="Validate"/> after building or loading it; a
-/// <see cref="SuperuserRankResolver"/> takes a validated copy and the ranks must not change under it (make a new
-/// resolver after an edit).
+/// Every group and stored player, at one revision. Call <see cref="Validate"/> after building or loading it. A
+/// <see cref="SuperuserRankResolver"/> works on its own copy, so edit these ranks freely and make a new resolver to
+/// apply the edit.
 /// </summary>
 public sealed class SuperuserRanks
 {
@@ -78,18 +78,12 @@ public sealed class SuperuserRanks
 		return null;
 	}
 
-	/// <summary>Every group whose entries apply to a player: `player`, their groups, and all ancestors, in ordinal order.</summary>
-	public List<string> ApplicableGroups( string steamId )
+	/// <summary>A group and everything it inherits (a copy). Throws before <see cref="Validate"/> has succeeded or for an unknown group.</summary>
+	public List<string> Ancestors( string groupId )
 	{
-		if ( _ancestors is null ) throw new Exception( "Validate the ranks before resolving them." );
-		var result = new HashSet<string>( _ancestors[PlayerGroup] );
-		var user = User( steamId );
-		if ( user is not null )
-			foreach ( var groupId in user.Groups() ) result.UnionWith( _ancestors[groupId] );
-
-		var list = result.ToList();
-		list.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
-		return list;
+		if ( _ancestors is null ) throw new Exception( "Validate the ranks first." );
+		if ( groupId is null || !_ancestors.ContainsKey( groupId ) ) throw new Exception( $"There is no group '{groupId}'." );
+		return _ancestors[groupId].ToList();
 	}
 
 	// The group and everything it inherits, breadth first with an explicit queue; null when the group reaches itself
