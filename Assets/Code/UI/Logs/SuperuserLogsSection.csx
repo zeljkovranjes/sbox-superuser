@@ -50,6 +50,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 	public override string Title() => "Logs";
 	public override string Icon() => "inbox";
 	public override int Order() => 50;
+	public override string Permission() => SuperuserPermissions.AuditRead + "|" + SuperuserPermissions.ResultsOwn;
 	public override float PopWidth() => 880f;
 	public override float PopHeight() => 560f;
 
