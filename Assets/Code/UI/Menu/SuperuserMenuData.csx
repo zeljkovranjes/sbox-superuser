@@ -139,10 +139,13 @@ public sealed class SuperuserMenuData
 	/// </summary>
 	public SuperuserMenuPage Page( SuperuserMenuQuery query )
 	{
-		if ( query is null || (query.List ?? "") == "" ) return null;
+		if ( query is null || (query.List ?? "").Trim() == "" ) return null;
+		// Kept pages hold the cleaned query (trimmed, cut): compare the same form
+		var wanted = new SuperuserMenuQuery();
+		wanted.CopyFrom( query );
 		for ( int i = 0; i < _pages.Count; i++ )
 		{
-			if ( !_pages[i].Query.Same( query ) ) continue;
+			if ( !_pages[i].Query.Same( wanted ) ) continue;
 			_pages[i].AskedAt = RealTime.Now;
 			if ( _pages[i].Stale )
 			{
@@ -154,7 +157,7 @@ public sealed class SuperuserMenuData
 		}
 
 		var page = new SuperuserMenuPage();
-		page.Query.CopyFrom( query );
+		page.Query = wanted;
 		page.AskedAt = RealTime.Now;
 		if ( _pages.Count >= MostPages ) _pages.RemoveAt( Oldest() );
 		_pages.Add( page );
