@@ -1,5 +1,6 @@
 /// <summary>
-/// An audit day file's data (kind "audit", schema 1; superuser/audit/2026-12-05.json, one per UTC day):
+/// An audit file's data (kind "audit", schema 1). One UTC day is one or more files (superuser/audit/2026-12-05.json,
+/// then 2026-12-05.1.json, ... once a file holds <see cref="MaximumEntriesPerFile"/>):
 /// {"day":"2026-12-05","entries":[{"id","stage","time","actor","actorName","command","arguments","targets","outcome","message"}]}.
 /// Entries are only ever appended; each must fall on the file's day.
 /// </summary>
@@ -7,26 +8,25 @@ public static class SuperuserAuditFormat
 {
 	public const string Kind = "audit";
 	public const int Schema = 1;
-	public const int MaximumEntriesPerDay = 20000;
+	public const int MaximumEntriesPerFile = 1000;
+
+	/// <summary>Parts per day: past this the day's log is full and the adapter must say so to staff.</summary>
+	public const int MaximumPartsPerDay = 100;
+
 	const string Fields = "id,stage,time,actor,actorName,command,arguments,targets,outcome,message";
 
+	/// <summary>
+	/// The file's data. Entries are valid by construction (<see cref="SuperuserAuditEntry.Create"/>); this refuses one off
+	/// the day or too many for a file, so what is written always reads back.
+	/// </summary>
 	public static JsonObject Write( string day, List<SuperuserAuditEntry> entries )
 	{
+		if ( entries.Count > MaximumEntriesPerFile ) throw new Exception( $"An audit file holds at most {MaximumEntriesPerFile} entries; start the next part." );
 		var array = new JsonArray();
-		foreach ( var entry in entries )
+		for ( var i = 0; i < entries.Count; i++ )
 		{
-			var json = new JsonObject();
-			json["id"] = JsonValue.Create( entry.Id );
-			json["stage"] = JsonValue.Create( entry.Stage == SuperuserAuditStage.Intent ? "intent" : "outcome" );
-			json["time"] = JsonValue.Create( entry.Time );
-			json["actor"] = JsonValue.Create( entry.Actor );
-			json["actorName"] = JsonValue.Create( entry.ActorName );
-			json["command"] = JsonValue.Create( entry.Command );
-			json["arguments"] = JsonValue.Create( entry.Arguments );
-			json["targets"] = SuperuserJson.TextArray( entry.Targets );
-			json["outcome"] = JsonValue.Create( entry.Outcome );
-			json["message"] = JsonValue.Create( entry.Message );
-			array.Add( json );
+			if ( SuperuserUtc.Day( entries[i].Time ) != day ) throw new Exception( $"Audit entry {i + 1} isn't on {day}." );
+			array.Add( WriteEntry( entries[i] ) );
 		}
 
 		var data = new JsonObject();
@@ -35,36 +35,46 @@ public static class SuperuserAuditFormat
 		return data;
 	}
 
-	/// <summary>Reads a day file's entries; throws when the day isn't <c>day</c> or an entry is malformed.</summary>
-	public static List<SuperuserAuditEntry> Read( JsonObject data, string day )
+	/// <summary>Reads one entry (see <see cref="SuperuserAuditReader"/>); throws naming what is wrong.</summary>
+	public static SuperuserAuditEntry ReadEntry( JsonObject json, string where )
 	{
-		SuperuserJson.Fields( data, "day,entries", "audit" );
-		var found = SuperuserJson.Text( data, "day", SuperuserKey.MaximumLength, "audit" );
-		if ( found != day ) throw new Exception( $"audit: the file says {found}, its name says {day}." );
-
-		var array = SuperuserJson.Array( data, "entries", MaximumEntriesPerDay, "audit" );
-		var entries = new List<SuperuserAuditEntry>();
 		var length = SuperuserAuditEntry.MaximumArgumentsLength;
-		for ( var i = 0; i < array.Count; i++ )
+		SuperuserJson.Fields( json, Fields, where );
+		var stage = SuperuserJson.Text( json, "stage", length, where );
+		if ( stage != "intent" && stage != "outcome" ) throw new Exception( $"{where}: unknown stage '{stage}'." );
+		var id = SuperuserJson.Text( json, "id", length, where );
+		var time = SuperuserJson.Long( json, "time", where );
+		var actor = SuperuserJson.Text( json, "actor", length, where );
+		var actorName = SuperuserJson.Text( json, "actorName", length, where );
+		var command = SuperuserJson.Text( json, "command", length, where );
+		var arguments = SuperuserJson.Text( json, "arguments", length, where );
+		var targets = SuperuserJson.Texts( json, "targets", SuperuserAuditEntry.MaximumTargets, length, where );
+		var outcome = SuperuserJson.Text( json, "outcome", length, where );
+		var message = SuperuserJson.Text( json, "message", length, where );
+		try
 		{
-			var where = $"audit entry {i + 1}";
-			var json = SuperuserJson.Item( array, i, where );
-			SuperuserJson.Fields( json, Fields, where );
-			var stage = SuperuserJson.Text( json, "stage", length, where );
-			if ( stage != "intent" && stage != "outcome" ) throw new Exception( $"{where}: unknown stage '{stage}'." );
-			var entry = new SuperuserAuditEntry( SuperuserJson.Text( json, "id", length, where ),
-				stage == "intent" ? SuperuserAuditStage.Intent : SuperuserAuditStage.Outcome, SuperuserJson.Long( json, "time", where ),
-				SuperuserJson.Text( json, "actor", length, where ), SuperuserJson.Text( json, "actorName", length, where ),
-				SuperuserJson.Text( json, "command", length, where ), SuperuserJson.Text( json, "arguments", length, where ),
-				SuperuserJson.Texts( json, "targets", SuperuserAuditEntry.MaximumTargets, length, where ),
-				SuperuserJson.Text( json, "outcome", length, where ), SuperuserJson.Text( json, "message", length, where ) );
-
-			var problem = entry.Problem();
-			if ( problem is not null ) throw new Exception( $"{where}: {problem}" );
-			if ( SuperuserUtc.Day( entry.Time ) != day ) throw new Exception( $"{where}: its time isn't on {day}." );
-			entries.Add( entry );
+			var kind = stage == "intent" ? SuperuserAuditStage.Intent : SuperuserAuditStage.Outcome;
+			return SuperuserAuditEntry.Restore( id, kind, time, actor, actorName, command, arguments, targets, outcome, message );
 		}
+		catch ( Exception e )
+		{
+			throw new Exception( $"{where}: {e.Message}" );
+		}
+	}
 
-		return entries;
+	static JsonObject WriteEntry( SuperuserAuditEntry entry )
+	{
+		var json = new JsonObject();
+		json["id"] = JsonValue.Create( entry.Id );
+		json["stage"] = JsonValue.Create( entry.Stage == SuperuserAuditStage.Intent ? "intent" : "outcome" );
+		json["time"] = JsonValue.Create( entry.Time );
+		json["actor"] = JsonValue.Create( entry.Actor );
+		json["actorName"] = JsonValue.Create( entry.ActorName );
+		json["command"] = JsonValue.Create( entry.Command );
+		json["arguments"] = JsonValue.Create( entry.Arguments );
+		json["targets"] = SuperuserJson.TextArray( entry.Targets );
+		json["outcome"] = JsonValue.Create( entry.Outcome );
+		json["message"] = JsonValue.Create( entry.Message );
+		return json;
 	}
 }

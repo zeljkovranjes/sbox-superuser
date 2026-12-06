@@ -30,8 +30,8 @@ public static class SuperuserStorageRoundTripTests
 		Check( failures, "a player's deny survives", !resolver.Explain( Bob, "admin.players.ban" ).IsAllowed && resolver.Explain( Bob, "admin.players.kick" ).IsAllowed
 			&& resolver.Immunity( Bob ) == 50 );
 
-		Check( failures, "audit day files split on the UTC day", SuperuserStoragePaths.AuditDay( Now ) == "superuser/audit/2026-12-05.json"
-			&& SuperuserStoragePaths.AuditDay( Now + 1 ) == "superuser/audit/2026-12-06.json" );
+		Check( failures, "audit day files split on the UTC day", SuperuserStoragePaths.AuditDay( Now, 0 ) == "superuser/audit/2026-12-05.json"
+			&& SuperuserStoragePaths.AuditDay( Now + 1, 0 ) == "superuser/audit/2026-12-06.json" );
 		return failures;
 	}
 
