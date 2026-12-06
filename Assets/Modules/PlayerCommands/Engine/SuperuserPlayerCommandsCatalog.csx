@@ -5,12 +5,33 @@ public static class SuperuserPlayerCommandsCatalog
 
 	public static void Register()
 	{
-		foreach ( var name in new List<string> { "slay", "slap", "ignite", "freeze", "jail", "teleport", "spectate", "respawn", "unstuck", "strip", "god",
-			"health", "cleanup", "undospawns", "map", "lock", "lock.bypass", "announce", "schedule" } )
-			Superuser.Permission( Prefix + name );
+		Permission( "slay", "Slay", "Kill a player.", "admin" );
+		Permission( "slap", "Slap", "Knock a player about, with some damage.", "moderator" );
+		Permission( "ignite", "Ignite", "Set a player on fire, and put them out.", "admin" );
+		Permission( "freeze", "Freeze", "Freeze and unfreeze players.", "moderator" );
+		Permission( "jail", "Jail", "Jail and free players.", "moderator" );
+		Permission( "teleport", "Teleport", "Bring, go to, send, teleport and return players.", "moderator" );
+		Permission( "spectate", "Spectate", "Watch a player through your camera.", "moderator" );
+		Permission( "respawn", "Respawn", "Respawn a player.", "moderator" );
+		Permission( "unstuck", "Unstuck", "Move a stuck player to a free spot.", "moderator" );
+		Permission( "strip", "Strip weapons", "Take every weapon a player holds.", "moderator" );
+		Permission( "god", "God mode", "Turn a player's god mode on and off.", "admin" );
+		Permission( "health", "Health and armour", "Set a player's health and armour.", "admin" );
+		Permission( "cleanup", "Cleanup", "Clean up the map or one player's things.", "moderator" );
+		Permission( "undospawns", "Undo spawns", "Take back a player's latest spawns.", "moderator" );
+		Permission( "map", "Map change", "Change the map or restart it.", "admin" );
+		Permission( "lock", "Lock and whitelist", "Lock the server and manage its whitelist.", "admin" );
+		Permission( "lock.bypass", "Join when locked", "Join while the server is locked or whitelisted.", "moderator" );
+		Permission( "announce", "Announce", "Announce something to everyone.", "admin" );
+		Permission( "schedule", "Schedule", "Schedule restarts, map changes and announcements.", "admin" );
 		foreach ( var command in Body() ) Superuser.Command( command );
 		foreach ( var command in Moves() ) Superuser.Command( command );
 		foreach ( var command in Server() ) Superuser.Command( command );
+	}
+
+	static void Permission( string name, string title, string description, string defaultRank )
+	{
+		Superuser.Permission( Prefix + name, title, description, defaultRank );
 	}
 
 	static List<SuperuserCommandDescriptor> Body()
