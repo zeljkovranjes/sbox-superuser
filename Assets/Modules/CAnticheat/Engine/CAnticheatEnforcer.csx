@@ -81,8 +81,10 @@ public sealed class CAnticheatEnforcer
 			}
 
 			if ( problem is null ) continue;
+			// Every folded flag reads the outcome; the warning and staff alert go once
 			var ids = flags.Split( ',' );
-			for ( int f = 0; f < ids.Length && f <= MostFolded; f++ ) Failed( settings, log, ids[f], id, action, problem );
+			for ( int f = 1; f < ids.Length && f <= MostFolded; f++ ) log.Fail( ids[f], $"{action} failed: {problem}" );
+			Failed( settings, log, ids[0], id, action, problem );
 			changed = true;
 		}
 
