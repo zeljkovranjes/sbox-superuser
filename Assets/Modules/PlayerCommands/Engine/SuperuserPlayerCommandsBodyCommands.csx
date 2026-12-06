@@ -108,7 +108,7 @@ public static class SuperuserPlayerCommandsBodyCommands
 		if ( armour ) body.Armour = amount;
 		else body.Health = amount;
 		Superuser.Reply( $"Set {name}'s {(armour ? "armour" : "health")} to {amount} (was {old})." );
-		Superuser.Undo( $"{(armour ? "armour" : "hp")} {Math.Max( old, armour ? 0 : 1 )}{undoTarget}" );
+		Superuser.Undo( $"{(armour ? "armour" : "hp")} {Math.Max( old, armour ? 0L : 1L )}{undoTarget}" );
 	}
 
 	static void Strip( Player body, string name )
