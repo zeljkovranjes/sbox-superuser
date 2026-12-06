@@ -67,6 +67,14 @@ public sealed class SuperuserPrefixLine
 	/// <summary>The line as of the last update, as plain text.</summary>
 	public string Plain() => Compose( false );
 
+	/// <summary>The tag's and the name's keyframe keys as of the last update: equal keys draw the same line, so callers can keep each line they composed.</summary>
+	public long TagKey => _tagKey;
+	public long NameKey => _nameKey;
+
+	/// <summary>How many distinct frames the tag's and the name's loops have (0 until ready or for a live part), so callers know whether keeping each pair stays small.</summary>
+	public int TagFrames => _tag is null ? 0 : _tag.FrameCount;
+	public int NameFrames => _name is null ? 0 : _name.FrameCount;
+
 	/// <summary>The line as of the last update, as styled runs for custom drawing.</summary>
 	public void Fill( SuperuserPrefixRuns runs )
 	{

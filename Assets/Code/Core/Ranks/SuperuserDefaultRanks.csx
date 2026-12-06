@@ -20,7 +20,7 @@ public static class SuperuserDefaultRanks
 			.Allow( SuperuserPermissions.Ban ).Allow( SuperuserPermissions.Unban ).Allow( SuperuserPermissions.History )
 			.Allow( SuperuserPermissions.Amend ).Allow( SuperuserPermissions.BanIp )
 			.Allow( SuperuserPermissions.EvasionReview ).Allow( SuperuserPermissions.SettingsEdit )
-			.Allow( SuperuserPermissions.PrefixesManage ).Allow( SuperuserPermissions.RanksManage ) );
+			.Allow( SuperuserPermissions.RanksManage ) );
 		return ranks;
 	}
 }

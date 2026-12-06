@@ -22,6 +22,19 @@ public static class Superuser
 		else host.SendAnswer( caller, SuperuserCommandRunner.ResultJson( "", result ) );
 	}
 
+	/// <summary>
+	/// Runs a command line as <paramref name="caller"/> on the host, as <see cref="Run"/> does, and returns its answer
+	/// as JSON: {"id","outcome","text"} plus "undo" (lines, '\n' between them) when it can be undone. For a module page
+	/// that answers its own staff with the real reason, also when the command was refused before the module ran.
+	/// </summary>
+	public static string RunAnswer( Connection caller, string line )
+	{
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( host is null || host.State is null ) throw new Exception( "Superuser isn't running on this machine." );
+		var result = SuperuserCommandRunner.Run( host.State, host, caller, line );
+		return SuperuserCommandRunner.ResultJson( "", result );
+	}
+
 	const int MostReason = 256;
 	const int MostLabel = 32;
 
@@ -236,6 +249,12 @@ public static class Superuser
 		Invocation().Undo( line );
 	}
 
+	/// <summary>Names a player the command acted on that no player argument names, for its audit entry (and the player's history).</summary>
+	public static void Target( string steamId )
+	{
+		Invocation().Target( steamId );
+	}
+
 	public static bool HasArg( string name ) => Invocation().Arguments.Has( name );
 	public static string ArgText( string name ) => Invocation().Arguments.Text( name );
 	public static long ArgInteger( string name ) => Invocation().Arguments.Integer( name );
@@ -299,6 +318,41 @@ public static class Superuser
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( player is null || host is null || host.State is null ) return;
 		host.State.Modules.Moved( player );
+	}
+
+	/// <summary>
+	/// The ranks whose per-rank values apply to the player, the one that wins first: "owner" for owners, then the groups
+	/// they are in themself at their highest level (inheritance counted for the level, not for the list), "player" for
+	/// those in none. The same ranks <see cref="SettingFor"/> reads. Null when they aren't a player. The list is shared:
+	/// don't change it, and read it again after ranks change (a rank edit gives a new list) instead of keeping it.
+	/// </summary>
+	public static List<string> RanksOf( Connection player )
+	{
+		var state = State();
+		return state.Settings.Ranks( state, player );
+	}
+
+	/// <summary>Whether a rank exists on this server: one of its groups (player included), or "owner".</summary>
+	public static bool IsRank( string id )
+	{
+		if ( id == SuperuserGroup.OwnerId ) return true;
+		return State().Data.Ranks.Group( id ) is not null;
+	}
+
+	/// <summary>
+	/// Whether <paramref name="actor"/> may decide things for a whole rank: true for the console (null) and owners;
+	/// otherwise the rank must be a group below the actor's level ("owner" never is). The rule per-rank settings use.
+	/// </summary>
+	public static bool RankBelow( Connection actor, string rank )
+	{
+		if ( actor is null ) return true;
+		var id = SuperuserHostState.PlayerId( actor );
+		var state = State();
+		if ( id is null || state.Resolver is null ) return false;
+		var mine = state.Resolver.RankGroup( id );
+		if ( mine == SuperuserGroup.OwnerId || mine == SuperuserRankResolver.Console ) return true;
+		if ( rank == SuperuserGroup.OwnerId || state.Data.Ranks.Group( rank ) is null ) return false;
+		return state.Resolver.GroupLevel( rank ) < state.Resolver.Immunity( id );
 	}
 
 	/// <summary>A line in the player's chat box.</summary>
