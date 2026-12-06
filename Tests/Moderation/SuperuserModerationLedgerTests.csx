@@ -32,6 +32,19 @@ public static class SuperuserModerationLedgerTests
 			&& ledger.Active( Carol, SuperuserModerationKind.VoiceGag, Now + 19996 ) is not null );
 
 		for ( var i = 0; i < 43; i++ ) ledger.Log( "b" + i, SuperuserModerationKind.Warn, Bob, Admin, "Warning " + i, "", 1, Now + 10000 + i );
+		var stored = ledger.History( Bob, 0 ).Records[0];
+		var changed = true;
+		try
+		{
+			stored.Classify( "Bad", 0 );
+		}
+		catch ( Exception )
+		{
+			changed = false;
+		}
+
+		Check( failures, "a stored record's template and points can't be changed", !changed && stored.Points == 1 && stored.Problem() is null );
+		Check( failures, "a warning without points is refused", ledger.Log( "d1", SuperuserModerationKind.Warn, Bob, Admin, "Rude", "", 0, Now ) is not null );
 		var last = ledger.History( Bob, 99 );
 		Check( failures, "pages of 20, newest first, clamped to the last", last.PageCount == 3 && last.Page == 2 && last.Records.Count == 5
 			&& ledger.History( Bob, 0 ).Records[0].Reason == "Warning 42" && last.Records[4].Id == "a1" );

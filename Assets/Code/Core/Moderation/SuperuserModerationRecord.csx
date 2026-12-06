@@ -28,6 +28,8 @@ public sealed class SuperuserModerationRecord
 	/// <summary>Warning points (warnings only, 1-10); 0 for every other kind.</summary>
 	public int Points { get; private set; }
 
+	bool _classified;
+
 	public SuperuserModerationRecord( string id, SuperuserModerationKind kind, string target, string actor, string reason, long created, long expires )
 	{
 		Id = id;
@@ -85,11 +87,20 @@ public sealed class SuperuserModerationRecord
 		RevokeReason = reason;
 	}
 
-	/// <summary>Sets the template and warning points once, right after the record is made or read.</summary>
+	/// <summary>
+	/// Sets the template and warning points, once, right after the record is made or read. Throws when called again or
+	/// when they don't fit the record (a malformed template, points on anything but a warning, a warning without points).
+	/// </summary>
 	public void Classify( string template, int points )
 	{
-		Template = template ?? "";
+		if ( _classified ) throw new Exception( $"Record {Id} already has its template and points." );
+		var key = template ?? "";
+		if ( key != "" && !SuperuserKey.IsValid( key ) ) throw new Exception( "The template isn't a lowercase key." );
+		if ( Kind == SuperuserModerationKind.Warn ? points < 1 || points > MaximumPoints : points != 0 )
+			throw new Exception( $"Warnings carry 1-{MaximumPoints} points; other records none." );
+		Template = key;
 		Points = points;
+		_classified = true;
 	}
 
 	/// <summary>

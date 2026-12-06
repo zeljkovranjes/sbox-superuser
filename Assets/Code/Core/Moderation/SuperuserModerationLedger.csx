@@ -100,18 +100,14 @@ public sealed class SuperuserModerationLedger
 		var active = ActiveCount( now );
 		if ( active >= MaximumRecords - Headroom )
 			return $"{active} bans and gags are in force, the most the history keeps; lift some or let them expire.";
-		var record = new SuperuserModerationRecord( id, kind, target, actor, reason, now, expires );
-		record.Classify( template, 0 );
-		return Append( record, now );
+		return Append( new SuperuserModerationRecord( id, kind, target, actor, reason, now, expires ), template, 0, now );
 	}
 
 	/// <summary>Records a warning (with its points), a staff note or a kick (points 0).</summary>
 	public string Log( string id, SuperuserModerationKind kind, string target, string actor, string reason, string template, int points, long now )
 	{
 		if ( SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Bans and gags need a duration.";
-		var record = new SuperuserModerationRecord( id, kind, target, actor, reason, now, 0 );
-		record.Classify( template, points );
-		return Append( record, now );
+		return Append( new SuperuserModerationRecord( id, kind, target, actor, reason, now, 0 ), template, points, now );
 	}
 
 	/// <summary>How many times the player was punished from this template after <c>since</c>; lifted ones don't count.</summary>
@@ -190,8 +186,17 @@ public sealed class SuperuserModerationLedger
 	/// <summary>Every record, oldest first (a copy, for saving).</summary>
 	public List<SuperuserModerationRecord> All() => _records.ToList();
 
-	string Append( SuperuserModerationRecord record, long now )
+	string Append( SuperuserModerationRecord record, string template, int points, long now )
 	{
+		try
+		{
+			record.Classify( template, points );
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
+
 		var problem = record.Problem();
 		if ( problem is not null ) return problem;
 		if ( _ids.Contains( record.Id ) ) return $"Record {record.Id} already exists.";
