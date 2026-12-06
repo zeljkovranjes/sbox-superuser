@@ -1,0 +1,166 @@
+/// <summary>
+/// The Gameplay module's game events on the host (next to <see cref="SuperuserGameplayNet"/>, never networked): damage
+/// scaling and protection, health and armour on spawn, starting weapons, the weapon lists on pickup, what each rank may
+/// spawn and which toolgun modes it may use. A refused player is told why, at most once every few seconds per reason.
+/// </summary>
+public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IEvents, Global.IPlayerEvents, Global.ISpawnEvents, IToolActionEvents
+{
+	const float NoticeSeconds = 3f;
+	const int MaximumNotices = 512;
+	const int MaximumLoadout = 32;
+
+	Dictionary<string, float> _toldAt = new Dictionary<string, float>();
+
+	public void OnDamaging( Component.IDamageable.DamageEvent e )
+	{
+		if ( e.Cancelled || !SuperuserHost.IsHostMachine() ) return;
+		var victim = Owner( e.Victim );
+		if ( victim is null ) return;
+		var attacker = Owner( e.Instigator );
+		var net = SuperuserGameplayNet.Find( Scene );
+		if ( attacker is not null && attacker != victim && net is not null && net.Refuses( attacker, e.Victim, SuperuserGameplaySettings.ProtectDamage ) )
+		{
+			e.Cancelled = true;
+			return;
+		}
+
+		var tags = e.DamageInfo.Tags;
+		var source = 1f;
+		if ( attacker is not null && attacker != victim ) source = SuperuserGameplaySettings.Number( SuperuserGameplaySettings.PvpScale, victim );
+		else if ( tags.Has( "fall" ) ) source = SuperuserGameplaySettings.Number( SuperuserGameplaySettings.FallScale, victim );
+		else if ( IsNpc( e.Instigator ) ) source = SuperuserGameplaySettings.Number( SuperuserGameplaySettings.NpcScale, victim );
+		var overall = SuperuserGameplaySettings.Number( SuperuserGameplaySettings.DamageScale, victim );
+		var head = SuperuserGameplaySettings.Number( SuperuserGameplaySettings.HeadshotScale, victim );
+		e.AcceptedDamage = SuperuserGameplayDamage.Scaled( e.AcceptedDamage, overall, source, tags.Has( "head" ), head );
+	}
+
+	public void OnPlayerSpawned( Player player )
+	{
+		if ( !SuperuserHost.IsHostMachine() || player is null || !player.IsValid() ) return;
+		var owner = player.Network.Owner;
+		if ( owner is null ) return;
+		var maxHealth = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxHealth, owner, 100000 );
+		var spawnHealth = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.SpawnHealth, owner, 100000 );
+		if ( maxHealth > 0 ) player.MaxHealth = maxHealth;
+		if ( maxHealth > 0 || spawnHealth > 0 ) player.Health = spawnHealth > 0 ? Math.Min( spawnHealth, player.MaxHealth ) : player.MaxHealth;
+		var maxArmour = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxArmour, owner, 100000 );
+		var spawnArmour = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.SpawnArmour, owner, 100000 );
+		if ( maxArmour > 0 ) player.MaxArmour = maxArmour;
+		if ( spawnArmour > 0 ) player.Armour = Math.Min( spawnArmour, player.MaxArmour );
+	}
+
+	/// <summary>The host, after max health or armour changed: players' maximums follow at once (0 leaves them until respawn).</summary>
+	public static void Cap( Scene scene )
+	{
+		if ( scene is null ) return;
+		foreach ( var player in scene.GetAllComponents<Player>() )
+		{
+			var owner = player.Network.Owner;
+			if ( owner is null ) continue;
+			var maxHealth = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxHealth, owner, 100000 );
+			if ( maxHealth > 0 && player.MaxHealth != maxHealth ) player.MaxHealth = maxHealth;
+			if ( player.Health > player.MaxHealth ) player.Health = player.MaxHealth;
+			var maxArmour = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxArmour, owner, 100000 );
+			if ( maxArmour > 0 && player.MaxArmour != maxArmour ) player.MaxArmour = maxArmour;
+			if ( player.Armour > player.MaxArmour ) player.Armour = player.MaxArmour;
+		}
+	}
+
+	public void OnPlayerLoadout( PlayerLoadoutEvent e )
+	{
+		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Player is null ) return;
+		var owner = e.Player.Network.Owner;
+		var names = SuperuserGameplayNames.List( Superuser.SettingFor( SuperuserGameplaySettings.Loadout, owner ) );
+		var items = names.Count == 0 ? (e.Items ?? new List<GameObject>()) : Prefabs( names );
+		var kept = new List<GameObject>();
+		foreach ( var item in items )
+			if ( item is not null && kept.Count < MaximumLoadout && WeaponAllowed( owner, WeaponName( item ) ) ) kept.Add( item );
+		e.Items = kept;
+	}
+
+	public void OnPlayerPickup( PlayerPickupEvent e )
+	{
+		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Player is null || e.Weapon is null ) return;
+		var owner = e.Player.Network.Owner;
+		var name = WeaponName( e.Weapon.GameObject );
+		if ( WeaponAllowed( owner, name ) ) return;
+		e.Cancelled = true;
+		Tell( owner, "weapon", $"You can't use the {name} here." );
+	}
+
+	public void OnSpawn( Global.ISpawnEvents.SpawnData e )
+	{
+		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Player is null || e.Spawner is null ) return;
+		var refusal = SuperuserGameplaySpawns.Refusal( e.Player, e.Spawner );
+		if ( refusal is null ) return;
+		e.Cancelled = true;
+		Tell( e.Player, "spawn", refusal );
+	}
+
+	public void OnToolAction( IToolActionEvents.ActionData e )
+	{
+		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Player is null || e.Tool is null ) return;
+		var name = SuperuserGameplayNames.Normal( ToolName( e.Tool ) );
+		var allowed = Superuser.SettingFor( SuperuserGameplaySettings.ToolsAllowed, e.Player );
+		var denied = Superuser.SettingFor( SuperuserGameplaySettings.ToolsDenied, e.Player );
+		if ( SuperuserGameplayNames.Allows( name, allowed, denied ) ) return;
+		e.Cancelled = true;
+		Tell( e.Player, "tool", $"You can't use the {name} tool here." );
+	}
+
+	/// <summary>A toolgun mode's name: its type's name ("RemoverTool").</summary>
+	public static string ToolName( ToolMode tool )
+	{
+		var type = tool.TypeDescription;
+		return type is null ? "" : type.ToString();
+	}
+
+	static bool WeaponAllowed( Connection owner, string name )
+	{
+		var allowed = Superuser.SettingFor( SuperuserGameplaySettings.WeaponsAllowed, owner );
+		var denied = Superuser.SettingFor( SuperuserGameplaySettings.WeaponsDenied, owner );
+		return SuperuserGameplayNames.Allows( name, allowed, denied );
+	}
+
+	/// <summary>A weapon's name from its object or prefab ("m4a1").</summary>
+	public static string WeaponName( GameObject weapon )
+	{
+		if ( weapon is null ) return "";
+		var source = weapon.PrefabInstanceSource;
+		return SuperuserGameplayNames.Normal( string.IsNullOrEmpty( source ) ? weapon.Name : source );
+	}
+
+	// The prefabs a loadout names: a path as written, a short name as weapons/<name>/<name>.prefab; 'none' is no weapons
+	static List<GameObject> Prefabs( List<string> names )
+	{
+		var prefabs = new List<GameObject>();
+		if ( names.Contains( "none" ) ) return prefabs;
+		foreach ( var name in names )
+		{
+			var prefab = GameObject.GetPrefab( $"weapons/{name}/{name}.prefab" );
+			if ( prefab is null ) Log.Warning( $"Superuser Gameplay: no weapon '{name}' (weapons/{name}/{name}.prefab) for the starting weapons." );
+			else prefabs.Add( prefab );
+		}
+
+		return prefabs;
+	}
+
+	static Connection Owner( GameObject target )
+	{
+		if ( target is null || !target.IsValid() ) return null;
+		var player = target.Components.Get<Player>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors );
+		return player is null ? null : player.Network.Owner;
+	}
+
+	static bool IsNpc( GameObject target ) => target is not null && target.IsValid()
+		&& target.Components.Get<BaseNpc>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors ) is not null;
+
+	void Tell( Connection player, string reason, string text )
+	{
+		var key = SuperuserHostState.PlayerId( player ) + "|" + reason;
+		if ( _toldAt.ContainsKey( key ) && RealTime.Now - _toldAt[key] < NoticeSeconds ) return;
+		if ( _toldAt.Count >= MaximumNotices ) _toldAt.Clear();
+		_toldAt[key] = RealTime.Now;
+		Superuser.Notify( player, text );
+	}
+}

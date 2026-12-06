@@ -1,0 +1,160 @@
+/// <summary>
+/// The Gameplay module on the network: an object the host spawns while the module runs. The host publishes what every
+/// machine needs, about once a second and at once after a setting changes: each player's movement (applied by the
+/// player's own machine, which moves them), who is protected from the toolgun (decided on the tool user's machine) and
+/// the game speed (each machine runs its own clock). Every machine hooks every player's body for the toolgun.
+/// </summary>
+public sealed class SuperuserGameplayNet : Component
+{
+	const float PublishSeconds = 1f;
+	const float HookSeconds = 1f;
+	const int MaximumPlayers = 256;
+
+	/// <summary>Movement per online player (<see cref="SuperuserGameplayMovement"/>).</summary>
+	[Sync( SyncFlags.FromHost )] public string Movement { get; set; } = "";
+
+	/// <summary>Steam IDs of online players whose rank is protected from lower ranks' toolguns, comma separated.</summary>
+	[Sync( SyncFlags.FromHost )] public string ToolProtected { get; set; } = "";
+
+	[Sync( SyncFlags.FromHost )] public bool EqualRankMayAct { get; set; }
+
+	[Sync( SyncFlags.FromHost )] public float GameSpeed { get; set; } = 1f;
+
+	SuperuserGameplayRanks _ranks = new SuperuserGameplayRanks();
+	SuperuserGameplayMover _mover = new SuperuserGameplayMover();
+	float _publishedAt = -100f;
+	float _hookedAt = -100f;
+	bool _speedApplied;
+
+	/// <summary>The module's object in a scene, or null when the module isn't running.</summary>
+	public static SuperuserGameplayNet Find( Scene scene ) => scene is null ? null : scene.GetAllComponents<SuperuserGameplayNet>().FirstOrDefault();
+
+	/// <summary>The host, in the module's Start: makes the object (once).</summary>
+	public static void Create( Scene scene )
+	{
+		if ( Find( scene ) is not null ) return;
+		var holder = scene.CreateObject( true );
+		holder.Name = "Superuser Gameplay";
+		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
+		holder.Components.Create<SuperuserGameplayNet>();
+		var hooks = holder.Components.Create<SuperuserGameplayHooks>();
+		hooks.Flags = hooks.Flags | ComponentFlags.NotNetworked;
+		if ( Networking.IsActive ) holder.NetworkSpawn();
+	}
+
+	/// <summary>The host, in the module's Stop: removes the object; every machine puts its values back.</summary>
+	public static void Remove( Scene scene )
+	{
+		var net = Find( scene );
+		if ( net is not null ) net.GameObject.Destroy();
+	}
+
+	/// <summary>A setting changed: publish within the frame.</summary>
+	public void Changed()
+	{
+		_publishedAt = -100f;
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( SuperuserHost.IsHostMachine() && RealTime.Now - _publishedAt >= PublishSeconds )
+		{
+			_publishedAt = RealTime.Now;
+			Publish();
+		}
+
+		if ( RealTime.Now - _hookedAt >= HookSeconds )
+		{
+			_hookedAt = RealTime.Now;
+			foreach ( var player in Scene.GetAllComponents<Player>() ) SuperuserGameplayToolHook.Attach( player.GameObject );
+		}
+
+		_mover.Apply( Movement );
+		ApplySpeed();
+	}
+
+	protected override void OnDestroy()
+	{
+		_mover.Restore();
+		if ( _speedApplied && Scene is not null ) Scene.TimeScale = 1f;
+	}
+
+	void ApplySpeed()
+	{
+		var speed = Math.Clamp( GameSpeed, 0.1f, 4f );
+		if ( !_speedApplied && speed == 1f ) return;
+		if ( Scene.TimeScale != speed ) Scene.TimeScale = speed;
+		_speedApplied = speed != 1f;
+	}
+
+	// The host: works out what every machine needs from the settings and the online players
+	void Publish()
+	{
+		var movement = new List<string>();
+		var protectedIds = new List<string>();
+		var values = new int[SuperuserGameplayMovement.Values];
+		foreach ( var player in Scene.GetAllComponents<Player>() )
+		{
+			var owner = player.Network.Owner;
+			var id = SuperuserHostState.PlayerId( owner );
+			if ( id is null || movement.Count >= MaximumPlayers ) continue;
+			SuperuserGameplayMover.Values( owner, values );
+			movement.Add( SuperuserGameplayMovement.Entry( id, values ) );
+			if ( Superuser.SettingBoolFor( SuperuserGameplaySettings.ProtectTool, owner ) ) protectedIds.Add( id );
+		}
+
+		var text = string.Join( ";", movement );
+		if ( Movement != text ) Movement = text;
+		var tools = string.Join( ",", protectedIds );
+		if ( ToolProtected != tools ) ToolProtected = tools;
+		var equal = Superuser.SettingBool( SuperuserGameplaySettings.EqualRankMayAct );
+		if ( EqualRankMayAct != equal ) EqualRankMayAct = equal;
+		var speed = (float)Math.Clamp( Superuser.SettingNumber( SuperuserGameplaySettings.GameSpeed ), 0.1, 4.0 );
+		if ( GameSpeed != speed ) GameSpeed = speed;
+	}
+
+	/// <summary>On the tool user's machine: whether their toolgun is refused on this player (by rank).</summary>
+	public bool RefusesTool( Connection user, GameObject target )
+	{
+		var targetId = TargetId( user, target );
+		if ( targetId is null || !("," + ToolProtected + ",").Contains( "," + targetId + "," ) ) return false;
+		return RefusedByRank( user, targetId, EqualRankMayAct );
+	}
+
+	/// <summary>
+	/// The host: whether <c>actor</c> is refused against the player <c>target</c> belongs to, by rank, when that player's
+	/// rank has the protection <c>key</c> on. False for anything that isn't another player.
+	/// </summary>
+	public bool Refuses( Connection actor, GameObject target, string key )
+	{
+		var targetId = TargetId( actor, target );
+		if ( targetId is null ) return false;
+		var owner = Superuser.SettingBoolFor( key, FindOwner( target ) );
+		return owner && RefusedByRank( actor, targetId, Superuser.SettingBool( SuperuserGameplaySettings.EqualRankMayAct ) );
+	}
+
+	bool RefusedByRank( Connection actor, string targetId, bool equalRankMayAct )
+	{
+		var host = SuperuserHost.Find( Scene );
+		if ( host is null ) return false;
+		var problem = _ranks.Read( host.Ranks );
+		if ( problem is not null ) Log.Warning( "Superuser Gameplay: the ranks couldn't be read: " + problem );
+		var actorId = SuperuserHostState.PlayerId( actor );
+		return SuperuserGameplayImmunity.Refuses( _ranks.Immunity( actorId ), _ranks.Immunity( targetId ), equalRankMayAct );
+	}
+
+	// The Steam ID of the other player this object belongs to; null for objects and for the actor themself
+	static string TargetId( Connection actor, GameObject target )
+	{
+		var owner = FindOwner( target );
+		if ( owner is null || actor is null || owner == actor ) return null;
+		return SuperuserHostState.PlayerId( owner );
+	}
+
+	static Connection FindOwner( GameObject target )
+	{
+		if ( target is null || !target.IsValid() ) return null;
+		var player = target.Components.Get<Player>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors );
+		return player is null ? null : player.Network.Owner;
+	}
+}
