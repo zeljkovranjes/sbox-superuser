@@ -80,6 +80,34 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	}
 
 	/// <summary>
+	/// While a panel in the menu has the keyboard (a dropdown's list, a context menu, a modal) the game sees no keys, so
+	/// the menu key (closes) and Ctrl+K (the palette) come here instead. Text fields and the menu-key field keep theirs.
+	/// </summary>
+	public override void OnButtonEvent( Sandbox.UI.ButtonEvent e )
+	{
+		var focus = Sandbox.UI.InputFocus.Current;
+		if ( !e.Pressed || !IsOpen || focus is Sandbox.UI.TextEntry || focus is SuperuserMenuKeyField )
+		{
+			base.OnButtonEvent( e );
+			return;
+		}
+		var button = SuperuserMenuKey.Normalize( e.Button );
+		if ( button == SuperuserMenuKey.Key() )
+		{
+			e.StopPropagation = true;
+			SetOpen( false );
+			return;
+		}
+		if ( button == "k" && e.HasCtrl )
+		{
+			e.StopPropagation = true;
+			TogglePalette();
+			return;
+		}
+		base.OnButtonEvent( e );
+	}
+
+	/// <summary>
 	/// Builds the frame one step a frame (an admin's machine calls it every frame until <see cref="Built"/>): each
 	/// script type's first use is compiled on the spot, so the whole frame at once costs a long frame (some 300 ms the
 	/// first time); in steps, each frame takes a part and the first open only shows what is ready.
