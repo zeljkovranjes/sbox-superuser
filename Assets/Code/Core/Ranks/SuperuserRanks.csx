@@ -45,6 +45,12 @@ public sealed class SuperuserRanks
 	/// <summary>A stored player by Steam ID, or null (they are only in `player`).</summary>
 	public SuperuserRankUser User( string steamId ) => steamId is not null && _users.ContainsKey( steamId ) ? _users[steamId] : null;
 
+	/// <summary>Every group, in the order added (a copy).</summary>
+	public List<SuperuserGroup> Groups() => _groups.Values.ToList();
+
+	/// <summary>Every stored player, in the order added (a copy).</summary>
+	public List<SuperuserRankUser> Users() => _users.Values.ToList();
+
 	/// <summary>
 	/// Checks the whole graph: `player` exists, every parent and membership names a group, and no group inherits
 	/// itself. Returns null when valid, else the first problem in plain words.
