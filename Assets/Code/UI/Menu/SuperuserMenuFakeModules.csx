@@ -48,6 +48,51 @@ public sealed class SuperuserMenuFakeModules
 		Split( module.Sections, sections );
 	}
 
+	/// <summary>Answers a page of "modules" (failed ones first, then the server's order; search on title, id, author, description) or "module" (one module's details); false for any other list.</summary>
+	public bool AnswerPage( SuperuserMenuData menu, SuperuserMenuPage page )
+	{
+		var list = page.Query.List;
+		if ( list != "modules" && list != "module" ) return false;
+		var modules = menu.Modules();
+		var search = page.Query.Search.ToLowerInvariant();
+		var matches = new List<object>();
+		for ( int pass = 0; pass < 2; pass++ )
+		{
+			for ( int i = 0; i < modules.Count && i < MostModules; i++ )
+			{
+				var module = modules[i];
+				module.Added = Added( module );
+				if ( list == "module" )
+				{
+					if ( pass == 0 && module.Id == page.Query.Key ) matches.Add( module );
+					continue;
+				}
+				if ( (SuperuserModulesRules.State( module ) == "failed") != (pass == 0) ) continue;
+				if ( search != "" && !(module.Title + " " + module.Id + " " + module.Author + " " + module.Description).ToLowerInvariant().Contains( search ) ) continue;
+				matches.Add( module );
+			}
+		}
+		page.Items.Clear();
+		var first = page.Query.Page * SuperuserMenuPage.PageSize;
+		for ( int i = first; i < matches.Count && i < first + SuperuserMenuPage.PageSize; i++ ) page.Items.Add( matches[i] );
+		page.Count = matches.Count;
+		page.Pages = Math.Max( 1, (matches.Count + SuperuserMenuPage.PageSize - 1) / SuperuserMenuPage.PageSize );
+		page.State = list == "module" && matches.Count == 0 ? "failed" : "ok";
+		page.Problem = page.State == "failed" ? "There is no module '" + page.Query.Key + "'." : "";
+		return true;
+	}
+
+	// "3 commands, 2 permissions, 1 section", as the host words it
+	static string Added( SuperuserMenuModule module )
+	{
+		if ( !module.Running ) return "";
+		var parts = new List<string>();
+		if ( module.Commands.Count > 0 ) parts.Add( module.Commands.Count + (module.Commands.Count == 1 ? " command" : " commands") );
+		if ( module.Permissions.Count > 0 ) parts.Add( module.Permissions.Count + (module.Permissions.Count == 1 ? " permission" : " permissions") );
+		if ( module.Sections.Count > 0 ) parts.Add( module.Sections.Count + (module.Sections.Count == 1 ? " section" : " sections") );
+		return parts.Count == 0 ? "Nothing" : string.Join( ", ", parts );
+	}
+
 	static void Split( List<string> list, string words )
 	{
 		if ( words == "" ) return;
@@ -81,6 +126,8 @@ public sealed class SuperuserMenuFakeModules
 		var module = SuperuserModulesRules.Find( menu, words[1] );
 		if ( module is null ) return "no:There is no module '" + words[1] + "'.";
 		var title = module.Title;
+		menu.ListChanged( "modules" );
+		menu.ListChanged( "module" );
 		if ( words[2] == "off" )
 		{
 			module.Enabled = false;

@@ -55,13 +55,12 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			var page = pages[i];
 			if ( page.Sent || RealTime.Now - page.AskedAt < AnswerSeconds ) continue;
 			page.Sent = true;
-			switch ( page.Query.List )
+			string list = page.Query.List;
+			if ( list == "restrictions" ) _restrictions.Answer( page );
+			else if ( !(_modules.AnswerPage( menu, page )) )
 			{
-				case "restrictions": _restrictions.Answer( page ); break;
-				default:
-					page.State = "failed";
-					page.Problem = "The stand-in feed has no '" + page.Query.List + "' list.";
-					break;
+				page.State = "failed";
+				page.Problem = "The stand-in feed has no '" + list + "' list.";
 			}
 
 			menu.Answered( page );
