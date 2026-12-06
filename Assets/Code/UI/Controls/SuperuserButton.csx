@@ -34,6 +34,12 @@ public sealed class SuperuserButton : Sandbox.UI.Panel
 		Tooltip = enabled ? null : reason;
 	}
 
+	/// <summary>Does what a click does, when enabled (probes).</summary>
+	public void Press()
+	{
+		if ( _enabled && _action is not null ) _action();
+	}
+
 	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnClick( e );
