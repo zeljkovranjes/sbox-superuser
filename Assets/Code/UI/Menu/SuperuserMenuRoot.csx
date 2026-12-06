@@ -118,6 +118,19 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		return false;
 	}
 
+	// The focused panel under the menu, if any, gives up the keyboard: the deepest one (its ancestors carry :focus too)
+	void BlurFocused()
+	{
+		Sandbox.UI.Panel focused = null;
+		var seen = 0;
+		foreach ( var panel in Descendants )
+		{
+			if ( ++seen > MostPanelsSearched ) break;
+			if ( panel.HasFocus ) focused = panel;
+		}
+		if ( focused is not null ) focused.Blur();
+	}
+
 	/// <summary>
 	/// Builds the frame one step a frame (an admin's machine calls it every frame until <see cref="Built"/>): each
 	/// script type's first use is compiled on the spot, so the whole frame at once costs a long frame (some 300 ms the
@@ -257,6 +270,9 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		if ( IsOpen == open ) return;
 		IsOpen = open;
 		SetClass( "open", open );
+		// A field that has the keyboard lets go before its window leaves the tree: the engine keeps a detached focus, and
+		// the game would get no keys (a peek released with the cursor in a field)
+		if ( !open ) BlurFocused();
 		// Open, the root takes the mouse (the cursor shows, a click beside the windows doesn't reach the game); set here
 		// rather than in the stylesheet so the cursor never depends on a stylesheet having loaded
 		Style.PointerEvents = open ? Sandbox.UI.PointerEvents.All : Sandbox.UI.PointerEvents.None;
