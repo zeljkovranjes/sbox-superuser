@@ -86,7 +86,7 @@
 	padding: $s-3 $s-4;
 	background-color: $bg-well;
 
-	.prefixes-stage-line { font-family: $font-body; font-size: 22px; font-weight: 600; color: $text; white-space: nowrap; }
+	.prefixes-stage-line { align-items: center; font-family: $font-body; font-size: 22px; font-weight: 600; color: $text; white-space: nowrap; }
 }
 
 .prefixes-problem { flex-shrink: 0; font-family: $font-body; font-size: $fs-body; color: $red-text; }
