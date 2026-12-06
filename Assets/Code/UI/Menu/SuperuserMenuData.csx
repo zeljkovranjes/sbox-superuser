@@ -205,4 +205,28 @@ public sealed class SuperuserMenuData
 	{
 		ForgetPages( "" );
 	}
+
+	bool _owner;
+
+	/// <summary>Whether this player is an owner (retention and export of the audit log, rank definitions).</summary>
+	public bool IsOwner() => _admin && _owner;
+
+	/// <summary>Feeds: whether this player is an owner.</summary>
+	public void SetOwner( bool owner )
+	{
+		_owner = owner;
+		_version++;
+	}
+
+	int _immunity;
+
+	/// <summary>This player's immunity (owners 100): they give and take only ranks below it.</summary>
+	public int Immunity() => _immunity;
+
+	/// <summary>Feeds: this player's immunity.</summary>
+	public void SetImmunity( int immunity )
+	{
+		_immunity = immunity;
+		_version++;
+	}
 }
