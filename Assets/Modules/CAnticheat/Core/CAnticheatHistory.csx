@@ -146,9 +146,18 @@ public sealed class CAnticheatHistory
 	/// <summary>The newest tick at or before <paramref name="time"/> (its back index), or -1 when the ring starts later.</summary>
 	public int TickAt( double time )
 	{
-		for ( int back = 0; back < _tCount; back++ )
-			if ( _tTime[TickIndex( back )] <= time ) return back;
-		return -1;
+		// The ring is in time order (newest at back 0): a binary search, at most log2(MostTicks) steps
+		if ( _tCount == 0 || _tTime[TickIndex( _tCount - 1 )] > time ) return -1;
+		int low = 0;
+		int high = _tCount - 1;
+		while ( low < high )
+		{
+			var middle = (low + high) / 2;
+			if ( _tTime[TickIndex( middle )] <= time ) high = middle;
+			else low = middle + 1;
+		}
+
+		return low;
 	}
 
 	/// <summary>
