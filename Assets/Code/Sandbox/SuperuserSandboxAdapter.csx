@@ -34,7 +34,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 			{
 				if ( muted ) continue;
 				SandboxVoice.Mute( connection.SteamId );
-				_silenced.Add( id );
+				if ( _silenced.Count < MaximumGagged ) _silenced.Add( id );
 			}
 			else if ( _silenced.Contains( id ) )
 			{
@@ -42,6 +42,14 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 				_silenced.Remove( id );
 			}
 		}
+	}
+
+	// Release voice mutes this component applied so a fresh adapter after a scene change tracks them again
+	protected override void OnDestroy()
+	{
+		if ( _silenced.Count == 0 ) return;
+		Silence( "" );
+		_silenced.Clear();
 	}
 
 	public override void Watch( GameObject target ) => SuperuserSandboxGrabHook.Attach( target );
