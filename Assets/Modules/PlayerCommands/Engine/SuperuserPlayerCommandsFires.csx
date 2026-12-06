@@ -13,6 +13,7 @@ public sealed class SuperuserPlayerCommandsFires
 
 	List<string> _ids = new List<string>();
 	List<GameObject> _flames = new List<GameObject>();
+	List<Player> _bodies = new List<Player>();
 	List<float> _until = new List<float>();
 	List<float> _hurtAt = new List<float>();
 
@@ -33,16 +34,18 @@ public sealed class SuperuserPlayerCommandsFires
 		var config = new CloneConfig();
 		config.Parent = player.GameObject;
 		config.Transform = new Transform( Vector3.Zero );
-		config.StartEnabled = true;
+		config.StartEnabled = false;
 		var flames = GameObject.Clone( Prefab, config );
 		if ( flames is null || !flames.IsValid() ) return "The fire effect couldn't be loaded.";
 		flames.Flags = flames.Flags | GameObjectFlags.NotSaved;
 		foreach ( var damage in flames.Components.GetAll<FireDamage>( FindMode.EverythingInSelfAndDescendants ).ToList() ) damage.Destroy();
 		foreach ( var emitter in flames.Components.GetAll<ParticleModelEmitter>( FindMode.EverythingInSelfAndDescendants ) )
 			emitter.Target = player.Body;
+		flames.Enabled = true;
 		if ( Networking.IsActive ) flames.NetworkSpawn();
 		_ids.Add( steamId );
 		_flames.Add( flames );
+		_bodies.Add( player );
 		_until.Add( until );
 		_hurtAt.Add( RealTime.Now );
 		return null;
@@ -62,7 +65,7 @@ public sealed class SuperuserPlayerCommandsFires
 	{
 		for ( var i = _ids.Count - 1; i >= 0; i-- )
 		{
-			if ( RealTime.Now >= _until[i] || !_flames[i].IsValid() )
+			if ( RealTime.Now >= _until[i] || !_flames[i].IsValid() || !_bodies[i].IsValid() )
 			{
 				RemoveAt( i );
 				continue;
@@ -70,8 +73,7 @@ public sealed class SuperuserPlayerCommandsFires
 
 			if ( RealTime.Now - _hurtAt[i] < DamageSeconds ) continue;
 			_hurtAt[i] = RealTime.Now;
-			var body = _flames[i].Parent is null ? null : _flames[i].Parent.Components.Get<Player>();
-			if ( body is null ) continue;
+			var body = _bodies[i];
 			var burn = new DamageInfo( DamagePerSecond * DamageSeconds, null, null );
 			burn.Tags.Add( "fire" );
 			burn.Tags.Add( "burn" );
@@ -89,6 +91,7 @@ public sealed class SuperuserPlayerCommandsFires
 		if ( _flames[index].IsValid() ) _flames[index].Destroy();
 		_ids.RemoveAt( index );
 		_flames.RemoveAt( index );
+		_bodies.RemoveAt( index );
 		_until.RemoveAt( index );
 		_hurtAt.RemoveAt( index );
 	}
