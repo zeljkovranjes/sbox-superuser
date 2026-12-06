@@ -7,7 +7,8 @@
 public sealed class SuperuserVanishHud : PanelComponent
 {
 	public const int MaximumMarkers = 32;
-	const float HeadHeight = 80f;
+	// Above the head and Sandbox's nameplate
+	const float HeadHeight = 100f;
 
 	Sandbox.UI.Panel _self;
 	List<Sandbox.UI.Panel> _markers;
