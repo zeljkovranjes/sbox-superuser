@@ -22,6 +22,7 @@ sealed class SuperuserEngine
 	public IScriptTypeResolver Resolver { get; private set; }
 	public ScriptSystem Scripts { get; private set; }
 	public IReadOnlyList<Type> Extensions { get; private set; }
+	public Type GlobalStatics { get; private set; }
 
 	readonly List<Assembly> assemblies = new();
 	object library;
@@ -97,8 +98,8 @@ sealed class SuperuserEngine
 		// As Sandbox.ScriptSystem's constructor sets up its Breen runtime
 		Type Find( string name ) => assemblies.Select( a => a.GetType( name ) ).FirstOrDefault( t => t != null ) ?? throw new TypeLoadException( name + " not found in the engine." );
 		Extensions = new List<Type> { Find( "Sandbox.SandboxSystemExtensions" ), typeof( Enumerable ), Find( "Sandbox.MathX" ), Find( "Sandbox.SandboxGameExtensions" ) };
-		var globals = engine.GetType( "Sandbox.Internal.GlobalGameNamespace", true );
-		Scripts = new ScriptSystem( new ScriptSystemOptions { Resolver = Resolver, GlobalStaticTypes = new[] { globals }, ExtensionTypes = Extensions } );
+		GlobalStatics = engine.GetType( "Sandbox.Internal.GlobalGameNamespace", true );
+		Scripts = new ScriptSystem( new ScriptSystemOptions { Resolver = Resolver, GlobalStaticTypes = new[] { GlobalStatics }, ExtensionTypes = Extensions } );
 	}
 
 	// The engine's ScriptSystem.ValidateTypes, run before a batch replaces the module's assembly: a script type may not
