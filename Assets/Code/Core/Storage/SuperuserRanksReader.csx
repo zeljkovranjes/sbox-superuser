@@ -1,7 +1,7 @@
 /// <summary>
 /// Reads the ranks across frames: groups first, then stored players, then validates the whole graph; from the shards of
 /// a <see cref="SuperuserShardedFile"/> (one shard file opened a frame, each item remembered with its text so the next
-/// save writes only what changed), or from a single file of schema 1.
+/// save writes only what changed), or from a single file of schema 1 or 2.
 /// </summary>
 public sealed class SuperuserRanksReader : SuperuserStepReader
 {
@@ -36,7 +36,7 @@ public sealed class SuperuserRanksReader : SuperuserStepReader
 		}
 	}
 
-	/// <summary>A single file's data (schema 1).</summary>
+	/// <summary>A single file's data (schema 1 or 2).</summary>
 	public SuperuserRanksReader( JsonObject data )
 	{
 		Ranks = new SuperuserRanks( 0 );
@@ -52,7 +52,8 @@ public sealed class SuperuserRanksReader : SuperuserStepReader
 
 	void Single( JsonObject data )
 	{
-		SuperuserJson.Fields( data, "revision,groups,users", "ranks" );
+		// A schema 2 file may list the module permissions whose default grant was applied ("defaulted")
+		SuperuserJson.Fields( data, data.ContainsKey( "defaulted" ) ? "revision,groups,users,defaulted" : "revision,groups,users", "ranks" );
 		Ranks = new SuperuserRanks( SuperuserJson.Long( data, "revision", "ranks" ) );
 		_groups = SuperuserJson.Array( data, "groups", SuperuserRanks.MaximumGroups, "ranks" );
 		_users = SuperuserJson.Array( data, "users", SuperuserRanks.MaximumUsers, "ranks" );

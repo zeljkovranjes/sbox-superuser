@@ -1,22 +1,22 @@
 /// <summary>
-/// The ranks data (kind "ranks", schema 2): a manifest {"revision":3,"groups":…,"users":…} whose two lists are sharded
+/// The ranks data (kind "ranks", schema 3): a manifest {"revision":3,"groups":…,"users":…} whose two lists are sharded
 /// (<see cref="SuperuserShardedFile"/>). A group: {"id","immunity","parents":[],"allow":[],"deny":[]}; a stored player:
-/// {"steamId","groups":[],"allow":[],"deny":[]}. Schema 1 was one file with both lists as arrays, read by
+/// {"steamId","groups":[],"allow":[],"deny":[]}. Schemas 1 and 2 were one file with both lists as arrays, read by
 /// <see cref="SuperuserRanksReader"/> and saved sharded. Reading throws an Exception naming the bad field; the result
 /// is validated.
 /// </summary>
 public static class SuperuserRanksFormat
 {
 	public const string Kind = "ranks";
-	public const int Schema = 2;
+	public const int Schema = 3;
 
 	/// <summary>The first schema kept as a manifest and shards.</summary>
-	public const int FirstSharded = 2;
+	public const int FirstSharded = 3;
 
 	/// <summary>The sharded lists, in the order they load.</summary>
 	public const string Lists = "groups,users";
 
-	/// <summary>The whole ranks in one file as schema 1 had it (to make old files in tests).</summary>
+	/// <summary>The whole ranks in one file as schemas 1 and 2 had it (to make old files in tests).</summary>
 	public static JsonObject WriteSingle( SuperuserRanks ranks )
 	{
 		var groupArray = new JsonArray();
