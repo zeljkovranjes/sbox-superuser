@@ -2,8 +2,9 @@
 /// Physgun and carry: a player's own machine decides what its physgun grabs (the host only asks the object whether it
 /// may be moved, then moves it) and what its hand picks up (the host checks reach, sight and weight again and refuses).
 /// This check judges each new hold where it starts: the grabbed point against the physgun's range and the map's walls,
-/// a pickup against a hand's reach, the walls and the weight limit, and both against the server's rules (what the
-/// player may touch, carrying turned off). Blocking stops the physgun moving what it grabbed that way.
+/// a pickup against a hand's reach, the walls and the weight limit, and repeated grabs of props the server's rules refuse.
+/// Host-only refusals (jail cages, frozen/jailed/vanished players, driven props, underfoot props) and single 1-RTT races
+/// are left alone. Blocking stops the physgun moving what it grabbed that way.
 /// </summary>
 public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 {
@@ -14,6 +15,11 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 	const int MostCarries = 256;
 	// Carries already going when carrying is turned off, or begun before players' games hear of it, are left alone
 	const double OffGrace = 2;
+	// Repeated rule-refused or 1-RTT-raceable carry attempts before flagging (ignores prop-protection sync lag)
+	const int RefusedHits = 3;
+	const double RefusedWindow = 20;
+	// Extra reach beyond limit+slack that a rolling prop cannot cross in 1 RTT
+	const float BlatantCarryMargin = 256f;
 
 	Dictionary<Guid, Guid> _holding = new Dictionary<Guid, Guid>();
 	Dictionary<Guid, double> _holdSeen = new Dictionary<Guid, double>();
@@ -26,12 +32,15 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 	List<PlayerCarryEvent> _carries = new List<PlayerCarryEvent>();
 	List<GameObject> _carryRoots = new List<GameObject>();
 	List<Guid> _gone = new List<Guid>();
+	List<GameObject> _scratchRoots = new List<GameObject>();
+	HashSet<Guid> _scratchVisited = new HashSet<Guid>();
+	CAnticheatRate _refused = new CAnticheatRate();
 	double _offAt = -1;
 
 	public override string Id() => "grab";
 	public override string Title() => "Physgun and carry";
-	public override string Description() => "Physgun grabs and hand pickups the game can't make: beyond the physgun's range or a hand's reach, through the map's walls, heavier than a hand carries, while carrying is off, or of something the server's rules don't let the player touch. Blocking stops the physgun moving what it grabbed that way; Sandbox already refuses such pickups.";
-	public override string Blind() => "Grabs within the slacks, grabs through props, doors and glass (only the map's walls count), grabs from the spawn menu's inspector cursor where its camera is unusual, and what a physgun does once it holds something (Throw speed and Ownership look at that).";
+	public override string Description() => "Physgun grabs and hand pickups the game can't make: beyond the physgun's range or a hand's reach, through the map's walls, heavier than a hand carries, while carrying is off, or repeatedly grabbing something the server's rules don't let the player touch. Blocking stops the physgun moving what it grabbed that way; Sandbox already refuses such pickups.";
+	public override string Blind() => "Grabs within the slacks, grabs through props, doors and glass (only the map's walls count), single rule-refused attempts during prop-protection sync, grabs from the spawn menu's inspector cursor where its camera is unusual, and what a physgun does once it holds something (Throw speed and Ownership look at that).";
 
 	public override void Define()
 	{
@@ -87,32 +96,38 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 		var point = state.EndPoint;
 		var distance = player.EyeTransform.Position.Distance( point );
 		var limit = gun.Range + (float)Number( "range" );
-		var name = CAnticheatReach.Name( root );
-		var facts = new CAnticheatFacts().Text( "object", name ).Add( "distance (units)", Math.Round( distance ) );
-		string reason = null;
 		if ( distance > limit )
 		{
-			facts.Add( "physgun range + slack (units)", Math.Round( limit ) );
-			reason = $"grabbed {name} {Math.Round( distance )} units away with the physgun, beyond its reach of {Math.Round( limit )}";
-		}
-		else if ( Number( "walls" ) >= 0.5 && !Visible( player, point, state.Body, root, (float)Number( "walls.slack" ) ) )
-		{
-			var wall = CAnticheatReach.Wall( player, point, root );
-			facts.Text( "wall", wall );
-			reason = $"grabbed {name} with the physgun through a wall ({wall})";
+			var name = CAnticheatReach.Name( root );
+			var facts = new CAnticheatFacts().Text( "object", name ).Add( "distance (units)", Math.Round( distance ) ).Add( "physgun range + slack (units)", Math.Round( limit ) );
+			BlockGrab( grabber, root, e, now, $"grabbed {name} {Math.Round( distance )} units away with the physgun, beyond its reach of {Math.Round( limit )}", facts.Json() );
+			return;
 		}
 
-		if ( reason is null ) return;
-		if ( !FlagWith( grabber, reason, facts.Json() ) ) return;
-		_blocked[grabber.Id] = root.Id;
-		_blockedSeen[grabber.Id] = now;
+		var wallSlack = (float)Number( "walls.slack" );
+		if ( Number( "walls" ) < 0.5 || Visible( player, point, state.Body, root, wallSlack, limit ) ) return;
+		var propName = CAnticheatReach.Name( root );
+		var wall = CAnticheatReach.Wall( player, point, root );
+		var wallFacts = new CAnticheatFacts().Text( "object", propName ).Add( "distance (units)", Math.Round( distance ) ).Text( "wall", wall );
+		BlockGrab( grabber, root, e, now, $"grabbed {propName} with the physgun through a wall ({wall})", wallFacts.Json() );
+	}
+
+	void BlockGrab( Connection grabber, GameObject root, IPhysgunEvent.GrabEvent e, double now, string reason, string facts )
+	{
+		if ( !FlagWith( grabber, reason, facts ) ) return;
+		if ( _blocked.ContainsKey( grabber.Id ) || _blocked.Count < MostPlayers )
+		{
+			_blocked[grabber.Id] = root.Id;
+			_blockedSeen[grabber.Id] = now;
+		}
+
 		e.Cancelled = true;
 	}
 
-	static bool Visible( Player player, Vector3 point, Rigidbody body, GameObject root, float slack )
+	static bool Visible( Player player, Vector3 point, Rigidbody body, GameObject root, float slack, float range )
 	{
 		if ( CAnticheatReach.Sees( player, point, root, slack ) ) return true;
-		return body is not null && body.IsValid() && CAnticheatReach.Sees( player, body.FindClosestPoint( player.EyeTransform.Position ), root, slack );
+		return CAnticheatReach.SeesObject( player, root, body, slack, range );
 	}
 
 	/// <summary>The host checks a hand pickup before moving the object (once, at the pickup): judged in <see cref="Settle"/>.</summary>
@@ -135,16 +150,18 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 		_carryRoots.Clear();
 	}
 
-	// A new hold the server's rules refused: the player's game refuses the same grab itself, so it never starts one
+	// Repeated holds the server's rules refused (host-only refusals and 1-2 s prop-protection sync lag are skipped)
 	void Refused( IPhysgunEvent.GrabEvent e, GameObject root, Connection grabber )
 	{
 		if ( !e.Cancelled || root is null || !root.IsValid() || !Watching( grabber ) ) return;
 		if ( _blocked.ContainsKey( grabber.Id ) && _blocked[grabber.Id] == root.Id ) return;
-		// CAnticheat's own "held props aren't floors" refuses, on the host alone, a grab of what the grabber stands on
 		var player = CAnticheatReach.PlayerOf( grabber );
-		if ( player is null || CAnticheatReach.Underfoot( player ) == root ) return;
+		if ( player is null || CAnticheatReach.HostOnlyRefusal( grabber, player, root, false, _scratchRoots, _scratchVisited ) ) return;
+		var count = _refused.Hit( grabber.Id.ToString() + "|phys", RealTime.Now, RefusedWindow );
+		if ( count < RefusedHits ) return;
 		var name = CAnticheatReach.Name( root );
-		FlagWith( grabber, $"grabbed {name} with the physgun, which the server's rules don't let them touch", new CAnticheatFacts().Text( "object", name ).Json() );
+		var facts = new CAnticheatFacts().Text( "object", name ).Add( "attempts", count ).Add( "in (s)", RefusedWindow );
+		FlagWith( grabber, $"repeatedly grabbed {name} with the physgun, which the server's rules don't let them touch", facts.Json() );
 	}
 
 	void Pickup( PlayerCarryEvent e, GameObject root )
@@ -153,36 +170,51 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 		var who = player is null ? null : player.Network.Owner;
 		var body = e.Body;
 		if ( who is null || body is null || !body.IsValid() || root is null || !root.IsValid() || !Watching( who ) ) return;
-		var name = CAnticheatReach.Name( root );
-		var facts = new CAnticheatFacts().Text( "object", name );
-		var reason = PickupReason( e, player, body, root, name, facts );
-		if ( reason is not null ) FlagWith( who, reason, facts.Json() );
+		if ( e.Cancelled )
+		{
+			if ( CAnticheatReach.HostOnlyRefusal( who, player, root, true, _scratchRoots, _scratchVisited ) ) return;
+			var count = _refused.Hit( who.Id.ToString() + "|carry", RealTime.Now, RefusedWindow );
+			if ( count < RefusedHits ) return;
+			var name = CAnticheatReach.Name( root );
+			FlagWith( who, $"repeatedly tried to pick up {name}, which the server's rules don't let them touch",
+				new CAnticheatFacts().Text( "object", name ).Add( "attempts", count ).Json() );
+			return;
+		}
+
+		PickupGeometry( e, who, player, body, root );
 	}
 
-	string PickupReason( PlayerCarryEvent e, Player player, Rigidbody body, GameObject root, string name, CAnticheatFacts facts )
+	void PickupGeometry( PlayerCarryEvent e, Connection who, Player player, Rigidbody body, GameObject root )
 	{
-		if ( e.Cancelled ) return $"picked up {name}, which the server's rules don't let them touch";
 		if ( e.Mass > e.MaxMass + 0.01f )
 		{
-			facts.Add( "mass (kg)", Math.Round( e.Mass ) ).Add( "most a hand carries (kg)", Math.Round( e.MaxMass ) );
-			return $"picked up {name} weighing {Math.Round( e.Mass )} kg, the most a hand carries is {Math.Round( e.MaxMass )} kg";
+			var count = _refused.Hit( who.Id.ToString() + "|mass", RealTime.Now, RefusedWindow );
+			if ( count < RefusedHits ) return;
+			var name = CAnticheatReach.Name( root );
+			var facts = new CAnticheatFacts().Text( "object", name ).Add( "mass (kg)", Math.Round( e.Mass ) ).Add( "most a hand carries (kg)", Math.Round( e.MaxMass ) );
+			FlagWith( who, $"picked up {name} weighing {Math.Round( e.Mass )} kg, the most a hand carries is {Math.Round( e.MaxMass )} kg", facts.Json() );
+			return;
 		}
 
 		var eye = player.EyeTransform.Position;
 		var closest = body.FindClosestPoint( eye );
 		var distance = eye.Distance( closest );
 		var limit = (player.Controller is null ? 0f : player.Controller.ReachLength) + (float)Number( "reach" );
-		facts.Add( "distance (units)", Math.Round( distance ) );
 		if ( distance > limit )
 		{
-			facts.Add( "reach + slack (units)", Math.Round( limit ) );
-			return $"picked up {name} {Math.Round( distance )} units away, beyond a hand's reach of {Math.Round( limit )}";
+			if ( distance <= limit + BlatantCarryMargin && _refused.Hit( who.Id.ToString() + "|reach", RealTime.Now, RefusedWindow ) < RefusedHits ) return;
+			var name = CAnticheatReach.Name( root );
+			var facts = new CAnticheatFacts().Text( "object", name ).Add( "distance (units)", Math.Round( distance ) ).Add( "reach + slack (units)", Math.Round( limit ) );
+			FlagWith( who, $"picked up {name} {Math.Round( distance )} units away, beyond a hand's reach of {Math.Round( limit )}", facts.Json() );
+			return;
 		}
 
-		if ( Number( "walls" ) < 0.5 || CAnticheatReach.Sees( player, closest, root, (float)Number( "walls.slack" ) ) ) return null;
+		var wallSlack = (float)Number( "walls.slack" );
+		if ( Number( "walls" ) < 0.5 || CAnticheatReach.SeesObject( player, root, body, wallSlack, limit ) ) return;
+		var propName = CAnticheatReach.Name( root );
 		var wall = CAnticheatReach.Wall( player, closest, root );
-		facts.Text( "wall", wall );
-		return $"picked up {name} through a wall ({wall})";
+		var wallFacts = new CAnticheatFacts().Text( "object", propName ).Add( "distance (units)", Math.Round( distance ) ).Text( "wall", wall );
+		FlagWith( who, $"picked up {propName} through a wall ({wall})", wallFacts.Json() );
 	}
 
 	public override void Scan( int budget )
@@ -220,6 +252,22 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 		}
 	}
 
+	public override void ClearTransient()
+	{
+		if ( _asks.Count > 0 )
+		{
+			_asks.Clear();
+			_askRoots.Clear();
+			_askWho.Clear();
+		}
+
+		if ( _carries.Count > 0 )
+		{
+			_carries.Clear();
+			_carryRoots.Clear();
+		}
+	}
+
 	// Drops the players whose entry wasn't refreshed for a while
 	void Expire( Dictionary<Guid, double> seen, Dictionary<Guid, Guid> values, double now, double seconds )
 	{
@@ -240,5 +288,10 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 		_blocked.Remove( player.Id );
 		_blockedSeen.Remove( player.Id );
 		_carryOff.Remove( player.Id );
+		var id = player.Id.ToString();
+		_refused.Forget( id + "|phys" );
+		_refused.Forget( id + "|carry" );
+		_refused.Forget( id + "|mass" );
+		_refused.Forget( id + "|reach" );
 	}
 }
