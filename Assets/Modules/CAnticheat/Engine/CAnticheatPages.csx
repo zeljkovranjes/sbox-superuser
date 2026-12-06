@@ -33,7 +33,7 @@ public static class CAnticheatPages
 		item["checks"] = JsonValue.Create( module.Checks.Count );
 		var last = module.Flags.Last( "" );
 		item["lastId"] = JsonValue.Create( last is null ? "" : last.Id );
-		item["lastText"] = JsonValue.Create( last is null ? "" : $"{last.Name} {CAnticheatUi.Outcome( last.Action, last.DryRun )} by {Title( module, last.Check )}: {last.Reason}" );
+		item["lastText"] = JsonValue.Create( last is null ? "" : $"{last.Name} {CAnticheatUi.Outcome( last.Action, last.DryRun, last.Failed )} by {Title( module, last.Check )}: {last.Reason}" );
 		return item;
 	}
 

@@ -126,7 +126,8 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		_window.Title = "Evidence: " + CAnticheatUi.Text( flag, "name" );
 		_who.Text = $"{CAnticheatUi.Text( flag, "name" )}  {CAnticheatUi.Text( flag, "steamId" )}";
 		_what.Text = $"{CAnticheatUi.Text( flag, "checkTitle" )}: {CAnticheatUi.Text( flag, "reason" )}";
-		_outcome.Text = $"{CAnticheatUi.Outcome( action, dry )}, {CAnticheatUi.Strikes( flag )}, {CAnticheatUi.Exact( at )}";
+		var failed = CAnticheatUi.Text( flag, "failed" );
+		_outcome.Text = $"{(failed == "" ? CAnticheatUi.Outcome( action, dry, "" ) : failed)}, {CAnticheatUi.Strikes( flag )}, {CAnticheatUi.Exact( at )}";
 		_outcome.SetClass( "error", CAnticheatUi.Tone( action, dry ) == "error" );
 		_outcome.SetClass( "warn", CAnticheatUi.Tone( action, dry ) == "warn" );
 		var bundle = flag["bundle"] as JsonObject;
