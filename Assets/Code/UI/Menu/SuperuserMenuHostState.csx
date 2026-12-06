@@ -10,6 +10,7 @@ public static class SuperuserMenuHostState
 	{
 		if ( message["access"] is JsonObject access && !Access( menu, access, versions ) ) return;
 		if ( message["server"] is JsonObject server ) Server( menu, server );
+		if ( message["online"] is JsonArray online ) Online( menu, online );
 		if ( message["problems"] is JsonArray problems ) Problems( menu, problems );
 		if ( message["activity"] is JsonArray activity ) Activity( menu, activity );
 		if ( message["commands"] is JsonArray commands ) Commands( menu, commands );
@@ -53,6 +54,15 @@ public static class SuperuserMenuHostState
 		server.StartedTicks = SuperuserMenuHostRows.Long( json, "started" );
 		server.Version = SuperuserMenuHostRows.Text( json, "version" );
 		server.Dedicated = SuperuserMenuHostRows.Bool( json, "dedicated" );
+	}
+
+	// Who is online, as the host saw them for this staff member (names, ranks, states, what they may do to each)
+	static void Online( SuperuserMenuData menu, JsonArray array )
+	{
+		var players = menu.Players();
+		players.Clear();
+		for ( int i = 0; i < array.Count && i < MostRows; i++ )
+			if ( array[i] is JsonObject json ) players.Add( SuperuserMenuHostRows.Player( json ) );
 	}
 
 	static void Problems( SuperuserMenuData menu, JsonArray array )

@@ -92,6 +92,7 @@ public static class SuperuserMenuHostRows
 		player.Name = Text( json, "name" );
 		player.Rank = Text( json, "rank" );
 		player.RankTitle = Text( json, "rankTitle" );
+		player.RankEndsTicks = Long( json, "rankEnds" );
 		player.IsStaff = Bool( json, "staff" );
 		player.Ping = Int( json, "ping" );
 		player.JoinedTicks = Long( json, "joined" );
@@ -150,6 +151,7 @@ public static class SuperuserMenuHostRows
 		profile.Names = Texts( json, "names" );
 		profile.Rank = Text( json, "rank" );
 		profile.RankTitle = Text( json, "rankTitle" );
+		profile.RankEndsTicks = Long( json, "rankEnds" );
 		profile.Online = Bool( json, "online" );
 		profile.Ping = Int( json, "ping" );
 		profile.FirstSeenTicks = Long( json, "firstSeen" );

@@ -127,7 +127,7 @@ public static class SuperuserMenuRankLists
 		json["steamId"] = JsonValue.Create( steamId );
 		json["name"] = JsonValue.Create( SuperuserMenuJson.Name( state, steamId ) );
 		json["rank"] = JsonValue.Create( state.Data.Owners.Contains( steamId ) ? SuperuserGroup.OwnerId : user is null || user.Groups().Count == 0 ? SuperuserRanks.PlayerGroup : user.Groups()[0] );
-		json["expires"] = JsonValue.Create( 0 );
+		json["expires"] = JsonValue.Create( SuperuserMenuPlayerLists.RankEnds( state, steamId ) );
 		json["direct"] = JsonValue.Create( user is null ? 0 : user.Permissions.Count );
 		if ( !full ) return json;
 		json["allowed"] = SuperuserMenuJson.Texts( Entries( user is null ? null : user.Permissions, SuperuserPermissionEffect.Allow ) );

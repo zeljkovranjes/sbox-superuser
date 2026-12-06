@@ -28,6 +28,27 @@ public static class SuperuserMenuPlayerLists
 		return SuperuserMenuJson.Page( items, matches.Count );
 	}
 
+	/// <summary>
+	/// Every player online, pushed to staff (the command bar's and forms' player names, Home's staff online, the
+	/// players count): the same row as a page's, in join order, without the ping (which moves every few seconds).
+	/// </summary>
+	public static JsonArray Pushed( SuperuserHostState state, string actor )
+	{
+		var now = SuperuserHostState.Now();
+		var rows = new JsonArray();
+		var players = state.Players();
+		for ( int i = 0; i < players.Count && i < SuperuserArgumentParser.MaximumOnlinePlayers; i++ )
+		{
+			var connection = players[i];
+			var id = SuperuserHostState.PlayerId( connection );
+			if ( id is null ) continue;
+			var row = Row( state, actor, id, connection.DisplayName, true, now );
+			row["joined"] = JsonValue.Create( SuperuserMenuJson.Ticks( state.Menu.JoinedAt( id ) ) );
+			rows.Add( row );
+		}
+		return rows;
+	}
+
 	public static JsonObject Recent( SuperuserHostState state, SuperuserMenuHost menu, string actor, SuperuserMenuRequest request )
 	{
 		var matches = new List<SuperuserMenuDeparted>();
@@ -59,6 +80,7 @@ public static class SuperuserMenuPlayerLists
 		json["name"] = JsonValue.Create( name ?? "" );
 		json["rank"] = JsonValue.Create( rank );
 		json["rankTitle"] = JsonValue.Create( SuperuserMenuJson.Title( rank ) );
+		json["rankEnds"] = JsonValue.Create( RankEnds( state, id ) );
 		json["staff"] = JsonValue.Create( state.IsStaff( id ) );
 		json["online"] = JsonValue.Create( online );
 		json["warnings"] = JsonValue.Create( state.Has( actor, SuperuserPermissions.History ) ? state.Data.Ledger.WarningPoints( id, 0 ) : -1 );
@@ -77,6 +99,13 @@ public static class SuperuserMenuPlayerLists
 		json["gagReason"] = JsonValue.Create( !gags || gag is null ? "" : gag.Reason );
 		Actions( state, actor, id, online, ban is not null, gag is not null, json );
 		return json;
+	}
+
+	/// <summary>When the player's temporary rank ends (UTC ticks); 0 for a rank held for good.</summary>
+	public static long RankEnds( SuperuserHostState state, string steamId )
+	{
+		var user = state.Data.Ranks.User( steamId );
+		return user is not null && user.IsTemporary ? SuperuserMenuJson.Ticks( user.Until ) : 0;
 	}
 
 	/// <summary>
@@ -121,6 +150,7 @@ public static class SuperuserMenuPlayerLists
 		json["names"] = SuperuserMenuJson.Texts( seen is null ? new List<string>() : seen.Names() );
 		json["rank"] = JsonValue.Create( rank );
 		json["rankTitle"] = JsonValue.Create( SuperuserMenuJson.Title( rank ) );
+		json["rankEnds"] = JsonValue.Create( RankEnds( state, steamId ) );
 		json["online"] = JsonValue.Create( connection is not null );
 		json["ping"] = JsonValue.Create( connection is null ? 0 : (int)connection.Ping );
 		json["firstSeen"] = JsonValue.Create( seen is null ? 0 : SuperuserMenuJson.Ticks( seen.First ) );
