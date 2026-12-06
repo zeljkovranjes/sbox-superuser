@@ -127,18 +127,19 @@ public sealed class SuperuserRollbackPlan
 	}
 
 	// The staff member's edits in the period on records that stay, each record's newest first (so each changes back to
-	// the value the one before it left): changed back while the value is still theirs
+	// the value the one before it left): changed back while the value is still theirs. A lifted record's reason is
+	// changed back too; its end no longer matters
 	void Edited( List<SuperuserModerationRecord> records, SuperuserModerationLedger ledger )
 	{
 		var index = 0;
 		for ( var i = records.Count - 1; i >= 0; i-- )
 		{
 			var record = records[i];
-			if ( record.IsRevoked || _lifting.Contains( record.Id ) || record.EditCount == 0 ) continue;
+			if ( _lifting.Contains( record.Id ) || record.EditCount == 0 ) continue;
 			var edits = record.Edits();
 			for ( var j = edits.Count - 1; j >= 0; j-- )
 			{
-				if ( edits[j].Actor != Staff || edits[j].Time < Since ) continue;
+				if ( edits[j].Actor != Staff || edits[j].Time < Since || (edits[j].IsExpires && record.IsRevoked) ) continue;
 				Revert( ledger, record, edits[j], index );
 				index++;
 			}

@@ -37,10 +37,11 @@ public static class SuperuserRollbackTests
 		ledger.Amend( "e0", ledger.DraftAmend( "e0", "ee01", Rogue, SuperuserModerationEdit.ExpiresField, "9h", Now - Hour ) );
 		ledger.Amend( "f0", ledger.DraftAmend( "f0", "ff01", Rogue, SuperuserModerationEdit.ReasonField, "Nothing", Now - Hour ) );
 		ledger.Amend( "f0", ledger.DraftAmend( "f0", "ff02", Admin, SuperuserModerationEdit.ReasonField, "Spam, confirmed", Now - Hour + 60 ) );
+		ledger.Amend( "a0", ledger.DraftAmend( "a0", "aa01", Rogue, SuperuserModerationEdit.ReasonField, "Rewritten", Now - Hour ) );
 
 		var plan = SuperuserRollbackPlan.Make( ledger, "77", Rogue, Owner, Now - 2 * Hour, Now );
-		Check( failures, "the plan: lift 2, put back 1, change back 1, a kick counted, a changed-since edit skipped", plan.Lifts == 2 && plan.Reinstates == 1
-			&& plan.Reverts == 1 && plan.Kicks == 1 && plan.Skipped == 1 && plan.Count == 4 && ledger.Active( A, SuperuserModerationKind.Ban, Now ) is not null );
+		Check( failures, "the plan: lift 2, put back 1, change back 2, a kick counted, a changed-since edit skipped", plan.Lifts == 2 && plan.Reinstates == 1
+			&& plan.Reverts == 2 && plan.Kicks == 1 && plan.Skipped == 1 && plan.Count == 5 && ledger.Active( A, SuperuserModerationKind.Ban, Now ) is not null );
 
 		ledger.Log( "b2", SuperuserModerationKind.Note, B, Rogue, "After the preview", "", 0, Now + 10 );
 		var again = SuperuserRollbackPlan.Make( ledger, "78", Rogue, Owner, Now - 2 * Hour, Now + 20 );
@@ -48,15 +49,15 @@ public static class SuperuserRollbackTests
 
 		var change = SuperuserJournalChange.Read( SuperuserJournalChange.Moderation( plan.Change() ).Write(), "test" );
 		var applied = change.Apply( data, Now + 30 ) is null && change.Apply( data, Now + 30 ) is null;
-		Check( failures, "applied once, every step landed", applied && SuperuserModerationChanges.Landed( plan.Change(), ledger ) == 4 && ledger.All().Count == 9 );
+		Check( failures, "applied once, every step landed", applied && SuperuserModerationChanges.Landed( plan.Change(), ledger ) == 5 && ledger.All().Count == 9 );
 		Check( failures, "the rogue's ban and warning are lifted, their older ban untouched", ledger.Active( A, SuperuserModerationKind.Ban, Now + 30 ) is null
 			&& ledger.WarningPoints( B, 0 ) == 0 && ledger.ById( "a0" ).RevokedBy == Admin );
 		var back = ledger.Active( D, SuperuserModerationKind.Ban, Now + 30 );
 		Check( failures, "the ban they lifted is in force again, by the owner, as long as before", back is not null && back.Actor == Owner && back.Expires == 0
 			&& back.Reason == "Cheating" );
 		var e = ledger.ById( "e0" );
-		Check( failures, "their edit is changed back, both kept in history", e.Expires == Now - 8 * Hour + 7 * 24 * Hour && e.EditCount == 2
-			&& ledger.ById( "f0" ).Reason == "Spam, confirmed" );
+		Check( failures, "their edits are changed back (a lifted record's reason too), all kept in history", e.Expires == Now - 8 * Hour + 7 * 24 * Hour
+			&& e.EditCount == 2 && ledger.ById( "f0" ).Reason == "Spam, confirmed" && ledger.ById( "a0" ).Reason == "Before the period" );
 		Check( failures, "the note after the preview stays", !ledger.ById( "b2" ).IsRevoked );
 		return failures;
 	}
