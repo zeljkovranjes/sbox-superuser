@@ -17,23 +17,25 @@ public static class SuperuserRankActions
 		}
 
 		if ( rank == SuperuserGroup.OwnerId ) return MakeOwner( state, host, target );
+		var problem = Assign( data.Ranks, target, rank );
+		if ( problem is not null ) return SuperuserCommandResult.Refused( "conflict", problem );
+		data.MarkRanks();
+
+		// Ownership goes only once the new rank is in place
 		if ( data.Owners.Contains( target ) )
 		{
 			try
 			{
 				data.Owners.Remove( target );
+				data.MarkOwners();
 			}
 			catch ( Exception e )
 			{
-				return SuperuserCommandResult.Refused( "conflict", e.Message );
+				state.Rebuild( host );
+				return SuperuserCommandResult.Refused( "conflict", $"{state.Who( target )} is now {rank}, but stays an owner: {e.Message}" );
 			}
-
-			data.MarkOwners();
 		}
 
-		var problem = Assign( data.Ranks, target, rank );
-		if ( problem is not null ) return SuperuserCommandResult.Refused( "conflict", problem );
-		data.MarkRanks();
 		state.Rebuild( host );
 		state.Notify( host, state.FindPlayer( target ), $"Your rank is now {rank}." );
 		return SuperuserCommandResult.Success( $"{state.Who( target )} is now {rank}." );
@@ -52,6 +54,7 @@ public static class SuperuserRankActions
 		}
 
 		state.Data.MarkOwners();
+		state.Claim.Close( state );
 		state.Rebuild( host );
 		state.Notify( host, state.FindPlayer( target ), "You are now an owner of this server." );
 		return SuperuserCommandResult.Success( $"{state.Who( target )} is now an owner." );

@@ -18,6 +18,9 @@ public sealed class SuperuserHost : Component
 	/// <summary>What this machine heard from the host (every machine).</summary>
 	public SuperuserClientState Client => _client;
 
+	/// <summary>The game's adapter on this object, or null when the game has none.</summary>
+	public SuperuserGameAdapter Adapter => GameObject.Components.Get<SuperuserGameAdapter>();
+
 	/// <summary>Whether this machine is the host (or playing alone).</summary>
 	public static bool IsHostMachine() => !Networking.IsActive || Networking.IsHost;
 
@@ -32,6 +35,12 @@ public sealed class SuperuserHost : Component
 
 	}
 
+	// The object is going away (scene change, shutdown): save what is still unsaved
+	protected override void OnDestroy()
+	{
+		if ( _state is not null ) _state.Flush();
+	}
+
 	/// <summary>A player's command request (see <see cref="SuperuserRequest"/>); validated, rate limited and answered privately.</summary>
 	[Rpc.Host]
 	public void Ask( string json )
@@ -41,7 +50,7 @@ public sealed class SuperuserHost : Component
 	}
 
 	/// <summary>The host's answer to one of this player's requests (only they receive it).</summary>
-	[Rpc.Broadcast( NetPermission.HostOnly )]
+	[Rpc.Broadcast( NetFlags.HostOnly )]
 	public void Answer( string json )
 	{
 		if ( !FromHost() ) return;
@@ -49,7 +58,7 @@ public sealed class SuperuserHost : Component
 	}
 
 	/// <summary>The commands this player may run (only they receive it).</summary>
-	[Rpc.Broadcast( NetPermission.HostOnly )]
+	[Rpc.Broadcast( NetFlags.HostOnly )]
 	public void Catalog( string json )
 	{
 		if ( !FromHost() ) return;
@@ -57,7 +66,7 @@ public sealed class SuperuserHost : Component
 	}
 
 	/// <summary>A line for this player's chat box (only they receive it).</summary>
-	[Rpc.Broadcast( NetPermission.HostOnly )]
+	[Rpc.Broadcast( NetFlags.HostOnly )]
 	public void Notice( string text )
 	{
 		if ( !FromHost() ) return;

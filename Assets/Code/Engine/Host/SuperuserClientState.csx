@@ -50,5 +50,4 @@ public sealed class SuperuserClientState
 		for ( var i = 0; i < lines.Length && i < MaximumLines; i++ )
 			if ( lines[i] != "" ) Sandbox.Platform.Chat.AddText( lines[i] );
 	}
-
 }

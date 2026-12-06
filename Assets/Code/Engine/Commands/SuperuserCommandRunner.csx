@@ -16,7 +16,7 @@ public static class SuperuserCommandRunner
 		if ( !dispatch.IsReady )
 		{
 			if ( dispatch.Outcome == "denied" && dispatch.Command is not null )
-				state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, actorName, dispatch.Command.Name, Arguments( line ), null, "denied", dispatch.Message );
+				state.AuditRefusal( actor + "|" + dispatch.Command.Name, actor, actorName, dispatch.Command.Name, Arguments( line ), null, dispatch.Message );
 			return SuperuserCommandResult.Refused( dispatch.Outcome, dispatch.Message + Choices( dispatch ) );
 		}
 
@@ -38,6 +38,7 @@ public static class SuperuserCommandRunner
 
 		if ( audited || result.Outcome == "denied" )
 			state.Audit( id, SuperuserAuditStage.Outcome, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, result.Outcome, result.Message );
+		if ( audited && result.Outcome == "success" ) state.AwaitSave( caller );
 		return result;
 	}
 

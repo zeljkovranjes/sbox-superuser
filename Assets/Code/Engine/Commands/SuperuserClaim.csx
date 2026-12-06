@@ -23,8 +23,18 @@ public sealed class SuperuserClaim
 		Log.Info( $"Superuser: this server has no owner yet. Join it and run /claim {_code} in Superuser's command bar to become its owner. The code works once." );
 	}
 
+	/// <summary>The server has an owner now: the code is spent and /claim goes away.</summary>
+	public void Close( SuperuserHostState state )
+	{
+		if ( _code is null ) return;
+		_code = null;
+		state.Dispatcher.Unregister( Owner );
+		state.CatalogsChanged();
+	}
+
 	public SuperuserCommandResult Run( SuperuserHostState state, SuperuserHost host, string actor, string code )
 	{
+		if ( _code is not null && state.Data.Owners.Count > 0 ) Close( state );
 		if ( _code is null ) return SuperuserCommandResult.Refused( "nochange", "This server already has an owner." );
 		if ( actor == SuperuserRankResolver.Console ) return SuperuserCommandResult.Refused( "invalid", "Only a player can claim the server." );
 		var tries = _tries.ContainsKey( actor ) ? _tries[actor] : 0;
@@ -37,8 +47,7 @@ public sealed class SuperuserClaim
 
 		state.Data.Owners.Add( actor );
 		state.Data.MarkOwners();
-		_code = null;
-		state.Dispatcher.Unregister( Owner );
+		Close( state );
 		state.Rebuild( host );
 		Log.Info( $"Superuser: {state.Who( actor )} claimed the server and is now its owner." );
 		return SuperuserCommandResult.Success( "You are now this server's owner." );

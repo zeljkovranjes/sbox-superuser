@@ -12,6 +12,11 @@ public sealed class SuperuserHostState
 	const float SlowNoticeSeconds = 5f;
 	const int KeptNotices = 20;
 	const int NoticesOnJoin = 5;
+	const float RefusalAuditSeconds = 60f;
+	const int MaximumRefusalKeys = 2048;
+	const int StaffOnlyAuditParts = 10;
+	const int MaximumAwaiting = 64;
+	const int MaximumFlushSaves = 12;
 
 	SuperuserDataStore _store = new SuperuserDataStore();
 	SuperuserData _data = new SuperuserData();
@@ -31,6 +36,12 @@ public sealed class SuperuserHostState
 	float _backupAt = -100f;
 	string _backupDay = "";
 	string _saveError = "";
+	string _backupError = "";
+	Dictionary<string, float> _refusedAt = new Dictionary<string, float>();
+	Dictionary<string, int> _refusedSince = new Dictionary<string, int>();
+	List<Connection> _awaiting = new List<Connection>();
+	List<string> _awaitingKinds = new List<string>();
+	List<bool> _awaitingTold = new List<bool>();
 
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
 	public SuperuserData Data => _data;
@@ -70,7 +81,8 @@ public sealed class SuperuserHostState
 			Backup( host );
 		}
 
-		foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
+		if ( _data.HasWarnings )
+			foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
 	}
 
 	// One loading step a frame: every frame stays inside the instruction budget, startup takes a few dozen frames
@@ -108,7 +120,7 @@ public sealed class SuperuserHostState
 			Left( left );
 		}
 
-		var owners = RuntimeOwners();
+		var owners = RuntimeOwners( host.Adapter );
 		if ( !owners.SetEquals( _runtimeOwners ) )
 		{
 			_runtimeOwners = owners;
@@ -135,14 +147,14 @@ public sealed class SuperuserHostState
 		_catalogsDirty = true;
 	}
 
-	// The host of a listen server and everyone Sandbox counts as an admin are owners while online
-	HashSet<string> RuntimeOwners()
+	// The host of a listen server and everyone the game counts as an admin are owners while online
+	HashSet<string> RuntimeOwners( SuperuserGameAdapter adapter )
 	{
 		var owners = new HashSet<string>();
 		foreach ( var connection in Connection.All )
 		{
 			var id = PlayerId( connection );
-			if ( id is not null && (connection.IsHost || Permissions.Has( connection, Permissions.Admin )) ) owners.Add( id );
+			if ( id is not null && (connection.IsHost || (adapter is not null && adapter.IsGameAdmin( connection ))) ) owners.Add( id );
 		}
 
 		return owners;
@@ -162,6 +174,15 @@ public sealed class SuperuserHostState
 		foreach ( var connection in _online.Values )
 			if ( PlayerId( connection ) == steamId ) return connection;
 		return null;
+	}
+
+	/// <summary>The online players' connections (a copy).</summary>
+	public List<Connection> Players()
+	{
+		var players = new List<Connection>();
+		foreach ( var connection in _online.Values )
+			if ( PlayerId( connection ) is not null ) players.Add( connection );
+		return players;
 	}
 
 	/// <summary>The online players, as player arguments can name them.</summary>
@@ -303,16 +324,55 @@ public sealed class SuperuserHostState
 		if ( failed is not null ) Log.Warning( "Superuser: an audit entry wasn't logged: " + failed );
 	}
 
+	/// <summary>
+	/// Audits a refusal (no permission, a banned player joining) at most once a minute per key, with how many were left
+	/// out since, and never in the day's last parts, which stay for staff actions.
+	/// </summary>
+	public void AuditRefusal( string key, string actor, string actorName, string command, string arguments, List<string> targets, string message )
+	{
+		if ( _data.Audit.Part >= SuperuserAuditFormat.MaximumPartsPerDay - StaffOnlyAuditParts ) return;
+		var now = RealTime.Now;
+		if ( _refusedAt.ContainsKey( key ) && now - _refusedAt[key] < RefusalAuditSeconds )
+		{
+			_refusedSince[key] = (_refusedSince.ContainsKey( key ) ? _refusedSince[key] : 0) + 1;
+			return;
+		}
+
+		if ( _refusedAt.Count >= MaximumRefusalKeys )
+		{
+			_refusedAt.Clear();
+			_refusedSince.Clear();
+		}
+
+		var skipped = _refusedSince.ContainsKey( key ) ? _refusedSince[key] : 0;
+		_refusedAt[key] = now;
+		_refusedSince[key] = 0;
+		var more = skipped > 0 ? $" ({skipped} more like it in the last minute)" : "";
+		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, actorName, command, arguments, targets, "denied", message + more );
+	}
+
 	/// <summary>A chat line for one player.</summary>
 	public void Notify( SuperuserHost host, Connection connection, string text )
 	{
 		if ( connection is not null ) host.SendNotice( connection, text );
 	}
 
-	/// <summary>A notice for staff: the log, every online player who reads the audit, and staff who join later.</summary>
+	/// <summary>A problem for staff: logged as a warning, sent to every online player who reads the audit, kept for staff who join later.</summary>
 	public void NotifyStaff( SuperuserHost host, string text )
 	{
 		Log.Warning( "Superuser: " + text );
+		TellStaff( host, text );
+	}
+
+	/// <summary>News for staff (no problem): logged as information, sent and kept like <see cref="NotifyStaff"/>.</summary>
+	public void InformStaff( SuperuserHost host, string text )
+	{
+		Log.Info( "Superuser: " + text );
+		TellStaff( host, text );
+	}
+
+	void TellStaff( SuperuserHost host, string text )
+	{
 		_notices.Add( text );
 		if ( _notices.Count > KeptNotices ) _notices.RemoveAt( 0 );
 		foreach ( var connection in _online.Values )
@@ -326,6 +386,7 @@ public sealed class SuperuserHostState
 	{
 		if ( !_data.IsDirty || now < _saveAt ) return;
 		var failed = _data.SaveNext( _store, Now() );
+		Confirm( host, _data.LastKind, failed );
 		if ( failed is null )
 		{
 			_saveError = "";
@@ -338,12 +399,61 @@ public sealed class SuperuserHostState
 		NotifyStaff( host, failed + " Trying again every few seconds; changes are kept until then." );
 	}
 
+	/// <summary>The caller's change is in memory; they hear "Saved." once each changed kind is on disk, or why not yet.</summary>
+	public void AwaitSave( Connection caller )
+	{
+		if ( caller is null ) return;
+		foreach ( var kind in _data.ChangedKinds() )
+		{
+			if ( _awaiting.Count >= MaximumAwaiting ) return;
+			_awaiting.Add( caller );
+			_awaitingKinds.Add( kind );
+			_awaitingTold.Add( false );
+		}
+	}
+
+	void Confirm( SuperuserHost host, string kind, string failed )
+	{
+		for ( var i = _awaiting.Count - 1; i >= 0; i-- )
+		{
+			if ( _awaitingKinds[i] != kind ) continue;
+			if ( failed is null )
+			{
+				Notify( host, _awaiting[i], $"Saved ({kind})." );
+				_awaiting.RemoveAt( i );
+				_awaitingKinds.RemoveAt( i );
+				_awaitingTold.RemoveAt( i );
+			}
+			else if ( !_awaitingTold[i] )
+			{
+				_awaitingTold[i] = true;
+				Notify( host, _awaiting[i], $"Not saved yet: {failed} Superuser keeps trying; the change holds until a restart." );
+			}
+		}
+	}
+
+	/// <summary>Saves what is still unsaved right away (the host object is going away), a bounded number of times.</summary>
+	public void Flush()
+	{
+		if ( !_ready ) return;
+		for ( var i = 0; i < MaximumFlushSaves && _data.IsDirty; i++ ) _data.SaveNext( _store, Now() );
+		if ( _data.IsDirty ) Log.Warning( "Superuser: some changes couldn't be saved before the server stopped." );
+	}
+
 	void Backup( SuperuserHost host )
 	{
 		var day = SuperuserUtc.Day( Now() );
 		if ( day == _backupDay ) return;
 		var problem = _data.Backup( _store, day );
-		if ( problem is null ) _backupDay = day;
-		else NotifyStaff( host, problem );
+		if ( problem is null )
+		{
+			_backupDay = day;
+			_backupError = "";
+			return;
+		}
+
+		if ( problem == _backupError ) return;
+		_backupError = problem;
+		NotifyStaff( host, problem );
 	}
 }

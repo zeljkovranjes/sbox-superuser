@@ -48,5 +48,4 @@ public static class Superuser
 		if ( host is null || host.State is null ) throw new Exception( "This part of Superuser runs on the host only." );
 		return host.State;
 	}
-
 }
