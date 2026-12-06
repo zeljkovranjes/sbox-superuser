@@ -77,8 +77,8 @@ public sealed class SuperuserModerationRecord
 		return true;
 	}
 
-	// Lowercase hex and dashes, as Guid.NewGuid().ToString() gives
-	static bool IsId( string id )
+	/// <summary>Record and request ids: 1-64 lowercase hex digits and dashes, as Guid.NewGuid().ToString() gives.</summary>
+	public static bool IsId( string id )
 	{
 		if ( string.IsNullOrEmpty( id ) || id.Length > MaximumIdLength ) return false;
 		foreach ( var character in id )
