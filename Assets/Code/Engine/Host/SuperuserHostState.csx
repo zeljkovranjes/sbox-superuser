@@ -286,7 +286,9 @@ public sealed class SuperuserHostState
 	// ---- Players
 
 	// A player counts as online once fully connected: before that their machine doesn't have Superuser's object yet,
-	// so the catalog and notices sent on joining would be lost
+	// so the catalog and notices sent on joining would be lost. On a host that took over, Connection.All can still hold
+	// MockConnection entries from when this machine was a client (Address "", no channel of their own); those aren't
+	// connected to this host
 	void Track( SuperuserHost host )
 	{
 		var owners = RuntimeOwners( host.Adapter );
@@ -299,7 +301,7 @@ public sealed class SuperuserHostState
 		var seen = new HashSet<string>();
 		foreach ( var connection in Connection.All )
 		{
-			if ( !connection.IsActive && !connection.IsHost ) continue;
+			if ( (!connection.IsActive && !connection.IsHost) || connection.Address == "" ) continue;
 			var key = connection.Id.ToString();
 			seen.Add( key );
 			if ( _online.ContainsKey( key ) ) continue;
