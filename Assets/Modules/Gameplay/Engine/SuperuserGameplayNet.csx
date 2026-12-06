@@ -50,6 +50,7 @@ public sealed class SuperuserGameplayNet : Component
 		holder.Components.Create<SuperuserGameplayNet>();
 		var hooks = holder.Components.Create<SuperuserGameplayHooks>();
 		hooks.Flags = hooks.Flags | ComponentFlags.NotNetworked;
+		hooks.CleanLoaded();
 		if ( Networking.IsActive ) holder.NetworkSpawn();
 	}
 

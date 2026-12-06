@@ -251,9 +251,13 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	{
 	}
 
-	// A save written while a burn had the engine's fire turned off: that fire is lit again, so the barrel burns down;
-	// a flung tag a save kept (older saves) comes off, as nothing would ever take it away
-	public void AfterLoad( string filename )
+	public void AfterLoad( string filename ) => CleanLoaded();
+
+	/// <summary>
+	/// The host, after a save loads (and when Gameplay starts in the new scene, since a save changes scenes before
+	/// Superuser boots): takes off any flung tag a save kept, and relights any disabled engine fire under a burning prop.
+	/// </summary>
+	public void CleanLoaded()
 	{
 		if ( !SuperuserHost.IsHostMachine() ) return;
 		var stale = 0;
