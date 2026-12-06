@@ -45,6 +45,11 @@ public static class SuperuserRankResolverTests
 		var equal = new SuperuserRankResolver( ranks, owners, known, true );
 		Check( failures, "equal rank allowed by the setting", equal.MayAct( AdminA, "admin.players.kick", AdminB ).IsAllowed );
 		Check( failures, "owners protected even with the setting", equal.MayAct( AdminA, "admin.players.kick", Owner ).Outcome == SuperuserRankOutcome.OwnerProtected );
+		var coOwners = new SuperuserOwners();
+		coOwners.Add( Owner );
+		coOwners.Add( AdminB );
+		Check( failures, "owners never act on owners, even with the setting", new SuperuserRankResolver( ranks, coOwners, known, true )
+			.MayAct( Owner, "admin.players.kick", AdminB ).Outcome == SuperuserRankOutcome.OwnerProtected );
 		Check( failures, "no acting on yourself", strict.MayAct( Owner, "admin.players.kick", Owner ).Outcome == SuperuserRankOutcome.SelfTarget );
 		Check( failures, "console targets owners", strict.MayAct( SuperuserRankResolver.Console, "admin.players.kick", Owner ).IsAllowed );
 		Check( failures, "cached answers stay per target rank", strict.MayAct( AdminA, "admin.players.kick", Owner ).Outcome == SuperuserRankOutcome.OwnerProtected

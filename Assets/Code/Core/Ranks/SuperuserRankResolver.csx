@@ -2,8 +2,8 @@
 /// Answers "may A do permission P (to player B)" with a reason. Permissions are exact keys, denied until granted:
 /// a direct player entry beats group entries, and among groups a deny beats an allow. Owners have every known
 /// permission; the server console has every known permission and may target anyone. Against a player, the actor's
-/// immunity must be higher than the target's (or equal, when <c>equalRankMayAct</c>); a non-owner never acts on an
-/// owner, and nobody on themself.
+/// immunity must be higher than the target's (or equal, when <c>equalRankMayAct</c>); nobody but the console acts on an
+/// owner (not even another owner: the setting is for staff ranks), and nobody on themself.
 /// It works on its own copy of the ranks and owners taken when it is made: later edits to them don't reach it, so
 /// apply an edit by making a new resolver and swap it in only once that succeeded. Answers are cached, so repeated
 /// checks (tools, physgun, damage) don't allocate.
@@ -170,8 +170,8 @@ public sealed class SuperuserRankResolver
 		var actorLevel = decision.ActorImmunity;
 		if ( targetLevel < 0 ) return Result( SuperuserRankOutcome.SelfTarget, "You can't do this to yourself.", actorLevel, actorLevel );
 		if ( actor == Console ) return Allowed( "The server console may target anyone.", actorLevel, targetLevel );
-		if ( targetLevel == SuperuserOwners.OwnerImmunity && !_owners.Contains( actor ) )
-			return Result( SuperuserRankOutcome.OwnerProtected, "Owners can only be targeted by other owners.", actorLevel, targetLevel );
+		if ( targetLevel == SuperuserOwners.OwnerImmunity )
+			return Result( SuperuserRankOutcome.OwnerProtected, "Owners can't be targeted; remove them from the owner list first.", actorLevel, targetLevel );
 		if ( targetLevel > actorLevel )
 			return Result( SuperuserRankOutcome.Immune, $"The target outranks you (immunity {targetLevel}, yours {actorLevel}).", actorLevel, targetLevel );
 		if ( targetLevel == actorLevel && !_equalRankMayAct )
