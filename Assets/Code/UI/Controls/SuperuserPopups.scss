@@ -193,7 +193,7 @@
 			cursor: default;
 			&:hover { background-color: transparent; }
 			.superuser-icon { opacity: 0.25; }
-			.item-label, .item-hint { color: $text-3; }
+			.item-label { color: $text-3; }
 		}
 	}
 
@@ -210,9 +210,6 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-
-	// Its key or the /command it runs
-	.item-hint { flex-shrink: 0; margin-left: 16px; font-family: $font-ui; font-size: $fs-kbd; text-align: right; color: $text-2; white-space: nowrap; }
 
 	.submenu-mark { width: 12px; height: 12px; flex-shrink: 0; margin-left: 12px; }
 

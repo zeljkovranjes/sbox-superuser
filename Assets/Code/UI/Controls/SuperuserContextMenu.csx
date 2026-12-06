@@ -1,7 +1,8 @@
 /// <summary>
-/// A right-click menu: rows of actions, each with an optional icon on the left (a fixed column, so labels line up) and
-/// its key on the right, headings, separators and submenus (a chevron; they open beside their row on hover, click or
-/// Right, on the other side of the menu when there is no room). Picking an action closes the whole menu, then runs it;
+/// A right-click menu: rows of actions, each an optional icon on the left (a fixed column, so labels line up) and its
+/// name (the /command it runs only in its tooltip), headings, separators and submenus (a chevron; they open beside
+/// their row on hover, click or Right, on the other side of the menu when there is no room). Picking an action closes
+/// the whole menu, then runs it;
 /// a disabled one is dimmed and says why in its tooltip; one with the delete or ban icon is destructive and shows red. The
 /// same menu serves rows and players picked in the world.
 /// - <see cref="OpenAt"/> opens it at the cursor in its own layer, kept on screen (a press outside or Escape closes).
@@ -71,27 +72,30 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 	}
 
 	/// <summary>
-	/// Adds an action with an icon ("" for none), its key or command ("" for none) and, when disabled, why (it shows
-	/// dimmed and can't be picked). One with the delete or ban icon is destructive and shows red.
+	/// Adds an action with an icon ("" for none), the /command it runs ("" for none; shown only in the row's tooltip)
+	/// and, when disabled, why (it shows dimmed and can't be picked). One with the delete or ban icon is destructive and
+	/// shows red.
 	/// </summary>
-	public Sandbox.UI.Panel Add( string icon, string label, string shortcut, bool enabled, string reason, System.Action action )
+	public Sandbox.UI.Panel Add( string icon, string label, string command, bool enabled, string reason, System.Action action )
 	{
-		return Item( icon, label, shortcut, enabled, reason, action );
+		return Item( icon, label, command, enabled, reason, action );
 	}
 
-	Sandbox.UI.Panel Item( string icon, string label, string shortcut, bool enabled, string reason, System.Action action )
+	Sandbox.UI.Panel Item( string icon, string label, string command, bool enabled, string reason, System.Action action )
 	{
 		System.Action run = () =>
 		{
 			Finish();
 			if ( action is not null ) action();
 		};
-		var row = Row( icon, label, shortcut, enabled ? run : null );
+		var row = Row( icon, label, enabled ? run : null );
 		row.SetClass( "disabled", !enabled );
 		row.SetClass( "destructive", icon == "delete" || icon == "ban" );
-		if ( !enabled && reason != "" )
+		var why = !enabled && reason != "" ? reason : "";
+		var tip = why != "" && command != "" ? why + "\n" + command : why + command;
+		if ( tip != "" )
 		{
-			row.Tooltip = reason;
+			row.Tooltip = tip;
 			row.TooltipClass = "superuser-tooltip";
 		}
 
@@ -105,7 +109,7 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 	{
 		Sandbox.UI.Panel row = null;
 		System.Action keyed = () => OpenSubmenu( row, fill, true );
-		row = Row( icon, label, "", keyed );
+		row = Row( icon, label, keyed );
 		row.AddClass( "has-submenu" );
 		SuperuserIcons.Add( row, "chevron-right" ).AddClass( "submenu-mark" );
 		System.Action open = () => OpenSubmenu( row, fill, false );
@@ -124,7 +128,7 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 		AddChild<Sandbox.UI.Panel>( "context-separator" );
 	}
 
-	Sandbox.UI.Panel Row( string icon, string label, string shortcut, System.Action run )
+	Sandbox.UI.Panel Row( string icon, string label, System.Action run )
 	{
 		var row = AddChild<Sandbox.UI.Panel>( "item" );
 		var mark = row.AddChild<Sandbox.UI.Panel>( "item-icon-slot" );
@@ -134,7 +138,6 @@ public sealed class SuperuserContextMenu : Sandbox.UI.Panel
 			AddClass( "with-icons" );
 		}
 		row.AddChild( new Sandbox.UI.Label( label ) ).AddClass( "item-label" );
-		if ( shortcut != "" ) row.AddChild( new Sandbox.UI.Label( shortcut ) ).AddClass( "item-hint" );
 		_rows.Add( row );
 		_runs.Add( run );
 		// Moving onto another row closes an open submenu; the keys go on from the row under the mouse
