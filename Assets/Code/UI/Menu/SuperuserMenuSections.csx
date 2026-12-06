@@ -49,6 +49,13 @@ public static class SuperuserMenuSections
 		if ( root is not null ) root.Go( section, key );
 	}
 
+	/// <summary>Puts a window a section opened of its own (a player's profile) on the menu, opening and closing with it (<see cref="SuperuserMenuRoot.Adopt"/>).</summary>
+	public static void Adopt( Sandbox.UI.Panel anyPanel, SuperuserWindow window )
+	{
+		var root = Root( anyPanel );
+		if ( root is not null ) root.Adopt( window );
+	}
+
 	/// <summary>Whether the menu is open (false while only pinned windows show).</summary>
 	public static bool MenuOpen( Sandbox.UI.Panel anyPanel )
 	{

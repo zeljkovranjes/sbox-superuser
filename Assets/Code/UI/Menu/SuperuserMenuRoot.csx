@@ -15,9 +15,11 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	const string ReduceMotionKey = "menu/reduce-motion";
 	const int MostSlots = 32;
 	const int MostPending = 16;
+	const int MostAdopted = 8;
 
 	List<SuperuserMenuSlot> _slots = new List<SuperuserMenuSlot>();
 	List<int> _pending = new List<int>();
+	List<SuperuserWindow> _adopted = new List<SuperuserWindow>();
 	List<string> _done = new List<string>();
 	List<string> _undo = new List<string>();
 	SuperuserTooltip _tooltip;
@@ -99,7 +101,32 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		if ( _main is not null ) _main.SetMenuOpen( open );
 		for ( int i = 0; i < _slots.Count; i++ )
 			if ( _slots[i].PoppedOut ) _slots[i].Window.SetMenuOpen( open );
+		for ( int i = _adopted.Count - 1; i >= 0; i-- )
+		{
+			if ( _adopted[i].IsValid() ) _adopted[i].SetMenuOpen( open );
+			else _adopted.RemoveAt( i );
+		}
 		if ( !open ) SuperuserUiMemory.Flush( true );
+	}
+
+	/// <summary>
+	/// Takes in a window a section opened of its own (a player's profile): it goes on the menu's root and hears the menu
+	/// open and close like a popped-out section (pinned it stays, unpinned it leaves the tree while closed). At most 8:
+	/// the oldest is let go (deleted) for a ninth. Delete it to close it.
+	/// </summary>
+	public void Adopt( SuperuserWindow window )
+	{
+		if ( window is null ) return;
+		for ( int i = _adopted.Count - 1; i >= 0; i-- )
+			if ( !_adopted[i].IsValid() ) _adopted.RemoveAt( i );
+		if ( _adopted.Count >= MostAdopted )
+		{
+			_adopted[0].Delete( true );
+			_adopted.RemoveAt( 0 );
+		}
+		_adopted.Add( window );
+		AddChild( window );
+		window.SetMenuOpen( IsOpen );
 	}
 
 	/// <summary>Once a frame (the menu's component): sections on screen update, answers to requests show, the rail follows the data.</summary>
