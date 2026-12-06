@@ -29,5 +29,8 @@ public sealed class SuperuserBansProblem : Sandbox.UI.Panel
 		RemoveClass( "hidden" );
 	}
 
-	public void Hide() => AddClass( "hidden" );
+	public void Hide()
+	{
+		AddClass( "hidden" );
+	}
 }
