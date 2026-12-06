@@ -33,6 +33,9 @@ public sealed class CAnticheatAimbotCheck : CAnticheatCheck
 	CAnticheatAimCursor _cursor = new CAnticheatAimCursor();
 	CAnticheatAimPath _path = new CAnticheatAimPath();
 	CAnticheatAimFlick _flick = new CAnticheatAimFlick();
+	// The share and hits behind the last headshot flag (the tally starts over on a flag)
+	double _headShare;
+	int _headHits;
 	CAnticheatAimSight _sight = new CAnticheatAimSight();
 	Dictionary<string, CAnticheatAimTally> _snaps = new Dictionary<string, CAnticheatAimTally>();
 	Dictionary<string, CAnticheatAimTally> _steady = new Dictionary<string, CAnticheatAimTally>();
@@ -99,22 +102,31 @@ public sealed class CAnticheatAimbotCheck : CAnticheatCheck
 		if ( !Judged( weapon ) || _sight.Pellets( weapon ) > 1 || _sight.Named( history.FireVictim( back ) ) is null ) return;
 		Tally( _heads, id ).Add( now, history.FireHead( back ) ? 1 : 0 );
 		var why = Heads( id, now );
-		if ( FirstOfBurst( history, back ) ) why = why != "" ? why : Flick( id, history, back, now );
+		var heads = why != "";
+		if ( !heads && FirstOfBurst( history, back ) ) why = Flick( id, history, back, now );
 		if ( why == "" ) return;
 		var facts = new CAnticheatFacts();
 		facts.Text( "weapon", weapon );
 		facts.Text( "victim", history.FireVictim( back ) );
-		facts.Add( "last flick (degrees)", Math.Round( _flick.Degrees, 1 ) );
-		facts.Add( "last flick (ms)", Math.Round( _flick.Seconds * 1000 ) );
-		facts.Add( "last flick top speed (degrees/s)", Math.Round( _flick.TopSpeed ) );
-		facts.Add( "last flick top acceleration (degrees/s²)", Math.Round( _flick.TopAcceleration ) );
-		facts.Add( "last flick speed spread", Math.Round( _flick.SpeedSpread, 3 ) );
-		facts.Add( "last flick ratio spread", Math.Round( _flick.RatioSpread, 3 ) );
+		if ( heads )
+		{
+			// Only what this flag measured: the share and hits before the count started over
+			facts.Add( "head share", Math.Round( _headShare, 2 ) );
+			facts.Add( "hits counted", _headHits );
+			Note( player, why, facts.Json() );
+			return;
+		}
+
+		facts.Add( "flick (degrees)", Math.Round( _flick.Degrees, 1 ) );
+		facts.Add( "flick (ms)", Math.Round( _flick.Seconds * 1000 ) );
+		facts.Add( "flick top speed (degrees/s)", Math.Round( _flick.TopSpeed ) );
+		facts.Add( "flick top acceleration (degrees/s²)", Math.Round( _flick.TopAcceleration ) );
+		facts.Add( "flick speed spread", Math.Round( _flick.SpeedSpread, 3 ) );
+		facts.Add( "flick ratio spread", Math.Round( _flick.RatioSpread, 3 ) );
 		var since = now - Number( "minutes" ) * 60;
 		facts.Add( "snaps", Tally( _snaps, id ).Count( since ) );
 		facts.Add( "steady flicks", Tally( _steady, id ).Count( since ) );
 		facts.Add( "gap-closing flicks", Tally( _closing, id ).Count( since ) );
-		facts.Add( "head share", Math.Round( Tally( _heads, id ).Mean( now - Number( "head.minutes" ) * 60 ), 2 ) );
 		Note( player, why, facts.Json() );
 	}
 
@@ -140,6 +152,8 @@ public sealed class CAnticheatAimbotCheck : CAnticheatCheck
 		var hits = heads.Count( since );
 		var share = heads.Mean( since );
 		if ( hits < (int)Number( "head.hits" ) || share < Number( "head.share" ) ) return "";
+		_headShare = share;
+		_headHits = hits;
 		heads.Clear();
 		return $"{Math.Round( share * 100 )}% of {hits} hits on players went to the head in {Number( "head.minutes" )} min (flag at {Math.Round( Number( "head.share" ) * 100 )}%)";
 	}
