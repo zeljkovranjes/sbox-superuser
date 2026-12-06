@@ -124,6 +124,11 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 		if ( IsRunning && !e.Cancelled ) _state.Tooling( e );
 	}
 
+	public void OnPostToolAction( IToolActionEvents.PostActionData e )
+	{
+		if ( IsRunning ) _state.Tooled( e );
+	}
+
 	public void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
 		if ( IsRunning && !e.Cancelled ) _state.Damaging( e );

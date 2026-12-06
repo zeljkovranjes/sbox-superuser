@@ -84,7 +84,7 @@ public sealed class SuperuserPropProtectionProps
 		{
 			var record = _all[i];
 			if ( record.Owner != owner ) continue;
-			if ( record.Root.IsValid() )
+			if ( record.Root.IsValid() && Standalone( record.Root ) )
 			{
 				record.Root.Destroy();
 				count++;
@@ -95,6 +95,12 @@ public sealed class SuperuserPropProtectionProps
 
 		return count;
 	}
+
+	/// <summary>Whether an object stands on its own in the world: not a weapon (picked up, it sits in its carrier's inventory) and not parented into anything.</summary>
+	public static bool Standalone( GameObject root ) => root.Root.Id == root.Id && !IsWeapon( root );
+
+	/// <summary>Weapons are never owned: dropped, Sandbox names the dropper, but whoever picks one up carries it.</summary>
+	public static bool IsWeapon( GameObject root ) => root.Components.Get<BaseCombatWeapon>() is not null;
 
 	/// <summary>Takes an owner's name off their objects (their shields too), so anyone may touch them; how many there were.</summary>
 	public int Disown( string owner )
@@ -194,8 +200,12 @@ public sealed class SuperuserPropProtectionProps
 		record.RealHealth = health;
 		record.Shielded = true;
 		record.IsOpen = false;
-		record.Burning = false;
-		record.FireAllowed = false;
+		if ( !body.IsOnFire )
+		{
+			record.Burning = false;
+			record.FireAllowed = false;
+		}
+
 		body.Health = 0f;
 		if ( !marked ) root.Tags.Add( ShieldTag );
 	}
@@ -240,12 +250,7 @@ public sealed class SuperuserPropProtectionProps
 	{
 		var body = record.Body;
 		if ( !body.IsValid() ) return;
-		if ( body.Health > 0f )
-		{
-			record.RealHealth = body.Health > Buffer ? body.Health - Buffer : body.Health;
-			body.Health = 0f;
-		}
-
+		Adopt( record );
 		if ( body.IsOnFire && !record.Burning )
 		{
 			Open( record );
@@ -257,6 +262,21 @@ public sealed class SuperuserPropProtectionProps
 		if ( attacker is null ) return;
 		body.LastAttacker = null;
 		if ( state.MayDamage( attacker, record ) ) Open( record );
+	}
+
+	/// <summary>Every closed shield takes health written from outside as its real health now: called right after the Unbreakable tool's action, so a prop it makes breakable is never open to anyone's shots.</summary>
+	public void AdoptHealth()
+	{
+		foreach ( var record in _all )
+			if ( record.Shielded && !record.IsOpen ) Adopt( record );
+	}
+
+	static void Adopt( SuperuserPropProtectionProp record )
+	{
+		var body = record.Body;
+		if ( !body.IsValid() || body.Health <= 0f ) return;
+		record.RealHealth = body.Health > Buffer ? body.Health - Buffer : body.Health;
+		body.Health = 0f;
 	}
 
 	/// <summary>Opens a shielded prop for a few seconds (longer while it is opened again): see the class summary.</summary>
@@ -323,19 +343,21 @@ public sealed class SuperuserPropProtectionProps
 		record.RealHealth -= record.LastHealth - body.Health;
 		record.OpenUntil = RealTime.Now + OpenSeconds;
 		if ( record.RealHealth > 0f ) return false;
-		var igniter = record.Igniter;
-		Break( record, attacker is not null ? attacker : igniter.IsValid() ? igniter : null );
+		var killer = attacker;
+		if ( killer is null && record.IgniterId != "" ) killer = state.PlayerObject( record.IgniterId );
+		Break( state, record, killer );
 		return true;
 	}
 
 	// Sandbox set it on fire (its health becomes its model's, about): lit by someone allowed it burns down as usual,
-	// credited to them (or the owner, for the inspector's Ignite); lit by anyone else it burns harmlessly
+	// credited to them (or the owner, for the inspector's Ignite; by Steam ID, as they may die or leave before it
+	// breaks); lit by anyone else it burns harmlessly
 	static void Ignited( SuperuserPropProtectionState state, SuperuserPropProtectionProp record, bool allowed, GameObject attacker )
 	{
 		var body = record.Body;
 		record.Burning = true;
 		record.FireAllowed = allowed;
-		if ( allowed ) record.Igniter = attacker is not null ? attacker : state.PlayerObject( record.Owner );
+		if ( allowed ) record.IgniterId = attacker is not null ? state.PlayerId( attacker ) : record.Owner;
 		if ( allowed && body.Health > 0f && body.Health < Buffer ) record.RealHealth = body.Health;
 		body.Health = record.RealHealth + Buffer;
 	}
@@ -351,8 +373,9 @@ public sealed class SuperuserPropProtectionProps
 	}
 
 	// An allowed player's damage used up the real health: it breaks as it would have (gibs, and an explosion credited
-	// to them: Sandbox's explosion takes its attacker from LastAttacker)
-	void Break( SuperuserPropProtectionProp record, GameObject attacker )
+	// to them: Sandbox's explosion takes its attacker from LastAttacker). A fire's igniter who died or left has no
+	// object to credit: the state refuses the explosion's damage to other players while PvP is off, as Sandbox would
+	void Break( SuperuserPropProtectionState state, SuperuserPropProtectionProp record, GameObject attacker )
 	{
 		var body = record.Body;
 		Close( record );
@@ -361,7 +384,22 @@ public sealed class SuperuserPropProtectionProps
 		body.LastAttacker = attacker;
 		var damage = new DamageInfo();
 		damage.Attacker = attacker;
-		body.Kill( damage );
+		var absent = attacker is null && record.IgniterId != "";
+		if ( !absent )
+		{
+			body.Kill( damage );
+			return;
+		}
+
+		state.Breaking( record.Id, record.IgniterId );
+		try
+		{
+			body.Kill( damage );
+		}
+		finally
+		{
+			state.Breaking( Guid.Empty, "" );
+		}
 	}
 
 	// Off the open list (found by id: script objects can't be compared)
