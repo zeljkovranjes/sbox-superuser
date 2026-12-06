@@ -1,4 +1,8 @@
-/// <summary>What reading one file gave: a document, or why not (missing, damaged, or from a newer Superuser).</summary>
+/// <summary>
+/// What reading one copy gave: a document, or why not (missing, damaged, or from a newer Superuser). A copy whose
+/// envelope reads but whose data its kind's reader refuses must be marked with <see cref="Damaged"/> before
+/// <see cref="SuperuserDocumentCopies.Choose"/>, so the other copy is used instead.
+/// </summary>
 public sealed class SuperuserDocumentRead
 {
 	public SuperuserDocument Document { get; private set; }
@@ -18,4 +22,7 @@ public sealed class SuperuserDocumentRead
 		IsMissing = isMissing;
 		IsNewer = isNewer;
 	}
+
+	/// <summary>The same copy counted as damaged, because its data failed its kind's reader with <c>error</c>.</summary>
+	public SuperuserDocumentRead Damaged( string error ) => new SuperuserDocumentRead( null, error, false, false );
 }

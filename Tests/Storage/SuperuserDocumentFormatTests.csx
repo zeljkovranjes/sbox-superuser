@@ -1,4 +1,4 @@
-/// <summary>A/B copies: the newer valid copy loads, saves go to the other, and unknown versions or lone damage stop everything.</summary>
+/// <summary>A/B copies: the newer good copy loads, saves go to the other, and unknown versions or lone damage stop everything.</summary>
 public static class SuperuserDocumentFormatTests
 {
 	public static List<string> Run()
@@ -16,6 +16,16 @@ public static class SuperuserDocumentFormatTests
 		Check( failures, "damaged copy skipped and overwritten", choice.Document.Generation == 4 && choice.WriteCopy == "b" && choice.CanWrite );
 		choice = SuperuserDocumentCopies.Choose( "ranks", damaged, missing );
 		Check( failures, "only a damaged copy: nothing loads or saves", choice.Document is null && !choice.CanWrite && choice.Error.StartsWith( "superuser/ranks.a.json: " ) );
+
+		var newestText = SuperuserDocumentFormat.Write( new SuperuserDocument( "ranks", 1, 6, JsonNode.Parse( "{\"revision\":1,\"groups\":[],\"users\":[]}" ).AsObject() ) );
+		var newest = Read( newestText );
+		var reader = new SuperuserRanksReader( newest.Document.Data );
+		for ( var frame = 0; frame < 10 && !reader.Step(); frame++ ) { }
+		choice = SuperuserDocumentCopies.Choose( "ranks", gen5, reader.Error is null ? newest : newest.Damaged( reader.Error ) );
+		Check( failures, "newest copy with bad data falls back to the older, with a notice", choice.Document.Generation == 5 && choice.WriteCopy == "b"
+			&& choice.Warning.StartsWith( "superuser/ranks.b.json is damaged (ranks: The 'player' group is missing.); loaded superuser/ranks.a.json (generation 5)" ) );
+		var next = choice.AfterWrite();
+		Check( failures, "after a good save the next goes to the other copy", next.WriteCopy == "a" && next.NextGeneration == 7 );
 		choice = SuperuserDocumentCopies.Choose( "ranks", gen5, newer );
 		Check( failures, "a newer schema refuses even beside a good copy", newer.IsNewer && choice.Document is null && !choice.CanWrite
 			&& choice.Error == "superuser/ranks.b.json: It was written by a newer Superuser (schema 2; this one reads up to 1). Refusing to load or overwrite it; update Superuser." );
