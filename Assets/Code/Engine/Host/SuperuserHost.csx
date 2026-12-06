@@ -82,6 +82,17 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		_state.CatalogReceived( Rpc.Caller ?? Connection.Local, number );
 	}
 
+	/// <summary>
+	/// A player's machine reports its client token (a random id it keeps in its data folder) for ban-evasion matching;
+	/// the host takes the first valid one per connection.
+	/// </summary>
+	[Rpc.Host]
+	public void Identify( string token )
+	{
+		if ( _state is null || token is null || token.Length != SuperuserNetworkHash.HexLength ) return;
+		_state.Evasion.Token( _state, Rpc.Caller, token );
+	}
+
 	/// <summary>A line for this player's chat box (only they receive it, reliably).</summary>
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
 	public void Notice( string text )
