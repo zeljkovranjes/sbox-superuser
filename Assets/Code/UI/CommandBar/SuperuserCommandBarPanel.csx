@@ -50,7 +50,8 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		_help = hint.AddChild( new Sandbox.UI.Label( "" ) );
 		_help.AddClass( "command-bar-help" );
 		ShowHint( "", -1, "" );
-		System.Action escape = () => { Close(); };
+		// The Escape that closes the bar is the bar's: an open menu behind it stays open
+		System.Action escape = () => { SuperuserEscape.Take(); Close(); };
 		AddEventListener( "onescape", escape );
 	}
 
