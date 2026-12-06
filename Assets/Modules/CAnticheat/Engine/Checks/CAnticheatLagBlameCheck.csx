@@ -1,7 +1,8 @@
 /// <summary>
-/// Lag blame: notes players whose flags keep landing during their own lag (a ping spike or a gap in what their game
-/// sends). Either their connection trips the checks, and those flags deserve a second look, or they lag on purpose
-/// when it suits them (a lag switch). Review only: it notes, never acts.
+/// Lag blame: notes players whose flags keep landing during their own lag (their ping well above their best of the
+/// last two minutes). Either their connection trips the checks, and those flags deserve a second look, or they lag on
+/// purpose when it suits them (a lag switch). Review only: it notes, never acts. (The engine's time since a
+/// connection's last packet isn't reachable from scripts, so ping is the signal; Fake lag reads the movement bursts.)
 /// </summary>
 public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 {
@@ -9,7 +10,6 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 	const int MostNewFlags = 20;
 
 	CAnticheatLagBlame _blame = new CAnticheatLagBlame();
-	Dictionary<Guid, double> _silence = new Dictionary<Guid, double>();
 	Dictionary<string, Connection> _bySteamId = new Dictionary<string, Connection>();
 	List<CAnticheatFlag> _new = new List<CAnticheatFlag>();
 	int[] _total = new int[1];
@@ -18,15 +18,14 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 
 	public override string Id() => "lagblame";
 	public override string Title() => "Lag blame";
-	public override string Description() => "Players whose flags keep coming while their own connection lags (ping spikes, gaps in what their game sends): a bad connection tripping checks, or lag used on purpose. For review only.";
-	public override string Blind() => "Lag shorter than a second between samples, and players with too few flags to tell.";
+	public override string Description() => "Players whose flags keep coming while their own ping spikes: a bad connection tripping checks, or lag used on purpose. For review only.";
+	public override string Blind() => "Lag shorter than the second between ping samples, lag the engine's ping doesn't show, and players with too few flags to tell.";
 	public override string Actions() => "log";
 	public override string DefaultAction() => "log";
 
 	public override void Define()
 	{
 		Setting( "spike", "integer", "Ping spike (ms over their best)", "Ping this far above the player's best of the last two minutes counts as lag.", 30, 2000, "250", "150", "100", false );
-		Setting( "gap", "number", "Gap (s without a packet)", "This long without anything from the player's game counts as lag.", 0.1, 10, "0.5", "0.3", "0.25", true );
 		Setting( "near", "integer", "Seconds before a flag", "Lag this long before a flag counts as coinciding with it.", 1, 30, "3", "5", "5", true );
 		Setting( "flags", "integer", "Laggy flags in 10 min", "Flags during lag in 10 minutes (more than half of the player's) before a note.", 2, 50, "5", "3", "2", false );
 	}
@@ -34,19 +33,11 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 	public override void OnTick( int budget )
 	{
 		var now = (double)RealTime.Now;
-		var sample = now - _sampledAt >= SampleSeconds;
-		if ( sample ) _sampledAt = now;
-		_bySteamId.Clear();
-		foreach ( var connection in Connection.All )
+		if ( now - _sampledAt >= SampleSeconds )
 		{
-			if ( connection.IsHost ) continue;
-			_bySteamId[connection.SteamId.ToString()] = connection;
-			var id = connection.Id;
-			var silence = (double)connection.LastPacketReceived;
-			_silence[id] = Math.Max( _silence.ContainsKey( id ) ? _silence[id] : 0, silence );
-			if ( !sample ) continue;
-			_blame.Sample( id.ToString(), now, (double)connection.Ping, _silence[id], Number( "spike" ), Number( "gap" ) );
-			_silence[id] = 0;
+			_sampledAt = now;
+			foreach ( var connection in Connection.All )
+				if ( !connection.IsHost ) _blame.Sample( connection.Id.ToString(), now, (double)connection.Ping, Number( "spike" ) );
 		}
 
 		Flags( now );
@@ -75,6 +66,9 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 		}
 
 		_lastSeq = seq;
+		_bySteamId.Clear();
+		foreach ( var connection in Connection.All )
+			if ( !connection.IsHost ) _bySteamId[connection.SteamId.ToString()] = connection;
 		for ( int i = _new.Count - 1; i >= 0; i-- ) Judge( _new[i], now );
 	}
 
@@ -99,7 +93,6 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 
 	public override void OnLeave( Connection player )
 	{
-		_silence.Remove( player.Id );
 		_blame.Forget( player.Id.ToString() );
 	}
 }

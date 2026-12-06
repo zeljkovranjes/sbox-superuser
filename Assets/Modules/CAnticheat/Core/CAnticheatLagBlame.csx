@@ -1,8 +1,8 @@
 /// <summary>
 /// Lag blame: each player's ping (sampled about once a second) and the moments their connection went bad (ping well
-/// above their own best lately, or a gap in what their machine sends), and whether each of their flags came during
-/// one. A player whose flags keep coinciding with their lag either has a connection that trips the checks or lags on
-/// purpose when it suits them: for staff to review, never acted on. Times are seconds on one clock. Bounded: at most
+/// above their own best lately), and whether each of their flags came during one. A player whose flags keep coinciding
+/// with their lag either has a connection that trips the checks or lags on purpose when it suits them: for staff to
+/// review, never acted on. Times are seconds on one clock. Bounded: at most
 /// <see cref="MostPlayers"/> players, <see cref="MostSamples"/> samples, <see cref="MostSpikes"/> bad moments and
 /// <see cref="MostFlags"/> flags each.
 /// </summary>
@@ -23,12 +23,11 @@ public sealed class CAnticheatLagBlame
 	Dictionary<string, List<bool>> _laggy = new Dictionary<string, List<bool>>();
 
 	/// <summary>
-	/// A sample: ping (ms) and the seconds since their machine's last packet. A bad moment when the ping is
-	/// <paramref name="spike"/> ms or more above the player's best kept sample, or the gap is <paramref name="gap"/> s or more.
+	/// A ping sample (ms): a bad moment when it is <paramref name="spike"/> ms or more above the player's best kept sample.
 	/// </summary>
-	public void Sample( string player, double now, double ping, double silence, double spike, double gap )
+	public void Sample( string player, double now, double ping, double spike )
 	{
-		if ( player is null || !double.IsFinite( ping ) || !double.IsFinite( silence ) ) return;
+		if ( player is null || !double.IsFinite( ping ) ) return;
 		if ( !_pings.ContainsKey( player ) )
 		{
 			if ( _pings.Count >= MostPlayers ) return;
@@ -43,8 +42,7 @@ public sealed class CAnticheatLagBlame
 		var best = Best( pings );
 		if ( pings.Count >= MostSamples ) pings.RemoveAt( 0 );
 		pings.Add( ping );
-		var bad = (pings.Count > 1 && ping - best >= spike) || silence >= gap;
-		if ( !bad ) return;
+		if ( pings.Count < 2 || ping - best < spike ) return;
 		var spikes = _spikes[player];
 		var peaks = _peaks[player];
 		if ( spikes.Count >= MostSpikes )
