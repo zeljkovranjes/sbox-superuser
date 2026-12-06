@@ -45,7 +45,8 @@ public sealed class CAnticheatAmmoCheck : CAnticheatCheck
 
 	public override void OnAttack( Connection player, BaseCombatWeapon weapon )
 	{
-		if ( weapon is null || !weapon.UsesAmmo || !weapon.UsesPrimaryClip || !WeaponJudged( weapon.GameObject ) || !Watching( player ) ) return;
+		// A magazine the host hasn't filled yet reads -1: nothing to count against
+		if ( weapon is null || !weapon.UsesAmmo || !weapon.UsesPrimaryClip || weapon.Clip1 < 0 || !WeaponJudged( weapon.GameObject ) || !Watching( player ) ) return;
 		var i = Follow( weapon, player );
 		if ( i < 0 ) return;
 		var ledger = _ledgers[i];
