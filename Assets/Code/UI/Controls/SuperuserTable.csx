@@ -22,6 +22,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	List<bool> _sortable = new List<bool>();
 	List<bool> _players = new List<bool>();
 	List<bool> _quiet = new List<bool>();
+	List<bool> _iconColumns = new List<bool>();
 	List<SuperuserTableRowView> _pool = new List<SuperuserTableRowView>();
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
 	List<int> _order = new List<int>();
@@ -84,6 +85,19 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	/// </summary>
 	public int AddPlayerColumn( string title, float width, bool sortable ) => Column( title, width, sortable, false, true );
 
+	/// <summary>
+	/// Adds a column of state icons (before any rows; <see cref="SuperuserTableIconCell"/>): a player's states as small
+	/// line icons in their status colours, never words. Per row: the icon names space-separated in the cell's text,
+	/// their tones in <c>Tones</c> in the same order, their hover words in <c>Tips</c> separated by '\n'. Sorts and
+	/// searches by the icon names. Returns its index.
+	/// </summary>
+	public int AddIconColumn( string title, float width, bool sortable )
+	{
+		var index = Column( title, width, sortable, false, false );
+		if ( index >= 0 ) _iconColumns[index] = true;
+		return index;
+	}
+
 	int Column( string title, float width, bool sortable, bool numbers, bool player )
 	{
 		var index = _headerCells.Count;
@@ -102,6 +116,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		_sortable.Add( sortable );
 		_players.Add( player );
 		_quiet.Add( false );
+		_iconColumns.Add( false );
 		return index;
 	}
 
@@ -278,7 +293,11 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		for ( int i = _pool.Count; i < PageSize; i++ )
 		{
 			var view = _body.AddChild( new SuperuserTableRowView( this ) );
-			for ( int c = 0; c < _widths.Count; c++ ) view.AddCell( _widths[c], _rightAligned[c], _players[c] );
+			for ( int c = 0; c < _widths.Count; c++ )
+			{
+				if ( _iconColumns[c] ) view.AddIconCell( _widths[c] );
+				else view.AddCell( _widths[c], _rightAligned[c], _players[c] );
+			}
 			_pool.Add( view );
 		}
 	}
