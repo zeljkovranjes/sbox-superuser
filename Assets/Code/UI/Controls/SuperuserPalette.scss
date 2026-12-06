@@ -65,5 +65,6 @@ $t-pop: 100ms;
 $t-toast-in: 150ms;
 $t-toast-out: 200ms;
 $t-glow: 600ms;
-$ease-out: cubic-bezier( 0.33, 1, 0.68, 1 );
-$ease-in: cubic-bezier( 0.32, 0, 0.67, 0 );
+// No spaces inside: the engine's animation shorthand splits on them and takes the pieces for the keyframes' name
+$ease-out: cubic-bezier(0.33,1,0.68,1);
+$ease-in: cubic-bezier(0.32,0,0.67,0);
