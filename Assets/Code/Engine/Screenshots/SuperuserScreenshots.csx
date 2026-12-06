@@ -363,7 +363,9 @@ public sealed class SuperuserScreenshots
 		string refusal = null;
 		if ( !SuperuserSteamId.IsValid( target ) ) refusal = "That isn't a player's Steam ID.";
 		else if ( !state.SpendRequest( caller ) ) refusal = "You're sending commands too fast; wait a moment.";
-		else if ( state.Has( actor, SuperuserPermissions.Screenshot ) ) refusal = Blocked( state, actor, state.FindPlayer( target ), RealTime.Now );
+		// Only for a player the asker may act on: otherwise the dispatcher refuses first, and nothing tells them about
+		// another request for that player
+		else if ( state.Resolver is not null && state.Resolver.MayAct( actor, SuperuserPermissions.Screenshot, target ).IsAllowed ) refusal = Blocked( state, actor, state.FindPlayer( target ), RealTime.Now );
 		if ( refusal is null )
 		{
 			var line = Command + " " + target + (reason.Trim() == "" ? "" : " " + reason.Replace( '\n', ' ' ).Replace( '\r', ' ' ));
