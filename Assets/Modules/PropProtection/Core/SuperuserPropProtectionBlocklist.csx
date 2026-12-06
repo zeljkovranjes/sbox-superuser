@@ -48,6 +48,18 @@ public static class SuperuserPropProtectionBlocklist
 		return false;
 	}
 
+	/// <summary>
+	/// Whether an object's prefab (a pasted entity: `entities/sents/dynamite.prefab`) is on an entity list: by its path,
+	/// file name or folder, or as the `.sent` of the same name (`dynamite.sent`, which is how most entities are named).
+	/// </summary>
+	public static bool BlocksPrefab( List<string> entries, string prefab )
+	{
+		if ( entries.Count == 0 || string.IsNullOrEmpty( prefab ) ) return false;
+		if ( Blocks( entries, prefab ) ) return true;
+		var path = Path( prefab );
+		return path.EndsWith( ".prefab" ) && Blocks( entries, path.Substring( 0, path.Length - 7 ) + ".sent" );
+	}
+
 	/// <summary>Whether a tool, by its type name (`RemoverTool`), is on the list.</summary>
 	public static bool BlocksTool( List<string> entries, string typeName )
 	{

@@ -73,7 +73,8 @@ public sealed class SuperuserPropProtectionSettings
 			+ "tools and the inspector on a prop: buddies and ranks keep the physgun, pick-up and damage.", false );
 		Superuser.Setting( Carry, "bool", "true", 0, 0, "", "Protection", "", "Pick up", "Only the owner, their buddies and higher ranks may pick a prop up by hand.", false );
 		Superuser.Setting( Damage, "bool", "true", 0, 0, "", "Protection", "", "Damage",
-			"Nobody else can damage, break, ignite or explode a prop; the owner, buddies and higher ranks damage it as usual when they aim at it.", false );
+			"Nobody else can damage, break, ignite or explode a prop; the owner, buddies and higher ranks damage it as usual when they aim at it, and a fire lit "
+			+ "from the inspector burns it down. Saves keep real health.", false );
 		Superuser.Setting( CleanupMinutes, "integer", "10", 0, 1440, "", "Players who leave", "", "Grace period (minutes)",
 			"Props of a player who left stay protected this long and are theirs again if they come back in time. 0 keeps them protected.", false );
 		Superuser.Setting( AfterLeaveKey, "choice", AfterLeaveRemove, 0, 0, AfterLeaveRemove + "," + AfterLeaveUnlock, "Players who leave", "", "After the grace period",
@@ -87,9 +88,10 @@ public sealed class SuperuserPropProtectionSettings
 		Superuser.Setting( BlockedModels, "list", "", 0, 0, "", "Block-lists", "", "Blocked models",
 			"Models nobody of this rank may spawn: a path (models/props/oildrum.vmdl), a file name in any folder (oildrum.vmdl), a folder (models/props/*) or a cloud ident (facepunch.oildrum).", false );
 		Superuser.Setting( BlockedEntities, "list", "", 0, 0, "", "Block-lists", "", "Blocked entities",
-			"Entities nobody of this rank may spawn, matched like models (entities/thruster.sent, thruster.sent).", false );
+			"Entities nobody of this rank may spawn or paste, matched like models (entities/sents/dynamite.sent, dynamite.sent); a pasted entity is matched by its prefab, "
+			+ "or the .sent of the same name.", false );
 		Superuser.Setting( BlockedTools, "list", "", 0, 0, "", "Block-lists", "", "Blocked tools",
-			"Tools nobody of this rank may use (remover, balloon, weld, duplicator, ...).", false );
+			"Tools nobody of this rank may use (remover, balloon, weld, ...). duplicator blocks pasting; copying can't be blocked.", false );
 		Presets();
 	}
 

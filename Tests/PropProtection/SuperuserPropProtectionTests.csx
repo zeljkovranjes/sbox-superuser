@@ -25,6 +25,10 @@ public static class SuperuserPropProtectionTests
 		var tools = SuperuserPropProtectionBlocklist.Parse( "remover, BalloonTool" );
 		Check( failures, "tools by short or type name", SuperuserPropProtectionBlocklist.BlocksTool( tools, "RemoverTool" )
 			&& SuperuserPropProtectionBlocklist.BlocksTool( tools, "BalloonTool" ) && !SuperuserPropProtectionBlocklist.BlocksTool( tools, "WeldTool" ) );
+		var entities = SuperuserPropProtectionBlocklist.Parse( "dynamite.sent, entities/sents/lights/*" );
+		Check( failures, "a pasted entity by its prefab", SuperuserPropProtectionBlocklist.BlocksPrefab( entities, "entities/sents/dynamite.prefab" )
+			&& SuperuserPropProtectionBlocklist.BlocksPrefab( entities, "entities/sents/lights/spotlight.prefab" )
+			&& !SuperuserPropProtectionBlocklist.BlocksPrefab( entities, "entities/sents/tv/tv.prefab" ) );
 		var many = new StringBuilder();
 		for ( var i = 0; i < SuperuserPropProtectionBlocklist.MaximumEntries + 10; i++ ) many.Append( $"m{i}.vmdl," );
 		Check( failures, "a list is capped", SuperuserPropProtectionBlocklist.Parse( many.ToString() ).Count == SuperuserPropProtectionBlocklist.MaximumEntries );
