@@ -77,9 +77,11 @@ public static class SuperuserPunishmentEditActions
 	}
 
 	/// <summary>
-	/// Bans a player and the network address they joined from (their current one when online, else the last one seen):
-	/// anyone joining from it is kept out too, and players online on it are kicked. Needs an address that tells players
-	/// apart, which only a dedicated server sees.
+	/// Bans a player and the network address they joined from (the one they are connected from when online, else the
+	/// last one they joined from): anyone the caller outranks joining from it is kept out too, and such players online
+	/// on it are kicked. The reply lists the other accounts seen on that address; when staff would be kept out, the
+	/// same /banip again within five minutes confirms it. Needs an address that tells players apart, which only a
+	/// dedicated server sees.
 	/// </summary>
 	public static SuperuserCommandResult BanIp( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments )
 	{
@@ -89,12 +91,23 @@ public static class SuperuserPunishmentEditActions
 		var limit = state.Data.Punishment.Limits.Check( state.Resolver, actor, step );
 		if ( !limit.IsAllowed ) return SuperuserCommandResult.Refused( "denied", limit.Reason );
 		var connection = state.FindPlayer( target );
-		var ip = connection is not null ? SuperuserEvasionHost.IpHash( state, connection ) : LastIp( state, target );
+		var identity = state.Data.Identities.Find( target );
+		var ip = connection is not null ? SuperuserEvasionHost.IpHash( state, connection ) : LastIp( identity );
 		if ( ip == "" )
 			return SuperuserCommandResult.Refused( "unsupported", $"No public network address is known for {state.Who( target )}: IP bans work on dedicated servers, for players who joined it. Use /ban." );
 
-		var reason = arguments.Has( "reason" ) && arguments.Text( "reason" ).Trim() != "" ? Fit( arguments.Text( "reason" ).Trim() ) : "No reason given.";
 		var now = SuperuserHostState.Now();
+		var sharers = Sharers( state, target, ip );
+		var staff = Staff( state, actor, sharers );
+		var key = $"{target}|{ip}|{step.Duration.Text()}";
+		if ( staff.Count > 0 && !state.Confirmations.Take( actor, key, now ) )
+		{
+			state.Confirmations.Ask( actor, key, now );
+			return SuperuserCommandResult.Refused( "nochange", $"Staff seen on that address would be kept out too: {Names( state, staff )}. "
+				+ $"Nothing changed; type the same /banip again within {SuperuserConfirmations.KeptSeconds / 60} minutes to ban anyway." );
+		}
+
+		var reason = arguments.Has( "reason" ) && arguments.Text( "reason" ).Trim() != "" ? Fit( arguments.Text( "reason" ).Trim() ) : "No reason given.";
 		SuperuserModerationRecord drafted;
 		try
 		{
@@ -109,9 +122,53 @@ public static class SuperuserPunishmentEditActions
 		var unsaved = state.Commit( SuperuserJournalChange.Record( drafted ) );
 		if ( unsaved is not null ) return unsaved;
 		var kicked = KickBanned( state );
-		var also = kicked > 0 ? $" {kicked} player(s) online were kicked." : "";
-		return SuperuserCommandResult.Undoable( $"Banned {state.Who( target )} and their network address {SuperuserHostState.Until( drafted )}: {reason} (ID {drafted.ShortId}).{also}",
-			$"unban {target} Undo of /banip" );
+		var which = connection is not null ? "the address they are connected from" : $"the address they last joined from (last seen {SuperuserUtc.Text( identity.LastSeen )})";
+		var lines = new List<string> { $"Banned {state.Who( target )} and {which} {SuperuserHostState.Until( drafted )}: {reason} (ID {drafted.ShortId})." };
+		lines.AddRange( SharerLines( state, drafted, sharers ) );
+		if ( kicked > 0 ) lines.Add( $"{kicked} player(s) online were kicked." );
+		return SuperuserCommandResult.Undoable( string.Join( "\n", lines ), $"unban {target} Undo of /banip" );
+	}
+
+	// Other accounts seen joining from the address (any of the last few each kept), up to the identities' cap
+	static List<string> Sharers( SuperuserHostState state, string target, string ip )
+	{
+		var found = new List<string>();
+		foreach ( var identity in state.Data.Identities.All() )
+			if ( identity.SteamId != target && identity.HasIp( ip ) ) found.Add( identity.SteamId );
+		return found;
+	}
+
+	// The sharers the ban would keep out who hold a staff rank (above the player rank)
+	static List<string> Staff( SuperuserHostState state, string actor, List<string> sharers )
+	{
+		var staff = new List<string>();
+		foreach ( var id in sharers )
+			if ( state.Resolver.Outranks( actor, id ) && state.Resolver.Immunity( id ) > 0 ) staff.Add( id );
+		return staff;
+	}
+
+	static List<string> SharerLines( SuperuserHostState state, SuperuserModerationRecord ban, List<string> sharers )
+	{
+		var held = new List<string>();
+		var free = new List<string>();
+		foreach ( var id in sharers )
+		{
+			if ( state.HoldsBack( ban, id ) ) held.Add( id );
+			else free.Add( id );
+		}
+
+		var lines = new List<string>();
+		if ( held.Count > 0 ) lines.Add( $"Also kept out from that address: {Names( state, held )}." );
+		if ( free.Count > 0 ) lines.Add( $"Not kept out (they outrank you, or are you): {Names( state, free )}." );
+		return lines;
+	}
+
+	// Up to 8 accounts by name or Steam ID, then how many more
+	static string Names( SuperuserHostState state, List<string> ids )
+	{
+		var shown = new List<string>();
+		for ( var i = 0; i < ids.Count && i < 8; i++ ) shown.Add( state.Who( ids[i] ) );
+		return ids.Count > 8 ? $"{string.Join( ", ", shown )} and {ids.Count - 8} more" : string.Join( ", ", shown );
 	}
 
 	/// <summary>Kicks every online player (not the host) a ban now keeps out, with the ban screen's text; how many.</summary>
@@ -130,9 +187,9 @@ public static class SuperuserPunishmentEditActions
 		return kicked;
 	}
 
-	static string LastIp( SuperuserHostState state, string steamId )
+	// The newest address the account joined from (re-seen addresses move to the end), or ""
+	static string LastIp( SuperuserEvasionIdentity identity )
 	{
-		var identity = state.Data.Identities.Find( steamId );
 		if ( identity is null ) return "";
 		var ips = identity.Ips();
 		return ips.Count == 0 ? "" : ips[ips.Count - 1];

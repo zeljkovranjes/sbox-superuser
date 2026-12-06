@@ -200,6 +200,22 @@ public sealed class SuperuserRankResolver
 	}
 
 	/// <summary>
+	/// Whether the actor's rank alone lets them act on the target (permissions aside), by the same rules as
+	/// <see cref="MayAct"/>: never on themself or an owner (but from the console), never on a higher rank, on an equal
+	/// rank only when the setting allows. An IP ban keeps out only players its author outranks.
+	/// </summary>
+	public bool Outranks( string actor, string target )
+	{
+		if ( actor == target || !SuperuserSteamId.IsValid( target ) ) return false;
+		if ( actor == Console ) return true;
+		if ( !SuperuserSteamId.IsValid( actor ) ) return false;
+		var level = Immunity( target );
+		if ( level == SuperuserOwners.OwnerImmunity ) return false;
+		var own = Immunity( actor );
+		return level < own || (level == own && _equalRankMayAct);
+	}
+
+	/// <summary>
 	/// May the actor use this permission against the target player (kick, ban, gag, ...)? The answer depends only on the
 	/// actor, the permission and the target's immunity, so it is cached on those and repeated checks don't allocate.
 	/// </summary>

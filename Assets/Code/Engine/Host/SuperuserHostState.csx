@@ -85,6 +85,9 @@ public sealed class SuperuserHostState
 
 	/// <summary>Each caller's last /rollback preview, until they confirm it.</summary>
 	public SuperuserRollbackPreviews Rollbacks { get; private set; } = new SuperuserRollbackPreviews();
+
+	/// <summary>Requests waiting for their caller's confirmation (an IP ban that would keep staff out).</summary>
+	public SuperuserConfirmations Confirmations { get; private set; } = new SuperuserConfirmations();
 	public SuperuserData Data => _data;
 	public SuperuserStore Store => _store;
 	public SuperuserJournal Journal => _journal;
@@ -644,16 +647,24 @@ public sealed class SuperuserHostState
 	}
 
 	/// <summary>
-	/// The ban that keeps this player out: their own, else an IP ban on the address they join from (dedicated servers;
-	/// owners are never kept out by an address). Null when none.
+	/// The ban that keeps this player out: their own, else an IP ban on the address they join from (dedicated servers)
+	/// whose author outranks them (<see cref="HoldsBack"/>). Null when none.
 	/// </summary>
 	public SuperuserModerationRecord BanFor( Connection connection, string id )
 	{
 		var now = Now();
 		var own = _data.Ledger.Active( id, SuperuserModerationKind.Ban, now );
-		if ( own is not null || _data.Owners.Contains( id ) || _runtimeOwners.Contains( id ) ) return own;
-		return _data.Ledger.ActiveByIp( SuperuserEvasionHost.IpHash( this, connection ), now );
+		if ( own is not null || !_data.Ledger.HasIpBans ) return own;
+		foreach ( var ban in _data.Ledger.ActiveIpBans( SuperuserEvasionHost.IpHash( this, connection ), now ) )
+			if ( HoldsBack( ban, id ) ) return ban;
+		return null;
 	}
+
+	/// <summary>
+	/// Whether an IP ban keeps this account out: only players its author could ban themselves, by rank (never the author,
+	/// an owner, a higher rank, or an equal one unless the setting allows).
+	/// </summary>
+	public bool HoldsBack( SuperuserModerationRecord ban, string id ) => _resolver is not null && _resolver.Outranks( ban.Actor, id );
 
 	/// <summary>The ban screen's text: length, reason, punishment ID and the server's appeal text (<see cref="SuperuserCoreSettings.Appeal"/>).</summary>
 	public string BanText( SuperuserModerationRecord ban, bool byAddress )
