@@ -32,8 +32,45 @@ public static class SuperuserMenuKey
 		return !(name.Length >= 2 && name[0] == 'f' && char.IsDigit( name[1] ));
 	}
 
-	/// <summary>A button name as kept: trimmed, lower case.</summary>
-	public static string Normalize( string button ) => button is null ? "" : button.Trim().ToLowerInvariant();
+	/// <summary>
+	/// A button name as kept: trimmed, lower case, and the keyboard's name for it. A panel's key event names some keys
+	/// differently from <c>Input.Keyboard</c> ("insert" for "ins", "pageup" for "pgup", "slash" for "/"); a key kept
+	/// under the panel's name would never open the menu.
+	/// </summary>
+	public static string Normalize( string button ) => button is null ? "" : Keyboard( button.Trim().ToLowerInvariant() );
+
+	static string Keyboard( string name )
+	{
+		if ( name.StartsWith( "pad_" ) ) return name == "pad_decimal" ? "kp_del" : "kp_" + name.Substring( 4 );
+		switch ( name )
+		{
+			case "insert": return "ins";
+			case "delete": return "del";
+			case "pageup": return "pgup";
+			case "pagedown": return "pgdn";
+			case "break": return "pause";
+			case "lshift": return "shift";
+			case "lalt": return "alt";
+			case "lcontrol": return "ctrl";
+			case "rcontrol": return "rctrl";
+			case "up": return "uparrow";
+			case "down": return "downarrow";
+			case "left": return "leftarrow";
+			case "right": return "rightarrow";
+			case "less": return "<";
+			case "lbracket": return "[";
+			case "rbracket": return "]";
+			case "apostrophe": return "'";
+			case "backquote": return "`";
+			case "comma": return ",";
+			case "period": return ".";
+			case "slash": return "/";
+			case "backslash": return "\\";
+			case "minus": return "-";
+			case "equal": return "=";
+		}
+		return name;
+	}
 
 	/// <summary>What the key is called on screen: "Insert", "Page Up", "G".</summary>
 	public static string Label( string key )
@@ -50,15 +87,14 @@ public static class SuperuserMenuKey
 			case "scrolllock": return "Scroll Lock";
 			case "capslock": return "Caps Lock";
 			case "numlock": return "Num Lock";
-			case "backquote": return "`";
 			case "semicolon": return ";";
-			case "apostrophe": return "'";
-			case "comma": return ",";
-			case "period": return ".";
-			case "slash": return "/";
-			case "backslash": return "\\";
-			case "lbracket": return "[";
-			case "rbracket": return "]";
+			case "uparrow": return "Up";
+			case "downarrow": return "Down";
+			case "leftarrow": return "Left";
+			case "rightarrow": return "Right";
+			case "rctrl": return "Right Ctrl";
+			case "ralt": return "Right Alt";
+			case "rshift": return "Right Shift";
 		}
 		if ( name.StartsWith( "kp_" ) ) return "Pad " + name.Substring( 3 ).ToUpperInvariant();
 		return name.Substring( 0, 1 ).ToUpperInvariant() + name.Substring( 1 ).Replace( '_', ' ' );
