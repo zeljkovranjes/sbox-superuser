@@ -1,6 +1,7 @@
 /// <summary>
-/// A bounded set of identifiers in the order they were seen: adding past the cap drops the oldest. Empty values and
-/// values longer than <see cref="SuperuserEvasionProfile.MaximumIdentifierLength"/> are ignored; lookups don't allocate.
+/// A bounded set of identifiers, least recently seen first: a value seen again moves to the end, and adding past the
+/// cap drops the one seen longest ago. Empty values and values longer than
+/// <see cref="SuperuserEvasionProfile.MaximumIdentifierLength"/> are ignored; lookups don't allocate.
 /// </summary>
 public sealed class SuperuserEvasionSeen
 {
@@ -16,10 +17,21 @@ public sealed class SuperuserEvasionSeen
 
 	public int Count => _order.Count;
 
-	/// <summary>Adds a value (dropping the oldest past the cap); false when it was there already or isn't one.</summary>
+	/// <summary>
+	/// Adds a value, or moves it to the end when it is there already (dropping the oldest past the cap); false when
+	/// nothing changed (it was the newest already, or isn't one).
+	/// </summary>
 	public bool Add( string value )
 	{
-		if ( string.IsNullOrEmpty( value ) || value.Length > SuperuserEvasionProfile.MaximumIdentifierLength || _values.Contains( value ) ) return false;
+		if ( string.IsNullOrEmpty( value ) || value.Length > SuperuserEvasionProfile.MaximumIdentifierLength ) return false;
+		if ( _values.Contains( value ) )
+		{
+			if ( _order[_order.Count - 1] == value ) return false;
+			_order.Remove( value );
+			_order.Add( value );
+			return true;
+		}
+
 		if ( _order.Count >= _capacity )
 		{
 			_values.Remove( _order[0] );
