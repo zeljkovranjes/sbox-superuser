@@ -279,6 +279,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		AddModule( modules, "playercommands", "Player commands", true );
 		AddModule( modules, "propprotection", "Prop protection", false );
 		AddModule( modules, "prefixes", "Prefixes", true );
+		AddModule( modules, "maps", "Maps", true );
 	}
 
 	static void AddModule( List<SuperuserMenuModule> modules, string id, string title, bool running )
