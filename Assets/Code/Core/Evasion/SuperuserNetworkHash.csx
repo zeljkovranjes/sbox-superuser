@@ -53,6 +53,29 @@ public static class SuperuserNetworkHash
 		return string.Join( ":", parts );
 	}
 
+	/// <summary>
+	/// Whether a canonical address (<see cref="Address"/>) can tell players apart: false for loopback, private
+	/// (10/8, 172.16/12, 192.168/16), link-local (169.254/16, fe80::/10), carrier-grade NAT (100.64/10), "this network"
+	/// (0/8), unique-local (fc00::/7) and the unspecified address, which many unrelated players share.
+	/// </summary>
+	public static bool IsPublic( string address )
+	{
+		if ( string.IsNullOrEmpty( address ) ) return false;
+		if ( address.IndexOf( ':' ) < 0 )
+		{
+			var bytes = address.Split( '.' );
+			var a = Number( bytes[0], 10, 3 );
+			var b = Number( bytes[1], 10, 3 );
+			if ( a == 0 || a == 10 || a == 127 ) return false;
+			if ( (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 169 && b == 254) || (a == 100 && b >= 64 && b <= 127) ) return false;
+			return true;
+		}
+
+		var first = Number( address.Substring( 0, address.IndexOf( ':' ) ), 16, 4 );
+		if ( address == "0:0:0:0:0:0:0:0" || address == "0:0:0:0:0:0:0:1" ) return false;
+		return (first & 0xfe00) != 0xfc00 && (first & 0xffc0) != 0xfe80;
+	}
+
 	/// <summary>The network a canonical address is in: "1.2.3.0/24", or the first three IPv6 hextets "2001:db8:0::/48".</summary>
 	public static string Subnet( string address )
 	{

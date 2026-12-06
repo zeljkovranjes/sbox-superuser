@@ -13,6 +13,12 @@ public static class SuperuserNetworkHashTests
 			&& SuperuserNetworkHash.Address( "::FFFF:0102:0304" ) == "1.2.3.4" );
 		Check( failures, "IPv6 in one form", SuperuserNetworkHash.Address( "[2001:DB8::1]:27015" ) == "2001:db8:0:0:0:0:0:1"
 			&& SuperuserNetworkHash.Address( "2001:0db8:0:0:0:0:0:1" ) == "2001:db8:0:0:0:0:0:1" );
+		Check( failures, "shared private and local ranges aren't matched", !SuperuserNetworkHash.IsPublic( "127.0.0.1" ) && !SuperuserNetworkHash.IsPublic( "10.1.2.3" )
+			&& !SuperuserNetworkHash.IsPublic( "172.31.0.1" ) && SuperuserNetworkHash.IsPublic( "172.32.0.1" ) && !SuperuserNetworkHash.IsPublic( "192.168.1.5" )
+			&& !SuperuserNetworkHash.IsPublic( "169.254.0.1" ) && !SuperuserNetworkHash.IsPublic( "100.64.0.1" ) && SuperuserNetworkHash.IsPublic( "100.128.0.1" )
+			&& !SuperuserNetworkHash.IsPublic( SuperuserNetworkHash.Address( "::1" ) ) && !SuperuserNetworkHash.IsPublic( SuperuserNetworkHash.Address( "fd00::1" ) )
+			&& !SuperuserNetworkHash.IsPublic( SuperuserNetworkHash.Address( "fe80::1" ) ) && SuperuserNetworkHash.IsPublic( SuperuserNetworkHash.Address( "2001:db8::1" ) )
+			&& SuperuserNetworkHash.IsPublic( "8.8.8.8" ) );
 		Check( failures, "anything else is no address", SuperuserNetworkHash.Address( "steamid:76561199000000001" ) == ""
 			&& SuperuserNetworkHash.Address( "256.1.1.1" ) == "" && SuperuserNetworkHash.Address( "1::2::3" ) == "" && SuperuserNetworkHash.Address( "1.2.3" ) == "" );
 		Check( failures, "subnets", SuperuserNetworkHash.Subnet( "1.2.3.4" ) == "1.2.3.0/24" && SuperuserNetworkHash.Subnet( "2001:db8:0:0:0:0:0:1" ) == "2001:db8:0::/48" );
