@@ -22,6 +22,8 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	string _module = "";
 	string _settingsShape = "";
 	string _tone = "";
+	int _stamp = -1;
+	bool _other;
 
 	public SuperuserModulesDetail( SuperuserModulesSection section )
 	{
@@ -50,13 +52,47 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_info = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info" );
 	}
 
-	/// <summary>Shows module <paramref name="id"/> as the data has it now.</summary>
-	public void TakeIn( SuperuserMenuData data, string id )
+	/// <summary>Opens module <paramref name="id"/>: its details are asked from the host (shown at the next <see cref="Pulse"/>).</summary>
+	public void Open( string id )
 	{
-		var module = SuperuserModulesRules.Find( data, id );
-		if ( module is null ) return;
-		var other = id != _module;
+		if ( id == _module ) return;
 		_module = id;
+		_other = true;
+		_stamp = -1;
+		var data = SuperuserMenuSections.Data( this );
+		var summary = SuperuserModulesRules.Find( data, id );
+		_title.Text = summary is null ? id : summary.Title;
+		_facts.Text = "Asking the server";
+		_description.Text = "";
+		_problems.DeleteChildren( true );
+		_info.DeleteChildren( true );
+		_settingsHolder.DeleteChildren( true );
+		_settingRows.Clear();
+		_settingKeys.Clear();
+		_settingsShape = "";
+	}
+
+	/// <summary>The data changed: the module's details (asked again when its list changed) and its settings show it.</summary>
+	public void Pulse( SuperuserMenuData data )
+	{
+		if ( _module == "" ) return;
+		var query = new SuperuserMenuQuery();
+		query.List = "module";
+		query.Key = _module;
+		var page = data.Page( query );
+		if ( page is not null && page.State == "failed" ) _facts.Text = page.Problem;
+		var module = page is null || page.State != "ok" || page.Items.Count == 0 ? null : page.Items[0] as SuperuserMenuModule;
+		if ( module is not null && page.Stamp != _stamp )
+		{
+			_stamp = page.Stamp;
+			Show( data, module );
+		}
+		if ( _settingsShape != "" || _other ) ShowSettings( data, _module, _other );
+		_other = false;
+	}
+
+	void Show( SuperuserMenuData data, SuperuserMenuModule module )
+	{
 		_title.Text = module.Title != "" ? module.Title : module.Id;
 		_facts.Text = "Version " + module.Version + ", by " + module.Author + ", " + (module.Source == "workshop" ? "from another addon on the Workshop" : "comes with Superuser");
 		_description.Text = module.Description;
@@ -70,7 +106,6 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_problems.DeleteChildren( true );
 		_info.DeleteChildren( true );
 		Problems( module );
-		ShowSettings( data, id, other );
 		SuperuserModulesParts.Needs( _info, data, module );
 		SuperuserModulesParts.Added( _info, this, module );
 		SuperuserModulesParts.Docs( _info, this, module );
@@ -98,7 +133,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		var shape = id;
 		for ( int i = 0; i < settings.Count && i < 512; i++ )
 			if ( settings[i].Section == id ) shape += "|" + settings[i].Key;
-		if ( other || shape != _settingsShape )
+		if ( other || shape != _settingsShape || _settingRows.Count == 0 && shape != id )
 		{
 			_settingsShape = shape;
 			Rebuild( settings, id );

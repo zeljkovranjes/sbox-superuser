@@ -68,7 +68,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			page.Sent = true;
 			string list = page.Query.List;
 			if ( SuperuserMenuFakePlayers.Answers( list ) ) _people.Answer( menu, page );
-			else if ( !_ranks.AnswerPage( page ) )
+			else if ( !_ranks.AnswerPage( page ) && !_modules.AnswerPage( menu, page ) )
 			{
 				page.State = "failed";
 				page.Problem = "The stand-in feed has no '" + list + "' list.";
