@@ -162,10 +162,16 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		return true;
 	}
 
-	// Kick, gag, warn and ban need a reason; a kick and a permanent ban ask first; the rest run now with Undo
+	// Kick, gag, warn and ban need a reason; a kick and a permanent ban ask first; the rest run now with Undo. A screenshot
+	// takes the reason if one is typed and opens the viewer.
 	void Run( string action )
 	{
 		var reason = (_reason.Text ?? "").Trim();
+		if ( action == "screenshot" || action == "screenshots" )
+		{
+			SuperuserPlayerMenu.Shot( this, action, _steamId, action == "screenshot" ? reason : "" );
+			return;
+		}
 		if ( reason == "" && action != "unban" && action != "ungag" )
 		{
 			_reason.AddClass( "invalid" );

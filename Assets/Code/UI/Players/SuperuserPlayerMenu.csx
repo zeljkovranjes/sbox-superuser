@@ -2,7 +2,8 @@
 /// A player's right-click menu (a table row, a linked account): their avatar and name, Open profile, Copy Steam ID and
 /// Copy name, then only the actions this admin may use on them (the host's own list), each command only in its row's
 /// tooltip. Kick, gag, warn, ban and note need a reason, so they open the profile with that action armed; ungag and
-/// unban run at once with Undo. When the host refuses every action on them, one dimmed row says why.
+/// unban run at once with Undo; Screenshot and Screenshots open the viewer. When the host refuses every action on them,
+/// one dimmed row says why.
 /// </summary>
 public static class SuperuserPlayerMenu
 {
@@ -40,6 +41,13 @@ public static class SuperuserPlayerMenu
 		var steamId = player.SteamId;
 		var label = SuperuserPlayersText.ActionName( action );
 		var icon = SuperuserPlayersText.ActionIcon( action );
+		// Screenshots open the viewer at once: a new one from their machine, or the kept ones
+		if ( action == "screenshot" || action == "screenshots" )
+		{
+			System.Action shot = () => { Shot( anyPanel, action, steamId, "" ); };
+			menu.Add( icon, label, "/" + action + " " + steamId, true, "", shot );
+			return;
+		}
 		if ( action == "ungag" || action == "unban" )
 		{
 			var line = action + " " + steamId;
@@ -60,6 +68,13 @@ public static class SuperuserPlayerMenu
 		var left = SuperuserPlayerActions.Remaining( ban ? player.BanEndsTicks : player.GagEndsTicks );
 		var undo = SuperuserPlayersText.Command( ban ? "ban" : "gag", player.SteamId, left, ban ? player.BanReason : player.GagReason );
 		SuperuserMenuSections.Change( anyPanel, action + " " + player.SteamId, done, undo );
+	}
+
+	/// <summary>Opens the screenshot viewer: <c>screenshot</c> asks their machine for one now (with an optional reason), <c>screenshots</c> shows their newest kept one.</summary>
+	public static void Shot( Sandbox.UI.Panel anyPanel, string action, string steamId, string reason )
+	{
+		if ( action == "screenshot" ) SuperuserScreenshotViewer.Take( anyPanel, steamId, reason );
+		else SuperuserScreenshotViewer.Open( anyPanel, steamId, "" );
 	}
 
 	/// <summary>

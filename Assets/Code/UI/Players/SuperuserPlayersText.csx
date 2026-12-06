@@ -84,6 +84,8 @@ public static class SuperuserPlayersText
 			case "ban": return "Ban this Steam ID for the length, or permanently. Works offline too.";
 			case "unban": return "Lift the active ban.";
 			case "note": return "A private staff note in their history. They aren't told.";
+			case "screenshot": return "See what their game shows now: their machine sends a screenshot of its own frame. The reason, if any, goes in the log.";
+			case "screenshots": return "Open their kept screenshots in the viewer.";
 		}
 		return "";
 	}
@@ -100,6 +102,8 @@ public static class SuperuserPlayersText
 			case "ban": return "Ban";
 			case "unban": return "Unban";
 			case "note": return "Add note";
+			case "screenshot": return "Screenshot";
+			case "screenshots": return "Screenshots";
 		}
 		return action ?? "";
 	}
@@ -115,6 +119,8 @@ public static class SuperuserPlayersText
 			case "warn": return "warning";
 			case "ban": return "ban";
 			case "unban": return "unlock";
+			case "screenshot": return "frame";
+			case "screenshots": return "inbox";
 			case "note": return "edit";
 		}
 		return "";
@@ -131,7 +137,7 @@ public static class SuperuserPlayersText
 	{
 		var line = action + " " + steamId;
 		if ( TakesLength( action ) ) line += " " + (string.IsNullOrEmpty( length ) ? "perm" : length);
-		var why = (reason ?? "").Trim();
+		var why = action == "screenshots" ? "" : (reason ?? "").Trim();
 		return why == "" ? line : line + " " + why;
 	}
 
