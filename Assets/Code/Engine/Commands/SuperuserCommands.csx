@@ -14,6 +14,17 @@ public static class SuperuserCommands
 		if ( problem is not null ) Log.Warning( "Superuser: " + problem );
 	}
 
+	/// <summary>
+	/// Adds the players a command acts on that no player argument names, so its audit rows name them: /amend's
+	/// punishment ID stands for the punished player.
+	/// </summary>
+	public static void NameTargets( SuperuserHostState state, SuperuserDispatch dispatch )
+	{
+		if ( dispatch.Command.Name != "amend" || dispatch.Targets is null ) return;
+		var record = state.Data.Ledger.Find( dispatch.Arguments.Text( "id" ) );
+		if ( record is not null && !dispatch.Targets.Contains( record.Target ) ) dispatch.Targets.Add( record.Target );
+	}
+
 	public static SuperuserCommandResult Run( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, SuperuserDispatch dispatch )
 	{
 		var arguments = dispatch.Arguments;

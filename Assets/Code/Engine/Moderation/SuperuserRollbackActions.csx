@@ -2,7 +2,8 @@
 /// /rollback &lt;staff&gt; &lt;period&gt; [confirm] on the host (owners: admin.staff.rollback): without "confirm" it shows
 /// what undoing the staff member's moderation over the period would do and keeps that plan for five minutes; with it,
 /// that plan is journaled and applied in one change (lifts, put-backs and changes back), players a put-back ban keeps
-/// out are kicked and gags are synced. Owners' actions are never rolled back by another owner.
+/// out are kicked and gags are synced. The caller must be able to act on the staff member by rank (so an owner's
+/// actions are rolled back only from the console); their own actions they may always roll back.
 /// </summary>
 public static class SuperuserRollbackActions
 {
@@ -11,8 +12,8 @@ public static class SuperuserRollbackActions
 		var staff = arguments.Player( "staff" );
 		var period = arguments.Duration( "period" );
 		if ( period.IsPermanent ) return SuperuserCommandResult.Refused( "invalid", "Give a period like 2h or 7d: actions from that long ago until now are undone." );
-		if ( actor != SuperuserRankResolver.Console && staff != actor && state.Resolver.Immunity( staff ) >= SuperuserOwners.OwnerImmunity )
-			return SuperuserCommandResult.Refused( "denied", $"{state.Who( staff )} is an owner; owners' actions are rolled back only from the server console." );
+		var decision = staff == actor ? null : state.Resolver.MayAct( actor, SuperuserPermissions.Rollback, staff );
+		if ( decision is not null && !decision.IsAllowed ) return SuperuserCommandResult.Refused( "denied", $"You can't roll back {state.Who( staff )}: {decision.Reason}" );
 		var now = SuperuserHostState.Now();
 		var since = Math.Max( 1, now - Math.Min( period.Seconds, now ) );
 		if ( !arguments.Has( "confirm" ) ) return Preview( state, actor, staff, period.Seconds, since, now );
