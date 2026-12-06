@@ -11,6 +11,9 @@ public sealed class SuperuserMemoryStore : SuperuserStore
 	/// <summary>Deleting this path fails (a file held open by another program); "" for none.</summary>
 	public string RefuseDelete { get; set; } = "";
 
+	/// <summary>Listing this folder gives nothing, as a listing cut short before its files would; "" for none.</summary>
+	public string HiddenFolder { get; set; } = "";
+
 	public override string Read( string path ) => _files.ContainsKey( path ) ? _files[path] : null;
 
 	/// <summary>Every path written, in order (cleared by the test as it likes).</summary>
@@ -40,6 +43,7 @@ public sealed class SuperuserMemoryStore : SuperuserStore
 	public override List<string> Files( string folder )
 	{
 		var names = new List<string>();
+		if ( folder == HiddenFolder ) return names;
 		foreach ( var path in _files.Keys )
 			if ( path.StartsWith( folder + "/" ) && path.IndexOf( '/', folder.Length + 1 ) < 0 ) names.Add( path.Substring( folder.Length + 1 ) );
 		return names;
