@@ -1,18 +1,24 @@
 /// <summary>
 /// The warned player's centre notice: a card in the middle of the screen with the reason, the points and what the next
-/// step does, one warning at a time ("1 of 3"), until they press Understood. A client-only object made on first use by
-/// <see cref="Show"/>. Styled in code (Superuser's skin: dark surface, Roboto Mono capitals, Gothic A1 text): joins of
-/// an editor-hosted game receive no stylesheets. While a warning is up the whole screen takes the mouse (as the menu
-/// does), so the cursor shows and a click can't fire a weapon; movement keys still work.
+/// step does, one warning at a time ("1 of 3"). A client-only object made on first use by <see cref="Show"/>. Styled in
+/// code (Superuser's skin: dark surface, Roboto Mono capitals, Gothic A1 text): joins of an editor-hosted game receive
+/// no stylesheets. It never takes the mouse or the keyboard: a warned player may be mid-fight, so the card sits above the
+/// crosshair, Backspace closes it (a key no Sandbox control uses; F1-F12 never reach scripts) and it closes by itself
+/// after <see cref="ShownSeconds"/>. Nothing is lost: the chat lines stay, and the host had the warning confirmed when it
+/// arrived.
 /// </summary>
 public sealed class SuperuserWarningScreen : PanelComponent
 {
 	const string ObjectName = "Superuser Warnings";
 	const int MostQueued = 16;
+	const string DismissKey = "backspace";
+	/// <summary>How long one warning stays up before it closes by itself (seconds).</summary>
+	public const float ShownSeconds = 20f;
 
 	List<SuperuserWarningNotice> _queue = new List<SuperuserWarningNotice>();
 	Sandbox.UI.Panel _card;
 	bool _dirty;
+	float _shownAt;
 
 	/// <summary>Queues these warnings on this machine's screen (made first when needed); one already queued isn't added twice.</summary>
 	public static void Show( Scene scene, List<SuperuserWarningNotice> notices )
@@ -77,24 +83,27 @@ public sealed class SuperuserWarningScreen : PanelComponent
 	protected override void OnTreeFirstBuilt()
 	{
 		base.OnTreeFirstBuilt();
-		Css( Panel, "position: absolute; left: 0px; top: 0px; width: 100%; height: 100%; justify-content: center; align-items: center; pointer-events: none" );
+		Css( Panel, "position: absolute; left: 0px; top: 0px; width: 100%; height: 100%; justify-content: center; align-items: flex-start; padding-top: 12%; pointer-events: none" );
 		_dirty = true;
 	}
 
 	protected override void OnUpdate()
 	{
-		if ( Panel is null || !_dirty ) return;
+		if ( Panel is null ) return;
+		if ( _card is not null && (Input.Keyboard.Pressed( DismissKey ) || RealTime.Now - _shownAt > ShownSeconds) ) Dismiss();
+		if ( !_dirty ) return;
 		_dirty = false;
 		if ( _card is not null ) _card.Delete( true );
 		_card = null;
-		if ( _queue.Count > 0 ) _card = Card( _queue[0], _queue.Count );
-		Panel.Style.Set( "pointer-events", _queue.Count > 0 ? "all" : "none" );
+		if ( _queue.Count == 0 ) return;
+		_card = Card( _queue[0], _queue.Count );
+		_shownAt = RealTime.Now;
 	}
 
 	Sandbox.UI.Panel Card( SuperuserWarningNotice notice, int count )
 	{
 		var card = Panel.AddChild<Sandbox.UI.Panel>( "superuser-warning" );
-		Css( card, "width: 520px; flex-direction: column; padding: 24px; background-color: #121316; border: 1px solid rgba(255,255,255,0.09); pointer-events: all" );
+		Css( card, "width: 520px; flex-direction: column; padding: 24px; background-color: #121316; border: 1px solid rgba(255,255,255,0.09); pointer-events: none" );
 		var head = card.AddChild<Sandbox.UI.Panel>();
 		Css( head, "flex-direction: row; justify-content: space-between; margin-bottom: 12px" );
 		Text( head, "Warning", "font-family: Roboto Mono; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #e0a84a" );
@@ -105,10 +114,9 @@ public sealed class SuperuserWarningScreen : PanelComponent
 		var foot = card.AddChild<Sandbox.UI.Panel>();
 		Css( foot, "flex-direction: row; justify-content: space-between; align-items: center; margin-top: 16px" );
 		Text( foot, "From staff, " + SuperuserUtc.Text( notice.Created ), "font-family: Roboto Mono; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #8d9098" );
-		var button = foot.AddChild<Sandbox.UI.Panel>( "superuser-warning-ok" );
-		Css( button, "height: 28px; padding: 0px 12px; align-items: center; background-color: #ececee; cursor: pointer" );
-		Text( button, "Understood", "font-family: Roboto Mono; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #121316" );
-		button.AddEventListener( "onclick", Dismiss );
+		var key = foot.AddChild<Sandbox.UI.Panel>( "superuser-warning-ok" );
+		Css( key, "height: 28px; padding: 0px 12px; align-items: center; background-color: #ececee" );
+		Text( key, "Backspace: understood", "font-family: Roboto Mono; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #121316" );
 		return card;
 	}
 
