@@ -1,17 +1,17 @@
 /// <summary>
-/// An icon button: a 28×28 hit area holding a 16px icon (<c>/ui/actions/&lt;icon&gt;.svg</c>, white line art tinted by
-/// the stylesheet), with a tooltip naming it and its shortcut. States: rest (60%), hover (full, a tone behind it),
+/// An icon button: a 28×28 hit area holding a 16px icon (a <see cref="SuperuserIcons"/> glyph, coloured by the
+/// stylesheet), with a tooltip naming it and its shortcut. States: rest (60%), hover (full, a tone behind it),
 /// pressed (a darker tone), active (full on a lighter tone, for a toggle), disabled (25%, the tooltip says why).
 /// </summary>
 public sealed class SuperuserIconButton : Sandbox.UI.Panel
 {
-	Sandbox.UI.Panel _icon;
+	Sandbox.UI.Label _icon;
 	string _name;
 	string _shortcut;
 	System.Action _action;
 	bool _enabled = true;
 
-	/// <param name="icon">The file name in Assets/ui/actions, without ".svg".</param>
+	/// <param name="icon">An icon name (a file name in Assets/ui/actions without ".svg").</param>
 	/// <param name="name">What it does, for the tooltip ("Undo").</param>
 	/// <param name="shortcut">Its key ("Ctrl+Z"), or "" for none.</param>
 	public SuperuserIconButton( string icon, string name, string shortcut, System.Action action )
@@ -20,15 +20,14 @@ public sealed class SuperuserIconButton : Sandbox.UI.Panel
 		_shortcut = shortcut;
 		_action = action;
 		AddClass( "superuser-icon-button" );
-		_icon = AddChild<Sandbox.UI.Panel>( "superuser-icon" );
-		SetIcon( icon );
+		_icon = SuperuserIcons.Add( this, icon );
 		TooltipClass = "superuser-tooltip";
 		ShowTip( "" );
 	}
 
 	public void SetIcon( string icon )
 	{
-		_icon.Style.SetBackgroundImage( SuperuserIcons.Path( icon ) );
+		SuperuserIcons.Set( _icon, icon );
 	}
 
 	/// <summary>A toggle's state: the icon at full strength with a line under it.</summary>

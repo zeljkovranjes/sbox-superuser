@@ -186,7 +186,7 @@
 
 		&:hover, &.highlight, &.open { background-color: $tone-hover; .superuser-icon { opacity: 1; } .item-label { color: $text; } }
 		&:active { background-color: $tone-press; }
-		&.destructive { .superuser-icon { background-tint: $red-text; } .item-label { color: $red-text; } }
+		&.destructive { .superuser-icon { color: $red-text; } .item-label { color: $red-text; } }
 
 		&.disabled
 		{

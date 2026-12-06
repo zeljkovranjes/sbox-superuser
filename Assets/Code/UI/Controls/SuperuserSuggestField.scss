@@ -19,7 +19,7 @@
 	&:hover { background-color: $bg-well-hover; }
 	&:focus-within { outline: 1px solid $focus-ring; }
 
-	.suggest-search-icon { width: 14px; height: 14px; flex-shrink: 0; opacity: 0.6; }
+	.suggest-search-icon { width: 14px; height: 14px; font-size: 14px; flex-shrink: 0; opacity: 0.6; }
 	.suggest-field { flex-grow: 1; padding: 0; background-color: transparent; }
 	.suggest-field:focus { outline: none; }
 }
@@ -57,7 +57,7 @@
 		&.round { border-radius: 12px; }
 	}
 
-	.suggest-icon { width: 24px; height: 16px; flex-shrink: 0; background-size: 16px; opacity: 0.6; }
+	.suggest-icon { width: 24px; height: 16px; flex-shrink: 0; text-align: center; opacity: 0.6; }
 	.suggest-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
 
 	.suggest-name
