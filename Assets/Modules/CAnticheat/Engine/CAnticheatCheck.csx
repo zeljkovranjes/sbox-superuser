@@ -10,8 +10,10 @@
 public class CAnticheatCheck
 {
 	object _module;
-	Dictionary<string, double> _numbers = new Dictionary<string, double>();
-	Dictionary<string, string> _texts = new Dictionary<string, string>();
+	// No initializers on a base class's fields: Breen runs them in the derived class's constructor, where they can't
+	// be set ("SetMember '_numbers' is unavailable"). Made on first use instead.
+	Dictionary<string, double> _numbers;
+	Dictionary<string, string> _texts;
 
 	/// <summary>A unique lowercase key ("floods"): its settings are canticheat.&lt;id&gt;.*.</summary>
 	public virtual string Id() => "";
@@ -146,10 +148,10 @@ public class CAnticheatCheck
 	}
 
 	/// <summary>A number or bool setting's value now (bools read 1 or 0); 0 for one it didn't declare.</summary>
-	public virtual double Number( string name ) => _numbers.ContainsKey( name ) ? _numbers[name] : 0;
+	public virtual double Number( string name ) => _numbers is not null && _numbers.ContainsKey( name ) ? _numbers[name] : 0;
 
 	/// <summary>A list setting's value now ("" for one it didn't declare).</summary>
-	public virtual string Text( string name ) => _texts.ContainsKey( name ) ? _texts[name] : "";
+	public virtual string Text( string name ) => _texts is not null && _texts.ContainsKey( name ) ? _texts[name] : "";
 
 	/// <summary>Whether the check looks at this player: CAnticheat and the check are on, and the player isn't exempt.</summary>
 	public virtual bool Watching( Connection player )
@@ -220,12 +222,14 @@ public class CAnticheatCheck
 	/// <summary>CAnticheat: a number setting's current value.</summary>
 	public virtual void StoreNumber( string name, double value )
 	{
+		if ( _numbers is null ) _numbers = new Dictionary<string, double>();
 		_numbers[name] = value;
 	}
 
 	/// <summary>CAnticheat: a list setting's current value.</summary>
 	public virtual void StoreText( string name, string value )
 	{
+		if ( _texts is null ) _texts = new Dictionary<string, string>();
 		_texts[name] = value ?? "";
 	}
 }
