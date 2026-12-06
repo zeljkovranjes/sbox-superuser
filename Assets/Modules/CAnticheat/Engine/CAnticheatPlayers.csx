@@ -91,7 +91,7 @@ public sealed class CAnticheatPlayers
 			if ( ++seen > MostPlayers ) return;
 			var owner = controller.GameObject.Network.Owner;
 			if ( owner is null ) continue;
-			var history = evidence.History( owner.SteamId.ToString() );
+			var history = evidence.History( owner.Id, now );
 			if ( history is null ) continue;
 			if ( hook ) CAnticheatFireHook.Attach( controller.GameObject, module );
 			var at = controller.WorldPosition;
@@ -149,7 +149,7 @@ public sealed class CAnticheatPlayers
 	/// <summary>A hit claimed for the attacking player (from the damage the host is about to apply).</summary>
 	public void Hit( CAnticheatEvidence evidence, Connection attacker, string weapon, string victim, Vector3 origin, Vector3 position, float damage, bool head )
 	{
-		var history = evidence.History( attacker.SteamId.ToString() );
+		var history = evidence.History( attacker.Id, RealTime.Now );
 		if ( history is null ) return;
 		var direction = (position - origin).Normal;
 		history.Fire( RealTime.Now, true, weapon, origin.x, origin.y, origin.z, direction.x, direction.y, direction.z, victim, position.x, position.y, position.z, damage, head );
@@ -158,7 +158,7 @@ public sealed class CAnticheatPlayers
 	/// <summary>An attack the host heard from a player's weapon, along the weapon's aim as the host sees it.</summary>
 	public void Attack( CAnticheatEvidence evidence, Connection attacker, string weapon, Ray aim )
 	{
-		var history = evidence.History( attacker.SteamId.ToString() );
+		var history = evidence.History( attacker.Id, RealTime.Now );
 		if ( history is null ) return;
 		var o = aim.Position;
 		var d = aim.Forward;

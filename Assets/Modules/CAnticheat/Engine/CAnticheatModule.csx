@@ -326,7 +326,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	}
 
 	/// <summary>A player's history (<see cref="CAnticheatCheck.History"/>), or null.</summary>
-	public CAnticheatHistory HistoryOf( Connection player ) => _evidence.Find( player.SteamId.ToString() );
+	public CAnticheatHistory HistoryOf( Connection player ) => _evidence.Find( player.Id );
 
 	/// <summary>The host-only object CAnticheat runs on, or null while it is stopped.</summary>
 	public GameObject Home() => _running && _ticker is not null && _ticker.IsValid() ? _ticker : null;
@@ -339,8 +339,8 @@ public sealed class CAnticheatModule : SuperuserModule
 
 	public override void OnLeave( Connection player )
 	{
+		_evidence.Forget( player.Id );
 		var id = player.SteamId.ToString();
-		_evidence.Forget( id );
 		for ( int i = 0; i < _checks.Count; i++ )
 		{
 			_flaggedAt.Remove( id + "|" + _checks[i].Id() );
@@ -359,6 +359,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		if ( !_running || !_settings.On || player is null || player.IsDedicatedServer || player.IsHost ) return false;
 		var id = check.Id();
 		if ( !_settings.CheckOn( id ) || Superuser.Has( player, "canticheat.exempt" ) ) return false;
+		if ( !_settings.AnyExempt( id ) ) return true;
 		var steamId = player.SteamId.ToString();
 		return !_settings.Exempt( id, steamId, _players.Rank( Game.ActiveScene, steamId ) );
 	}
@@ -407,7 +408,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		flag.Strikes = strikes;
 		flag.Action = decision.Action;
 		flag.DryRun = decision.DryRun;
-		var bundle = _evidence.Bundle( flag.SteamId, RealTime.Now, flag.At, flag.Check, $"{flag.Name}: {flag.Reason}. {decision.Why}.", facts );
+		var bundle = _evidence.Bundle( player.Id, RealTime.Now, flag.At, flag.Check, $"{flag.Name}: {flag.Reason}. {decision.Why}.", facts );
 		flag.HasEvidence = _store.WriteEvidence( flag.Id, bundle );
 		_store.DeleteEvidence( _log.Add( flag ) );
 		_changed = true;
