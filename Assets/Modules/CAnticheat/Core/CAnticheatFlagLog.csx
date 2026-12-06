@@ -55,6 +55,17 @@ public sealed class CAnticheatFlagLog
 		return null;
 	}
 
+	/// <summary>Records why the kick or ban a flag decided didn't happen; false when the flag is gone.</summary>
+	public bool Fail( string id, string why )
+	{
+		var flag = Find( id );
+		if ( flag is null ) return false;
+		var text = why ?? "";
+		flag.Failed = text.Length > CAnticheatFlag.MostReason ? text.Substring( 0, CAnticheatFlag.MostReason ) : text;
+		Version++;
+		return true;
+	}
+
 	/// <summary>Flags of a check ("" any) against a player ("" anyone) since <paramref name="since"/>.</summary>
 	public int CountSince( string check, string steamId, long since )
 	{

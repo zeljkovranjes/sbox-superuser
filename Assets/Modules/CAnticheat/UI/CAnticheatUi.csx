@@ -101,8 +101,12 @@ public static class CAnticheatUi
 		return dryRun ? "warn" : "error";
 	}
 
-	/// <summary>What a flag did, in words: "kicked", "would ban (dry run)", "logged".</summary>
-	public static string Outcome( string action, bool dryRun ) => new CAnticheatDecision( action, "", dryRun ).Outcome();
+	/// <summary>What a flag did, in words: "kicked", "would ban (dry run)", "logged", or "kick failed" when it didn't happen.</summary>
+	public static string Outcome( string action, bool dryRun, string failed )
+	{
+		if ( (failed ?? "") != "" ) return action + " failed";
+		return new CAnticheatDecision( action, "", dryRun ).Outcome();
+	}
 
 	/// <summary>"4.5 strikes after this flag".</summary>
 	public static string Strikes( JsonObject flag ) => CAnticheatModule.Strikes( Number( flag, "strikes" ) ) + " strikes after this flag";

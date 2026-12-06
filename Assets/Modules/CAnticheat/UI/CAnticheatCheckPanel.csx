@@ -161,11 +161,12 @@ public sealed class CAnticheatCheckPanel : Sandbox.UI.Panel
 		var at = (long)CAnticheatUi.Number( item, "at" );
 		var action = CAnticheatUi.Text( item, "action" );
 		var dry = CAnticheatUi.Flag( item, "dryRun" );
-		row.Cells = new List<string> { CAnticheatUi.Ago( at ), CAnticheatUi.Text( item, "name" ), CAnticheatUi.Text( item, "reason" ), CAnticheatUi.Outcome( action, dry ) };
+		var failed = CAnticheatUi.Text( item, "failed" );
+		row.Cells = new List<string> { CAnticheatUi.Ago( at ), CAnticheatUi.Text( item, "name" ), CAnticheatUi.Text( item, "reason" ), CAnticheatUi.Outcome( action, dry, failed ) };
 		row.SteamIds = new List<string> { "", CAnticheatUi.Text( item, "steamId" ), "", "" };
 		row.Tones = new List<string> { "muted", "", "", CAnticheatUi.Tone( action, dry ) };
 		row.Tips = new List<string> { CAnticheatUi.Exact( at ), CAnticheatUi.Text( item, "steamId" ), CAnticheatUi.Text( item, "reason" ),
-			CAnticheatUi.Strikes( item ) + (CAnticheatUi.Flag( item, "evidence" ) ? "\nClick for the evidence." : "\nIts evidence is gone (only the newest flags keep it).") };
+			(failed == "" ? "" : failed + "\n") + CAnticheatUi.Strikes( item ) + (CAnticheatUi.Flag( item, "evidence" ) ? "\nClick for the evidence." : "\nIts evidence is gone (only the newest flags keep it).") };
 		return row;
 	}
 

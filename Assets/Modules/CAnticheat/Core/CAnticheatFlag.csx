@@ -1,7 +1,7 @@
 /// <summary>
 /// One flag: which check raised it against whom and when (UTC Unix seconds), why, the player's strikes after it, what
-/// was done (or would have been, in a dry run), and whether its evidence bundle (kept in a file of its own, see
-/// <see cref="CAnticheatFlagLog"/>) is still there.
+/// was done (or would have been, in a dry run), why a kick or ban didn't happen, and whether its evidence bundle (kept
+/// in a file of its own, see <see cref="CAnticheatFlagLog"/>) is still there.
 /// </summary>
 public sealed class CAnticheatFlag
 {
@@ -18,6 +18,8 @@ public sealed class CAnticheatFlag
 	public string Action { get; set; } = CAnticheatActions.Log;
 	public bool DryRun { get; set; }
 	public bool HasEvidence { get; set; }
+	/// <summary>Why the kick or ban this flag decided didn't happen ("" when it did, or nothing was to be done).</summary>
+	public string Failed { get; set; } = "";
 
 	/// <summary>The flag as saved and as a row of a menu page (the evidence itself is fetched on its own).</summary>
 	public JsonObject Row()
@@ -33,6 +35,7 @@ public sealed class CAnticheatFlag
 		json["action"] = JsonValue.Create( Action );
 		json["dryRun"] = JsonValue.Create( DryRun );
 		json["evidence"] = JsonValue.Create( HasEvidence );
+		if ( Failed != "" ) json["failed"] = JsonValue.Create( Failed );
 		return json;
 	}
 
@@ -50,6 +53,8 @@ public sealed class CAnticheatFlag
 		flag.Action = Text( json, "action", 16, where );
 		flag.DryRun = json["dryRun"].GetValue<bool>();
 		flag.HasEvidence = json["evidence"].GetValue<bool>();
+		// Older logs have no "failed"
+		flag.Failed = json["failed"] is null ? "" : Text( json, "failed", MostReason, where );
 		if ( flag.Id == "" || !CAnticheatActions.IsValid( flag.Action ) ) throw new Exception( where + ": a flag needs an id and a known action." );
 		return flag;
 	}
