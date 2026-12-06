@@ -9,6 +9,7 @@ public sealed class SuperuserPlayerCommandsServer
 	public const string GateFile = "playercommands.gate";
 	public const string ScheduleFile = "playercommands.schedule";
 	public const string BypassPermission = "playercommands.lock.bypass";
+	public const string GateMarkTag = "superuser_gate_listening";
 
 	/// <summary>Seconds between asking for a map change or restart and the load, so the answer and the audit get out first.</summary>
 	public const float LoadDelay = 3f;
@@ -54,12 +55,49 @@ public sealed class SuperuserPlayerCommandsServer
 	/// <summary>Saves the schedule; null when saved, else why not.</summary>
 	public string SaveSchedule() => Superuser.ModuleWrite( ScheduleFile, Schedule.Write().ToJsonString() );
 
-	/// <summary>Why a joining player is turned away (locked or not whitelisted, without the bypass permission), or null.</summary>
+	/// <summary>
+	/// Why a joining player is turned away (locked or not whitelisted, without the bypass permission), or null. The game's
+	/// own admins (owners while online) always get in, so they can come back and unlock.
+	/// </summary>
 	public string JoinRefusal( Connection client )
 	{
-		if ( client is null || Gate.Mode == SuperuserPlayerCommandsGate.Open ) return null;
+		if ( client is null || Gate.Mode == SuperuserPlayerCommandsGate.Open || Permissions.Has( client, Permissions.Admin ) ) return null;
 		return Gate.Refusal( SuperuserPlayerCommandsBodies.Id( client ), Superuser.Has( client, BypassPermission ) );
 	}
+
+	/// <summary>
+	/// The first start in a scene (a server start, a restart, a map change): players who connected before the gate was
+	/// listening and whom it refuses are sent away. Later starts in the same scene (a module toggle, a script reload) leave
+	/// the players who are on alone, as the lock promises. The scene remembers with a small marker object.
+	/// </summary>
+	public void GateFirstPlayers( Scene scene )
+	{
+		if ( scene is null || scene.FindAllWithTag( GateMarkTag ).Any() ) return;
+		var mark = scene.CreateObject( true );
+		mark.Name = "Superuser player commands: gate listening";
+		mark.Flags = mark.Flags | GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
+		mark.Tags.Add( GateMarkTag );
+		mark.Tags.Add( SuperuserPlayerCommandsNet.KeepTag );
+		if ( Gate.Mode == SuperuserPlayerCommandsGate.Open ) return;
+		foreach ( var connection in Connection.All.ToList() )
+		{
+			var refusal = connection.IsHost ? null : JoinRefusal( connection );
+			if ( refusal is null ) continue;
+			Log.Info( $"Superuser player commands: {connection.DisplayName} got in before the join gate was listening; sending them away: {refusal}" );
+			connection.Kick( refusal );
+		}
+	}
+
+	// A scheduled action runs only while its author (the console always) still holds /schedule and the action's own permission
+	static bool MayStillRun( SuperuserPlayerCommandsTask task )
+	{
+		if ( task.Actor == "console" ) return true;
+		return Superuser.HasPlayer( task.Actor, SuperuserPlayerCommandsCatalog.Prefix + "schedule" ) && Superuser.HasPlayer( task.Actor, ActionPermission( task.Kind ) );
+	}
+
+	/// <summary>The permission a scheduled action of this kind needs besides playercommands.schedule.</summary>
+	public static string ActionPermission( string kind )
+		=> SuperuserPlayerCommandsCatalog.Prefix + (kind == SuperuserPlayerCommandsTask.Announce ? "announce" : "map");
 
 	/// <summary>Loads the map after <see cref="LoadDelay"/> seconds.</summary>
 	public void LoadSoon( string map )
@@ -85,9 +123,16 @@ public sealed class SuperuserPlayerCommandsServer
 		var due = Schedule.TakeDue( now );
 		if ( due.Count == 0 ) return;
 		var unsaved = SaveSchedule();
-		if ( unsaved is not null ) Log.Warning( "Superuser player commands: the schedule couldn't be saved after an action came due: " + unsaved );
+		if ( unsaved is not null ) Log.Warning( "Superuser player commands: the schedule couldn't be saved after an action came due; restarts and map changes due now are skipped so they can't run again after the reload: " + unsaved );
 		foreach ( var task in due )
 		{
+			if ( !MayStillRun( task ) )
+			{
+				Log.Warning( $"Superuser player commands: skipped the {task.Describe()} {task.ActorName} scheduled: they no longer have the permission for it." );
+				continue;
+			}
+
+			if ( unsaved is not null && task.Kind != SuperuserPlayerCommandsTask.Announce ) continue;
 			Log.Info( $"Superuser player commands: running the {task.Describe()} {task.ActorName} scheduled." );
 			if ( task.Kind == SuperuserPlayerCommandsTask.Announce ) net.Announce( task.Argument );
 			else if ( task.Kind == SuperuserPlayerCommandsTask.Map ) ChangeMap( task.Argument );
