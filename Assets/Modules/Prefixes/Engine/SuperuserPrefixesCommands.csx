@@ -105,6 +105,9 @@ public static class SuperuserPrefixesCommands
 		Superuser.Undo( undo );
 	}
 
+	/// <summary>Who may decide for a rank: "Only owners" for owners, else "Only ranks above &lt;rank&gt; (or an owner)".</summary>
+	public static string Only( string rank ) => rank == "owner" ? "Only owners" : $"Only ranks above {rank} (or an owner)";
+
 	static string Value( string name ) => Superuser.HasArg( name ) ? Superuser.ArgText( name ).Trim() : "";
 
 	// /prefix set --rank <rank> <prefix>, /prefix clear --rank <rank>: ranks below the caller's only
@@ -126,7 +129,7 @@ public static class SuperuserPrefixesCommands
 
 		if ( !Superuser.RankBelow( caller, rank ) )
 		{
-			Refuse( host, "denied", $"Only ranks above {rank} (or an owner) can give it a prefix." );
+			Refuse( host, "denied", $"{SuperuserPrefixesCommands.Only( rank )} can give the {rank} rank a prefix." );
 			return;
 		}
 
@@ -141,7 +144,7 @@ public static class SuperuserPrefixesCommands
 		var higher = set ? host.HigherWearer( caller, id, null ) : null;
 		if ( higher is not null )
 		{
-			Refuse( host, "denied", $"{id} is the {higher} rank's prefix: only ranks above {higher} (or an owner) can hand it out." );
+			Refuse( host, "denied", $"{id} is the {higher} rank's prefix: {SuperuserPrefixesCommands.Only( higher ).ToLowerInvariant()} can hand it out." );
 			return;
 		}
 
@@ -257,7 +260,7 @@ public static class SuperuserPrefixesCommands
 		}
 
 		var higher = host.HigherWearer( caller, id.Trim().ToLowerInvariant(), more );
-		return higher is null ? null : $"The {higher} rank wears {id}: only ranks above {higher} (or an owner) can change it.";
+		return higher is null ? null : $"The {higher} rank wears {id}: {Only( higher ).ToLowerInvariant()} can change it.";
 	}
 
 	// The catalog still fits its module file; else everything goes back, refused in plain words

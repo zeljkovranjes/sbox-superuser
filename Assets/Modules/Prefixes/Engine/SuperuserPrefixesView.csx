@@ -3,7 +3,9 @@
 /// who wears a prefix (and the Prefixes page's previews), and once a frame brings every line up to the shared clock
 /// through <see cref="SuperuserPrefixFrame"/>, so effects stay within the prefix budget (live parts and preparing
 /// share one frame's work). Keyframes are kept by what they draw, so a new display (a player joined) prepares only
-/// what is new. It then keeps the scoreboard and nameplate inserts and the body tags up to date.
+/// what is new. Effect scripts compile a few a frame (<see cref="CompilesPerFrame"/>): a part whose script waits draws
+/// plain and is made again next frame, so a display with many long scripts never runs past one frame's instruction
+/// budget. It then keeps the scoreboard and nameplate inserts and the body tags up to date.
 /// </summary>
 public sealed class SuperuserPrefixesView
 {
@@ -11,6 +13,8 @@ public sealed class SuperuserPrefixesView
 	const int MostKeyframes = 256;
 	const float RosterSeconds = 0.5f;
 	const int MostOnline = 256;
+	/// <summary>New effect scripts compiled in one frame (a long one costs a few hundred thousand instructions).</summary>
+	public const int CompilesPerFrame = 1;
 
 	SuperuserPrefixesDisplay _display = new SuperuserPrefixesDisplay();
 	string _text;
@@ -30,6 +34,9 @@ public sealed class SuperuserPrefixesView
 	SuperuserPrefixesBodyTags _tags;
 	float _rosterAt = -100f;
 	int _serial;
+	int _compiles;
+	bool _deferred;
+	bool _waiting;
 	bool _stopped;
 
 	/// <summary>The display settings the host sent.</summary>
@@ -50,10 +57,16 @@ public sealed class SuperuserPrefixesView
 	public void Tick( string text )
 	{
 		if ( _stopped ) return;
+		_compiles = 0;
 		if ( text != _text )
 		{
 			_text = text;
 			Read( text );
+		}
+		else if ( _waiting )
+		{
+			// Scripts that waited last frame compile now
+			Rebuild();
 		}
 
 		var now = RealTime.Now;
@@ -101,6 +114,7 @@ public sealed class SuperuserPrefixesView
 
 	void Rebuild()
 	{
+		_waiting = false;
 		_rosterIds.Clear();
 		_rosterNames.Clear();
 		_entries.Clear();
@@ -120,7 +134,7 @@ public sealed class SuperuserPrefixesView
 			_drawn.Add( entry );
 		}
 
-		foreach ( var preview in _previews ) Keep( preview );
+		for ( var i = 0; i < _previews.Count; i++ ) Reframe( _previews[i] );
 		Forget();
 		Relines();
 	}
@@ -129,15 +143,22 @@ public sealed class SuperuserPrefixesView
 	{
 		var seed = SuperuserPrefixSeed.Of( steamId );
 		var tag = Frames( prefix, prefix.TagStyle, prefix.Tag, "tag", seed, name, time );
+		var waited = _deferred;
 		var frames = Frames( prefix, prefix.NameStyle, name, "name", seed, name, time );
+		waited = waited || _deferred;
+		if ( waited ) _waiting = true;
 		_serial++;
-		return new SuperuserPrefixesEntry( _serial, connection, steamId, name, prefix, tag, frames );
+		var entry = new SuperuserPrefixesEntry( _serial, connection, steamId, name, prefix, tag, frames );
+		entry.Waited = waited;
+		return entry;
 	}
 
 	// One part's keyframes, shared by every line that draws the same thing (kept across displays)
 	SuperuserPrefixKeyframes Frames( SuperuserPrefix prefix, SuperuserPrefixStyle style, string text, string part, int seed, string name, double time )
 	{
+		_deferred = false;
 		var program = Program( style.Source );
+		if ( _deferred ) return new SuperuserPrefixKeyframes( null, new SuperuserPrefixLetters( text ), part, prefix.Palette, seed, name, prefix.Tag, time );
 		var personal = program is not null && (program.UsesSeed || program.UsesName);
 		var key = part + "\n" + style.Text() + "\n" + string.Join( ",", prefix.Palette.Hex() ) + "\n" + text + "\n" + prefix.Tag
 			+ (personal ? "\n" + seed + "\n" + name : "");
@@ -153,6 +174,13 @@ public sealed class SuperuserPrefixesView
 	SuperuserPrefixEffectProgram Program( string source )
 	{
 		if ( _programs.ContainsKey( source ) ) return _programs[source];
+		if ( _compiles >= CompilesPerFrame )
+		{
+			_deferred = true;
+			return null;
+		}
+
+		_compiles++;
 		if ( _programs.Count >= MostKeyframes ) _programs.Clear();
 		var program = SuperuserPrefixEffectCompiler.Compile( source ).Program;
 		_programs[source] = program;
@@ -172,14 +200,19 @@ public sealed class SuperuserPrefixesView
 			if ( !frames.Ready && _pending.Count < SuperuserPrefixFrame.MaximumPending ) _pending.Add( frames );
 	}
 
-	// A preview's (or a player's) keyframes stay in use while it does
-	void Keep( SuperuserPrefixesEntry entry )
+	// A preview's (or a player's) keyframes stay in use while it does; one that drew plain while its script waited
+	// takes the compiled keyframes
+	void Reframe( SuperuserPrefixesEntry entry )
 	{
 		var prefix = entry.Prefix;
 		var seed = SuperuserPrefixSeed.Of( entry.SteamId );
 		var time = Now();
-		Frames( prefix, prefix.TagStyle, prefix.Tag, "tag", seed, entry.Name, time );
-		Frames( prefix, prefix.NameStyle, entry.Name, "name", seed, entry.Name, time );
+		var tag = Frames( prefix, prefix.TagStyle, prefix.Tag, "tag", seed, entry.Name, time );
+		var waited = _deferred;
+		var name = Frames( prefix, prefix.NameStyle, entry.Name, "name", seed, entry.Name, time );
+		waited = waited || _deferred;
+		if ( waited ) _waiting = true;
+		if ( entry.Waited ) entry.Reframe( tag, name, waited );
 	}
 
 	void Relines()
@@ -241,8 +274,8 @@ public sealed class SuperuserPrefixesView
 	void Rekeep()
 	{
 		_used.Clear();
-		foreach ( var entry in _drawn ) Keep( entry );
-		foreach ( var entry in _previews ) Keep( entry );
+		foreach ( var entry in _drawn ) Reframe( entry );
+		foreach ( var entry in _previews ) Reframe( entry );
 		Forget();
 		Relines();
 	}

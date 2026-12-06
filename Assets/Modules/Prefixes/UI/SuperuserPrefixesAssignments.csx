@@ -80,7 +80,7 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 			var picker = Picker( row, seen, seen.RankPrefixes[i], "No prefix" );
 			System.Action<string> changed = value => { ChangeRank( rank, value ); };
 			picker.Changed = changed;
-			Enable( picker, seen.Manage && seen.RankMine[i], !seen.Manage ? "Giving ranks prefixes needs prefixes.manage." : $"Only ranks above {rank} (or an owner) can give it a prefix." );
+			Enable( picker, seen.Manage && seen.RankMine[i], !seen.Manage ? "Giving ranks prefixes needs prefixes.manage." : $"{SuperuserPrefixesCommands.Only( rank )} can give the {rank} rank a prefix." );
 		}
 
 		_empty.Text = seen.Ranks.Count == 0 ? "No rank has a prefix." : "";

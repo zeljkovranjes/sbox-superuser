@@ -42,6 +42,17 @@ public sealed class SuperuserPrefixesEntry
 		Line.Set( prefix, tag, nameFrames, name );
 	}
 
+	/// <summary>Whether a script of its prefix was still waiting to compile when its keyframes were made (it draws plain until <see cref="Reframe"/>).</summary>
+	public bool Waited { get; set; }
+
+	/// <summary>Takes keyframes made again once its scripts compiled (<paramref name="waited"/>: some still wait).</summary>
+	public void Reframe( SuperuserPrefixKeyframes tag, SuperuserPrefixKeyframes nameFrames, bool waited )
+	{
+		Line.Set( Prefix, tag, nameFrames, Name );
+		_composed.Clear();
+		Waited = waited;
+	}
+
 	/// <summary>The line looks different since the last frame: its markup is composed (or taken from those kept).</summary>
 	public void Compose()
 	{

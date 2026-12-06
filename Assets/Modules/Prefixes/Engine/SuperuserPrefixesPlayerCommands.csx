@@ -30,7 +30,7 @@ public static class SuperuserPrefixesPlayerCommands
 		var higher = set ? host.HigherWearer( caller, id, null ) : null;
 		if ( higher is not null )
 		{
-			SuperuserPrefixesCommands.Refuse( host, "denied", $"{id} is the {higher} rank's prefix: only ranks above {higher} (or an owner) can hand it out." );
+			SuperuserPrefixesCommands.Refuse( host, "denied", $"{id} is the {higher} rank's prefix: {SuperuserPrefixesCommands.Only( higher ).ToLowerInvariant()} can hand it out." );
 			return;
 		}
 
