@@ -13,7 +13,7 @@ public sealed class SuperuserSandboxScoreboard
 	Sandbox.UI.Panel _rows;
 	List<ScoreboardRow> _hidden = new List<ScoreboardRow>();
 
-	public void Show( Scene scene, HashSet<string> vanished, bool canSee )
+	public void Show( Scene scene, HashSet<Guid> vanished, bool canSee )
 	{
 		for ( var i = _hidden.Count - 1; i >= 0; i-- )
 		{
@@ -42,7 +42,7 @@ public sealed class SuperuserSandboxScoreboard
 		}
 	}
 
-	static string Id( ScoreboardRow row ) => SuperuserHostState.PlayerId( row.Connection ) ?? "";
+	static Guid Id( ScoreboardRow row ) => row.Connection is null ? Guid.Empty : row.Connection.Id;
 
 	// The vanished icon after the player's name, for staff only
 	static void Mark( ScoreboardRow row, bool wanted )

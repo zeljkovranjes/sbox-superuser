@@ -341,14 +341,18 @@ public sealed class SuperuserHostState
 		return players;
 	}
 
-	/// <summary>The online players, as player arguments can name them.</summary>
-	public List<SuperuserPlayerCandidate> Candidates()
+	/// <summary>
+	/// The online players, as <c>actor</c>'s player arguments can name them: vanished players are left out (they read
+	/// as offline) unless the actor may find them (the console, holders of admin.vanish).
+	/// </summary>
+	public List<SuperuserPlayerCandidate> Candidates( string actor )
 	{
 		var players = new List<SuperuserPlayerCandidate>();
+		var all = Vanish.Count == 0 || Vanish.MayFind( this, actor );
 		foreach ( var connection in _online.Values )
 		{
 			var id = PlayerId( connection );
-			if ( id is not null ) players.Add( new SuperuserPlayerCandidate( id, connection.DisplayName ) );
+			if ( id is not null && (all || !Vanish.IsVanished( id )) ) players.Add( new SuperuserPlayerCandidate( id, connection.DisplayName ) );
 		}
 
 		return players;

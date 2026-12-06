@@ -106,7 +106,7 @@ public sealed class SuperuserVanishHud : PanelComponent
 			foreach ( var connection in Connection.All )
 			{
 				if ( used >= MaximumMarkers ) break;
-				if ( connection == Connection.Local || !view.IsVanished( SuperuserHostState.PlayerId( connection ) ) ) continue;
+				if ( connection == Connection.Local || !view.IsOnlineVanished( connection ) ) continue;
 				var body = adapter.Body( connection );
 				if ( body is null || !body.IsValid() ) continue;
 				var head = body.WorldPosition + Vector3.Up * HeadHeight;

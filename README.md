@@ -66,9 +66,14 @@ your head and on your scoreboard row. A reminder shows at the top of your
 screen.
 
 Being vanished also limits what you can do: you deal no damage, and you can't
-spawn, use tools, grab or pick things up, use, drop, spray or kill yourself.
-Superuser commands still work. A vanish ends when you leave or lose
-`admin.vanish`. It is never saved. Both commands are in the audit log.
+spawn, use tools, physgun or carry things, use, sit, drop, spray or kill
+yourself. The server refuses damage, spawns, tools, physgun and carry grabs
+itself; the rest your own game stops. `/vanish` is refused while you sit in a
+seat or vehicle, and sitting down ends a vanish. Superuser commands still
+work. A vanish ends when you leave, sit down or lose `admin.vanish`. It is
+never saved. Both commands are in the audit log. Players without
+`admin.vanish` can't name a vanished player in commands: to them they are
+offline. Vanish needs a game Superuser can hide players in (Sandbox can).
 
 What vanish can't do:
 

@@ -9,9 +9,16 @@
 /// </summary>
 public sealed class SuperuserVanishView
 {
+	const float MapSeconds = 1f;
+
 	string _vanishedText = "";
 	string _seersText = "";
 	HashSet<string> _vanished = new HashSet<string>();
+	// The vanished players' connections (Connection.Id), mapped from the Steam IDs when the list or the players
+	// change, so the per-frame checks compare ids and make no strings
+	HashSet<Guid> _connections = new HashSet<Guid>();
+	int _connectionCount = -1;
+	float _mappedAt = -100f;
 	List<GameObject> _hidden = new List<GameObject>();
 	bool _listed;
 	bool _hasPlayer;
@@ -33,11 +40,15 @@ public sealed class SuperuserVanishView
 
 	public bool IsVanished( string steamId ) => steamId is not null && _vanished.Contains( steamId );
 
+	/// <summary>Whether this online player is vanished (no allocation: for per-frame checks).</summary>
+	public bool IsOnlineVanished( Connection connection ) => connection is not null && _connections.Contains( connection.Id );
+
 	public void Update( SuperuserHost host )
 	{
 		var local = Connection.Local is null ? Guid.Empty : Connection.Local.Id;
 		if ( host.Vanished != _vanishedText || host.VanishSeers != _seersText || local != _local ) Read( host, local );
 		if ( _vanished.Count == 0 && _hidden.Count == 0 && !_listed && _hud is null ) return;
+		if ( Connection.All.Count != _connectionCount || RealTime.Now - _mappedAt >= MapSeconds ) Map();
 		var adapter = host.Adapter;
 		try
 		{
@@ -67,6 +78,22 @@ public sealed class SuperuserVanishView
 		_hasPlayer = id is not null;
 		IsLocalVanished = id is not null && _vanished.Contains( id );
 		CanSee = SuperuserHost.IsHostMachine() || (id is not null && seers.Contains( id ));
+		Map();
+	}
+
+	// Which online connections the vanished Steam IDs belong to
+	void Map()
+	{
+		_connectionCount = Connection.All.Count;
+		_mappedAt = RealTime.Now;
+		_connections = new HashSet<Guid>();
+		if ( _vanished.Count == 0 ) return;
+		var seen = 0;
+		foreach ( var connection in Connection.All )
+		{
+			if ( ++seen > SuperuserVanishList.MaximumIds ) break;
+			if ( _vanished.Contains( SuperuserHostState.PlayerId( connection ) ?? "" ) ) _connections.Add( connection.Id );
+		}
 	}
 
 	// Bodies hidden here whose vanish ended (or that this player may see now) come back; destroyed ones are forgotten
@@ -81,7 +108,7 @@ public sealed class SuperuserVanishView
 				continue;
 			}
 
-			if ( !CanSee && _vanished.Contains( SuperuserHostState.PlayerId( body.Network.Owner ) ?? "" ) ) continue;
+			if ( !CanSee && _connections.Contains( body.Network.OwnerId ) ) continue;
 			_hidden.RemoveAt( i );
 			if ( adapter is null ) body.Enabled = true;
 			else adapter.Reveal( body );
@@ -95,7 +122,7 @@ public sealed class SuperuserVanishView
 		foreach ( var connection in Connection.All )
 		{
 			if ( ++seen > SuperuserVanishList.MaximumIds ) break;
-			if ( connection == Connection.Local || !_vanished.Contains( SuperuserHostState.PlayerId( connection ) ?? "" ) ) continue;
+			if ( connection == Connection.Local || !_connections.Contains( connection.Id ) ) continue;
 			var body = adapter.Body( connection );
 			if ( body is null || !body.IsValid() || !body.Enabled ) continue;
 			adapter.Conceal( body );
@@ -108,7 +135,7 @@ public sealed class SuperuserVanishView
 	{
 		if ( adapter is null ) return;
 		if ( _vanished.Count == 0 && !_listed ) return;
-		adapter.ShowVanished( _vanished, CanSee );
+		adapter.ShowVanished( _connections, CanSee );
 		_listed = _vanished.Count > 0;
 	}
 
@@ -127,6 +154,7 @@ public sealed class SuperuserVanishView
 	public void Clear( SuperuserHost host )
 	{
 		_vanished = new HashSet<string>();
+		_connections = new HashSet<Guid>();
 		_vanishedText = "";
 		_seersText = "";
 		IsLocalVanished = false;
