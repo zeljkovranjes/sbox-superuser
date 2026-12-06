@@ -43,7 +43,7 @@ public sealed class SuperuserMenuFakeModeration
 		MakeAudit( now );
 		MakeEvents( now );
 		var store = menu.AuditStore();
-		store.RetentionDays = 90;
+		store.RetentionDays = 180;
 		store.OldestTicks = _audit.Count > 0 ? _audit[_audit.Count - 1].AtTicks : 0;
 		store.Bytes = _audit.Count * 214L;
 	}
