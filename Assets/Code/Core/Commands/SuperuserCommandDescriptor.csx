@@ -13,6 +13,12 @@ public sealed class SuperuserCommandDescriptor
 	/// <summary>The exact permission key needed to run it.</summary>
 	public string Permission { get; private set; }
 
+	/// <summary>
+	/// A narrower key that also lets the caller run it ("" for none), e.g. admin.players.unban.own for /unban: the
+	/// handler then limits what it does (only the caller's own bans).
+	/// </summary>
+	public string NarrowPermission { get; private set; } = "";
+
 	public string Description { get; private set; }
 	public SuperuserExecutionPolicy ExecutionPolicy { get; private set; }
 	/// <summary>The arguments in order (a copy; add with <see cref="Argument"/>).</summary>
@@ -64,6 +70,21 @@ public sealed class SuperuserCommandDescriptor
 		if ( _aliases.Count >= MaximumAliases ) throw new Exception( $"Command '{Name}' has more than {MaximumAliases} aliases." );
 		_aliases.Add( alias );
 		return this;
+	}
+
+	/// <summary>Lets holders of a narrower key run it too (see <see cref="NarrowPermission"/>); the handler enforces the narrowing.</summary>
+	public SuperuserCommandDescriptor OrNarrow( string permission )
+	{
+		if ( !SuperuserKey.IsValid( permission ) || permission == Permission ) throw new Exception( $"Command '{Name}': narrow permission '{permission}' must be another lowercase key." );
+		NarrowPermission = permission;
+		return this;
+	}
+
+	/// <summary>The key that lets <c>actor</c> run it: <see cref="Permission"/> when held, else the narrow one when held, else <see cref="Permission"/> (denied).</summary>
+	public string PermissionFor( SuperuserRankResolver resolver, string actor )
+	{
+		if ( NarrowPermission == "" || resolver.Explain( actor, Permission ).IsAllowed ) return Permission;
+		return resolver.Explain( actor, NarrowPermission ).IsAllowed ? NarrowPermission : Permission;
 	}
 
 	/// <summary>Whether <c>name</c> is this command's name or one of its aliases (no copy, for lookups).</summary>
