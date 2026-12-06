@@ -152,6 +152,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	{
 		var saved = Saved;
 		if ( saved is null ) return;
+		CatchUp();
 		saved( _source );
 		MarkSaved();
 		_printed.Text = "Saved";
@@ -161,14 +162,21 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
-		var text = _code.Source;
-		if ( text != _source ) TextChanged( text );
+		CatchUp();
 		if ( _highlightOwed && RealTime.Now - _changedAt > HighlightDelaySeconds ) Recolour();
 		if ( _pending && RealTime.Now - _changedAt > CheckDelaySeconds ) Settle();
 		TickCaret();
 		TickTools();
 		if ( _restyle ) Restyle();
 		FollowScroll();
+	}
+
+	// Takes in an edit made since the last look: keys and pastes land before this frame's Tick, so a save or a
+	// comment toggle in the same frame would work on the text from before it
+	void CatchUp()
+	{
+		var text = _code.Source;
+		if ( text != _source ) TextChanged( text );
 	}
 
 	void TextChanged( string text )
@@ -437,6 +445,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 
 	void ToggleComment()
 	{
+		CatchUp();
 		_code.Rewrite( SuperuserCodeText.ToggleComment( _source, _code.SelectionFrom, _code.SelectionTo ) );
 		_code.Focus();
 	}
