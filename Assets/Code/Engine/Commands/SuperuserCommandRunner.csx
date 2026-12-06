@@ -65,6 +65,17 @@ public static class SuperuserCommandRunner
 		return root.ToJsonString();
 	}
 
+	/// <summary>A command's answer: {"id","outcome","text"}, plus "undo" (command lines, '\n' between them) when it can be undone.</summary>
+	public static string ResultJson( string id, SuperuserCommandResult result )
+	{
+		var root = new JsonObject();
+		root["id"] = JsonValue.Create( id ?? "" );
+		root["outcome"] = JsonValue.Create( result.Outcome ?? "" );
+		root["text"] = JsonValue.Create( result.Message ?? "" );
+		if ( result.Outcome == "success" && result.Undo != "" ) root["undo"] = JsonValue.Create( result.Undo );
+		return root.ToJsonString();
+	}
+
 	// What follows the command name, as typed (the audit entry cuts it to fit)
 	static string Arguments( string line )
 	{
