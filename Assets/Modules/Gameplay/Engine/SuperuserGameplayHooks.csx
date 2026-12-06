@@ -40,6 +40,8 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		var owner = player.Network.Owner;
 		if ( owner is null ) return;
 		var maxHealth = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxHealth, owner, 100000 );
+		if ( maxHealth > 0 || SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxArmour, owner, 100000 ) > 0 )
+			SuperuserGameplayOriginals.Of( player.GameObject ).RememberMaxima( player );
 		var spawnHealth = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.SpawnHealth, owner, 100000 );
 		if ( maxHealth > 0 ) player.MaxHealth = maxHealth;
 		if ( maxHealth > 0 || spawnHealth > 0 ) player.Health = spawnHealth > 0 ? Math.Min( spawnHealth, player.MaxHealth ) : player.MaxHealth;
@@ -49,7 +51,10 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		if ( spawnArmour > 0 ) player.Armour = Math.Min( spawnArmour, player.MaxArmour );
 	}
 
-	/// <summary>The host, after max health or armour changed: players' maximums follow at once (0 leaves them until respawn).</summary>
+	/// <summary>
+	/// The host, once a second and after max health or armour changed: each player's maximums follow their rank's
+	/// settings, back to the game's own at 0 (also after a rank change), with health and armour kept within them.
+	/// </summary>
 	public static void Cap( Scene scene )
 	{
 		if ( scene is null ) return;
@@ -58,11 +63,45 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 			var owner = player.Network.Owner;
 			if ( owner is null ) continue;
 			var maxHealth = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxHealth, owner, 100000 );
-			if ( maxHealth > 0 && player.MaxHealth != maxHealth ) player.MaxHealth = maxHealth;
-			if ( player.Health > player.MaxHealth ) player.Health = player.MaxHealth;
 			var maxArmour = SuperuserGameplaySettings.Whole( SuperuserGameplaySettings.MaxArmour, owner, 100000 );
-			if ( maxArmour > 0 && player.MaxArmour != maxArmour ) player.MaxArmour = maxArmour;
-			if ( player.Armour > player.MaxArmour ) player.Armour = player.MaxArmour;
+			var originals = player.Components.Get<SuperuserGameplayOriginals>();
+			if ( originals is null && maxHealth == 0 && maxArmour == 0 ) continue;
+			originals ??= SuperuserGameplayOriginals.Of( player.GameObject );
+			originals.RememberMaxima( player );
+			Limit( player, maxHealth > 0 ? maxHealth : originals.MaxHealth, maxArmour > 0 ? maxArmour : originals.MaxArmour );
+		}
+	}
+
+	/// <summary>The host, when the module stops: every player's maximums go back to the game's own.</summary>
+	public static void RestoreMaxima( Scene scene )
+	{
+		if ( scene is null ) return;
+		foreach ( var player in scene.GetAllComponents<Player>() )
+		{
+			var originals = player.Components.Get<SuperuserGameplayOriginals>();
+			if ( originals is not null && originals.HasMaxima ) Limit( player, originals.MaxHealth, originals.MaxArmour );
+		}
+	}
+
+	static void Limit( Player player, float maxHealth, float maxArmour )
+	{
+		if ( player.MaxHealth != maxHealth ) player.MaxHealth = maxHealth;
+		if ( player.Health > player.MaxHealth ) player.Health = player.MaxHealth;
+		if ( player.MaxArmour != maxArmour ) player.MaxArmour = maxArmour;
+		if ( player.Armour > player.MaxArmour ) player.Armour = player.MaxArmour;
+	}
+
+	/// <summary>The host, after a weapon list changed: weapons players hold that their rank may no longer use are taken away.</summary>
+	public static void StripWeapons( Scene scene )
+	{
+		if ( scene is null ) return;
+		foreach ( var player in scene.GetAllComponents<Player>() )
+		{
+			var owner = player.Network.Owner;
+			var inventory = player.Components.Get<PlayerInventory>();
+			if ( owner is null || inventory is null ) continue;
+			foreach ( var weapon in inventory.Weapons.ToList() )
+				if ( weapon is not null && !WeaponAllowed( owner, WeaponName( weapon.GameObject ) ) ) weapon.DestroyGameObject();
 		}
 	}
 

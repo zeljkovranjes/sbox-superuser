@@ -56,7 +56,7 @@ public static class SuperuserGameplaySettings
 		DeclareSpawning();
 		DeclareProtection();
 		Superuser.Setting( GameSpeed, "number", "1", 0.1, 4, "", "World", Section, "Game speed",
-			"How fast time runs for everyone: 1 is normal, 0.5 half speed, 2 double.", false );
+			"How fast time runs for everyone: 1 is normal, 0.5 half speed, 2 double. Each player's own game applies it, so a modified game can ignore it.", false );
 		DeclarePresets();
 	}
 
@@ -79,12 +79,12 @@ public static class SuperuserGameplaySettings
 	static void DeclareMovement()
 	{
 		const string group = "Movement";
-		Superuser.Setting( WalkSpeed, "integer", "0", 0, 2000, "", group, Section, "Walk speed", "Units per second at the normal pace. 0 keeps the game's own (275 in Sandbox).", false );
-		Superuser.Setting( RunSpeed, "integer", "0", 0, 4000, "", group, Section, "Run speed", "Units per second while holding the run key. 0 keeps the game's own (475 in Sandbox).", false );
-		Superuser.Setting( CrouchSpeed, "integer", "0", 0, 2000, "", group, Section, "Crouch speed", "Units per second while crouched. 0 keeps the game's own (110 in Sandbox).", false );
-		Superuser.Setting( JumpSpeed, "integer", "0", 0, 3000, "", group, Section, "Jump strength", "Upward speed of a jump. 0 keeps the game's own (300 in Sandbox).", false );
-		Superuser.Setting( Acceleration, "number", "0", 0, 5, "", group, Section, "Acceleration time", "Seconds to reach full speed. 0 keeps the game's own.", true );
-		Superuser.Setting( Deceleration, "number", "0", 0, 5, "", group, Section, "Deceleration time", "Seconds to come to a stop. 0 keeps the game's own.", true );
+		Superuser.Setting( WalkSpeed, "integer", "0", 0, 2000, "", group, Section, "Walk speed", "Units per second at the normal pace. 0 keeps the game's own (275 in Sandbox). Applied by each player's own game, so a modified game can ignore it.", false );
+		Superuser.Setting( RunSpeed, "integer", "0", 0, 4000, "", group, Section, "Run speed", "Units per second while holding the run key. 0 keeps the game's own (475 in Sandbox). Applied by each player's own game, so a modified game can ignore it.", false );
+		Superuser.Setting( CrouchSpeed, "integer", "0", 0, 2000, "", group, Section, "Crouch speed", "Units per second while crouched. 0 keeps the game's own (110 in Sandbox). Applied by each player's own game, so a modified game can ignore it.", false );
+		Superuser.Setting( JumpSpeed, "integer", "0", 0, 3000, "", group, Section, "Jump strength", "Upward speed of a jump. 0 keeps the game's own (300 in Sandbox). Applied by each player's own game, so a modified game can ignore it.", false );
+		Superuser.Setting( Acceleration, "number", "0", 0, 5, "", group, Section, "Acceleration time", "Seconds to reach full speed. 0 keeps the game's own. Applied by each player's own game, so a modified game can ignore it.", true );
+		Superuser.Setting( Deceleration, "number", "0", 0, 5, "", group, Section, "Deceleration time", "Seconds to come to a stop. 0 keeps the game's own. Applied by each player's own game, so a modified game can ignore it.", true );
 	}
 
 	static void DeclareHealth()
@@ -111,9 +111,9 @@ public static class SuperuserGameplaySettings
 		Superuser.Setting( Loadout, "list", "", 0, 0, "", "Weapons", Section, "Starting weapons",
 			"Weapons given on spawn instead of the game's own, by name (physgun, toolgun, m4a1); 'none' gives nothing. Empty keeps the game's own.", false );
 		Superuser.Setting( WeaponsAllowed, "list", "", 0, 0, "", "Weapons", Section, "Only these weapons",
-			"When set, players can only hold these weapons. Empty allows every weapon.", true );
+			"When set, players can only hold these weapons; others are taken away. Empty allows every weapon.", true );
 		Superuser.Setting( WeaponsDenied, "list", "", 0, 0, "", "Weapons", Section, "Blocked weapons",
-			"Weapons players can't pick up, spawn or start with.", false );
+			"Weapons players can't hold: taken away, and refused on pickup, spawn and start.", false );
 		Superuser.Setting( ToolsAllowed, "list", "", 0, 0, "", "Tools", Section, "Only these tools",
 			"When set, players can only use these toolgun modes (remover, weld, balloon). Empty allows every tool.", true );
 		Superuser.Setting( ToolsDenied, "list", "", 0, 0, "", "Tools", Section, "Blocked tools", "Toolgun modes players can't use.", false );
@@ -126,8 +126,8 @@ public static class SuperuserGameplaySettings
 		Superuser.Setting( SpawnEntities, "bool", "true", 0, 0, "", group, Section, "Entities", "Players can spawn entities (lights, dynamite, buttons, ...).", false );
 		Superuser.Setting( SpawnNpcs, "bool", "true", 0, 0, "", group, Section, "NPCs", "Players can spawn NPCs.", false );
 		Superuser.Setting( SpawnVehicles, "bool", "true", 0, 0, "", group, Section, "Vehicles", "Players can spawn vehicles.", false );
-		Superuser.Setting( SpawnDupes, "bool", "true", 0, 0, "", group, Section, "Dupes", "Players can paste saved contraptions.", true );
-		Superuser.Setting( SpawnCloud, "bool", "true", 0, 0, "", group, Section, "Workshop content", "Players can spawn things downloaded from the Workshop (cloud packages).", true );
+		Superuser.Setting( SpawnDupes, "bool", "true", 0, 0, "", group, Section, "Dupes", "Players can paste saved contraptions. A dupe is also checked for the props, entities, NPCs and vehicles it holds.", true );
+		Superuser.Setting( SpawnCloud, "bool", "true", 0, 0, "", group, Section, "Workshop content", "Players can spawn things downloaded from the Workshop (cloud packages), and dupes that use Workshop models. A dupe from the Workshop that only uses the game's own models isn't covered.", true );
 	}
 
 	static void DeclareProtection()
@@ -136,7 +136,7 @@ public static class SuperuserGameplaySettings
 		Superuser.Setting( ProtectPhysgun, "bool", "true", 0, 0, "", group, Section, "Physgun", "Lower ranks can't physgun these players.", false );
 		Superuser.Setting( ProtectCarry, "bool", "true", 0, 0, "", group, Section, "Pick up", "Lower ranks can't pick these players up.", true );
 		Superuser.Setting( ProtectTool, "bool", "true", 0, 0, "", group, Section, "Toolgun", "Lower ranks can't use the toolgun on these players.", false );
-		Superuser.Setting( ProtectDamage, "bool", "false", 0, 0, "", group, Section, "Damage", "Lower ranks can't hurt these players.", false );
+		Superuser.Setting( ProtectDamage, "bool", "false", 0, 0, "", group, Section, "Damage", "Lower ranks can't hurt these players. Explosions with no player behind them (dynamite) aren't covered.", false );
 		Superuser.Setting( EqualRankMayAct, "bool", "false", 0, 0, "", group, Section, "Equal ranks", "Staff of the same rank may do these to each other.", true );
 	}
 
