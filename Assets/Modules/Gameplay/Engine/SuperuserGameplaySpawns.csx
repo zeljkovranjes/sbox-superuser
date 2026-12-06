@@ -68,6 +68,7 @@ public static class SuperuserGameplaySpawns
 		var npcs = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnNpcs, player );
 		var vehicles = Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnVehicles, player );
 		if ( props && entities && npcs && vehicles ) return null;
+		var inSelf = FindMode.Enabled | FindMode.Disabled | FindMode.InSelf;
 		var stack = new List<GameObject>();
 		foreach ( var go in spawned )
 			if ( go is not null && go.IsValid() ) stack.Add( go );
@@ -78,7 +79,7 @@ public static class SuperuserGameplaySpawns
 			var go = stack[stack.Count - 1];
 			stack.RemoveAt( stack.Count - 1 );
 			// an NPC or a vehicle is judged as one, not by the props and parts it is made of
-			var whole = go.Components.Get<BaseNpc>() is not null ? "npc" : go.Components.Get<FourWheelVehicle>() is not null ? "vehicle" : null;
+			var whole = go.Components.Get<BaseNpc>( inSelf ) is not null ? "npc" : go.Components.Get<FourWheelVehicle>( inSelf ) is not null ? "vehicle" : null;
 			if ( whole is not null )
 			{
 				if ( !Allows( whole, props, entities, npcs, vehicles ) ) return whole;
@@ -114,8 +115,8 @@ public static class SuperuserGameplaySpawns
 	static string ComponentKind( Component component )
 	{
 		if ( component is Prop ) return "prop";
-		var type = component.TypeDescription;
-		return type is not null && type.ToString().EndsWith( "Entity" ) ? "entity" : null;
+		var name = component.ToString();
+		return name is not null && name.EndsWith( "Entity" ) ? "entity" : null;
 	}
 
 	static string Key( string kind )
