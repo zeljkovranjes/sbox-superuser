@@ -31,15 +31,19 @@ public static class SuperuserGameplaySpawns
 	public static string Kind( ISpawner spawner )
 	{
 		if ( spawner is DuplicatorSpawner ) return "dupe";
-		var prefab = spawner.Prefab;
-		if ( prefab is not null )
-		{
-			if ( prefab.Components.Get<BaseCombatWeapon>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants ) is not null ) return "weapon";
-			if ( prefab.Components.Get<BaseNpc>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants ) is not null ) return "npc";
-			if ( prefab.Components.Get<FourWheelVehicle>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants ) is not null ) return "vehicle";
-		}
-
+		var kind = PrefabKind( spawner.Prefab );
+		if ( kind is not null ) return kind;
 		return spawner is PropSpawner || spawner is MountSpawner ? "prop" : "entity";
+	}
+
+	// weapon, npc or vehicle by what the prefab carries; null for anything else (or no prefab)
+	static string PrefabKind( GameObject prefab )
+	{
+		if ( prefab is null ) return null;
+		if ( prefab.Components.Get<BaseCombatWeapon>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants ) is not null ) return "weapon";
+		if ( prefab.Components.Get<BaseNpc>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants ) is not null ) return "npc";
+		if ( prefab.Components.Get<FourWheelVehicle>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InDescendants ) is not null ) return "vehicle";
+		return null;
 	}
 
 	// Downloaded from the Workshop: a package ident rather than a file of the game or a mounted game, or a dupe that
@@ -53,10 +57,16 @@ public static class SuperuserGameplaySpawns
 	}
 
 	// A dupe brings what it holds: each component type its objects carry ("__type" in the saved objects) is checked
-	// against the switch of its kind. Null when every kind is allowed, else the first refused kind.
+	// against the switch of its kind, and so is each prefab its objects are instances of. Null when every kind is
+	// allowed, else the first refused kind.
 	static string DupeRefusal( Connection player, DuplicatorSpawner dupe )
 	{
 		var json = dupe.Json ?? "";
+		return TypeRefusal( player, json ) ?? PrefabRefusal( player, json );
+	}
+
+	static string TypeRefusal( Connection player, string json )
+	{
 		var at = 0;
 		for ( var i = 0; i < MaximumDupeTypes; i++ )
 		{
@@ -68,6 +78,30 @@ public static class SuperuserGameplaySpawns
 			var kind = DupeKind( json.Substring( open + 1, close - open - 1 ) );
 			at = close + 1;
 			if ( kind is not null && !Superuser.SettingBoolFor( Key( kind ), player ) ) return kind;
+		}
+
+		return null;
+	}
+
+	// Prefab instances (a buggy, a scientist) are saved as their prefab's path ("__Prefab": {"Path": …}) plus changes,
+	// not as their components: each distinct prefab is looked up and judged like a spawned one
+	static string PrefabRefusal( Connection player, string json )
+	{
+		var seen = new HashSet<string>();
+		var at = 0;
+		for ( var i = 0; i < MaximumDupeTypes; i++ )
+		{
+			at = json.IndexOf( "\"__Prefab\"", at );
+			if ( at < 0 ) return null;
+			var field = json.IndexOf( "\"Path\"", at );
+			var open = field < 0 ? -1 : json.IndexOf( '"', json.IndexOf( ':', field ) + 1 );
+			var close = open < 0 ? -1 : json.IndexOf( '"', open + 1 );
+			if ( close < 0 ) return null;
+			var path = json.Substring( open + 1, close - open - 1 );
+			at = close + 1;
+			if ( !seen.Add( path ) ) continue;
+			var kind = PrefabKind( GameObject.GetPrefab( path ) );
+			if ( kind is not null && kind != "weapon" && !Superuser.SettingBoolFor( Key( kind ), player ) ) return kind;
 		}
 
 		return null;
