@@ -8,6 +8,8 @@ public sealed class SuperuserHostState
 	const float TrackSeconds = 0.25f;
 	const float SyncSeconds = 1f;
 	const float SaveRetrySeconds = 5f;
+	const float AuditedMarkSeconds = 5f;
+	const float CatalogResendSeconds = 5f;
 	const float BackupCheckSeconds = 60f;
 	const float SlowNoticeSeconds = 5f;
 	const int KeptNotices = 20;
@@ -31,7 +33,12 @@ public sealed class SuperuserHostState
 	List<string> _modulePermissionOwners = new List<string>();
 	HashSet<string> _runtimeOwners = new HashSet<string>();
 	Dictionary<string, Connection> _online = new Dictionary<string, Connection>();
+	// Per connection: the catalog the player confirmed receiving, and the one sent and not yet confirmed (with its number and time)
 	Dictionary<string, string> _catalogs = new Dictionary<string, string>();
+	Dictionary<string, string> _catalogSent = new Dictionary<string, string>();
+	Dictionary<string, int> _catalogNumbers = new Dictionary<string, int>();
+	Dictionary<string, float> _catalogSentAt = new Dictionary<string, float>();
+	int _catalogNumber;
 	Dictionary<string, float> _slowNoticed = new Dictionary<string, float>();
 	SuperuserRateLimiter _limiter = new SuperuserRateLimiter( 8, 1 );
 	HashSet<string> _gagged = new HashSet<string>();
@@ -43,6 +50,7 @@ public sealed class SuperuserHostState
 	float _trackedAt = -100f;
 	float _syncedAt = -100f;
 	float _saveAt;
+	float _auditedAt;
 	float _backupAt = -100f;
 	string _backupDay = "";
 	string _saveError = "";
@@ -91,6 +99,13 @@ public sealed class SuperuserHostState
 		Save( host, now );
 		// Every change so far is in the documents: the journal files that held them can go
 		if ( !_data.IsDirty && _journal.Waiting > 0 ) _journal.Drain( _store );
+		// The audit log is on disk: a replay after a crash won't log what the waiting files hold again
+		else if ( !_data.Audit.IsDirty && now - _auditedAt >= AuditedMarkSeconds )
+		{
+			_auditedAt = now;
+			_journal.Audited( _store );
+		}
+
 		if ( now - _backupAt >= BackupCheckSeconds )
 		{
 			_backupAt = now;
@@ -110,7 +125,7 @@ public sealed class SuperuserHostState
 		if ( !_data.Step( _store, Now() ) ) return;
 		if ( !_journalOpen )
 		{
-			_journal.Open( _store );
+			_journal.Open( _store, Now() );
 			_journalOpen = true;
 			return;
 		}
@@ -187,7 +202,7 @@ public sealed class SuperuserHostState
 		var key = connection.Id.ToString();
 		_limiter.Forget( key );
 		_answered.Forget( key );
-		_catalogs.Remove( key );
+		ForgetCatalog( key );
 		_slowNoticed.Remove( key );
 		_catalogsDirty = true;
 		if ( PlayerId( connection ) is not null ) Modules.Leave( this, connection );
@@ -309,26 +324,61 @@ public sealed class SuperuserHostState
 
 	void Sync( SuperuserHost host )
 	{
-		if ( _catalogsDirty )
+		var now = RealTime.Now;
+		if ( _catalogsDirty || _catalogSent.Count > 0 )
 		{
+			var changed = _catalogsDirty;
 			_catalogsDirty = false;
-			foreach ( var connection in _online.Values ) SendCatalog( host, connection );
-			var ranks = RanksJson();
+			foreach ( var connection in _online.Values ) SendCatalog( host, connection, now );
+			var ranks = changed ? RanksJson() : host.Ranks;
 			if ( host.Ranks != ranks ) host.Ranks = ranks;
 		}
 
 		SyncGags( host );
 	}
 
-	void SendCatalog( SuperuserHost host, Connection connection )
+	// A catalog counts as delivered only once the player confirms its number; until then it is sent again now and then
+	void SendCatalog( SuperuserHost host, Connection connection, float now )
 	{
 		var id = PlayerId( connection );
 		if ( id is null ) return;
 		var json = SuperuserCatalog.Write( _resolver, _dispatcher, id );
 		var key = connection.Id.ToString();
-		if ( _catalogs.ContainsKey( key ) && _catalogs[key] == json ) return;
-		_catalogs[key] = json;
-		host.SendCatalog( connection, json );
+		if ( _catalogs.ContainsKey( key ) && _catalogs[key] == json )
+		{
+			ForgetSent( key );
+			return;
+		}
+
+		if ( _catalogSent.ContainsKey( key ) && _catalogSent[key] == json && now - _catalogSentAt[key] < CatalogResendSeconds ) return;
+		_catalogNumber++;
+		_catalogSent[key] = json;
+		_catalogNumbers[key] = _catalogNumber;
+		_catalogSentAt[key] = now;
+		host.SendCatalog( connection, _catalogNumber, json );
+	}
+
+	/// <summary>A player's machine confirms it received catalog number <c>number</c>.</summary>
+	public void CatalogReceived( Connection caller, int number )
+	{
+		if ( caller is null ) return;
+		var key = caller.Id.ToString();
+		if ( !_catalogNumbers.ContainsKey( key ) || _catalogNumbers[key] != number ) return;
+		_catalogs[key] = _catalogSent[key];
+		ForgetSent( key );
+	}
+
+	void ForgetSent( string key )
+	{
+		_catalogSent.Remove( key );
+		_catalogNumbers.Remove( key );
+		_catalogSentAt.Remove( key );
+	}
+
+	void ForgetCatalog( string key )
+	{
+		_catalogs.Remove( key );
+		ForgetSent( key );
 	}
 
 	string RanksJson()
@@ -391,6 +441,7 @@ public sealed class SuperuserHostState
 		var request = SuperuserRequest.Parse( json );
 		if ( request.Error is not null )
 		{
+			Malformed( caller, request.Problem );
 			host.SendAnswer( caller, SuperuserCommandRunner.AnswerJson( "", "invalid", "That request couldn't be read: " + request.Error ) );
 			return;
 		}
@@ -399,6 +450,7 @@ public sealed class SuperuserHostState
 		{
 			// The same request again (a client retrying after a lost answer) runs once; another line under its id doesn't run
 			var again = _answered.AnswerFor( key, request.Id, request.Line );
+			if ( again is null ) Malformed( caller, "a request id already used for another command" );
 			host.SendAnswer( caller, again ?? SuperuserCommandRunner.AnswerJson( request.Id, "invalid", "That request id was already used for another command." ) );
 			return;
 		}
@@ -407,6 +459,15 @@ public sealed class SuperuserHostState
 		var answer = SuperuserCommandRunner.ResultJson( request.Id, result );
 		_answered.Remember( key, request.Id, request.Line, answer );
 		host.SendAnswer( caller, answer );
+	}
+
+	// A request that isn't one: audited like a refusal (once a minute per player, never in the day's last parts), with
+	// what was wrong in Superuser's own words, never the client's text
+	void Malformed( Connection caller, string problem )
+	{
+		var id = PlayerId( caller );
+		if ( id is null ) return;
+		AuditThrottled( "malformed|" + id, id, caller.DisplayName, "request", "", null, "invalid", "Malformed request: " + problem + "." );
 	}
 
 	/// <summary>Someone is joining (the game's adapter asks before they load in): why they are turned away, or null.</summary>
@@ -486,6 +547,11 @@ public sealed class SuperuserHostState
 	/// </summary>
 	public void AuditRefusal( string key, string actor, string actorName, string command, string arguments, List<string> targets, string message )
 	{
+		AuditThrottled( key, actor, actorName, command, arguments, targets, "denied", message );
+	}
+
+	void AuditThrottled( string key, string actor, string actorName, string command, string arguments, List<string> targets, string outcome, string message )
+	{
 		if ( _data.Audit.Part >= SuperuserAuditFormat.MaximumPartsPerDay - StaffOnlyAuditParts ) return;
 		var now = RealTime.Now;
 		if ( _refusedAt.ContainsKey( key ) && now - _refusedAt[key] < RefusalAuditSeconds )
@@ -504,7 +570,7 @@ public sealed class SuperuserHostState
 		_refusedAt[key] = now;
 		_refusedSince[key] = 0;
 		var more = skipped > 0 ? $" ({skipped} more like it in the last minute)" : "";
-		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, actorName, command, arguments, targets, "denied", message + more );
+		Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, actorName, command, arguments, targets, outcome, message + more );
 	}
 
 	/// <summary>A chat line for one player.</summary>
@@ -586,7 +652,7 @@ public sealed class SuperuserHostState
 			else if ( !_awaitingTold[i] )
 			{
 				_awaitingTold[i] = true;
-				Notify( host, _awaiting[i], $"Not saved yet: {failed} Superuser keeps trying; the change holds until a restart." );
+				Notify( host, _awaiting[i], $"Not saved yet: {failed} Superuser keeps trying; the change is in force, and the journal keeps it across a restart." );
 			}
 		}
 	}
