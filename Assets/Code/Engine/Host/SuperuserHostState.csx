@@ -370,6 +370,10 @@ public sealed class SuperuserHostState
 		host.SendCatalog( connection, _catalogNumber, json );
 	}
 
+	/// <summary>Command lists sent so far (resends included), and how many players haven't confirmed theirs yet.</summary>
+	public int CatalogsSent => _catalogNumber;
+	public int CatalogsUnconfirmed => _catalogSent.Count;
+
 	/// <summary>A player's machine confirms it received catalog number <c>number</c>.</summary>
 	public void CatalogReceived( Connection caller, int number )
 	{
