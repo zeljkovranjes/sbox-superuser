@@ -87,25 +87,23 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	/// </summary>
 	public override void OnButtonEvent( Sandbox.UI.ButtonEvent e )
 	{
-		if ( !e.Pressed || !IsOpen || TextHasKeys() )
+		// The button first: every click bubbles here too, and only these two keys need the focus search
+		var button = e.Pressed && IsOpen ? SuperuserMenuKey.Normalize( e.Button ) : "";
+		var menuKey = button != "" && button == SuperuserMenuKey.Key();
+		var palette = button == "k" && e.HasCtrl;
+		if ( (!menuKey && !palette) || TextHasKeys() )
 		{
 			base.OnButtonEvent( e );
 			return;
 		}
-		var button = SuperuserMenuKey.Normalize( e.Button );
-		if ( button == SuperuserMenuKey.Key() )
+		if ( menuKey )
 		{
 			e.StopPropagation = true;
 			SetOpen( false );
 			return;
 		}
-		if ( button == "k" && e.HasCtrl )
-		{
-			e.StopPropagation = true;
-			TogglePalette();
-			return;
-		}
-		base.OnButtonEvent( e );
+		e.StopPropagation = true;
+		TogglePalette();
 	}
 
 	// Whether a text field (or the menu-key field) under the menu has the keyboard: it keeps its keys
