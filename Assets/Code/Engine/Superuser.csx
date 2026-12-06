@@ -230,6 +230,61 @@ public static class Superuser
 		return parts;
 	}
 
+	/// <summary>
+	/// Registers a menu list of the module being started (&lt;module id&gt;.&lt;name&gt;): staff holding
+	/// <paramref name="permission"/> ("" any staff member) can page it in the menu, answered by the module's MenuPage.
+	/// </summary>
+	public static void MenuList( string list, string permission )
+	{
+		var state = State();
+		var owner = state.Modules.Registering;
+		if ( owner == "" ) throw new Exception( "Register menu lists in your module's Start()." );
+		if ( (permission ?? "") != "" && !state.IsPermission( permission ) ) throw new Exception( $"Menu list '{list}': register its permission '{permission}' first." );
+		var problem = state.Menu.RegisterList( owner, list, permission );
+		if ( problem is not null ) throw new Exception( problem );
+	}
+
+	/// <summary>One of the module's menu lists changed (host only, any time): staff showing it fetch their page again.</summary>
+	public static void MenuChanged( string list )
+	{
+		var state = State();
+		if ( state.Menu.ListOwner( list ) is not null ) state.Menu.Bump( list );
+	}
+
+	/// <summary>
+	/// Puts a problem on Home for staff holding <paramref name="permission"/> ("" any staff member), until cleared or the
+	/// module stops (host only, any time): an id starting with the module's id and a dot (the same id replaces), "red"
+	/// or "amber", one line of title and one of detail, and where Home's click goes (a section id and a key). At most 16 a module.
+	/// </summary>
+	public static void MenuProblem( string id, string permission, string severity, string title, string detail, string section, string key )
+	{
+		var state = State();
+		var owner = (id ?? "").Contains( '.' ) ? id.Substring( 0, id.IndexOf( '.' ) ) : "";
+		if ( state.Modules.Entries().All( entry => entry.Id != owner ) ) throw new Exception( $"Problem id '{id}' must start with your module's id and a dot." );
+		var problem = new SuperuserMenuModuleProblem();
+		problem.Id = id;
+		problem.Owner = owner;
+		problem.Permission = permission ?? "";
+		problem.Severity = severity ?? "";
+		problem.Title = Clip( title );
+		problem.Detail = Clip( detail );
+		problem.Section = section ?? "";
+		problem.Key = key ?? "";
+		var refused = state.Menu.Problem( problem );
+		if ( refused is not null ) throw new Exception( refused );
+	}
+
+	public static void MenuProblemClear( string id )
+	{
+		State().Menu.ClearProblem( id ?? "" );
+	}
+
+	static string Clip( string text )
+	{
+		var value = text ?? "";
+		return value.Length > 256 ? value.Substring( 0, 256 ) : value;
+	}
+
 	/// <summary>Adds a line to the answer of the command being run.</summary>
 	public static void Reply( string text ) => Invocation().Reply( text );
 

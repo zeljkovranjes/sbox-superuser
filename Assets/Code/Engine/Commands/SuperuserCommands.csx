@@ -63,6 +63,10 @@ public static class SuperuserCommands
 			case "set": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, false );
 			case "reset": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, true );
 			case "preset": return SuperuserSettingActions.Preset( state, actor, arguments );
+			case "group": return SuperuserRankDefinitionActions.Group( state, host, actor, arguments );
+			case "user": return SuperuserRankDefinitionActions.User( state, host, actor, arguments );
+			case "explain": return SuperuserRankDefinitionActions.Explain( state, arguments );
+			case "audit": return Audit( state, host, caller, actor, arguments );
 		}
 
 		return SuperuserCommandResult.Refused( "unsupported", $"/{name} has no handler." );
@@ -148,6 +152,20 @@ public static class SuperuserCommands
 				.Argument( SuperuserArgumentDescriptor.Text( "module", "The module's id." ) )
 				.Argument( SuperuserArgumentDescriptor.Text( "name", "The preset's name." ).Optional() )
 				.Argument( SuperuserArgumentDescriptor.Text( "group", "Load only this settings group." ).Optional() ),
+			new SuperuserCommandDescriptor( "group", SuperuserPermissions.RanksDefine, "Create, change or delete a rank (owners).", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "What to change.", new List<string> { "create", "delete", "immunity", "parents", "allow", "deny", "unset", "limit" } ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank's id." ) )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "value", "Immunity and parents (create), immunity, parents, a permission key, or ban|gag and a length (limit)." ).Optional() ),
+			new SuperuserCommandDescriptor( "user", SuperuserPermissions.RanksDefine, "Allow, deny or unset a permission for one player directly (owners).", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "allow, deny or unset.", new List<string> { "allow", "deny", "unset" } ) )
+				.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "key", "The permission key." ) ),
+			Read( "explain", SuperuserPermissions.PermissionsExplain, "Why a player has a permission, or doesn't." )
+				.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "key", "The permission key." ) ),
+			new SuperuserCommandDescriptor( "audit", SuperuserPermissions.AuditManage, "Set how many days of audit are kept, or export it (owners).", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Choice( "action", "retention or export.", new List<string> { "retention", "export" } ) )
+				.Argument( SuperuserArgumentDescriptor.Text( "value", "Days to keep (retention), or 24h, 7d, 30d or all (export)." ) ),
 		};
 	}
 
@@ -169,6 +187,24 @@ public static class SuperuserCommands
 		=> SuperuserArgumentDescriptor.Choice( "for", "--rank, to change one rank's own value.", new List<string> { SuperuserSettingActions.RankFlag } ).Optional();
 
 	static SuperuserArgumentDescriptor Rank() => SuperuserArgumentDescriptor.Text( "rank", "The rank (after --rank)." ).Optional();
+
+
+	// Owners only, whatever the permission says: retention in days, or an export range
+	static SuperuserCommandResult Audit( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, SuperuserArguments arguments )
+	{
+		var may = state.Resolver.MayEditRanks( actor );
+		if ( !may.IsAllowed ) return SuperuserCommandResult.Refused( "denied", "Only owners manage the audit log." );
+		var value = arguments.Text( "value" ).Trim().ToLowerInvariant();
+		if ( arguments.Text( "action" ) == "export" ) return state.Menu.Audit.Export( state, caller, value );
+		var days = 0;
+		for ( var i = 0; i < value.Length && i < 5; i++ )
+		{
+			if ( value[i] < '0' || value[i] > '9' ) return SuperuserCommandResult.Refused( "invalid", "Give the days to keep as a number." );
+			days = days * 10 + (value[i] - '0');
+		}
+
+		return state.Menu.Audit.Retain( state, host, days );
+	}
 
 	static SuperuserCommandDescriptor Read( string name, string permission, string description )
 		=> new SuperuserCommandDescriptor( name, permission, description, SuperuserExecutionPolicy.ReadOnly );

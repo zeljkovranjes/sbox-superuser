@@ -69,6 +69,7 @@ public sealed class SuperuserHostState
 	string _backupError = "";
 	string _pruneError = "";
 	string _observeError = "";
+	List<string> _staffKeys;
 	Dictionary<string, float> _refusedAt = new Dictionary<string, float>();
 	Dictionary<string, int> _refusedSince = new Dictionary<string, int>();
 	List<Connection> _awaiting = new List<Connection>();
@@ -99,6 +100,11 @@ public sealed class SuperuserHostState
 	/// <summary>Alerts about returning offenders and flagged accounts online now (made on first use).</summary>
 	public SuperuserJoinWatch JoinWatch => _joinWatch ??= new SuperuserJoinWatch();
 
+	public SuperuserMenuHost Menu { get; private set; } = new SuperuserMenuHost();
+
+	/// <summary>Why the last save failed ("" when saving works), and the last backup.</summary>
+	public string SaveError => _saveError;
+	public string BackupError => _backupError;
 	public SuperuserData Data => _data;
 	public SuperuserStore Store => _store;
 	public SuperuserJournal Journal => _journal;
@@ -146,6 +152,7 @@ public sealed class SuperuserHostState
 
 		Save( host, now );
 		Screenshots.Update( this, host );
+		Menu.Update( this, host );
 		// Every change so far is in the documents: the journal files that held them can go
 		if ( !_data.IsDirty && _journal.Waiting > 0 ) _journal.Drain( _store, Now() );
 		// The audit log is on disk: a replay after a crash won't log what the waiting files hold again
@@ -260,6 +267,7 @@ public sealed class SuperuserHostState
 		Warnings.Joined( this, host, connection, id );
 		if ( Has( id, SuperuserPermissions.AuditRead ) )
 			foreach ( var notice in _notices.Skip( Math.Max( 0, _notices.Count - NoticesOnJoin ) ) ) host.SendNotice( connection, "Superuser: " + notice );
+		Menu.Joined( connection, id );
 		_joined.Add( connection.Id.ToString() );
 		Modules.Join( this, connection );
 	}
@@ -294,6 +302,7 @@ public sealed class SuperuserHostState
 		var leftVanished = Vanish.IsVanished( Departures.Connected( key ) );
 		Vanish.Left( this, host, connection );
 		_catalogsDirty = true;
+		Menu.Left( connection, PlayerId( connection ) );
 		Settings.Left( connection );
 		Evasion.Left( connection );
 		// A departure found by polling has lost its Steam ID: the one it arrived with is kept
@@ -422,9 +431,59 @@ public sealed class SuperuserHostState
 		}
 
 		_catalogsDirty = true;
+		_staffKeys = null;
+		Menu.DataChanged();
 	}
 
 	public bool Has( string actor, string permission ) => _resolver is not null && _resolver.Explain( actor, permission ).IsAllowed;
+
+	/// <summary>
+	/// Whether the player holds any staff permission (anything beyond what every player has: help, their own results,
+	/// reporting, the evasion bypass). Only staff get the admin menu's data.
+	/// </summary>
+	public bool IsStaff( string steamId )
+	{
+		if ( _resolver is null || steamId is null ) return false;
+		if ( _resolver.RankGroup( steamId ) == SuperuserGroup.OwnerId ) return true;
+		_staffKeys ??= StaffKeys();
+		foreach ( var key in _staffKeys )
+			if ( Has( steamId, key ) ) return true;
+		return false;
+	}
+
+	List<string> StaffKeys()
+	{
+		var keys = new List<string>();
+		foreach ( var key in KnownPermissions() )
+			if ( key != SuperuserPermissions.Help && key != SuperuserPermissions.ResultsOwn && key != SuperuserPermissions.Report && key != SuperuserPermissions.EvasionBypass ) keys.Add( key );
+		return keys;
+	}
+
+	/// <summary>Every permission key known now: Superuser's and the running modules' (a copy).</summary>
+	public List<string> KnownPermissions()
+	{
+		var keys = SuperuserPermissions.All();
+		foreach ( var key in _modulePermissions )
+			if ( !keys.Contains( key ) ) keys.Add( key );
+		return keys;
+	}
+
+	/// <summary>The module that registered a permission key; "" for Superuser's own.</summary>
+	public string PermissionOwner( string key )
+	{
+		var index = _modulePermissions.IndexOf( key ?? "" );
+		return index < 0 ? "" : _modulePermissionOwners[index];
+	}
+
+	/// <summary>The permission keys a module registered.</summary>
+	public List<string> ModulePermissions( string owner )
+	{
+		var keys = new List<string>();
+		for ( var i = 0; i < _modulePermissions.Count; i++ )
+			if ( _modulePermissionOwners[i] == owner ) keys.Add( _modulePermissions[i] );
+		return keys;
+	}
+
 
 	/// <summary>
 	/// Registers a module's permission key with its title and help, and applies its default grant ("" nobody, or player,
@@ -500,7 +559,11 @@ public sealed class SuperuserHostState
 	}
 
 	/// <summary>The commands or ranks changed: every player's catalog is sent again where it differs.</summary>
-	public void CatalogsChanged() => _catalogsDirty = true;
+	public void CatalogsChanged()
+	{
+		_catalogsDirty = true;
+		Menu.DataChanged();
+	}
 
 	// ---- Shared state
 
@@ -621,7 +684,11 @@ public sealed class SuperuserHostState
 	}
 
 	/// <summary>A gag changed: the list is sent again within the frame.</summary>
-	public void GagsChanged( SuperuserHost host ) => SyncGags( host );
+	public void GagsChanged( SuperuserHost host )
+	{
+		SyncGags( host );
+		Menu.Bump( "players" );
+	}
 
 	// ---- Requests
 
@@ -747,7 +814,9 @@ public sealed class SuperuserHostState
 		var unsaved = _journal.Commit( _store, change );
 		if ( unsaved is not null ) return SuperuserCommandResult.Refused( "failed", "Not saved: " + unsaved );
 		problem = change.Apply( _data, now );
-		return problem is null ? null : SuperuserCommandResult.Refused( "failed", problem );
+		if ( problem is not null ) return SuperuserCommandResult.Refused( "failed", problem );
+		Menu.DataChanged();
+		return null;
 	}
 
 	/// <summary>
@@ -798,7 +867,12 @@ public sealed class SuperuserHostState
 			failed = e.Message;
 		}
 
-		if ( failed is null ) return entry;
+		if ( failed is null )
+		{
+			Menu.Audited( entry );
+			return entry;
+		}
+
 		Log.Warning( "Superuser: an audit entry wasn't logged: " + failed );
 		return null;
 	}
@@ -864,6 +938,7 @@ public sealed class SuperuserHostState
 	public void NotifyStaff( SuperuserHost host, string text )
 	{
 		Log.Warning( "Superuser: " + text );
+		Menu.Warned( text );
 		TellStaff( host, text );
 	}
 
@@ -991,6 +1066,7 @@ public sealed class SuperuserHostState
 		for ( var i = 0; i < SuperuserData.MaximumSaveCalls && _data.IsDirty; i++ ) _data.SaveNext( _store, Now() );
 		if ( _data.IsDirty ) Log.Warning( "Superuser: some changes couldn't be saved before the server stopped; the journal replays them at the next start." );
 		for ( var i = 0; i < SuperuserJournal.MaximumFiles && !_data.IsDirty && _journal.Waiting > 0; i++ ) _journal.Drain( _store, Now() );
+		Menu.Flush( this );
 	}
 
 	void Backup( SuperuserHost host )

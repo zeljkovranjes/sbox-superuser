@@ -119,6 +119,35 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		_client.Noticed( text );
 	}
 
+	/// <summary>A menu request (<see cref="SuperuserMenuRequest"/>): answered only to staff, and only to the asker.</summary>
+	[Rpc.Host]
+	public void MenuAsk( string json )
+	{
+		if ( _state is null || !_state.IsReady || Rpc.Caller is null ) return;
+		_state.Menu.Ask( _state, this, Rpc.Caller, json );
+	}
+
+	/// <summary>Menu data for this staff member (only they receive it): pushed parts or a page they asked for.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	public void Menu( string json )
+	{
+		if ( !FromHost() ) return;
+		_client.Menu( json );
+	}
+
+	/// <summary>The host: menu data for one staff member (the host's own player gets it directly).</summary>
+	public void SendMenu( Connection to, string json )
+	{
+		if ( to is null ) return;
+		if ( Connection.Local is not null && to.Id.ToString() == Connection.Local.Id.ToString() )
+		{
+			_client.Menu( json );
+			return;
+		}
+
+		using ( Rpc.FilterInclude( to ) ) Menu( json );
+	}
+
 	/// <summary>The host: answers one player.</summary>
 	public void SendAnswer( Connection to, string json )
 	{
