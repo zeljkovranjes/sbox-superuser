@@ -9,6 +9,7 @@ public sealed class SuperuserPropProtectionSettings
 	public const string Carry = "propprotection.carry";
 	public const string Damage = "propprotection.damage";
 	public const string CleanupMinutes = "propprotection.cleanup_minutes";
+	public const string AfterLeaveKey = "propprotection.after_leave";
 	public const string PropKill = "propprotection.prop_kill";
 	public const string PropKillSeconds = "propprotection.prop_kill_seconds";
 	public const string Ghosting = "propprotection.ghosting";
@@ -20,6 +21,9 @@ public sealed class SuperuserPropProtectionSettings
 	public const string PropKillNoDamage = "no_damage";
 	public const string PropKillPassThrough = "pass_through";
 
+	public const string AfterLeaveRemove = "remove";
+	public const string AfterLeaveUnlock = "unlock";
+
 	const int MaximumParsed = 64;
 
 	Dictionary<string, List<string>> _parsed = new Dictionary<string, List<string>>();
@@ -29,6 +33,7 @@ public sealed class SuperuserPropProtectionSettings
 	public bool GuardCarry { get; private set; } = true;
 	public bool GuardDamage { get; private set; } = true;
 	public long CleanupSeconds { get; private set; } = 600;
+	public string AfterLeave { get; private set; } = AfterLeaveRemove;
 	public string PropKillMode { get; private set; } = PropKillNoDamage;
 	public float PropKillWindow { get; private set; } = 5f;
 	public bool GhostSpawns { get; private set; } = true;
@@ -41,6 +46,7 @@ public sealed class SuperuserPropProtectionSettings
 		GuardCarry = Superuser.SettingBool( Carry );
 		GuardDamage = Superuser.SettingBool( Damage );
 		CleanupSeconds = (long)Superuser.SettingNumber( CleanupMinutes ) * 60;
+		AfterLeave = Superuser.SettingValue( AfterLeaveKey );
 		PropKillMode = Superuser.SettingValue( PropKill );
 		PropKillWindow = (float)Superuser.SettingNumber( PropKillSeconds );
 		GhostSpawns = Superuser.SettingBool( Ghosting );
@@ -57,16 +63,21 @@ public sealed class SuperuserPropProtectionSettings
 		return entries;
 	}
 
-	/// <summary>Declares the settings (in the module's Start).</summary>
+	/// <summary>Declares the settings and the built-in presets (in the module's Start).</summary>
 	public static void Declare()
 	{
 		Superuser.Setting( Physgun, "bool", "true", 0, 0, "", "Protection", "", "Physgun", "Only the owner, their buddies and higher ranks may move a prop with the physgun.", false );
-		Superuser.Setting( Toolgun, "bool", "true", 0, 0, "", "Protection", "", "Toolgun", "Only the owner, their buddies and higher ranks may use tools (the remover too) on a prop.", false );
+		Superuser.Setting( Toolgun, "bool", "true", 0, 0, "", "Protection", "", "Toolgun and inspector",
+			"Only the owner, their buddies and higher ranks may use tools (the remover too) or the inspector on a prop. A modified game can still send tool and inspector "
+			+ "changes (delete, ignite, collisions, axis lock); Sandbox's own Prop Protection setting refuses those too, but then only owners and Sandbox admins may use "
+			+ "tools and the inspector on a prop: buddies and ranks keep the physgun, pick-up and damage.", false );
 		Superuser.Setting( Carry, "bool", "true", 0, 0, "", "Protection", "", "Pick up", "Only the owner, their buddies and higher ranks may pick a prop up by hand.", false );
 		Superuser.Setting( Damage, "bool", "true", 0, 0, "", "Protection", "", "Damage",
-			"Nobody else can damage, break, ignite or explode a prop. The owner's first hit unlocks it for a few seconds.", false );
-		Superuser.Setting( CleanupMinutes, "integer", "10", 0, 1440, "", "Players who leave", "", "Remove props after (minutes)",
-			"Props of a player who left are removed this long after; they come back under the player's name if they return first. 0 keeps them.", false );
+			"Nobody else can damage, break, ignite or explode a prop; the owner, buddies and higher ranks damage it as usual when they aim at it.", false );
+		Superuser.Setting( CleanupMinutes, "integer", "10", 0, 1440, "", "Players who leave", "", "Grace period (minutes)",
+			"Props of a player who left stay protected this long and are theirs again if they come back in time. 0 keeps them protected.", false );
+		Superuser.Setting( AfterLeaveKey, "choice", AfterLeaveRemove, 0, 0, AfterLeaveRemove + "," + AfterLeaveUnlock, "Players who leave", "", "After the grace period",
+			"remove: their props are removed. unlock: their props stay and anyone may use them.", false );
 		Superuser.Setting( PropKill, "choice", PropKillNoDamage, 0, 0, PropKillOff + "," + PropKillNoDamage + "," + PropKillPassThrough, "Prop kills", "", "Prop kills",
 			"no_damage: props a player holds or threw recently can't hurt players. pass_through: they also pass through players. off: Sandbox decides.", false );
 		Superuser.Setting( PropKillSeconds, "number", "5", 0, 60, "", "Prop kills", "", "Seconds after letting go",
@@ -79,5 +90,25 @@ public sealed class SuperuserPropProtectionSettings
 			"Entities nobody of this rank may spawn, matched like models (entities/thruster.sent, thruster.sent).", false );
 		Superuser.Setting( BlockedTools, "list", "", 0, 0, "", "Block-lists", "", "Blocked tools",
 			"Tools nobody of this rank may use (remover, balloon, weld, duplicator, ...).", false );
+		Presets();
+	}
+
+	// lenient: owners keep what they move and tool, nothing else; standard: the defaults; strict: everything, short grace
+	static void Presets()
+	{
+		Preset( "lenient", "true", "true", "false", "false", "30", AfterLeaveUnlock, PropKillOff );
+		Preset( "standard", "true", "true", "true", "true", "10", AfterLeaveRemove, PropKillNoDamage );
+		Preset( "strict", "true", "true", "true", "true", "5", AfterLeaveRemove, PropKillPassThrough );
+	}
+
+	static void Preset( string name, string physgun, string toolgun, string carry, string damage, string minutes, string afterLeave, string propKill )
+	{
+		Superuser.SettingPreset( name, Physgun, physgun );
+		Superuser.SettingPreset( name, Toolgun, toolgun );
+		Superuser.SettingPreset( name, Carry, carry );
+		Superuser.SettingPreset( name, Damage, damage );
+		Superuser.SettingPreset( name, CleanupMinutes, minutes );
+		Superuser.SettingPreset( name, AfterLeaveKey, afterLeave );
+		Superuser.SettingPreset( name, PropKill, propKill );
 	}
 }
