@@ -34,6 +34,8 @@ public sealed class SuperuserHostState
 	List<string> _modulePermissionOwners = new List<string>();
 	HashSet<string> _runtimeOwners = new HashSet<string>();
 	Dictionary<string, Connection> _online = new Dictionary<string, Connection>();
+	// Connections the modules were told joined (OnJoin), so each gets exactly one OnLeave
+	HashSet<string> _joined = new HashSet<string>();
 	// Per connection: the catalog the player confirmed receiving, and the one sent and not yet confirmed (with its number and time)
 	Dictionary<string, string> _catalogs = new Dictionary<string, string>();
 	Dictionary<string, string> _catalogSent = new Dictionary<string, string>();
@@ -196,7 +198,26 @@ public sealed class SuperuserHostState
 		if ( gag is not null ) Notify( host, connection, "You are gagged " + Until( gag ) + ": " + gag.Reason + ". Other players can't hear your voice." );
 		if ( Has( id, SuperuserPermissions.AuditRead ) )
 			foreach ( var notice in _notices.Skip( Math.Max( 0, _notices.Count - NoticesOnJoin ) ) ) host.SendNotice( connection, "Superuser: " + notice );
+		_joined.Add( connection.Id.ToString() );
 		Modules.Join( this, connection );
+	}
+
+	/// <summary>After the modules (re)started: the new instances hear OnJoin for every player already online.</summary>
+	public void RejoinModules()
+	{
+		foreach ( var connection in Connection.All )
+			if ( _joined.Contains( connection.Id.ToString() ) ) Modules.Join( this, connection );
+	}
+
+	/// <summary>
+	/// The engine says a connection went away (left, kicked or timed out). It tells the host while the connection still
+	/// knows its Steam ID; polling only finds a departure after the engine forgot it, when its Steam ID reads 0.
+	/// </summary>
+	public void Disconnected( Connection connection )
+	{
+		if ( !_ready || connection is null ) return;
+		if ( !_online.Remove( connection.Id.ToString() ) ) return;
+		Left( connection );
 	}
 
 	void Left( Connection connection )
@@ -207,7 +228,8 @@ public sealed class SuperuserHostState
 		ForgetCatalog( key );
 		_slowNoticed.Remove( key );
 		_catalogsDirty = true;
-		if ( PlayerId( connection ) is not null ) Modules.Leave( this, connection );
+		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
+		if ( _joined.Remove( key ) ) Modules.Leave( this, connection );
 	}
 
 	// The host of a listen server and everyone the game counts as an admin are owners while online

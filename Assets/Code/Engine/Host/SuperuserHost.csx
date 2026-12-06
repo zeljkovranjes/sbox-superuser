@@ -2,10 +2,10 @@
 /// Superuser on the network: one object the host spawns and owns. Players ask the host to run commands
 /// (<see cref="Ask"/>, a JSON request) and get private answers back; the host holds every bit of state in
 /// <see cref="SuperuserHostState"/> (only on the host), shares what every machine needs as synced strings, and
-/// forwards damage to the modules (the game's adapter forwards the game's own events). A component, not a system: it
-/// survives scripts republishing mid-play.
+/// forwards damage and departures to the modules (the game's adapter forwards the game's own events). A component, not
+/// a system: it survives scripts republishing mid-play.
 /// </summary>
-public sealed class SuperuserHost : Component, Component.IDamageable.IEvents
+public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Component.INetworkListener
 {
 	/// <summary>Online players' ranks: {"players":[{"steamId","rank","immunity"}]}.</summary>
 	[Sync( SyncFlags.FromHost )] public string Ranks { get; set; } = "";
@@ -116,6 +116,12 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents
 	public void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
 		if ( _state is not null ) _state.Modules.Damaging( _state, e );
+	}
+
+	// The engine tells the host here while the leaving connection still has its Steam ID
+	public void OnDisconnected( Connection channel )
+	{
+		if ( _state is not null ) _state.Disconnected( channel );
 	}
 
 	/// <summary>The Superuser object in a scene, or null.</summary>

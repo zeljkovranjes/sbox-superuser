@@ -53,6 +53,9 @@ public sealed class SuperuserModules
 			else Start( state, entry );
 		}
 
+		// Fresh instances never heard who is already online: each gets OnJoin for them, so every OnLeave has its OnJoin
+		state.RejoinModules();
+
 		state.Rebuild( host );
 		state.CatalogsChanged();
 		foreach ( var entry in _entries )
