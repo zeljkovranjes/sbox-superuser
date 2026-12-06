@@ -37,7 +37,7 @@ public sealed class CAnticheatEvidence
 	/// <summary>
 	/// The bundle for a flag at <paramref name="now"/>: the player's last <see cref="Seconds"/> (trail and claimed hits),
 	/// the last <see cref="TickSeconds"/> frame by frame, what the check saw (<paramref name="detail"/>, plain words), its
-	/// figures (<paramref name="facts"/>, a JSON object's text or ""), and when (<paramref name="at"/>, UTC Unix seconds), as JSON text.
+	/// figures (<paramref name="facts"/>, <see cref="CAnticheatFacts"/> as JSON text, or ""), and when (<paramref name="at"/>, UTC Unix seconds), as JSON text.
 	/// </summary>
 	public string Bundle( string steamId, double now, long at, string check, string detail, string facts )
 	{
@@ -47,20 +47,7 @@ public sealed class CAnticheatEvidence
 		bundle["at"] = JsonValue.Create( at );
 		bundle["check"] = JsonValue.Create( check ?? "" );
 		bundle["detail"] = JsonValue.Create( detail ?? "" );
-		bundle["facts"] = Facts( facts );
+		bundle["facts"] = CAnticheatFacts.Parse( facts );
 		return bundle.ToJsonString();
-	}
-
-	static JsonObject Facts( string facts )
-	{
-		if ( string.IsNullOrEmpty( facts ) ) return new JsonObject();
-		try
-		{
-			return JsonNode.Parse( facts ) as JsonObject ?? new JsonObject();
-		}
-		catch ( Exception )
-		{
-			return new JsonObject();
-		}
 	}
 }

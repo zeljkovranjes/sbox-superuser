@@ -6,7 +6,6 @@
 public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 {
 	const double SampleGap = 0.25;
-	const int MostFacts = 12;
 
 	SuperuserWindow _window;
 	Sandbox.UI.Label _who;
@@ -135,23 +134,9 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		_outcome.SetClass( "warn", CAnticheatUi.Tone( action, dry ) == "warn" );
 		var bundle = flag["bundle"] as JsonObject;
 		_detail.Text = bundle is null ? "Its evidence is gone: only the newest flags keep it." : CAnticheatUi.Text( bundle, "detail" );
-		_facts.Text = bundle is null ? "" : Facts( bundle["facts"] as JsonObject );
+		_facts.Text = bundle is null ? "" : CAnticheatFacts.Line( bundle["facts"] as JsonArray );
 		ShowSamples( bundle is null ? null : bundle["samples"] as JsonArray );
 		ShowShots( bundle is null ? null : bundle["shots"] as JsonArray );
-	}
-
-	// The check's figures, "label value" pairs on one line
-	static string Facts( JsonObject facts )
-	{
-		if ( facts is null || facts.Count == 0 ) return "";
-		var parts = new List<string>();
-		foreach ( var fact in facts )
-		{
-			if ( parts.Count >= MostFacts ) break;
-			parts.Add( $"{fact.Key} {(fact.Value is null ? "" : fact.Value.ToString())}" );
-		}
-
-		return string.Join( "  ·  ", parts );
 	}
 
 	// The rows, plus what they add up to: distance covered, top speed between samples, the sharpest turn of aim

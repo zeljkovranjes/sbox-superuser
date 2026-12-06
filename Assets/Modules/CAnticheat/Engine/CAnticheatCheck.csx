@@ -27,6 +27,52 @@ public class CAnticheatCheck
 	/// <summary>The actions it can take, comma separated (block only where it can stop the flagged act).</summary>
 	public virtual string Actions() => "log,block,kick,ban";
 
+	/// <summary>
+	/// The action a server starts with: "default" follows CAnticheat's default action; a statistical check (one that
+	/// can't prove a single act) says "log", so it only flags for review until an admin decides otherwise.
+	/// </summary>
+	public virtual string DefaultAction() => "default";
+
+	/// <summary>
+	/// Whether the check is on out of the box, in every preset. A check that legitimate addon content trips
+	/// (aim assist, homing, guns without spread) says false: owners turn it on for competitive rules.
+	/// </summary>
+	public virtual bool StartsOn() => true;
+
+	/// <summary>
+	/// A weapon's name in CAnticheat's weapon lists: its prefab's file name ("mp5" for weapons/mp5/mp5.prefab), else
+	/// its object's name, lower case.
+	/// </summary>
+	public virtual string WeaponKey( GameObject weapon )
+	{
+		if ( weapon is null || !weapon.IsValid() ) return "";
+		var source = weapon.PrefabInstanceSource ?? "";
+		if ( source == "" ) return (weapon.Name ?? "").ToLowerInvariant();
+		var slash = source.LastIndexOf( '/' );
+		var name = slash < 0 ? source : source.Substring( slash + 1 );
+		var dot = name.LastIndexOf( '.' );
+		return (dot < 0 ? name : name.Substring( 0, dot )).ToLowerInvariant();
+	}
+
+	/// <summary>Whether no shot check may look at this weapon (CAnticheat's exempt weapons).</summary>
+	public virtual bool WeaponExempt( GameObject weapon )
+	{
+		var module = _module as CAnticheatModule;
+		return module is null || module.Config.ExemptWeapons.Contains( WeaponKey( weapon ) );
+	}
+
+	/// <summary>
+	/// Whether a statistical shot check may judge this weapon: not exempt, and among the weapons statistics judge
+	/// (Sandbox's own guns out of the box; addon guns may aim, home or skip spread by design).
+	/// </summary>
+	public virtual bool WeaponJudged( GameObject weapon )
+	{
+		var module = _module as CAnticheatModule;
+		if ( module is null ) return false;
+		var key = WeaponKey( weapon );
+		return !module.Config.ExemptWeapons.Contains( key ) && module.Config.JudgedWeapons.Contains( key );
+	}
+
 	/// <summary>Declares its settings with <see cref="Setting"/>; called once when CAnticheat starts.</summary>
 	public virtual void Define()
 	{
@@ -124,8 +170,9 @@ public class CAnticheatCheck
 	}
 
 	/// <summary>
-	/// <see cref="Flag"/> with the figures behind it, kept in the evidence: <paramref name="facts"/> is a JSON object's
-	/// text ({"claimed origin off by":412,"allowed":96}), shown to staff as label and value.
+	/// <see cref="Flag"/> with the figures behind it, kept in the evidence and shown to staff as label and value:
+	/// <paramref name="facts"/> is built with <see cref="CAnticheatFacts"/>
+	/// (<c>new CAnticheatFacts().Add( "origin off by (units)", 412 ).Json()</c>).
 	/// </summary>
 	public virtual bool FlagWith( Connection player, string reason, string facts )
 	{
