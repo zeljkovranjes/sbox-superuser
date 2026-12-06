@@ -89,26 +89,74 @@ public sealed class SuperuserModerationLedger
 	public string Restrict( string id, SuperuserModerationKind kind, string target, string actor, string reason, string template,
 		SuperuserDuration duration, long now )
 	{
-		if ( !SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Only bans and gags take a duration.";
-		if ( duration is null ) return "A duration is required.";
-		var expires = duration.IsPermanent ? 0 : now + duration.Seconds;
-		if ( !duration.IsPermanent && (duration.Seconds > SuperuserUtc.MaximumSeconds || expires > SuperuserUtc.MaximumSeconds) )
-			return "That duration is too long; use perm.";
-
-		var current = Active( target, kind, now );
-		if ( current is not null ) return $"{target} is already {Verb( kind )} {Until( current )}.";
-		var active = ActiveCount( now );
-		if ( active >= MaximumRecords - Headroom )
-			return $"{active} bans and gags are in force, the most the history keeps; lift some or let them expire.";
-		return Append( new SuperuserModerationRecord( id, kind, target, actor, reason, now, expires ), template, 0, now );
+		try
+		{
+			return Admit( DraftRestriction( id, kind, target, actor, reason, template, duration, now ), now );
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
 	}
 
 	/// <summary>Records a warning (with its points), a staff note or a kick (points 0).</summary>
 	public string Log( string id, SuperuserModerationKind kind, string target, string actor, string reason, string template, int points, long now )
 	{
-		if ( SuperuserModerationRecord.IsRestrictionKind( kind ) ) return "Bans and gags need a duration.";
-		return Append( new SuperuserModerationRecord( id, kind, target, actor, reason, now, 0 ), template, points, now );
+		try
+		{
+			return Admit( DraftLog( id, kind, target, actor, reason, template, points, now ), now );
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
 	}
+
+	/// <summary>
+	/// The ban or gag <see cref="Restrict"/> would add, checked against the ledger as it is now; nothing changes until
+	/// <see cref="Admit"/>. Throws with the reason it would be refused.
+	/// </summary>
+	public SuperuserModerationRecord DraftRestriction( string id, SuperuserModerationKind kind, string target, string actor, string reason,
+		string template, SuperuserDuration duration, long now )
+	{
+		if ( !SuperuserModerationRecord.IsRestrictionKind( kind ) ) throw new Exception( "Only bans and gags take a duration." );
+		if ( duration is null ) throw new Exception( "A duration is required." );
+		var expires = duration.IsPermanent ? 0 : now + duration.Seconds;
+		if ( !duration.IsPermanent && (duration.Seconds > SuperuserUtc.MaximumSeconds || expires > SuperuserUtc.MaximumSeconds) )
+			throw new Exception( "That duration is too long; use perm." );
+
+		var current = Active( target, kind, now );
+		if ( current is not null ) throw new Exception( $"{target} is already {Verb( kind )} {Until( current )}." );
+		var active = ActiveCount( now );
+		if ( active >= MaximumRecords - Headroom )
+			throw new Exception( $"{active} bans and gags are in force, the most the history keeps; lift some or let them expire." );
+		return Draft( new SuperuserModerationRecord( id, kind, target, actor, reason, now, expires ), template, 0, now );
+	}
+
+	/// <summary>The warning, note or kick <see cref="Log"/> would add, checked as <see cref="DraftRestriction"/> is.</summary>
+	public SuperuserModerationRecord DraftLog( string id, SuperuserModerationKind kind, string target, string actor, string reason, string template,
+		int points, long now )
+	{
+		if ( SuperuserModerationRecord.IsRestrictionKind( kind ) ) throw new Exception( "Bans and gags need a duration." );
+		return Draft( new SuperuserModerationRecord( id, kind, target, actor, reason, now, 0 ), template, points, now );
+	}
+
+	/// <summary>
+	/// Adds a drafted record (or one read back from the journal), pruning the oldest inactive one when full. Null when
+	/// added, else why not.
+	/// </summary>
+	public string Admit( SuperuserModerationRecord record, long now )
+	{
+		var problem = record.Problem() ?? Admissible( record.Id, now );
+		if ( problem is not null ) return problem;
+		if ( _records.Count >= MaximumRecords && !DropOldestInactive( now ) )
+			return $"The moderation history is full: {MaximumRecords} active restrictions.";
+		Add( record );
+		return null;
+	}
+
+	/// <summary>Whether a record with this id is in the ledger.</summary>
+	public bool Contains( string id ) => _ids.Contains( id );
 
 	/// <summary>How many times the player was punished from this template after <c>since</c>; lifted ones don't count.</summary>
 	public int Offences( string target, string template, long since )
@@ -135,11 +183,18 @@ public sealed class SuperuserModerationLedger
 	/// <summary>Lifts a player's active restriction of this kind; the record stays in their history.</summary>
 	public string Lift( string target, SuperuserModerationKind kind, string actor, string reason, long now )
 	{
-		var current = Active( target, kind, now );
-		if ( current is null ) return $"{target} isn't {Verb( kind )}.";
+		var problem = CheckLift( target, kind, actor, reason, now );
+		if ( problem is not null ) return problem;
+		Active( target, kind, now ).Revoke( actor, reason, now );
+		return null;
+	}
+
+	/// <summary>Why <see cref="Lift"/> would refuse now, or null; changes nothing.</summary>
+	public string CheckLift( string target, SuperuserModerationKind kind, string actor, string reason, long now )
+	{
+		if ( Active( target, kind, now ) is null ) return $"{target} isn't {Verb( kind )}.";
 		if ( actor != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( actor ) ) return "The actor isn't a valid Steam ID.";
 		if ( !SuperuserModerationRecord.IsReason( reason ) ) return $"A reason of 1-{SuperuserModerationRecord.MaximumReasonLength} printable characters is required.";
-		current.Revoke( actor, reason, now );
 		return null;
 	}
 
@@ -186,26 +241,24 @@ public sealed class SuperuserModerationLedger
 	/// <summary>Every record, oldest first (a copy, for saving).</summary>
 	public List<SuperuserModerationRecord> All() => _records.ToList();
 
-	string Append( SuperuserModerationRecord record, string template, int points, long now )
+	// A new record classified and checked against the ledger as it is; throws with the reason it would be refused
+	SuperuserModerationRecord Draft( SuperuserModerationRecord record, string template, int points, long now )
 	{
-		try
-		{
-			record.Classify( template, points );
-		}
-		catch ( Exception e )
-		{
-			return e.Message;
-		}
+		record.Classify( template, points );
+		var problem = record.Problem() ?? Admissible( record.Id, now );
+		if ( problem is not null ) throw new Exception( problem );
+		return record;
+	}
 
-		var problem = record.Problem();
-		if ( problem is not null ) return problem;
-		if ( _ids.Contains( record.Id ) ) return $"Record {record.Id} already exists.";
-		if ( _records.Count >= MaximumRecords && _pruned.Count >= MaximumPruned )
-			return "The moderation history is full and its pruned records haven't been archived yet.";
-		if ( _records.Count >= MaximumRecords && !DropOldestInactive( now ) )
-			return $"The moderation history is full: {MaximumRecords} active restrictions.";
-		Add( record );
-		return null;
+	// Why a record with this id can't be added now, or null (when full, the oldest inactive record makes room)
+	string Admissible( string id, long now )
+	{
+		if ( _ids.Contains( id ) ) return $"Record {id} already exists.";
+		if ( _records.Count < MaximumRecords ) return null;
+		if ( _pruned.Count >= MaximumPruned ) return "The moderation history is full and its pruned records haven't been archived yet.";
+		foreach ( var record in _records )
+			if ( !record.IsActive( now ) ) return null;
+		return $"The moderation history is full: {MaximumRecords} active restrictions.";
 	}
 
 	// Records arrive in the order they were made (appends, and Restore in file order), so the newest is the latest

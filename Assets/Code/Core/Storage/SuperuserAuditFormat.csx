@@ -79,7 +79,8 @@ public static class SuperuserAuditFormat
 		}
 	}
 
-	static JsonObject WriteEntry( SuperuserAuditEntry entry )
+	/// <summary>One entry as the file holds it (see <see cref="ReadEntry"/>).</summary>
+	public static JsonObject WriteEntry( SuperuserAuditEntry entry )
 	{
 		var json = new JsonObject();
 		json["id"] = JsonValue.Create( entry.Id );

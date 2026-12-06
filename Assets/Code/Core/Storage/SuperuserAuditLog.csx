@@ -29,6 +29,14 @@ public sealed class SuperuserAuditLog
 	/// <summary>The part being written (0-99); staff actions keep the last ones to themselves.</summary>
 	public int Part => _part;
 
+	/// <summary>Whether the current part holds this entry (id and stage), so a replayed one isn't added twice.</summary>
+	public bool Contains( string id, SuperuserAuditStage stage )
+	{
+		foreach ( var entry in _entries )
+			if ( entry.Id == id && entry.Stage == stage ) return true;
+		return false;
+	}
+
 	public bool HasWarnings => _warnings.Count > 0 || (_file is not null && _file.HasWarnings);
 
 	/// <summary>What went wrong reading or rolling over since the last call, for a staff notice.</summary>
