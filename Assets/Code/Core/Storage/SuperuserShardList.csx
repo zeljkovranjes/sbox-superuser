@@ -19,6 +19,9 @@ public sealed class SuperuserShardList
 	Dictionary<string, SuperuserShardSlot> _slots = new Dictionary<string, SuperuserShardSlot>();
 	List<SuperuserShardSlot> _added = new List<SuperuserShardSlot>();
 	List<SuperuserShard> _dropped = new List<SuperuserShard>();
+	// Ids of shards dropped by earlier saves, listed in the manifest: their files go once the manifest after the one that
+	// dropped them is saved, because until then the other manifest copy still names them
+	List<long> _retired = new List<long>();
 	SuperuserShardSlot _visited;
 	string _problem;
 	int _walk;
@@ -39,7 +42,7 @@ public sealed class SuperuserShardList
 
 	public SuperuserShard Shard( int index ) => _shards[index];
 
-	/// <summary>Shards merged away or emptied: their files go once a manifest without them is saved.</summary>
+	/// <summary>Shards merged away or emptied by this save: the last manifest still names them (and the daily backup may hold it).</summary>
 	public List<SuperuserShard> Dropped => _dropped;
 
 	// ---- Loading
@@ -57,6 +60,13 @@ public sealed class SuperuserShardList
 	}
 
 	public void UseNext( long next ) => Next = Math.Max( Next, next );
+
+	/// <summary>A shard id the manifest lists as retired. Throws when out of range or past the cap.</summary>
+	public void AddRetired( long id )
+	{
+		if ( id < 1 || id >= Next || _retired.Count >= MaximumShards ) throw new Exception( $"{Name}: retired shard {id} is out of range." );
+		_retired.Add( id );
+	}
 
 	/// <summary>An item read from <c>shard</c>'s file with its text. False (nothing added) when the key is there already.</summary>
 	public bool Loaded( SuperuserShard shard, string key, object item, long stamp, string text )
@@ -215,14 +225,29 @@ public sealed class SuperuserShardList
 		return null;
 	}
 
-	/// <summary>The manifest saved: written shards count, dropped ones are forgotten (the caller deletes their files).</summary>
-	public void Committed()
+	/// <summary>
+	/// The manifest saved: written shards count. Returns the retired ids whose files may go now (the manifest saved
+	/// before this one named them); this save's dropped shards are retired in their place.
+	/// </summary>
+	public List<long> Committed()
 	{
 		foreach ( var shard in _shards ) shard.Commit();
+		var expired = _retired;
+		_retired = new List<long>();
+		foreach ( var shard in _dropped ) _retired.Add( shard.Id );
 		_dropped = new List<SuperuserShard>();
+		return expired;
 	}
 
-	/// <summary>This list in the manifest: {"next":4,"shards":[{"id","copy","generation","items"}]}.</summary>
+	/// <summary>A retired shard whose files couldn't be removed: tried again after the next manifest. False past the cap (left behind).</summary>
+	public bool KeepRetired( long id )
+	{
+		if ( _retired.Count >= MaximumShards ) return false;
+		_retired.Add( id );
+		return true;
+	}
+
+	/// <summary>This list in the manifest: {"next":4,"shards":[{"id","copy","generation","items"}],"retired":[2]}.</summary>
 	public JsonObject Refs()
 	{
 		var shards = new JsonArray();
@@ -236,9 +261,15 @@ public sealed class SuperuserShardList
 			shards.Add( json );
 		}
 
+		// Listed until a manifest after their deletion is saved, so a restart in between still deletes them
+		var retired = new JsonArray();
+		for ( var i = 0; i < _retired.Count && retired.Count < MaximumShards; i++ ) retired.Add( JsonValue.Create( _retired[i] ) );
+		for ( var i = 0; i < _dropped.Count && retired.Count < MaximumShards; i++ ) retired.Add( JsonValue.Create( _dropped[i].Id ) );
+
 		var refs = new JsonObject();
 		refs["next"] = JsonValue.Create( Next );
 		refs["shards"] = shards;
+		refs["retired"] = retired;
 		return refs;
 	}
 }

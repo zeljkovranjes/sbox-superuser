@@ -66,17 +66,27 @@ public static class SuperuserJson
 		return value;
 	}
 
-	public static long Long( JsonObject json, string name, string where )
+	public static long Long( JsonObject json, string name, string where ) => LongOf( json[name], $"{where}: '{name}'" );
+
+	/// <summary>A list of at most <c>maximum</c> whole numbers.</summary>
+	public static List<long> Longs( JsonObject json, string name, int maximum, string where )
 	{
-		var node = json[name];
-		if ( node is not JsonValue ) throw new Exception( $"{where}: '{name}' must be a whole number." );
+		var array = Array( json, name, maximum, where );
+		var values = new List<long>();
+		for ( var i = 0; i < array.Count; i++ ) values.Add( LongOf( array[i], $"{where}: '{name}' item {i + 1}" ) );
+		return values;
+	}
+
+	static long LongOf( JsonNode node, string what )
+	{
+		if ( node is not JsonValue ) throw new Exception( $"{what} must be a whole number." );
 		try
 		{
 			return node.GetValue<long>();
 		}
 		catch ( Exception )
 		{
-			throw new Exception( $"{where}: '{name}' must be a whole number." );
+			throw new Exception( $"{what} must be a whole number." );
 		}
 	}
 
