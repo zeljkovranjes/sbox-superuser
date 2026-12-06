@@ -26,6 +26,24 @@ public sealed class SuperuserDuration
 		return new SuperuserDuration( seconds, false );
 	}
 
+	/// <summary>The shortest form <see cref="Parse"/> reads back: 7d, 90m, 2w, perm.</summary>
+	public string Text()
+	{
+		if ( IsPermanent ) return "perm";
+		if ( Seconds % Week == 0 ) return Seconds / Week + "w";
+		if ( Seconds % Day == 0 ) return Seconds / Day + "d";
+		if ( Seconds % Hour == 0 ) return Seconds / Hour + "h";
+		if ( Seconds % Minute == 0 ) return Seconds / Minute + "m";
+		return Seconds + "s";
+	}
+
+	/// <summary>True when this is at most <c>limit</c>; permanent exceeds every finite limit.</summary>
+	public bool IsWithin( SuperuserDuration limit )
+	{
+		if ( limit.IsPermanent ) return true;
+		return !IsPermanent && Seconds <= limit.Seconds;
+	}
+
 	/// <summary>
 	/// Reads a positive whole number followed by s, m, h, d or w (30m, 2h, 7d), or perm / permanent.
 	/// Returns null for anything else, including 0, leading zeros and lengths that don't fit.
