@@ -9,7 +9,7 @@ public static class SuperuserDefaultRanks
 		ranks.AddGroup( new SuperuserGroup( "moderator", 10 ).Inherit( SuperuserRanks.PlayerGroup )
 			.Allow( SuperuserPermissions.Kick ).Allow( SuperuserPermissions.Warn ).Allow( SuperuserPermissions.Unwarn ).Allow( SuperuserPermissions.Note )
 			.Allow( SuperuserPermissions.Gag )
-			.Allow( SuperuserPermissions.Ungag ).Allow( SuperuserPermissions.ChatRead ).Allow( SuperuserPermissions.ReportsRead )
+			.Allow( SuperuserPermissions.Ungag ).Allow( SuperuserPermissions.ReportsRead )
 			.Allow( SuperuserPermissions.ReportsHandle ) );
 		ranks.AddGroup( new SuperuserGroup( "admin", 50 ).Inherit( "moderator" )
 			.Allow( SuperuserPermissions.Ban ).Allow( SuperuserPermissions.Unban ).Allow( SuperuserPermissions.History ).Allow( SuperuserPermissions.Ip )
