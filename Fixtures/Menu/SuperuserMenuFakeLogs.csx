@@ -121,14 +121,14 @@ public sealed class SuperuserMenuFakeLogs
 		{
 			var page = pages[i];
 			if ( page.State != "pending" || RealTime.Now - page.AskedAt < AnswerSeconds ) continue;
-			Fill( page );
+			FillPage( page );
 			menu.LogAnswered( page );
 			answered = true;
 		}
 		return answered;
 	}
 
-	void Fill( SuperuserMenuLogPage page )
+	void FillPage( SuperuserMenuLogPage page )
 	{
 		var query = page.Query;
 		var source = Source( query.Kind );
