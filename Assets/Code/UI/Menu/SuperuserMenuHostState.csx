@@ -14,6 +14,7 @@ public static class SuperuserMenuHostState
 		if ( message["activity"] is JsonArray activity ) Activity( menu, activity );
 		if ( message["commands"] is JsonArray commands ) Commands( menu, commands );
 		if ( message["modules"] is JsonArray modules ) Modules( menu, modules );
+		if ( message["logs"] is JsonObject logs ) Logs( menu, logs );
 		if ( message["versions"] is JsonArray moved ) Versions( menu, moved, versions );
 		menu.Changed();
 	}
@@ -81,6 +82,7 @@ public static class SuperuserMenuHostState
 			var entry = new SuperuserMenuActivity();
 			entry.AtTicks = SuperuserMenuHostRows.Long( json, "at" );
 			entry.Actor = SuperuserMenuHostRows.Text( json, "actor" );
+			entry.ActorSteamId = SuperuserMenuHostRows.Text( json, "actorSteamId" );
 			entry.Text = SuperuserMenuHostRows.Text( json, "text" );
 			entry.Command = SuperuserMenuHostRows.Text( json, "command" );
 			entry.Outcome = SuperuserMenuHostRows.Text( json, "outcome" );
@@ -116,6 +118,23 @@ public static class SuperuserMenuHostState
 			if ( array[i] is JsonObject json ) modules.Add( SuperuserMenuHostRows.Module( json ) );
 	}
 
+	// The logs this admin may read (tabs) and, for owners, the audit log's storage
+	static void Logs( SuperuserMenuData menu, JsonObject json )
+	{
+		var kinds = menu.LogKinds();
+		kinds.Clear();
+		var texts = SuperuserMenuHostRows.Texts( json, "kinds" );
+		for ( int i = 0; i < texts.Count && i < 8; i++ ) kinds.Add( texts[i] );
+		if ( json["store"] is not JsonObject stored ) return;
+		var store = menu.AuditStore();
+		store.RetentionDays = SuperuserMenuHostRows.Int( stored, "retention" );
+		store.MinimumDays = SuperuserMenuHostRows.Int( stored, "minimum" );
+		store.MaximumDays = SuperuserMenuHostRows.Int( stored, "maximum" );
+		store.OldestTicks = SuperuserMenuHostRows.Long( stored, "oldest" );
+		store.Bytes = SuperuserMenuHostRows.Long( stored, "bytes" );
+		store.LastExport = SuperuserMenuHostRows.Text( stored, "lastExport" );
+	}
+
 	// A list whose version moved goes stale (fetched again where a screen still shows it)
 	static void Versions( SuperuserMenuData menu, JsonArray array, Dictionary<string, int> versions )
 	{
@@ -124,7 +143,12 @@ public static class SuperuserMenuHostState
 			if ( array[i] is not JsonObject json ) continue;
 			var name = SuperuserMenuHostRows.Text( json, "list" );
 			var version = SuperuserMenuHostRows.Int( json, "version" );
-			if ( versions.ContainsKey( name ) && versions[name] != version ) menu.ListChanged( name );
+			if ( versions.ContainsKey( name ) && versions[name] != version )
+			{
+				menu.ListChanged( name );
+				// The audit log's pages are the Logs section's own (Log): asked for again
+				if ( name == "audit" ) menu.ForgetLogs();
+			}
 			versions[name] = version;
 		}
 	}

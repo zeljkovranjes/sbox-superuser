@@ -70,9 +70,11 @@ public static class SuperuserMenuPlayerLists
 		json["banned"] = JsonValue.Create( bans && ban is not null );
 		json["banEnds"] = JsonValue.Create( !bans || ban is null ? 0 : SuperuserMenuJson.Ticks( ban.Expires ) );
 		json["banBy"] = JsonValue.Create( !bans || ban is null ? "" : SuperuserMenuJson.Name( state, ban.Actor ) );
+		json["banReason"] = JsonValue.Create( !bans || ban is null ? "" : ban.Reason );
 		json["gagged"] = JsonValue.Create( gag is not null );
 		json["gagEnds"] = JsonValue.Create( !gags || gag is null ? 0 : SuperuserMenuJson.Ticks( gag.Expires ) );
 		json["gagBy"] = JsonValue.Create( !gags || gag is null ? "" : SuperuserMenuJson.Name( state, gag.Actor ) );
+		json["gagReason"] = JsonValue.Create( !gags || gag is null ? "" : gag.Reason );
 		Actions( state, actor, id, online, ban is not null, gag is not null, json );
 		return json;
 	}

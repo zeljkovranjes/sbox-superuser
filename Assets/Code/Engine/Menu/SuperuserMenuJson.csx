@@ -66,7 +66,9 @@ public static class SuperuserMenuJson
 		json["actorSteamId"] = JsonValue.Create( record.Actor == SuperuserRankResolver.Console ? "" : record.Actor );
 		json["created"] = JsonValue.Create( Ticks( record.Created ) );
 		json["expires"] = JsonValue.Create( Ticks( record.Expires ) );
-		json["state"] = JsonValue.Create( !record.IsRestriction ? "" : record.IsRevoked ? "lifted" : record.IsActive( now ) ? "active" : "expired" );
+		// A removed warning reads "lifted" too (its points stopped counting)
+		var lifted = record.IsRevoked && (record.IsRestriction || record.Kind == SuperuserModerationKind.Warn);
+		json["state"] = JsonValue.Create( lifted ? "lifted" : !record.IsRestriction ? "" : record.IsActive( now ) ? "active" : "expired" );
 		json["points"] = JsonValue.Create( record.Points );
 		return json;
 	}
