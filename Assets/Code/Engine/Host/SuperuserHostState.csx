@@ -77,6 +77,7 @@ public sealed class SuperuserHostState
 	List<bool> _awaitingTold = new List<bool>();
 	SuperuserScreenshots _screenshots;
 	SuperuserRankExpiry _rankExpiry;
+	SuperuserWarningDelivery _warnings;
 
 	public SuperuserModules Modules { get; private set; } = new SuperuserModules();
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
@@ -100,6 +101,9 @@ public sealed class SuperuserHostState
 
 	/// <summary>Screenshots asked of players' machines, kept and sent to staff.</summary>
 	public SuperuserScreenshots Screenshots => _screenshots ??= new SuperuserScreenshots();
+
+	/// <summary>Warnings on their way to the warned players (shown now, or on their next join).</summary>
+	public SuperuserWarningDelivery Warnings => _warnings ??= new SuperuserWarningDelivery();
 
 	/// <summary>Now as UTC Unix seconds, the clock every record is on.</summary>
 	public static long Now() => SuperuserUtc.Seconds( DateTime.UtcNow );
@@ -237,6 +241,7 @@ public sealed class SuperuserHostState
 		Evasion.Joined( this, connection, id );
 		var gag = _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, Now() );
 		if ( gag is not null ) Notify( host, connection, "You are gagged " + Until( gag ) + ": " + gag.Reason + ". Other players can't hear your voice." );
+		Warnings.Joined( this, host, connection, id );
 		if ( Has( id, SuperuserPermissions.AuditRead ) )
 			foreach ( var notice in _notices.Skip( Math.Max( 0, _notices.Count - NoticesOnJoin ) ) ) host.SendNotice( connection, "Superuser: " + notice );
 		_joined.Add( connection.Id.ToString() );
