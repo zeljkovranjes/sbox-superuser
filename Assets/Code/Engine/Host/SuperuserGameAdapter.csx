@@ -24,8 +24,11 @@ public class SuperuserGameAdapter : Component
 	/// <summary>
 	/// On the host: the game's own settings Superuser may change, as JSON {"settings":[{"key","title","description",
 	/// "group","section","kind","min","max","step","choices":[],"value","default"}]} (kind bool, number, integer, choice
-	/// or text; section "" or "settings" for the shared page). "" when the game has none. Called when the menu or a
-	/// command needs it: keep it cheap; the same text is parsed once.
+	/// or text; section "" or "settings" for the shared page). "value" is left out when the game can't read it; then
+	/// "last" may hold the value the adapter last saw applied (shown as last seen, the Undo goes back to it, never used to
+	/// refuse a change as unchanged), else a change has no Undo. "default" is left out when it has none (then reset is
+	/// refused). "" when the game has none. Called when the menu or a command needs it: keep it cheap; the same text is
+	/// parsed once.
 	/// </summary>
 	public virtual string GameSettings() => "";
 

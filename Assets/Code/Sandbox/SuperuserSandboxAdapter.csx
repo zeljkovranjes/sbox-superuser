@@ -3,7 +3,7 @@
 /// player in Sandbox's voice mute list on every machine, and Sandbox's spawn, tool, physgun and carry events reach the
 /// modules. Lives on Superuser's object, so it exists on every machine.
 /// </summary>
-public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents
+public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, Global.IAdminEvents
 {
 	const float WatchSeconds = 1f;
 	const int MaximumGagged = 256;
@@ -11,6 +11,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	HashSet<string> _silenced = new HashSet<string>();
 	SuperuserSandboxGrabs _grabs = new SuperuserSandboxGrabs();
 	float _watchedAt = -100f;
+	SuperuserSandboxSettingsCache _settings = new SuperuserSandboxSettingsCache();
 
 	public override bool IsGameAdmin( Connection connection ) => Permissions.Has( connection, Permissions.Admin );
 
@@ -41,6 +42,35 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	}
 
 	public override void Watch( GameObject target ) => SuperuserSandboxGrabHook.Attach( target );
+
+	public override string GameSettings() => SuperuserSandboxSettings.List( _settings );
+
+	public override string ChangeGameSetting( Connection caller, string key, string value ) => SuperuserSandboxSettings.Change( _settings, key, value );
+
+	// A setting changed through ServerSettings.Set outside Superuser (Sandbox's settings page or menu bar, another
+	// addon's code, an engine ConVar): logged in the audit. Sandbox names the host's own connection for anything run on
+	// the host, its menus and any code alike, so only a remote admin is named; the rest is logged as the console.
+	// Superuser's own change only marks that Sandbox took it (set audits it).
+	public void OnAdminActionDone( AdminActionEvent e )
+	{
+		if ( e.Action != AdminAction.ChangeSetting ) return;
+		_settings.Text = null;
+		SuperuserSandboxSettings.Saw( _settings, e.Setting, e.Value );
+		if ( _settings.Applying is not null && _settings.Applying == e.Setting )
+		{
+			_settings.Applied = true;
+			return;
+		}
+
+		var state = State();
+		if ( state is null || !state.IsReady ) return;
+		var remote = e.Caller is not null && !e.Caller.IsHost;
+		var actor = remote ? SuperuserHostState.PlayerId( e.Caller ) ?? SuperuserRankResolver.Console : SuperuserRankResolver.Console;
+		var name = remote ? e.Caller.DisplayName : "Console";
+		var by = remote ? $" by {e.Caller.DisplayName}" : " on the host";
+		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, name, "set", $"{e.Setting} {e.Value}", null, "success",
+			$"{e.Setting} changed to {e.Value} outside Superuser{by}." );
+	}
 
 	// Every machine hooks every player's body (Sandbox asks the grabber's machine and the grabbed player's); the host
 	// also works out which player grabs the modules refuse
