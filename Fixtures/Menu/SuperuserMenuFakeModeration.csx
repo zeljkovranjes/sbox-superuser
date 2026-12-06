@@ -259,13 +259,14 @@ public sealed class SuperuserMenuFakeModeration
 		if ( name == "unban" || name == "ungag" ) answer = Lift( menu, name == "unban" ? "ban" : "gag", first );
 		else if ( name == "ban" || name == "gag" ) answer = Restrict( menu, name, first, rest );
 		else if ( name == "audit" ) answer = Audit( menu, first, rest );
+		else if ( name == "set" && first == SuperuserLogsStore.RetentionKey ) answer = Audit( menu, "retention", rest );
 		else return "";
 		_audit.Insert( 0, Line( System.DateTime.UtcNow.Ticks, Connection.Local is null ? "" : Connection.Local.SteamId.ToString(), "You",
 			SuperuserSteamId.IsValid( first ) ? first : "", Display( menu, first ), name, rest, LastFailed ? "notfound" : "success" ) );
 		_audit[0].Message = answer;
 		if ( _audit.Count > MostEntries ) _audit.RemoveAt( _audit.Count - 1 );
 		menu.ForgetLogs();
-		if ( name != "audit" ) menu.ListChanged( "restrictions" );
+		if ( name != "audit" && name != "set" ) menu.ListChanged( "restrictions" );
 		return answer;
 	}
 
@@ -329,7 +330,7 @@ public sealed class SuperuserMenuFakeModeration
 			return "Exported the audit log (" + (value == "" ? "all" : value) + ") to " + store.LastExport + ".";
 		}
 		LastFailed = true;
-		return "Use /audit retention <days> or /audit export <24h|7d|30d|all>.";
+		return "Use /audit export <24h|7d|30d|all>.";
 	}
 
 	// The name the menu knows for a Steam ID: a player online, someone restricted, else the ID itself

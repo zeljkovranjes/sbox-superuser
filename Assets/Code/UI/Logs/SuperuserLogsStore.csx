@@ -7,6 +7,9 @@ public static class SuperuserLogsStore
 {
 	const string StyleSheetPath = "/Code/UI/Logs/SuperuserLogs.scss";
 
+	/// <summary>The owners' setting for days of audit log kept (the retention dropdown sets it with <c>set</c>).</summary>
+	public const string RetentionKey = "audit.retention_days";
+
 	public static void Open( Sandbox.UI.Panel anyPanel )
 	{
 		var data = SuperuserMenuSections.Data( anyPanel );

@@ -372,9 +372,9 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		commands.Add( new SuperuserCommandDescriptor( "set", "admin.settings.edit", "Changes a setting.", change )
 			.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "value", "Its new value." ) ) );
-		commands.Add( new SuperuserCommandDescriptor( "audit", "admin.security.manage", "Sets how long the audit log is kept, or exports it (owners).", change )
-			.Argument( SuperuserArgumentDescriptor.Choice( "action", "retention or export.", new List<string> { "retention", "export" } ) )
-			.Argument( SuperuserArgumentDescriptor.Text( "value", "Days to keep, or the range to export (24h, 7d, 30d, all)." ).Optional() ) );
+		commands.Add( new SuperuserCommandDescriptor( "audit", "admin.security.manage", "Exports the audit log to the server's data folder (owners).", change )
+			.Argument( SuperuserArgumentDescriptor.Choice( "action", "export.", new List<string> { "export" } ) )
+			.Argument( SuperuserArgumentDescriptor.Text( "value", "The range to export (24h, 7d, 30d, all)." ).Optional() ) );
 		commands.Add( new SuperuserCommandDescriptor( "who", "admin.players.view", "Lists the players online with their ranks.", SuperuserExecutionPolicy.ReadOnly ) );
 		commands.Add( new SuperuserCommandDescriptor( "flags", "canticheat.flags.view", "Lists recent CAnticheat flags, for everyone or one player.", SuperuserExecutionPolicy.ReadOnly )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose flags (everyone's when left out).", SuperuserTargetPolicy.AnyPlayer ).Optional() ) );
