@@ -6,6 +6,8 @@
 /// </summary>
 public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 {
+	const float SettleSeconds = 1f;
+
 	GameObject _holder;
 	SuperuserMenu _menu;
 
@@ -17,8 +19,8 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 	// Under the loading screen (scene systems are made there) the menu's heaviest types compile, on machines that had
 	// the menu before, so the first build in play is short; players who never had it pay nothing. A throwaway menu, the
 	// frame and every section built once: a type's methods compile on their first call, not with the type, so only
-	// running them moves the cost here (measured: a constructor alone left 360 ms steps in play). Scenes made while a
-	// menu already runs (a dupe's icon render, a 3D skybox, the next map) skip it. Nothing here may stop the scene being
+	// running them moves the cost here (measured: a constructor alone left 360 ms steps in play). Once a process: scenes
+	// made later (a dupe's icon render, a 3D skybox, the next map) skip it. Nothing here may stop the scene being
 	// made, so it catches everything. (No top-level static for "once": scene systems are made before those are set.)
 	static void Warm( Scene scene )
 	{
@@ -26,7 +28,7 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 		SuperuserMenuRoot root = null;
 		try
 		{
-			if ( scene.IsEditor || MenuRuns() || !FileSystem.Data.FileExists( "superuser/ui.json" ) ) return;
+			if ( scene.IsEditor || !FileSystem.Data.FileExists( "superuser/ui.json" ) || AlreadyWarmed() ) return;
 			var data = new SuperuserMenuData();
 			data.SetAccess( true, true, null );
 			root = new SuperuserMenuRoot();
@@ -42,19 +44,21 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 		}
 	}
 
-	// Whether the scene being played already has the menu (its types are compiled then)
-	static bool MenuRuns()
+	// Whether this process already prewarmed (a script reload starts it over, which only costs one more prewarm). A
+	// readonly holder, as scripts can't keep a mutable static and top-level statics aren't set yet when systems are made
+	static readonly List<string> Warmed = new List<string>();
+
+	static bool AlreadyWarmed()
 	{
-		var active = Game.ActiveScene;
-		if ( active is null || active.IsEditor ) return false;
-		foreach ( var menu in active.GetAllComponents<SuperuserMenu>() )
-			if ( menu.IsValid() ) return true;
+		if ( Warmed.Count > 0 ) return true;
+		Warmed.Add( "warmed" );
 		return false;
 	}
 
 	public void Start()
 	{
-		if ( Scene.IsEditor ) return;
+		// Scenes made for a moment (a dupe's icon render, a 3D skybox) tick a frame or two: no menu in them
+		if ( Scene.IsEditor || Time.Now < SettleSeconds ) return;
 		if ( !_holder.IsValid() )
 		{
 			_holder = SuperuserMenu.Ensure( Scene );
