@@ -44,8 +44,10 @@ public static class SuperuserModerationActions
 		var problem = state.Data.Ledger.CheckLift( target, kind, actor, reason, now );
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "nochange", problem );
 		var active = state.Data.Ledger.Active( target, kind, now );
-		if ( kind == SuperuserModerationKind.Ban && !state.Has( actor, SuperuserPermissions.Unban ) && active.Actor != actor )
-			return SuperuserCommandResult.Refused( "denied", $"You can only lift bans you made; ban {active.ShortId} is by {Actor( state, active.Actor )} ({SuperuserPermissions.Unban} lifts any)." );
+		if ( kind == SuperuserModerationKind.Ban && !state.Has( actor, SuperuserPermissions.Unban ) && (active.Actor != actor || active.Policy) )
+			return SuperuserCommandResult.Refused( "denied", active.Policy
+				? $"Ban {active.ShortId} was made by the warning policy, not by you ({SuperuserPermissions.Unban} lifts it)."
+				: $"You can only lift bans you made; ban {active.ShortId} is by {Actor( state, active.Actor )} ({SuperuserPermissions.Unban} lifts any)." );
 		var refused = state.Commit( SuperuserJournalChange.Lift( state.Data.Ledger, target, kind, actor, reason, now ) );
 		if ( refused is not null ) return refused;
 		if ( kind == SuperuserModerationKind.VoiceGag ) state.GagsChanged( host );
@@ -76,7 +78,7 @@ public static class SuperuserModerationActions
 
 		// The server's warning policy acts, not the warner: recorded and audited as such
 		var policy = $"Policy escalation triggered by {state.Who( actor )}: {escalation.Reason}";
-		var applied = Apply( state, host, actor, target, escalation.Step, Fit( policy ), "" );
+		var applied = Applied( state, host, actor, target, escalation.Step, Fit( policy ), "", true );
 		state.Audit( Id(), SuperuserAuditStage.Outcome, actor, Name( state, actor ), "escalate", "", new List<string> { target }, applied.Outcome, policy + " " + applied.Message );
 		return new SuperuserCommandResult( applied.Outcome == "success" ? "success" : "failed", message + "\n" + policy + " " + applied.Message );
 	}
@@ -109,6 +111,13 @@ public static class SuperuserModerationActions
 	public static SuperuserCommandResult Apply( SuperuserHostState state, SuperuserHost host, string actor, string target, SuperuserPunishmentStep step, string reason,
 		string template )
 	{
+		return Applied( state, host, actor, target, step, reason, template, false );
+	}
+
+	// As Apply; a ban or gag the warning policy makes (an escalation) is marked as the policy's, not the warner's own
+	static SuperuserCommandResult Applied( SuperuserHostState state, SuperuserHost host, string actor, string target, SuperuserPunishmentStep step, string reason,
+		string template, bool policy )
+	{
 		var ledger = state.Data.Ledger;
 		var now = SuperuserHostState.Now();
 		var connection = state.FindPlayer( target );
@@ -126,6 +135,7 @@ public static class SuperuserModerationActions
 		try
 		{
 			drafted = ledger.DraftRestriction( Id(), step.Kind, target, actor, reason, template, step.Duration, now );
+			if ( policy ) drafted.MarkPolicy();
 		}
 		catch ( Exception e )
 		{
