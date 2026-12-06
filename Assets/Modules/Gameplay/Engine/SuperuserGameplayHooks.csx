@@ -8,8 +8,12 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	const float NoticeSeconds = 3f;
 	const int MaximumNotices = 512;
 	const int MaximumLoadout = 32;
+	const int MaximumChain = 64;
 
 	Dictionary<string, float> _toldAt = new Dictionary<string, float>();
+	// The attackers of the player blasts going off right now, innermost last (cleared when a frame left one behind)
+	List<GameObject> _chain;
+	float _chainAt;
 
 	public void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
@@ -34,20 +38,59 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		e.AcceptedDamage = SuperuserGameplayDamage.Scaled( e.AcceptedDamage, overall, source, tags.Has( "head" ), head );
 	}
 
-	// An explosion nobody is named for (a player's dynamite or explosive prop going off) counts as its owner's, so damage
-	// protection, the "from players" scale and Sandbox's own PvP switch apply to it; unowned world explosions stay as they are
+	// An explosion nobody is named for counts as a player's when it is their dynamite or explosive prop (by owner), or
+	// when it goes off inside a blast of theirs (an unowned dynamite or grenade their explosion set off, in the same
+	// call), so damage protection, the "from players" scale and Sandbox's own PvP switch apply to it. Explosions with no
+	// player anywhere in the chain stay the world's
 	public void OnExplode( ExplosionEvent e )
 	{
-		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Attacker.IsValid() || e.Source is null || !e.Source.IsValid() ) return;
-		var ownable = e.Source.Components.Get<Ownable>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors );
-		var owner = ownable is null ? null : ownable.Owner;
-		if ( owner is null ) return;
-		foreach ( var player in Scene.GetAllComponents<Player>() )
+		if ( e.Cancelled || !SuperuserHost.IsHostMachine() ) return;
+		_chain ??= new List<GameObject>();
+		if ( _chain.Count > 0 && _chainAt != Time.Now ) _chain.Clear();
+		if ( !e.Attacker.IsValid() ) e.Attacker = OwnerPlayer( e.Source );
+		if ( !e.Attacker.IsValid() && _chain.Count > 0 ) e.Attacker = _chain[_chain.Count - 1];
+		if ( Blamed( e.Attacker ) is null || _chain.Count >= MaximumChain ) return;
+		_chain.Add( e.Attacker );
+		_chainAt = Time.Now;
+	}
+
+	// After a player's blast: what it set moving (map props, gibs of what it broke) counts as thrown by them for
+	// Sandbox's throw memory, so a prop it flings into someone is their hit, not the world's
+	public void OnExploded( ExplosionEvent e, GameObject explosion )
+	{
+		if ( !SuperuserHost.IsHostMachine() || _chain is null || _chain.Count == 0 || e.Attacker != _chain[_chain.Count - 1] ) return;
+		_chain.RemoveAt( _chain.Count - 1 );
+		var player = Blamed( e.Attacker );
+		if ( player is null ) return;
+		var roots = new HashSet<GameObject>();
+		foreach ( var go in Scene.FindInPhysics( new Sphere( e.Position, e.Radius ) ) )
 		{
-			if ( player.Network.Owner != owner ) continue;
-			e.Attacker = player.GameObject;
-			return;
+			if ( go is null || !go.IsValid() || !roots.Add( go.Root ) ) continue;
+			var body = go.Root.Components.Get<Rigidbody>( FindMode.EnabledInSelfAndDescendants );
+			if ( body is null || !body.MotionEnabled || go.Root.Components.Get<Player>( FindMode.EnabledInSelfAndDescendants ) is not null ) continue;
+			DamageBlame.Blame( go.Root, player );
 		}
+	}
+
+	GameObject OwnerPlayer( GameObject source )
+	{
+		if ( source is null || !source.IsValid() ) return null;
+		var ownable = source.Components.Get<Ownable>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors );
+		var owner = ownable is null ? null : ownable.Owner;
+		if ( owner is null ) return null;
+		foreach ( var player in Scene.GetAllComponents<Player>() )
+			if ( player.Network.Owner == owner ) return player.GameObject;
+		return null;
+	}
+
+	// The player behind an attacker (themself, their vehicle, what they hold or threw), or null
+	static Player Blamed( GameObject attacker )
+	{
+		if ( attacker is null || !attacker.IsValid() ) return null;
+		var blame = new DamageInfo();
+		blame.Attacker = attacker;
+		var player = DamageBlame.Find( blame );
+		return player is not null && player.IsValid() ? player : null;
 	}
 
 	// A player set an unowned explosive prop alight (their dynamite, a shot, a blast they're credited with): its fire
@@ -63,10 +106,8 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 			if ( prop is null || !prop.IsExplosive || !prop.LastAttacker.IsValid() ) continue;
 			var ownable = prop.Components.Get<Ownable>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors );
 			if ( ownable is not null && ownable.Owner is not null ) continue;
-			var blame = new DamageInfo();
-			blame.Attacker = prop.LastAttacker;
-			var player = DamageBlame.Find( blame );
-			if ( player is null || !player.IsValid() ) continue;
+			var player = Blamed( prop.LastAttacker );
+			if ( player is null ) continue;
 			SuperuserGameplayBurn.Take( fire, player.GameObject );
 		}
 	}
