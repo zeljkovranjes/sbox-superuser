@@ -7,6 +7,7 @@
 public sealed class CAnticheatJoinFloodCheck : CAnticheatCheck
 {
 	CAnticheatJoinBook _book = new CAnticheatJoinBook();
+	Dictionary<Guid, string> _accounts = new Dictionary<Guid, string>();
 
 	public override string Id() => "joinflood";
 	public override string Title() => "Join floods";
@@ -26,10 +27,11 @@ public sealed class CAnticheatJoinFloodCheck : CAnticheatCheck
 		if ( player is null ) return;
 		var now = (double)RealTime.Now;
 		var account = player.SteamId.ToString();
+		if ( account != "0" && (_accounts.ContainsKey( player.Id ) || _accounts.Count < CAnticheatJoinBook.MostKeys) ) _accounts[player.Id] = account;
 		var address = player.Address ?? "";
 		_book.Join( account, address, now, Number( "rejoin" ) );
 		if ( !Watching( player ) ) return;
-		var twice = Connected( player );
+		var twice = Connected( account );
 		var rejoins = _book.Rejoins( account, now );
 		var accounts = _book.Accounts( address, now );
 		var facts = new CAnticheatFacts()
@@ -43,11 +45,11 @@ public sealed class CAnticheatJoinFloodCheck : CAnticheatCheck
 	}
 
 	// Connections of the same account online now (the engine normally refuses a second one)
-	static int Connected( Connection player )
+	static int Connected( string account )
 	{
 		var count = 0;
 		foreach ( var connection in Connection.All )
-			if ( connection.SteamId == player.SteamId ) count++;
+			if ( connection.SteamId.ToString() == account ) count++;
 		return count;
 	}
 
@@ -55,7 +57,12 @@ public sealed class CAnticheatJoinFloodCheck : CAnticheatCheck
 	{
 		if ( player is null ) return;
 		var account = player.SteamId.ToString();
-		// A connection the engine already dropped reads Steam ID 0: nothing to note
+		if ( _accounts.ContainsKey( player.Id ) )
+		{
+			if ( account == "0" ) account = _accounts[player.Id];
+			_accounts.Remove( player.Id );
+		}
+
 		if ( account != "0" ) _book.Leave( account, RealTime.Now );
 	}
 }
