@@ -40,6 +40,7 @@ public sealed class CAnticheatBeat : Component
 	{
 		var caller = Rpc.Caller;
 		if ( !Networking.IsHost || caller is null || caller.IsHost ) return;
+		if ( !float.IsFinite( view.x ) || !float.IsFinite( view.y ) || !float.IsFinite( view.z ) ) return;
 		if ( _nonces.Count >= MostQueued )
 		{
 			Dropped++;
@@ -129,7 +130,7 @@ public sealed class CAnticheatBeat : Component
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		Superuser.Own( holder );
 		var beat = holder.Components.Create<CAnticheatBeat>();
-		holder.NetworkSpawn();
+		holder.NetworkSpawn( true, null );
 		return beat;
 	}
 

@@ -10,7 +10,7 @@
 public sealed class CAnticheatBeatBook
 {
 	public const int MostPlayers = 256;
-	public const int MostOpen = 4;
+	public const int MostOpen = 36;
 	public const int MostKept = 16;
 	public const int MostNonce = 48;
 	public const string Ok = "ok";
