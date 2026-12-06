@@ -81,7 +81,7 @@ public sealed class SuperuserModerationSave
 			if ( _visited < _records.Count )
 			{
 				var record = _records[_visited];
-				if ( !_file.List( 0 ).Visit( record.Id, record, record.Revoked ) ) continue;
+				if ( !_file.List( 0 ).Visit( record.Id, record, record.Changes ) ) continue;
 				_file.List( 0 ).Keep( SuperuserModerationFormat.RecordText( record ) );
 			}
 			else

@@ -72,7 +72,7 @@ public sealed class SuperuserModerationReader : SuperuserStepReader
 		if ( _file.CurrentList == 0 )
 		{
 			var record = SuperuserModerationFormat.ReadRecord( json, where );
-			if ( !list.Loaded( _file.CurrentShard, record.Id, record, record.Revoked, json.ToJsonString() ) ) _file.LeftOut( record.Id );
+			if ( !list.Loaded( _file.CurrentShard, record.Id, record, record.Changes, json.ToJsonString() ) ) _file.LeftOut( record.Id );
 			else Require( Ledger.Restore( record ), where );
 			return opened + UnitsPerRecord;
 		}

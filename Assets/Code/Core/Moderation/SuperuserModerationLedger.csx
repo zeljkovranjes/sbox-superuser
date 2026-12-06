@@ -249,6 +249,149 @@ public sealed class SuperuserModerationLedger
 	/// <summary>Every record, oldest first (a copy, for saving).</summary>
 	public List<SuperuserModerationRecord> All() => _records.ToList();
 
+	/// <summary>
+	/// The record with this id, or the only one whose id starts with it (at least <see cref="MinimumPrefix"/>
+	/// characters, as players quote the punishment ID); null when none or several match (see <see cref="LookupProblem"/>).
+	/// </summary>
+	public SuperuserModerationRecord Find( string text )
+	{
+		var key = (text ?? "").Trim().ToLowerInvariant();
+		if ( !SuperuserModerationRecord.IsId( key ) ) return null;
+		SuperuserModerationRecord found = null;
+		foreach ( var record in _records )
+		{
+			if ( record.Id == key ) return record;
+			if ( key.Length < MinimumPrefix || !record.Id.StartsWith( key ) ) continue;
+			if ( found is not null ) return null;
+			found = record;
+		}
+
+		return found;
+	}
+
+	/// <summary>Why <see cref="Find"/> found nothing for this text, in plain words; null when it finds a record.</summary>
+	public string LookupProblem( string text )
+	{
+		if ( Find( text ) is not null ) return null;
+		var key = (text ?? "").Trim().ToLowerInvariant();
+		if ( !SuperuserModerationRecord.IsId( key ) ) return "A punishment ID is hex digits, like 3f2a9c1d.";
+		if ( key.Length < MinimumPrefix ) return $"Type at least {MinimumPrefix} characters of the punishment ID.";
+		foreach ( var record in _records )
+			if ( record.Id.StartsWith( key ) ) return $"Several punishments start with {key}; type more of the ID.";
+		return $"No punishment in the history has the ID {key}.";
+	}
+
+	/// <summary>Whether this is the player's newest restriction of its kind (the one enforced).</summary>
+	public bool IsLatest( SuperuserModerationRecord record )
+	{
+		if ( record is null || !record.IsRestriction ) return false;
+		var table = _latest[(int)record.Kind];
+		return table.ContainsKey( record.Target ) && table[record.Target].Id == record.Id;
+	}
+
+	/// <summary>
+	/// The change staff ask for, checked against the record as it is now: a new reason, or a ban's or gag's new length
+	/// counted from when it was made (it must still be in force and end after now). Nothing changes until
+	/// <see cref="Amend"/>. Throws with the reason it would be refused.
+	/// </summary>
+	public SuperuserModerationEdit DraftAmend( string recordId, string editId, string actor, string field, string value, long now )
+	{
+		var record = ById( recordId );
+		if ( record is null ) throw new Exception( $"No punishment in the history has the ID {recordId}." );
+		if ( record.EditCount >= SuperuserModerationRecord.MaximumEdits )
+			throw new Exception( $"This punishment was changed {SuperuserModerationRecord.MaximumEdits} times, the most kept; make a new one instead." );
+		if ( field == SuperuserModerationEdit.ReasonField )
+		{
+			var reason = (value ?? "").Trim();
+			if ( !SuperuserModerationRecord.IsReason( reason ) ) throw new Exception( $"A reason of 1-{SuperuserModerationRecord.MaximumReasonLength} printable characters is required." );
+			if ( reason == record.Reason ) throw new Exception( "That is its reason already." );
+			return Checked( record, new SuperuserModerationEdit( editId, now, actor, field, record.Reason, reason ) );
+		}
+
+		if ( field != SuperuserModerationEdit.ExpiresField ) throw new Exception( "Change its length or its reason." );
+		if ( !record.IsRestriction ) throw new Exception( "Only bans and gags have a length." );
+		var active = Active( record.Target, record.Kind, now );
+		if ( active is null || active.Id != record.Id )
+			throw new Exception( $"This {Verb( record.Kind )} record isn't in force any more ({record.Status( now )}); only one in force can be changed." );
+		var duration = SuperuserDuration.Parse( value );
+		if ( duration is null ) throw new Exception( "A length is like 30m, 2h, 7d or perm." );
+		var expires = duration.IsPermanent ? 0 : record.Created + duration.Seconds;
+		if ( !duration.IsPermanent && (duration.Seconds > SuperuserUtc.MaximumSeconds || expires > SuperuserUtc.MaximumSeconds) ) throw new Exception( "That length is too long; use perm." );
+		if ( expires == record.Expires ) throw new Exception( "That is its length already." );
+		if ( expires != 0 && expires <= now ) throw new Exception( $"That length has already passed (it was made {SuperuserUtc.Text( record.Created )}); lift it instead." );
+		return Checked( record, SuperuserModerationEdit.Expires( editId, now, actor, record.Expires, expires ) );
+	}
+
+	static SuperuserModerationEdit Checked( SuperuserModerationRecord record, SuperuserModerationEdit edit )
+	{
+		var problem = edit.Problem();
+		if ( problem is not null ) throw new Exception( problem );
+		if ( record.HasEdit( edit.Id ) ) throw new Exception( $"Change {edit.Id} was already made." );
+		return edit;
+	}
+
+	/// <summary>
+	/// Makes a change drafted by <see cref="DraftAmend"/> (or a rollback's revert, or one read back from the journal).
+	/// Null when done, or already made, or the record is no longer in the history; else why not.
+	/// </summary>
+	public string Amend( string recordId, SuperuserModerationEdit edit )
+	{
+		var record = ById( recordId );
+		if ( record is null || edit is null || record.HasEdit( edit.Id ) ) return null;
+		try
+		{
+			record.Amend( edit );
+			return null;
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
+	}
+
+	/// <summary>Why <see cref="Revoke"/> would refuse now, or null; changes nothing.</summary>
+	public string CheckRevoke( string recordId, string actor, string reason )
+	{
+		var record = ById( recordId );
+		if ( record is null ) return $"No punishment in the history has the ID {recordId}.";
+		if ( record.IsRevoked ) return $"{record.ShortId} was already lifted.";
+		if ( !record.IsRevocable ) return "A kick can't be lifted.";
+		if ( actor != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( actor ) ) return "The actor isn't a valid Steam ID.";
+		return SuperuserModerationRecord.IsReason( reason ) ? null : $"A reason of 1-{SuperuserModerationRecord.MaximumReasonLength} printable characters is required.";
+	}
+
+	/// <summary>
+	/// Lifts one record by its id: a ban or gag (in force or not), a warning (its points stop counting) or a note. Null
+	/// when done, or it was already lifted or is no longer in the history (a replay); else why not.
+	/// </summary>
+	public string Revoke( string recordId, string actor, string reason, long now )
+	{
+		var record = ById( recordId );
+		if ( record is null || record.IsRevoked ) return null;
+		var problem = CheckRevoke( recordId, actor, reason );
+		if ( problem is not null ) return problem;
+		record.Revoke( actor, reason, now );
+		return null;
+	}
+
+	/// <summary>The IP ban in force at <c>now</c> on this address hash, newest first, or null. Doesn't allocate.</summary>
+	public SuperuserModerationRecord ActiveByIp( string ipHash, long now )
+	{
+		if ( !SuperuserNetworkHash.IsHex( ipHash ) ) return null;
+		for ( var i = _ipBans.Count - 1; i >= 0; i-- )
+			if ( _ipBans[i].Ip == ipHash && _ipBans[i].IsActive( now ) ) return _ipBans[i];
+		return null;
+	}
+
+	/// <summary>The record with exactly this id, or null.</summary>
+	public SuperuserModerationRecord ById( string id )
+	{
+		if ( id is null || !_ids.Contains( id ) ) return null;
+		foreach ( var record in _records )
+			if ( record.Id == id ) return record;
+		return null;
+	}
+
 	// A new record classified and checked against the ledger as it is; throws with the reason it would be refused
 	SuperuserModerationRecord Draft( SuperuserModerationRecord record, string template, int points, long now )
 	{

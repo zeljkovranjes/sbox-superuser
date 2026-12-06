@@ -19,7 +19,10 @@ public static class SuperuserModerationFormat
 	/// <summary>The sharded lists, in the order they load.</summary>
 	public const string Lists = "records,tallies";
 
-	const string Fields = "id,kind,target,actor,reason,template,points,created,expires,revoked,revokedBy,revokeReason";
+	const string OldFields = "id,kind,target,actor,reason,template,points,created,expires,revoked,revokedBy,revokeReason";
+	const string Fields = "id,kind,target,actor,reason,template,points,created,expires,revoked,revokedBy,revokeReason,ip,edits";
+	const int OldFieldCount = 12;
+	const string EditFields = "id,time,actor,field,from,to";
 	const string TallyFields = "id,target,template,points,created";
 	const string OldTallyFields = "target,template,points,created";
 
@@ -124,7 +127,8 @@ public static class SuperuserModerationFormat
 	public static SuperuserModerationRecord ReadRecord( JsonObject json, string where )
 	{
 		var textLength = SuperuserModerationRecord.MaximumReasonLength;
-		SuperuserJson.Fields( json, Fields, where );
+		var current = json.Count > OldFieldCount;
+		SuperuserJson.Fields( json, current ? Fields : OldFields, where );
 		var record = new SuperuserModerationRecord( SuperuserJson.Text( json, "id", SuperuserModerationRecord.MaximumIdLength, where ),
 			KindOf( SuperuserJson.Text( json, "kind", textLength, where ), where ),
 			SuperuserJson.Text( json, "target", textLength, where ), SuperuserJson.Text( json, "actor", textLength, where ),
