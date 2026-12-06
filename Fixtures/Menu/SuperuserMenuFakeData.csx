@@ -15,6 +15,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 	SuperuserMenuFakeLogs _logs = new SuperuserMenuFakeLogs();
 	SuperuserMenuFakePlayers _people = new SuperuserMenuFakePlayers();
 	SuperuserMenuFakeRanks _ranks = new SuperuserMenuFakeRanks();
+	SuperuserMenuFakeModules _modules = new SuperuserMenuFakeModules();
 	bool _filled;
 	int _connections = -1;
 	float _playersAt = -100f;
@@ -96,6 +97,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		MakeCommandInfo( menu );
 		_logs.Fill( menu, now );
 		_ranks.Fill( menu );
+		_modules.Fill( menu );
 		menu.Changed();
 	}
 
@@ -111,6 +113,14 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			var line = request.Command;
 			var space = line.IndexOf( ' ' );
 			var name = (space < 0 ? line : line.Substring( 0, space )).ToLowerInvariant();
+			var switched = _modules.Answer( menu, line );
+			if ( switched != "" )
+			{
+				var flipped = switched.StartsWith( "ok:" );
+				AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", (flipped ? "ran /" : "tried /") + line, "/" + line, flipped ? "ok" : "failed", true );
+				menu.Answer( request.Request, flipped, switched.Substring( 3 ) );
+				continue;
+			}
 			// Rank definitions and grants are the made-up ranks' own (they answer "ok:" or "no:" and the text)
 			var ranked = _ranks.Answer( menu, line );
 			if ( ranked != "" )
