@@ -412,8 +412,9 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		AddSetting( settings, "moderation.equal_rank", "Staff can act on equal rank", "Moderation", "bool", "false", 0f, 1f );
 		AddSetting( settings, "moderation.warn_gag_at", "Warnings before a gag", "Moderation", "number", "3", 1f, 10f );
 		AddSetting( settings, "moderation.warn_ban_at", "Warnings before a temporary ban", "Moderation", "number", "5", 1f, 20f );
-		AddSetting( settings, "audit.retention_days", "Days of audit kept", "Audit", "number", "90", 7f, 365f );
+		AddSetting( settings, "audit.retention_days", "Days of audit log kept", "Audit", "integer", "180", 7f, 3650f );
 		AddSetting( settings, "evasion.alert_score", "Ban evasion alert score", "Ban evasion", "number", "40", 0f, 100f );
+		AddSetting( settings, "evasion.allow", "Never scored for ban evasion", "Ban evasion", "list", "76561198000000103,76561198000000150", 0f, 0f );
 	}
 
 	static void AddSetting( List<SuperuserMenuSetting> settings, string key, string title, string group, string kind, string value, float min, float max )
