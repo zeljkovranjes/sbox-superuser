@@ -18,6 +18,7 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 	const float SupportRadius = 20f;
 	// Every movement check leaves a player alone this long after being put back
 	const double PutBackSeconds = 1.5;
+	const double StallSeconds = 0.3;
 	// The engine's jump speed, when a controller reads none
 	const double EngineJump = 268.3281572999747;
 
@@ -28,7 +29,7 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 	public override string Id() => "airjump";
 	public override string Title() => "Air jump";
 	public override string Description() => "Jumping again in mid-air (double jumps, air walking): an upward kick of about a jump's speed with nothing under the feet.";
-	public override string Blind() => "Addon movement that pushes players up in the air on their own machine (jetpacks, double-jump items, jump pads in maps), and kicks smaller than the least kick set.";
+	public override string Blind() => "Addon movement that pushes players up in the air on their own machine (jetpacks, double-jump items, jump pads in maps), kicks smaller than the least kick set, and kicks right after the player's updates stalled in the air (a lag catch-up looks the same).";
 	public override string DefaultAction() => "block";
 
 	public override void Define()
@@ -59,6 +60,8 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 		var grace = (controller is null ? 0.0 : Math.Max( 0.0, controller.CoyoteTime )) + Number( "grace" );
 		var gravity = -Game.ActiveScene.PhysicsWorld.Gravity.z;
 		if ( gravity <= 0 ) return;
+		// A stall of the player's updates in the air makes the catch-up look like a kick (see CAnticheatHistory.AirStill)
+		if ( history.AirStill( since - 2 * Span - grace, latest + After ) >= StallSeconds ) return;
 		if ( !_find.Find( history, since, latest, Span, grace, After, gravity, Number( "kick" ) * jump ) ) return;
 		if ( Supported( body ) ) return;
 		Report( player, history, now, jump, id );
