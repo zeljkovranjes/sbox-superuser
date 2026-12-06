@@ -1,6 +1,7 @@
 /// <summary>
 /// One module installed on the server, as the menu shows it. A module's own section (<see cref="SuperuserMenuSection.Module"/>)
-/// is in the rail only while its module runs. Plain data, kept in <see cref="SuperuserMenuData"/> by its feed.
+/// is in the rail only while its module runs. The data's Modules() snapshot (for the rail) and the "modules" list carry
+/// the summary; the "module" details add what it added, its errors and website. Plain data.
 /// </summary>
 public sealed class SuperuserMenuModule
 {
@@ -27,7 +28,10 @@ public sealed class SuperuserMenuModule
 	/// <summary>The ids of the modules it needs.</summary>
 	public List<string> Requires { get; set; } = new List<string>();
 
-	/// <summary>What it added while running: command names, permission keys, and the ids of its menu sections.</summary>
+	/// <summary>What it added while running, counted in words ("3 commands, 1 permission, 1 section"; "" while it isn't running).</summary>
+	public string Added { get; set; } = "";
+
+	/// <summary>What it added while running, in its details ("module"): command names, permission keys, and the ids of its menu sections.</summary>
 	public List<string> Commands { get; set; } = new List<string>();
 	public List<string> Permissions { get; set; } = new List<string>();
 	public List<string> Sections { get; set; } = new List<string>();
