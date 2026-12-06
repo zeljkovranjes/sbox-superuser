@@ -24,10 +24,11 @@ public sealed class CAnticheatLagBlame
 
 	/// <summary>
 	/// A ping sample (ms): a bad moment when it is <paramref name="spike"/> ms or more above the player's best kept sample.
+	/// Non-positive readings (e.g. 0 before the first RTT estimate lands) are ignored so they never pin the baseline.
 	/// </summary>
 	public void Sample( string player, double now, double ping, double spike )
 	{
-		if ( player is null || !double.IsFinite( ping ) ) return;
+		if ( player is null || !double.IsFinite( ping ) || ping <= 0 ) return;
 		if ( !_pings.ContainsKey( player ) )
 		{
 			if ( _pings.Count >= MostPlayers ) return;
@@ -42,9 +43,10 @@ public sealed class CAnticheatLagBlame
 		var best = Best( pings );
 		if ( pings.Count >= MostSamples ) pings.RemoveAt( 0 );
 		pings.Add( ping );
-		if ( pings.Count < 2 || ping - best < spike ) return;
 		var spikes = _spikes[player];
 		var peaks = _peaks[player];
+		TrimSpikes( spikes, peaks, now );
+		if ( pings.Count < 2 || ping - best < spike ) return;
 		if ( spikes.Count >= MostSpikes )
 		{
 			spikes.RemoveAt( 0 );
@@ -61,6 +63,7 @@ public sealed class CAnticheatLagBlame
 		if ( player is null || !_flags.ContainsKey( player ) ) return false;
 		var laggy = false;
 		var spikes = _spikes[player];
+		TrimSpikes( spikes, _peaks[player], now );
 		for ( int i = spikes.Count - 1; i >= 0 && !laggy; i-- )
 			laggy = spikes[i] <= now && now - spikes[i] <= near;
 		var flags = _flags[player];
@@ -140,5 +143,14 @@ public sealed class CAnticheatLagBlame
 		if ( old == 0 ) return;
 		flags.RemoveRange( 0, old );
 		marks.RemoveRange( 0, old );
+	}
+
+	static void TrimSpikes( List<double> spikes, List<double> peaks, double now )
+	{
+		var old = 0;
+		while ( old < spikes.Count && now - spikes[old] > Window ) old++;
+		if ( old == 0 ) return;
+		spikes.RemoveRange( 0, old );
+		peaks.RemoveRange( 0, old );
 	}
 }

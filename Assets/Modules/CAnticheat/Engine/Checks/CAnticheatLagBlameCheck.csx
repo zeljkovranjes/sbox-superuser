@@ -8,8 +8,10 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 {
 	const double SampleSeconds = 1;
 	const int MostNewFlags = 20;
+	const int MostPlayers = 256;
 
 	CAnticheatLagBlame _blame = new CAnticheatLagBlame();
+	Dictionary<Guid, string> _keys = new Dictionary<Guid, string>();
 	Dictionary<string, Connection> _bySteamId = new Dictionary<string, Connection>();
 	List<CAnticheatFlag> _new = new List<CAnticheatFlag>();
 	int[] _total = new int[1];
@@ -36,8 +38,12 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 		if ( now - _sampledAt >= SampleSeconds )
 		{
 			_sampledAt = now;
+			var seen = 0;
 			foreach ( var connection in Connection.All )
-				if ( !connection.IsHost ) _blame.Sample( connection.Id.ToString(), now, (double)connection.Ping, Number( "spike" ) );
+			{
+				if ( ++seen > MostPlayers ) break;
+				if ( !connection.IsHost ) _blame.Sample( Key( connection.Id ), now, (double)connection.Ping, Number( "spike" ) );
+			}
 		}
 
 		Flags( now );
@@ -67,8 +73,13 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 
 		_lastSeq = seq;
 		_bySteamId.Clear();
+		var seen = 0;
 		foreach ( var connection in Connection.All )
+		{
+			if ( ++seen > MostPlayers ) break;
 			if ( !connection.IsHost ) _bySteamId[connection.SteamId.ToString()] = connection;
+		}
+
 		for ( int i = _new.Count - 1; i >= 0; i-- ) Judge( _new[i], now );
 	}
 
@@ -76,7 +87,7 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 	{
 		if ( flag.Check == Id() || !_bySteamId.ContainsKey( flag.SteamId ) ) return;
 		var player = _bySteamId[flag.SteamId];
-		var key = player.Id.ToString();
+		var key = Key( player.Id );
 		if ( !_blame.Flagged( key, now, Number( "near" ) ) ) return;
 		var flags = _blame.Flags( key, now );
 		var laggy = _blame.Laggy( key, now );
@@ -91,8 +102,19 @@ public sealed class CAnticheatLagBlameCheck : CAnticheatCheck
 		_blame.Clear( key );
 	}
 
+	string Key( Guid id )
+	{
+		if ( _keys.ContainsKey( id ) ) return _keys[id];
+		var text = id.ToString();
+		if ( _keys.Count < MostPlayers ) _keys[id] = text;
+		return text;
+	}
+
 	public override void OnLeave( Connection player )
 	{
-		_blame.Forget( player.Id.ToString() );
+		var id = player.Id;
+		var key = _keys.ContainsKey( id ) ? _keys[id] : id.ToString();
+		_keys.Remove( id );
+		_blame.Forget( key );
 	}
 }
