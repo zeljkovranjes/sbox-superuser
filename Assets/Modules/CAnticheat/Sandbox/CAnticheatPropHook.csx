@@ -12,6 +12,7 @@ public sealed class CAnticheatPropHook : Component, Global.ISpawnEvents, IToolAc
 	const int MostSpawned = 512;
 	const double RescanSeconds = 10;
 	const double FaultSeconds = 10;
+	const int MostHolders = 256;
 
 	// One body per root (a field of a component can't name GameObject: it reads as the component's own property)
 	List<Rigidbody> _bodies = new List<Rigidbody>();
@@ -20,6 +21,9 @@ public sealed class CAnticheatPropHook : Component, Global.ISpawnEvents, IToolAc
 	double _scannedAt = -100;
 	double _steppedAt = -100;
 	double _faultedAt = -100;
+	// What each player's physgun last held, and when (connection id → root id, host clock)
+	Dictionary<Guid, Guid> _heldRoot = new Dictionary<Guid, Guid>();
+	Dictionary<Guid, double> _heldAt = new Dictionary<Guid, double>();
 
 	public CAnticheatGrabCheck Grab { get; set; }
 	public CAnticheatThrowCheck Throw { get; set; }
@@ -110,6 +114,12 @@ public sealed class CAnticheatPropHook : Component, Global.ISpawnEvents, IToolAc
 		// In a physics step it is the host checking a hold before moving it; outside one, a launch, freeze or unfreeze
 		// the player's machine asked for
 		var holding = Scene.IsFixedUpdate;
+		if ( holding && e.Grabber is not null && (_heldRoot.Count < MostHolders || _heldRoot.ContainsKey( e.Grabber.Id )) )
+		{
+			_heldRoot[e.Grabber.Id] = root.Id;
+			_heldAt[e.Grabber.Id] = RealTime.Now;
+		}
+
 		CAnticheatCheck current = null;
 		try
 		{
@@ -125,6 +135,23 @@ public sealed class CAnticheatPropHook : Component, Global.ISpawnEvents, IToolAc
 		{
 			Fault( current, ex );
 		}
+	}
+
+	/// <summary>
+	/// Whether the player's physgun held <paramref name="root"/> in the last <paramref name="seconds"/> (the host checks a
+	/// hold every physics step), so a launch or freeze that reaches the host before the grab's end still counts as held.
+	/// </summary>
+	public bool HeldLately( Connection player, GameObject root, double seconds )
+	{
+		var id = player.Id;
+		return _heldRoot.ContainsKey( id ) && _heldRoot[id] == root.Id && RealTime.Now - _heldAt[id] <= seconds;
+	}
+
+	/// <summary>The player left: forget their physgun's last hold.</summary>
+	public void Forget( Connection player )
+	{
+		_heldRoot.Remove( player.Id );
+		_heldAt.Remove( player.Id );
 	}
 
 	/// <summary>A watch heard the host check a hand pickup before moving the object for the player.</summary>
@@ -166,8 +193,6 @@ public sealed class CAnticheatPropHook : Component, Global.ISpawnEvents, IToolAc
 			if ( Throw is not null ) Throw.Settle();
 			current = Grab;
 			if ( Grab is not null ) Grab.Settle();
-			current = Ownership;
-			if ( Ownership is not null ) Ownership.Settle();
 		}
 		catch ( Exception ex )
 		{
