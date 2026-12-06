@@ -93,7 +93,7 @@ public sealed class AimVmArena : Component
 		var player = host.GameObject.Components.Get<Player>();
 		if ( player is not null )
 		{
-			player.IsGodMode = true;
+			// IsGodMode can't be set from a script (the harness sets it once from run_csharp); health kept topped up
 			player.Health = player.MaxHealth;
 		}
 

@@ -26,7 +26,7 @@ public static class AimVmProbe
 	public static string Status()
 	{
 		var driver = Driver();
-		return driver is null ? "no driver" : $"mode={driver.Mode} shots={driver.Shots} t={RealTime.Now:0.0}";
+		return driver is null ? "no driver" : $"mode={driver.Mode} shots={driver.Shots} t={RealTime.Now:0.0} last: {driver.Note}";
 	}
 
 	static AimVmDriver Driver()

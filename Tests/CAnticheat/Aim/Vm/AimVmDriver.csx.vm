@@ -15,6 +15,9 @@ public sealed class AimVmDriver : Component
 	// Shots this machine fired (synced back to the host for the harness)
 	[Sync] public int Shots { get; set; }
 
+	// The last shot as this machine saw it (synced back for the harness): eyes, aim ray, what the ray met
+	[Sync] public string Note { get; set; } = "";
+
 	Random _random;
 	int _state;
 	double _timer;
@@ -42,7 +45,8 @@ public sealed class AimVmDriver : Component
 		var victim = Victim();
 		if ( me is null || victim is null ) return;
 		if ( _random is null ) _random = new Random( Seed );
-		if ( Spot != Vector3.Zero && me.WorldPosition.Distance( Spot ) > 40 ) me.WorldPosition = Spot;
+		// Back to the spot only when far off it (a respawn): every teleport reads as a movement cheat to the host
+		if ( Spot != Vector3.Zero && me.WorldPosition.Distance( Spot ) > 300 ) me.WorldPosition = Spot;
 		if ( Mode != _mode )
 		{
 			_mode = Mode;
@@ -87,9 +91,14 @@ public sealed class AimVmDriver : Component
 		var gun = Gun( me );
 		if ( gun is null ) return false;
 		if ( !gun.HasPrimaryAmmo() && gun.CanReload() ) gun.Reload();
+		var ray = gun.AimRay;
 		var fired = gun.FirePrimary();
-		if ( fired ) Shots++;
-		return fired;
+		if ( !fired ) return false;
+		Shots++;
+		var trace = Scene.Trace.Ray( ray, 8000 ).IgnoreGameObjectHierarchy( me.GameObject.Root ).WithoutTags( "playercontroller", "trigger", "playerclip" ).UseHitboxes().Run();
+		var eye = me.EyeAngles;
+		Note = $"eyes {eye.pitch:0.0},{eye.yaw:0.0} ray {ray.Forward.EulerAngles.pitch:0.0},{ray.Forward.EulerAngles.yaw:0.0} met {(trace.Hit && trace.GameObject is not null ? trace.GameObject.Root.Name : "nothing")}";
+		return true;
 	}
 
 	Vector3 Head( PlayerController victim, float height ) => victim.WorldPosition + Vector3.Up * height;
