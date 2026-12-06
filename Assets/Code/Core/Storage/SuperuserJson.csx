@@ -31,11 +31,12 @@ public static class SuperuserJson
 	/// <summary>Refuses fields other than the comma-separated <c>allowed</c> ones, and missing ones.</summary>
 	public static void Fields( JsonObject json, string allowed, string where )
 	{
+		// Every allowed name present and no more fields than names: nothing else is there. (A KeyValuePair's Key is
+		// unavailable to scripts, so the fields can't be named one by one.)
 		var names = allowed.Split( ',' );
-		foreach ( var pair in json )
-			if ( !names.Contains( pair.Key ) ) throw new Exception( $"{where}: unknown field '{pair.Key}'." );
 		foreach ( var name in names )
 			if ( !json.ContainsKey( name ) ) throw new Exception( $"{where}: field '{name}' is missing." );
+		if ( json.Count > names.Length ) throw new Exception( $"{where}: unknown fields (only {allowed} are allowed)." );
 	}
 
 	public static JsonObject Object( JsonObject json, string name, string where )
