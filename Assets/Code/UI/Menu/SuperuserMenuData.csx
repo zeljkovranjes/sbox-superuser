@@ -42,12 +42,26 @@ public sealed class SuperuserMenuData
 	public void SetAccess( bool admin, bool all, List<string> permissions )
 	{
 		if ( !admin ) Forget();
+		// Narrower (or other) access: kept pages may hold rows this admin can't see any more; they are asked for again
+		if ( admin && !SameAccess( all, permissions ) ) _pages.Clear();
 		_admin = admin;
 		_allPermissions = all;
 		_permissions.Clear();
 		if ( permissions is not null )
-			for ( int i = 0; i < permissions.Count && i < 1024; i++ ) _permissions.Add( permissions[i] );
+			for ( int i = 0; i < permissions.Count && i < MostPermissions; i++ ) _permissions.Add( permissions[i] );
 		_version++;
+	}
+
+	const int MostPermissions = 1024;
+
+	bool SameAccess( bool all, List<string> permissions )
+	{
+		if ( all != _allPermissions ) return false;
+		var count = permissions is null ? 0 : Math.Min( permissions.Count, MostPermissions );
+		if ( count != _permissions.Count ) return false;
+		for ( int i = 0; i < count; i++ )
+			if ( !_permissions.Contains( permissions[i] ) ) return false;
+		return true;
 	}
 
 	/// <summary>Drops everything the host sent and every request (access lost, or a feed starting over): nothing of it stays in memory.</summary>
@@ -152,7 +166,7 @@ public sealed class SuperuserMenuData
 		{
 			if ( !_pages[i].Query.Same( wanted ) ) continue;
 			_pages[i].AskedAt = RealTime.Now;
-			if ( _pages[i].Stale )
+			if ( _pages[i].Stale || Retry( _pages[i] ) )
 			{
 				_pages[i].Stale = false;
 				_pages[i].Sent = false;
@@ -169,6 +183,19 @@ public sealed class SuperuserMenuData
 		return page;
 	}
 
+	const float RetrySeconds = 5f;
+	const int MostRetries = 3;
+
+	// A failed answer is asked for again once it is a few seconds old (a rate limit or a busy host passes), at most
+	// three times in a row; its problem shows until the new answer lands
+	static bool Retry( SuperuserMenuPage page )
+	{
+		if ( page.State != "failed" || !page.Sent || page.Retries >= MostRetries ) return false;
+		if ( RealTime.Now - page.AnsweredAt < RetrySeconds ) return false;
+		page.Retries++;
+		return true;
+	}
+
 	int Oldest()
 	{
 		int oldest = 0;
@@ -181,9 +208,16 @@ public sealed class SuperuserMenuData
 	public List<SuperuserMenuPage> Pages() => _pages;
 
 	/// <summary>Feeds: an answer was written into <paramref name="page"/> (Items, Count, Pages, State, Problem): it gets a new <see cref="SuperuserMenuPage.Stamp"/>.</summary>
+	/// <remarks>Holds the page's promises whatever the feed wrote: at most <see cref="SuperuserMenuPage.PageSize"/> items, Count at least the items, Pages at least 1.</remarks>
 	public void Answered( SuperuserMenuPage page )
 	{
 		if ( page is null ) return;
+		var size = SuperuserMenuPage.PageSize;
+		if ( page.Items.Count > size ) page.Items.RemoveRange( size, page.Items.Count - size );
+		page.Count = Math.Max( page.Count, page.Items.Count );
+		page.Pages = Math.Max( 1, page.Pages );
+		page.AnsweredAt = RealTime.Now;
+		if ( page.State != "failed" ) page.Retries = 0;
 		page.Stamp = ++_pageStamp;
 		_version++;
 	}
