@@ -87,7 +87,42 @@ public static class CAnticheatMotionTests
 		Check( failures, "the tick at a time is the newest at or before it, past the ring's start nothing",
 			ring.TickAt( newest + 1 ) == 0 && ring.TickAt( newest - 0.055 ) == 6 && ring.TickAt( 0.3 ) == -1
 			&& ring.TickAt( ring.TickTime( CAnticheatHistory.MostTicks - 1 ) ) == CAnticheatHistory.MostTicks - 1 );
+		// A blast 200 units behind a standing player: Sandbox's knockback (away and up, 665 u/s there) shows 0.1 s later
+		var blasted = Blasted( 0, -200, true );
+		Check( failures, "a blast whose knockback shows in the movement excuses the player", blasted.Thrown( 1.8, 3 ) && blasted.ExcusedUntil > 4 );
+		// A speedhacker running at 900 u/s inside a blast's reach: their movement doesn't change, nothing is excused
+		var runner = Blasted( 900, -900, false );
+		Check( failures, "a blast that didn't change the movement excuses no one", !runner.Thrown( 1.5, 3 ) && !runner.Thrown( 1.8, 3 ) && runner.ExcusedUntil < 0 );
+
 		return failures;
+	}
+
+	// 60 ticks a second for 1.75 s, moving along x at speed; a blast at x = blastX at 1 s, its knockback (if any)
+	// reaching the player's movement at 1.1 s and falling under gravity
+	static CAnticheatHistory Blasted( float speed, float blastX, bool knocked )
+	{
+		var history = new CAnticheatHistory();
+		var x = 0.0;
+		var z = 0.0;
+		var vz = 0.0;
+		var vx = (double)speed;
+		for ( int i = 0; i <= 105; i++ )
+		{
+			var t = i / 60.0;
+			if ( knocked && i == 66 )
+			{
+				vx += 665 * 0.7071;
+				vz += 665 * 0.7071;
+			}
+
+			if ( z > 0 || vz > 0 ) vz -= 800 / 60.0;
+			x += vx / 60.0;
+			z = Math.Max( 0.0, z + vz / 60.0 );
+			history.Tick( t, (float)x, 0, (float)z, 0, 0, z <= 0 );
+			if ( i == 60 ) history.Blasted( t, blastX, 0, 0 );
+		}
+
+		return history;
 	}
 
 	static void Check( List<string> failures, string what, bool ok )
