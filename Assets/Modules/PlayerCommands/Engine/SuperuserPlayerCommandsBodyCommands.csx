@@ -98,7 +98,7 @@ public static class SuperuserPlayerCommandsBodyCommands
 			return;
 		}
 
-		Superuser.Reply( on ? $"God mode on for {name}: no damage until /ungod." : $"God mode off for {name}." );
+		Superuser.Reply( on ? $"God mode on for {name}: no damage until /ungod (or until this module restarts)." : $"God mode off for {name}." );
 		Superuser.Undo( (on ? "ungod" : "god") + undoTarget );
 	}
 

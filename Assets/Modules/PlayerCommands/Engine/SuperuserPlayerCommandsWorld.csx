@@ -29,6 +29,7 @@ public sealed class SuperuserPlayerCommandsWorld
 	public SuperuserPlayerCommandsFires Fires { get; private set; } = new SuperuserPlayerCommandsFires();
 	public SuperuserPlayerCommandsSpawns Spawns { get; private set; } = new SuperuserPlayerCommandsSpawns();
 	public SuperuserPlayerCommandsServer Server { get; private set; } = new SuperuserPlayerCommandsServer();
+	public SuperuserPlayerCommandsIds Ids { get; private set; } = new SuperuserPlayerCommandsIds();
 
 	public void Update( SuperuserPlayerCommandsNet net )
 	{
@@ -107,10 +108,21 @@ public sealed class SuperuserPlayerCommandsWorld
 	}
 
 	/// <summary>
+	/// Reads what the module saved (the join gate, the schedule, the holds) and turns away players the gate refuses who got
+	/// in before it listened. Runs whenever a World is made, so no World ever runs (or saves) without its files.
+	/// </summary>
+	public void Load( Scene scene )
+	{
+		Server.Load( SuperuserUtc.Seconds( DateTime.UtcNow ) );
+		LoadHeld( scene );
+		Server.GateFirstPlayers( scene );
+	}
+
+	/// <summary>
 	/// Takes back the saved holds (after a module restart, a script reload or a server restart); their cages are built
 	/// on the next enforcement. Holds saved on another map are placed where each player is next seen.
 	/// </summary>
-	public void LoadHeld( Scene scene )
+	void LoadHeld( Scene scene )
 	{
 		RemoveStrayCages( scene );
 		var holds = SuperuserPlayerCommandsHoldFile.Load();
@@ -158,7 +170,7 @@ public sealed class SuperuserPlayerCommandsWorld
 	{
 		foreach ( var held in _held.Values )
 		{
-			var connection = SuperuserPlayerCommandsBodies.Find( held.SteamId );
+			var connection = Ids.Find( held.SteamId );
 			var body = SuperuserPlayerCommandsBodies.Body( connection );
 			if ( !held.Placed )
 			{
@@ -166,7 +178,13 @@ public sealed class SuperuserPlayerCommandsWorld
 				PlaceNow( held, body );
 			}
 
-			if ( held.Jailed && !held.Cage.IsValid() ) held.Cage = SuperuserPlayerCommandsCage.Build( net.Scene, held.Cell, held.SteamId );
+			if ( held.Jailed && connection is not null && !held.Cage.IsValid() ) held.Cage = SuperuserPlayerCommandsCage.Build( net.Scene, held.Cell, held.SteamId );
+			if ( connection is null && held.Cage.IsValid() )
+			{
+				held.Cage.Destroy();
+				held.Cage = null;
+			}
+
 			if ( body is null || RealTime.Now - held.CorrectedAt < CorrectSeconds ) continue;
 			var position = body.WorldPosition;
 			var away = held.Frozen ? position.Distance( held.FreezeSpot ) > FreezeSlack : !SuperuserPlayerCommandsCage.Contains( held.Cell, position );
@@ -232,7 +250,7 @@ public sealed class SuperuserPlayerCommandsWorld
 		if ( _slays.Count == 0 ) return;
 		foreach ( var steamId in _slays.Keys.ToList() )
 		{
-			var body = SuperuserPlayerCommandsBodies.Body( SuperuserPlayerCommandsBodies.Find( steamId ) );
+			var body = SuperuserPlayerCommandsBodies.Body( Ids.Find( steamId ) );
 			if ( RealTime.Now > _slays[steamId] || body is null ) _slays.Remove( steamId );
 			else if ( !body.IsSpawnProtected && Slay( body, steamId ) ) _slays.Remove( steamId );
 		}
@@ -255,7 +273,7 @@ public sealed class SuperuserPlayerCommandsWorld
 		var manager = net.Scene.GetSystem<GameManager>();
 		foreach ( var steamId in _respawns.Keys.ToList() )
 		{
-			var connection = SuperuserPlayerCommandsBodies.Find( steamId );
+			var connection = Ids.Find( steamId );
 			if ( connection is null || manager is null || RealTime.Now > _respawns[steamId] )
 			{
 				_respawns.Remove( steamId );
@@ -305,6 +323,6 @@ public sealed class SuperuserPlayerCommandsWorld
 
 	public void Spawned( Connection player, List<GameObject> objects )
 	{
-		Spawns.Add( SuperuserPlayerCommandsBodies.Id( player ), objects );
+		Spawns.Add( Ids.Id( player ), objects );
 	}
 }

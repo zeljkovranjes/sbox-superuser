@@ -7,6 +7,9 @@
 /// </summary>
 public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents
 {
+	/// <summary>Superuser's tag: objects with it (this one, the cells, the gate marker) are kept out of map cleanups.</summary>
+	public const string KeepTag = "superuser";
+
 	/// <summary>Held players: "steamid mode x y z" entries joined by ';' (mode f frozen, j jailed, b both; tenths of a unit).</summary>
 	[Sync( SyncFlags.FromHost )] public string Held { get; set; } = "";
 
@@ -18,7 +21,9 @@ public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEv
 	{
 		get
 		{
-			if ( _world is null && SuperuserHost.IsHostMachine() ) _world = new SuperuserPlayerCommandsWorld();
+			if ( _world is not null || !SuperuserHost.IsHostMachine() ) return _world;
+			_world = new SuperuserPlayerCommandsWorld();
+			_world.Load( Scene );
 			return _world;
 		}
 	}
@@ -137,6 +142,7 @@ public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEv
 		var holder = scene.CreateObject( true );
 		holder.Name = "Superuser player commands";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
+		holder.Tags.Add( KeepTag );
 		var net = holder.Components.Create<SuperuserPlayerCommandsNet>();
 		if ( Networking.IsActive ) holder.NetworkSpawn();
 		return net;

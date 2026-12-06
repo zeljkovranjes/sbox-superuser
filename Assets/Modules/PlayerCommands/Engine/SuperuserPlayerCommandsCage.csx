@@ -21,6 +21,7 @@ public static class SuperuserPlayerCommandsCage
 		root.WorldPosition = floor;
 		root.Flags = root.Flags | GameObjectFlags.NotSaved;
 		root.Tags.Add( Tag );
+		root.Tags.Add( SuperuserPlayerCommandsNet.KeepTag );
 		var span = Inside * 2f + Bar * 2f;
 		Part( root, new Vector3( 0f, 0f, -Bar * 0.5f ), new Vector3( span, span, Bar ) );
 		Part( root, new Vector3( 0f, 0f, Height + Bar * 0.5f ), new Vector3( span, span, Bar ) );

@@ -17,8 +17,7 @@ public sealed class SuperuserPlayerCommandsModule : SuperuserModule
 	{
 		SuperuserPlayerCommandsCatalog.Register();
 		var net = SuperuserPlayerCommandsNet.Ensure( Game.ActiveScene );
-		net.World.Server.Load( SuperuserUtc.Seconds( DateTime.UtcNow ) );
-		net.World.LoadHeld( net.Scene );
+		if ( net.World is null ) throw new Exception( "Player commands start only on the host." );
 	}
 
 	public override void Stop()
@@ -74,7 +73,7 @@ public sealed class SuperuserPlayerCommandsModule : SuperuserModule
 	{
 		var world = World();
 		var owner = victim is null || victim.Network is null ? null : victim.Network.Owner;
-		if ( world is not null && owner is not null && victim.Components.Get<Player>() is not null && world.Shields( SuperuserPlayerCommandsBodies.Id( owner ) ) )
+		if ( world is not null && owner is not null && victim.Components.Get<Player>() is not null && world.Shields( world.Ids.Id( owner ) ) )
 			Superuser.Cancel();
 	}
 
@@ -102,7 +101,7 @@ public sealed class SuperuserPlayerCommandsModule : SuperuserModule
 	void RefuseHeld( Connection player )
 	{
 		var world = World();
-		if ( world is not null && player is not null && world.Held( SuperuserPlayerCommandsBodies.Id( player ) ) is not null ) Superuser.Cancel();
+		if ( world is not null && player is not null && world.Held( world.Ids.Id( player ) ) is not null ) Superuser.Cancel();
 	}
 
 	// ... and nobody moves them or their cell
@@ -119,7 +118,7 @@ public sealed class SuperuserPlayerCommandsModule : SuperuserModule
 		}
 
 		var owner = root.Components.Get<Player>() is null || root.Network is null ? null : root.Network.Owner;
-		if ( owner is not null && world.Held( SuperuserPlayerCommandsBodies.Id( owner ) ) is not null ) Superuser.Cancel();
+		if ( owner is not null && world.Held( world.Ids.Id( owner ) ) is not null ) Superuser.Cancel();
 	}
 
 	static SuperuserPlayerCommandsWorld World()
