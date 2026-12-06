@@ -16,10 +16,14 @@ public sealed class SuperuserHostState
 	const int MaximumRefusalKeys = 2048;
 	const int StaffOnlyAuditParts = 10;
 	const int MaximumAwaiting = 64;
-	const int MaximumFlushSaves = 12;
+	// Calls to finish every save at shutdown: a full moderation ledger takes about 20, the audit log a few more
+	const int MaximumFlushSaves = 64;
 
 	SuperuserDataStore _store = new SuperuserDataStore();
 	SuperuserData _data = new SuperuserData();
+	SuperuserJournal _journal = new SuperuserJournal();
+	bool _journalOpen;
+	SuperuserAnsweredRequests _answered = new SuperuserAnsweredRequests();
 	SuperuserDispatcher _dispatcher = new SuperuserDispatcher();
 	SuperuserRankResolver _resolver;
 	HashSet<string> _runtimeOwners = new HashSet<string>();
@@ -41,11 +45,13 @@ public sealed class SuperuserHostState
 	Dictionary<string, int> _refusedSince = new Dictionary<string, int>();
 	List<Connection> _awaiting = new List<Connection>();
 	List<string> _awaitingKinds = new List<string>();
+	List<long> _awaitingSince = new List<long>();
 	List<bool> _awaitingTold = new List<bool>();
 
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
 	public SuperuserData Data => _data;
 	public SuperuserStore Store => _store;
+	public SuperuserJournal Journal => _journal;
 	public SuperuserDispatcher Dispatcher => _dispatcher;
 	public SuperuserRankResolver Resolver => _resolver;
 	public bool IsReady => _ready;
@@ -75,6 +81,8 @@ public sealed class SuperuserHostState
 		}
 
 		Save( host, now );
+		// Every change so far is in the documents: the journal files that held them can go
+		if ( !_data.IsDirty && _journal.Waiting > 0 ) _journal.Drain( _store );
 		if ( now - _backupAt >= BackupCheckSeconds )
 		{
 			_backupAt = now;
@@ -83,12 +91,23 @@ public sealed class SuperuserHostState
 
 		if ( _data.HasWarnings )
 			foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
+		if ( _journal.HasWarnings )
+			foreach ( var warning in _journal.TakeWarnings() ) NotifyStaff( host, warning );
 	}
 
-	// One loading step a frame: every frame stays inside the instruction budget, startup takes a few dozen frames
+	// One loading step a frame: every frame stays inside the instruction budget, startup takes a few dozen frames.
+	// Then the journal: what the last run changed but hadn't saved yet is replayed before anything else happens.
 	void Load( SuperuserHost host )
 	{
 		if ( !_data.Step( _store, Now() ) ) return;
+		if ( !_journalOpen )
+		{
+			_journal.Open( _store );
+			_journalOpen = true;
+			return;
+		}
+
+		if ( !_journal.Replay( _store, _data, Now() ) ) return;
 		_ready = true;
 		Rebuild( host );
 		SuperuserCommands.Register( this );
@@ -96,15 +115,20 @@ public sealed class SuperuserHostState
 		Track( host );
 		Log.Info( $"Superuser: ready ({_data.Ranks.Users().Count} ranked players, {_data.Ledger.Count} moderation records, {_data.Owners.Count} saved owners)." );
 		foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
+		foreach ( var warning in _journal.TakeWarnings() ) NotifyStaff( host, warning );
+		if ( _journal.Recovered > 0 ) InformStaff( host, $"Replayed {_journal.Recovered} journaled change(s) the last run may not have saved." );
 	}
 
 	// ---- Players
 
+	// A player counts as online once fully connected: before that their machine doesn't have Superuser's object yet,
+	// so the catalog and notices sent on joining would be lost
 	void Track( SuperuserHost host )
 	{
 		var seen = new HashSet<string>();
 		foreach ( var connection in Connection.All )
 		{
+			if ( !connection.IsActive && !connection.IsHost ) continue;
 			var key = connection.Id.ToString();
 			seen.Add( key );
 			if ( _online.ContainsKey( key ) ) continue;
@@ -142,6 +166,7 @@ public sealed class SuperuserHostState
 	{
 		var key = connection.Id.ToString();
 		_limiter.Forget( key );
+		_answered.Forget( key );
 		_catalogs.Remove( key );
 		_slowNoticed.Remove( key );
 		_catalogsDirty = true;
@@ -300,20 +325,47 @@ public sealed class SuperuserHostState
 			return;
 		}
 
+		if ( _answered.Seen( key, request.Id ) )
+		{
+			// The same request again (a client retrying after a lost answer) runs once; another line under its id doesn't run
+			var again = _answered.AnswerFor( key, request.Id, request.Line );
+			host.SendAnswer( caller, again ?? SuperuserCommandRunner.AnswerJson( request.Id, "invalid", "That request id was already used for another command." ) );
+			return;
+		}
+
 		var result = SuperuserCommandRunner.Run( this, host, caller, request.Line );
-		host.SendAnswer( caller, SuperuserCommandRunner.AnswerJson( request.Id, result.Outcome, result.Message ) );
+		var answer = SuperuserCommandRunner.AnswerJson( request.Id, result.Outcome, result.Message );
+		_answered.Remember( key, request.Id, request.Line, answer );
+		host.SendAnswer( caller, answer );
 	}
 
 	// ---- Audit, notices, saving
 
-	/// <summary>Adds an audit entry; a failure becomes a staff notice, never a failed command.</summary>
-	public void Audit( string id, SuperuserAuditStage stage, string actor, string actorName, string command, string arguments, List<string> targets,
+	/// <summary>
+	/// Makes a change durable before it happens: checked, written to the journal with the command's audit intent and
+	/// read back, then applied. Null when applied; else the refusal to answer with ("Not saved: …" when the journal
+	/// couldn't be written), and nothing changed.
+	/// </summary>
+	public SuperuserCommandResult Commit( SuperuserJournalChange change )
+	{
+		var now = Now();
+		var problem = change.Check( _data, now );
+		if ( problem is not null ) return SuperuserCommandResult.Refused( "conflict", problem );
+		var unsaved = _journal.Commit( _store, change );
+		if ( unsaved is not null ) return SuperuserCommandResult.Refused( "failed", "Not saved: " + unsaved );
+		problem = change.Apply( _data, now );
+		return problem is null ? null : SuperuserCommandResult.Refused( "failed", problem );
+	}
+
+	/// <summary>Adds an audit entry (returned, or null when it couldn't be); a failure becomes a warning, never a failed command.</summary>
+	public SuperuserAuditEntry Audit( string id, SuperuserAuditStage stage, string actor, string actorName, string command, string arguments, List<string> targets,
 		string outcome, string message )
 	{
 		string failed;
+		SuperuserAuditEntry entry = null;
 		try
 		{
-			var entry = SuperuserAuditEntry.Create( id, stage, Now(), actor, actorName, command, arguments, targets, outcome, message );
+			entry = SuperuserAuditEntry.Create( id, stage, Now(), actor, actorName, command, arguments, targets, outcome, message );
 			failed = _data.Audit.Append( _store, entry );
 		}
 		catch ( Exception e )
@@ -321,7 +373,9 @@ public sealed class SuperuserHostState
 			failed = e.Message;
 		}
 
-		if ( failed is not null ) Log.Warning( "Superuser: an audit entry wasn't logged: " + failed );
+		if ( failed is null ) return entry;
+		Log.Warning( "Superuser: an audit entry wasn't logged: " + failed );
+		return null;
 	}
 
 	/// <summary>
@@ -408,20 +462,23 @@ public sealed class SuperuserHostState
 			if ( _awaiting.Count >= MaximumAwaiting ) return;
 			_awaiting.Add( caller );
 			_awaitingKinds.Add( kind );
+			_awaitingSince.Add( _data.SavesStarted );
 			_awaitingTold.Add( false );
 		}
 	}
 
+	// Only a save begun after the change holds it: an earlier one still under way says nothing about it
 	void Confirm( SuperuserHost host, string kind, string failed )
 	{
 		for ( var i = _awaiting.Count - 1; i >= 0; i-- )
 		{
-			if ( _awaitingKinds[i] != kind ) continue;
+			if ( _awaitingKinds[i] != kind || _data.LastSaveStarted <= _awaitingSince[i] ) continue;
 			if ( failed is null )
 			{
 				Notify( host, _awaiting[i], $"Saved ({kind})." );
 				_awaiting.RemoveAt( i );
 				_awaitingKinds.RemoveAt( i );
+				_awaitingSince.RemoveAt( i );
 				_awaitingTold.RemoveAt( i );
 			}
 			else if ( !_awaitingTold[i] )
@@ -437,7 +494,8 @@ public sealed class SuperuserHostState
 	{
 		if ( !_ready ) return;
 		for ( var i = 0; i < MaximumFlushSaves && _data.IsDirty; i++ ) _data.SaveNext( _store, Now() );
-		if ( _data.IsDirty ) Log.Warning( "Superuser: some changes couldn't be saved before the server stopped." );
+		if ( _data.IsDirty ) Log.Warning( "Superuser: some changes couldn't be saved before the server stopped; the journal replays them at the next start." );
+		for ( var i = 0; i < SuperuserJournal.MaximumFiles && !_data.IsDirty && _journal.Waiting > 0; i++ ) _journal.Drain( _store );
 	}
 
 	void Backup( SuperuserHost host )

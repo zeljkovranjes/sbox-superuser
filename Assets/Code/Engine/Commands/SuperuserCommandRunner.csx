@@ -1,6 +1,7 @@
 /// <summary>
 /// Runs a command line for a caller on the host: the dispatcher's checks (permission, arguments, rank and immunity
-/// against every target), then the audit intent, the command itself and the audit outcome.
+/// against every target), then the audit intent, the command itself and the audit outcome. The intent reaches the
+/// journal on disk with the command's first change, before anything changes (see <see cref="SuperuserHostState.Commit"/>).
 /// Read-only commands aren't audited; refusals for lack of rank are.
 /// </summary>
 public static class SuperuserCommandRunner
@@ -23,23 +24,30 @@ public static class SuperuserCommandRunner
 		var command = dispatch.Command;
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
 		var id = Guid.NewGuid().ToString();
-		if ( audited ) state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, "", "" );
+		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, "", "" ) );
+		var result = Execute( state, host, caller, actor, actorName, dispatch );
+		if ( audited || result.Outcome == "denied" )
+		{
+			var outcome = state.Audit( id, SuperuserAuditStage.Outcome, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, result.Outcome, result.Message );
+			if ( audited ) state.Journal.End( state.Store, outcome );
+		}
 
-		SuperuserCommandResult result;
+		if ( audited && result.Outcome == "success" ) state.AwaitSave( caller );
+		return result;
+	}
+
+	static SuperuserCommandResult Execute( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string actorName,
+		SuperuserDispatch dispatch )
+	{
 		try
 		{
-			result = SuperuserCommands.Run( state, host, caller, actor, dispatch );
+			return SuperuserCommands.Run( state, host, caller, actor, dispatch );
 		}
 		catch ( Exception e )
 		{
-			Log.Warning( $"Superuser: /{command.Name} from {actorName} failed: {e.Message}" );
-			result = SuperuserCommandResult.Refused( "failed", $"/{command.Name} failed: {e.Message}" );
+			Log.Warning( $"Superuser: /{dispatch.Command.Name} from {actorName} failed: {e.Message}" );
+			return SuperuserCommandResult.Refused( "failed", $"/{dispatch.Command.Name} failed: {e.Message}" );
 		}
-
-		if ( audited || result.Outcome == "denied" )
-			state.Audit( id, SuperuserAuditStage.Outcome, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, result.Outcome, result.Message );
-		if ( audited && result.Outcome == "success" ) state.AwaitSave( caller );
-		return result;
 	}
 
 	/// <summary>The answer a client receives: {"id","outcome","text"}.</summary>

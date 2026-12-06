@@ -45,8 +45,8 @@ public sealed class SuperuserClaim
 			return SuperuserCommandResult.Refused( "denied", "That code isn't right." );
 		}
 
-		state.Data.Owners.Add( actor );
-		state.Data.MarkOwners();
+		var refused = state.Commit( SuperuserJournalChange.Rank( actor, SuperuserGroup.OwnerId ) );
+		if ( refused is not null ) return refused;
 		Close( state );
 		state.Rebuild( host );
 		Log.Info( $"Superuser: {state.Who( actor )} claimed the server and is now its owner." );
