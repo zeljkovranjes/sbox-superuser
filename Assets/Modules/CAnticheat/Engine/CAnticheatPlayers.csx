@@ -100,7 +100,12 @@ public sealed class CAnticheatPlayers
 			var under = Under( scene, controller, at );
 			// Standing: something within a few units of the feet (the world, a prop or another player)
 			var grounded = under.Hit && under.EndPosition.z >= at.z - GroundReach;
-			history.Tick( now, at.x, at.y, at.z, aim.pitch, aim.yaw, grounded );
+			// Angles the controller can't produce (the angles check flags them) keep the last real ones: the aim maths
+			// never see a NaN or a look past straight down
+			var real = CAnticheatAnglesCheck.Impossible( aim.pitch, aim.yaw, controller.PitchClamp, 0.5 ) == "";
+			var pitch = real ? aim.pitch : history.Ticks > 0 ? history.TickPitch( 0 ) : 0f;
+			var yaw = real ? aim.yaw : history.Ticks > 0 ? history.TickYaw( 0 ) : 0f;
+			history.Tick( now, at.x, at.y, at.z, pitch, yaw, grounded );
 			if ( floors && under.Hit && under.Component is Rigidbody && under.GameObject is not null ) Floor( owner, under.GameObject.Root );
 		}
 	}
