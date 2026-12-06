@@ -15,12 +15,17 @@ public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 		// that had the menu before, so the first build in play is short. Players who never had it pay nothing
 		if ( scene.IsEditor || !FileSystem.Data.FileExists( "superuser/ui.json" ) ) return;
 		var started = System.DateTime.UtcNow.Ticks;
-		var holder = new Sandbox.UI.Panel();
-		holder.AddChild( new SuperuserWindow( "", "superuser/windows/prewarm.json", 100f, 100f, 100f, 100f, true ) );
-		holder.AddChild( new SuperuserMenuRail( null ) );
-		holder.AddChild( new SuperuserPropertySection( "", false ) );
-		holder.AddChild( new SuperuserMenuRoot() );
-		holder.Delete( true );
+		// A whole throwaway menu, every section built once: a type's methods compile on their first call, not with
+		// the type, so only running them moves the cost here (measured: a constructor alone left 360 ms steps in play)
+		var data = new SuperuserMenuData();
+		data.SetAccess( true, true, null );
+		var root = new SuperuserMenuRoot();
+		root.Data = data;
+		for ( int i = 0; i < 48 && !root.Built; i++ ) root.Prepare();
+		for ( int i = 0; i < 32 && root.Prewarm(); i++ )
+		{
+		}
+		root.Delete( true );
 		Log.Info( "Superuser menu: prewarmed while loading in " + ((System.DateTime.UtcNow.Ticks - started) / 10000.0).ToString( "0" ) + " ms" );
 	}
 
