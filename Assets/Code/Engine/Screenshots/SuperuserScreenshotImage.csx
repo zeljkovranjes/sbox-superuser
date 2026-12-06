@@ -14,13 +14,19 @@ public static class SuperuserScreenshotImage
 	/// <summary>Base64 text as bytes; throws when it isn't base64 (<see cref="SuperuserScreenshotParts"/> already refused quotes and backslashes).</summary>
 	public static byte[] Bytes( string text ) => Sandbox.Json.Deserialize<byte[]>( "\"" + text + "\"" );
 
-	/// <summary>Null when <c>text</c> decodes to an image of exactly <c>width</c> × <c>height</c>; else what is wrong.</summary>
+	/// <summary>
+	/// Null when <c>text</c> is a whole baseline JPEG of exactly <c>width</c> × <c>height</c> that decodes; else what is
+	/// wrong. The header is read first (<see cref="SuperuserScreenshotJpeg"/>): nothing else reaches the decoder.
+	/// </summary>
 	public static string Check( string text, int width, int height )
 	{
 		Bitmap bitmap = null;
 		try
 		{
-			bitmap = Bitmap.CreateFromBytes( Bytes( text ) );
+			var bytes = Bytes( text );
+			var problem = SuperuserScreenshotJpeg.Problem( bytes, width, height );
+			if ( problem is not null ) return problem;
+			bitmap = Bitmap.CreateFromBytes( bytes );
 			if ( bitmap is null ) return "it doesn't decode as an image";
 			if ( bitmap.Width != width || bitmap.Height != height ) return $"an image of {bitmap.Width}x{bitmap.Height}, not {width}x{height}";
 			return null;
@@ -35,13 +41,21 @@ public static class SuperuserScreenshotImage
 		}
 	}
 
-	/// <summary>A texture to show, or null when the text doesn't decode.</summary>
-	public static Texture Show( string text )
+	/// <summary>A texture to show, or null when the text isn't a JPEG of the record's size or doesn't decode (checked as on the host).</summary>
+	public static Texture Show( string text, int width, int height )
 	{
 		Bitmap bitmap = null;
 		try
 		{
-			bitmap = Bitmap.CreateFromBytes( Bytes( text ) );
+			var bytes = Bytes( text );
+			var problem = SuperuserScreenshotJpeg.Problem( bytes, width, height );
+			if ( problem is not null )
+			{
+				Log.Warning( "Superuser: a screenshot wasn't shown: " + problem );
+				return null;
+			}
+
+			bitmap = Bitmap.CreateFromBytes( bytes );
 			return bitmap is null ? null : bitmap.ToTexture( false );
 		}
 		catch ( Exception e )
