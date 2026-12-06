@@ -128,6 +128,29 @@ public sealed class SuperuserHost : Component, Component.IDamageable.IEvents, Co
 		using ( Rpc.FilterInclude( to ) ) Notice( text );
 	}
 
+	/// <summary>Warnings for this player (JSON array of <see cref="SuperuserWarningNotice"/>; only they receive it): chat lines and the centre notice.</summary>
+	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
+	public void Warned( string json )
+	{
+		if ( !FromHost() ) return;
+		_client.Warned( this, json );
+	}
+
+	/// <summary>A player's machine showed these warnings (comma-separated record ids); the host stops keeping them for the next join.</summary>
+	[Rpc.Host]
+	public void WarningsSeen( string ids )
+	{
+		if ( _state is null || !_state.IsReady ) return;
+		_state.Warnings.Seen( _state, this, Rpc.Caller ?? Connection.Local, ids );
+	}
+
+	/// <summary>The host: warnings for one player.</summary>
+	public void SendWarnings( Connection to, string json )
+	{
+		if ( to is null ) return;
+		using ( Rpc.FilterInclude( to ) ) Warned( json );
+	}
+
 	/// <summary>The host asks this player's machine for a screenshot (only they receive it); it answers with <see cref="ScreenshotPart"/>.</summary>
 	[Rpc.Broadcast( NetFlags.HostOnly | NetFlags.Reliable )]
 	public void ScreenshotCapture( string nonce )

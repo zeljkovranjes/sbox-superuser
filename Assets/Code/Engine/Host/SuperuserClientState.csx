@@ -7,6 +7,7 @@ public sealed class SuperuserClientState
 {
 	public const int KeptAnswers = 20;
 	const int MaximumLines = 40;
+	const int MaximumWarnings = 8;
 	const float SilenceSeconds = 1f;
 
 	const string TokenPath = "superuser/client-token.txt";
@@ -48,6 +49,33 @@ public sealed class SuperuserClientState
 	}
 
 	public void Noticed( string text ) => Show( text ?? "" );
+
+	/// <summary>Warnings from the host: each as chat lines and on the centre notice, then confirmed back so the host stops keeping them.</summary>
+	public void Warned( SuperuserHost host, string json )
+	{
+		var notices = new List<SuperuserWarningNotice>();
+		try
+		{
+			var root = SuperuserJson.Parse( "{\"notices\":" + (json ?? "") + "}" );
+			var array = SuperuserJson.Array( root, "notices", MaximumWarnings, "warnings" );
+			for ( var i = 0; i < array.Count; i++ ) notices.Add( SuperuserWarningNotice.Read( SuperuserJson.Item( array, i, "warning" ), "warning" ) );
+		}
+		catch ( Exception e )
+		{
+			Log.Warning( "Superuser: warnings from the host couldn't be read: " + e.Message );
+			return;
+		}
+
+		var ids = new List<string>();
+		foreach ( var notice in notices )
+		{
+			Show( string.Join( "\n", notice.ChatLines() ) );
+			ids.Add( notice.Id );
+		}
+
+		SuperuserWarningScreen.Show( host.Scene, notices );
+		if ( ids.Count > 0 ) host.WarningsSeen( string.Join( ",", ids ) );
+	}
 
 	public void Update( SuperuserHost host )
 	{
