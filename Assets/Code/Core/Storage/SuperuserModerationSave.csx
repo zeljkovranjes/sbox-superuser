@@ -20,6 +20,7 @@ public sealed class SuperuserModerationSave
 	List<SuperuserModerationRecord> _pruned;
 	List<SuperuserModerationRecord> _records;
 	List<SuperuserModerationTally> _tallies;
+	string _saltCheck;
 	List<string> _texts = new List<string>();
 	long _archiveTime;
 	long _generation;
@@ -39,6 +40,7 @@ public sealed class SuperuserModerationSave
 		_pruned = ledger.PendingPruned();
 		_records = ledger.All();
 		_tallies = ledger.Tallies();
+		_saltCheck = ledger.SaltCheck;
 		_archiveTime = archiveTime;
 		_generation = file.Manifest.NextGeneration;
 		file.BeginWalk();
@@ -81,7 +83,7 @@ public sealed class SuperuserModerationSave
 			if ( _visited < _records.Count )
 			{
 				var record = _records[_visited];
-				if ( !_file.List( 0 ).Visit( record.Id, record, record.Revoked ) ) continue;
+				if ( !_file.List( 0 ).Visit( record.Id, record, record.Changes ) ) continue;
 				_file.List( 0 ).Keep( SuperuserModerationFormat.RecordText( record ) );
 			}
 			else
@@ -135,7 +137,9 @@ public sealed class SuperuserModerationSave
 
 	string Save( SuperuserStore store )
 	{
-		var failed = _file.SaveStep( store, new JsonObject() );
+		var head = new JsonObject();
+		if ( _saltCheck != "" ) head["saltCheck"] = JsonValue.Create( _saltCheck );
+		var failed = _file.SaveStep( store, head );
 		if ( failed is not null ) return "Couldn't save the moderation: " + failed;
 		if ( _file.IsSaved ) _stage = Finished;
 		return null;

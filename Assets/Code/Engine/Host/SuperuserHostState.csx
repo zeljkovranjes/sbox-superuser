@@ -82,6 +82,12 @@ public sealed class SuperuserHostState
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
 	public SuperuserSettings Settings { get; private set; } = new SuperuserSettings();
 	public SuperuserEvasionHost Evasion { get; private set; } = new SuperuserEvasionHost();
+
+	/// <summary>Each caller's last /rollback preview, until they confirm it.</summary>
+	public SuperuserRollbackPreviews Rollbacks { get; private set; } = new SuperuserRollbackPreviews();
+
+	/// <summary>Requests waiting for their caller's confirmation (an IP ban that would keep staff out).</summary>
+	public SuperuserConfirmations Confirmations { get; private set; } = new SuperuserConfirmations();
 	public SuperuserData Data => _data;
 	public SuperuserStore Store => _store;
 	public SuperuserJournal Journal => _journal;
@@ -218,12 +224,13 @@ public sealed class SuperuserHostState
 		var id = PlayerId( connection );
 		if ( id is null ) return;
 		Settings.Joined( connection, id );
-		var ban = _data.Ledger.Active( id, SuperuserModerationKind.Ban, Now() );
+		var ban = BanFor( connection, id );
 		if ( ban is not null && !connection.IsHost )
 		{
-			AuditRefusal( "join|" + id, id, connection.DisplayName, "join", "", new List<string> { id }, BanText( ban ) );
+			var text = BanText( ban, ban.Target != id );
+			AuditRefusal( "join|" + id, id, connection.DisplayName, "join", "", new List<string> { id }, text );
 			Evasion.Refused( this, connection, id );
-			connection.Kick( BanText( ban ) );
+			connection.Kick( text );
 			return;
 		}
 
@@ -631,15 +638,41 @@ public sealed class SuperuserHostState
 	{
 		var id = _ready ? PlayerId( client ) : null;
 		if ( id is null ) return null;
-		var ban = _data.Ledger.Active( id, SuperuserModerationKind.Ban, Now() );
+		var ban = BanFor( client, id );
 		if ( ban is null ) return null;
-		var reason = BanText( ban );
+		var reason = BanText( ban, ban.Target != id );
 		AuditRefusal( "join|" + id, id, client.DisplayName, "join", "", new List<string> { id }, reason );
 		Evasion.Refused( this, client, id );
 		return reason;
 	}
 
-	public static string BanText( SuperuserModerationRecord ban ) => $"You are banned {Until( ban )}: {ban.Reason}";
+	/// <summary>
+	/// The ban that keeps this player out: their own, else an IP ban on the address they join from (dedicated servers)
+	/// whose author outranks them (<see cref="HoldsBack"/>). Null when none.
+	/// </summary>
+	public SuperuserModerationRecord BanFor( Connection connection, string id )
+	{
+		var now = Now();
+		var own = _data.Ledger.Active( id, SuperuserModerationKind.Ban, now );
+		if ( own is not null || !_data.Ledger.HasIpBans ) return own;
+		foreach ( var ban in _data.Ledger.ActiveIpBans( SuperuserEvasionHost.IpHash( this, connection ), now ) )
+			if ( HoldsBack( ban, id ) ) return ban;
+		return null;
+	}
+
+	/// <summary>Whether an IP ban keeps this account out, by its author's rank when it was made (see <see cref="Keeps"/>).</summary>
+	public bool HoldsBack( SuperuserModerationRecord ban, string id ) => Keeps( ban.Actor, ban.IpRank, id );
+
+	/// <summary>Whether an address ban by <c>author</c> at immunity <c>rank</c> keeps this account out (<see cref="SuperuserRankResolver.KeptByAddressBan"/>).</summary>
+	public bool Keeps( string author, int rank, string id ) => _resolver is not null && _resolver.KeptByAddressBan( author, rank, id );
+
+	/// <summary>The ban screen's text: length, reason, punishment ID and the server's appeal text (<see cref="SuperuserCoreSettings.Appeal"/>).</summary>
+	public string BanText( SuperuserModerationRecord ban, bool byAddress )
+	{
+		var registry = Settings.Registry;
+		var appeal = registry.Definition( SuperuserCoreSettings.Appeal ) is null ? "" : registry.Value( SuperuserCoreSettings.Appeal );
+		return SuperuserBanNotice.Text( ban, appeal, byAddress );
+	}
 
 	/// <summary>"permanently" or "until 2026-12-06 14:00 UTC".</summary>
 	public static string Until( SuperuserModerationRecord record ) => record.Expires == 0 ? "permanently" : "until " + SuperuserUtc.Text( record.Expires );

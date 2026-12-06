@@ -53,7 +53,7 @@ public sealed class SuperuserDispatcher
 	{
 		var allowed = new List<SuperuserCommandDescriptor>();
 		for ( var i = 0; i < _commands.Count; i++ )
-			if ( _open[i] || resolver.Explain( actor, _commands[i].Permission ).IsAllowed ) allowed.Add( _commands[i] );
+			if ( _open[i] || resolver.Explain( actor, _commands[i].PermissionFor( resolver, actor ) ).IsAllowed ) allowed.Add( _commands[i] );
 		return allowed;
 	}
 
@@ -83,7 +83,7 @@ public sealed class SuperuserDispatcher
 		var command = _commands[index];
 		if ( !_open[index] )
 		{
-			var decision = resolver.Explain( actor, command.Permission );
+			var decision = resolver.Explain( actor, command.PermissionFor( resolver, actor ) );
 			if ( !decision.IsAllowed ) return SuperuserDispatch.Refused( command, "denied", $"You can't use /{command.Name}: {decision.Reason}", null );
 		}
 
@@ -103,7 +103,7 @@ public sealed class SuperuserDispatcher
 			targets.Add( target );
 			var punitive = argument.TargetPolicy == SuperuserTargetPolicy.PunitiveOnlinePlayer || argument.TargetPolicy == SuperuserTargetPolicy.PunitiveAnyPlayer;
 			if ( !punitive ) continue;
-			var decision = resolver.MayAct( actor, command.Permission, target );
+			var decision = resolver.MayAct( actor, command.PermissionFor( resolver, actor ), target );
 			if ( !decision.IsAllowed ) return SuperuserDispatch.Refused( command, "denied", decision.Reason, null );
 		}
 

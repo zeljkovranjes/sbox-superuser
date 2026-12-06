@@ -200,6 +200,19 @@ public sealed class SuperuserRankResolver
 	}
 
 	/// <summary>
+	/// Whether an address ban by <c>author</c>, made at immunity <c>rank</c> (its author's then), keeps this player out:
+	/// only players below that rank, or at it when equal ranks may act on each other; never the author, and never an
+	/// owner, whoever made it (the console included).
+	/// </summary>
+	public bool KeptByAddressBan( string author, int rank, string player )
+	{
+		if ( player == author || !SuperuserSteamId.IsValid( player ) ) return false;
+		var level = Immunity( player );
+		if ( level >= SuperuserOwners.OwnerImmunity ) return false;
+		return level < rank || (level == rank && _equalRankMayAct);
+	}
+
+	/// <summary>
 	/// May the actor use this permission against the target player (kick, ban, gag, ...)? The answer depends only on the
 	/// actor, the permission and the target's immunity, so it is cached on those and repeated checks don't allocate.
 	/// </summary>

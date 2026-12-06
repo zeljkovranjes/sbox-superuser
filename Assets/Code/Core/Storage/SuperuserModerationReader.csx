@@ -26,7 +26,10 @@ public sealed class SuperuserModerationReader : SuperuserStepReader
 			if ( file.IsSingleFile ) Single( file.Data );
 			else
 			{
-				SuperuserJson.Fields( file.Data, SuperuserModerationFormat.Lists, "moderation" );
+				// Schema 4 manifests may carry the address salt's check (see SuperuserModerationLedger.SaltCheck)
+				var check = file.Data.ContainsKey( "saltCheck" );
+				SuperuserJson.Fields( file.Data, check ? SuperuserModerationFormat.Lists + ",saltCheck" : SuperuserModerationFormat.Lists, "moderation" );
+				if ( check ) Ledger.UseSaltCheck( SuperuserJson.Text( file.Data, "saltCheck", 8, "moderation" ) );
 				Begin( file.Total );
 			}
 		}
@@ -72,7 +75,7 @@ public sealed class SuperuserModerationReader : SuperuserStepReader
 		if ( _file.CurrentList == 0 )
 		{
 			var record = SuperuserModerationFormat.ReadRecord( json, where );
-			if ( !list.Loaded( _file.CurrentShard, record.Id, record, record.Revoked, json.ToJsonString() ) ) _file.LeftOut( record.Id );
+			if ( !list.Loaded( _file.CurrentShard, record.Id, record, record.Changes, json.ToJsonString() ) ) _file.LeftOut( record.Id );
 			else Require( Ledger.Restore( record ), where );
 			return opened + UnitsPerRecord;
 		}

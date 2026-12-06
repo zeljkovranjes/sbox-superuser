@@ -14,7 +14,23 @@ public static class SuperuserPermissions
 	public const string Ungag = "admin.players.ungag";
 	public const string Ban = "admin.players.ban";
 	public const string Unban = "admin.players.unban";
+
+	/// <summary>Lift only bans the caller made themself (<see cref="Unban"/> lifts any).</summary>
+	public const string UnbanOwn = "admin.players.unban.own";
+
+	/// <summary>Ban the player's network address too (IP ban, dedicated servers); <see cref="Ban"/> is needed as well.</summary>
+	public const string BanIp = "admin.players.banip";
+
+	/// <summary>Change any punishment's length or reason (the kind's own key, e.g. ban, is needed too).</summary>
+	public const string Amend = "admin.players.amend";
+
+	/// <summary>Change the length or reason of punishments the caller made themself.</summary>
+	public const string AmendOwn = "admin.players.amend.own";
+
 	public const string History = "admin.players.history";
+
+	/// <summary>Undo every moderation action of one staff member over a period; owners only (no group has it by default).</summary>
+	public const string Rollback = "admin.staff.rollback";
 
 	/// <summary>Apply a punishment template (its next ladder step); the step's own key (kick, warn, ban, gag) is needed too.</summary>
 	public const string Punish = "admin.players.punish";
@@ -60,7 +76,8 @@ public static class SuperuserPermissions
 	/// <summary>All of the above, for registering them with the resolver.</summary>
 	public static List<string> All() => new List<string>
 	{
-		Help, ResultsOwn, Kick, Warn, Note, Gag, Ungag, Ban, Unban, History, Screenshot, Punish, PunishmentManage, Report, ReportsRead, ReportsHandle,
+		Help, ResultsOwn, Kick, Warn, Note, Gag, Ungag, Ban, Unban, UnbanOwn, BanIp, Amend, AmendOwn, History, Screenshot, Punish, PunishmentManage,
+		Rollback, Report, ReportsRead, ReportsHandle,
 		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
 		PrefixesManage, RanksManage, ModulesManage,
 	};

@@ -49,6 +49,7 @@ public static class SuperuserCommandRunner
 		}
 
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
+		if ( dispatch.Owner == SuperuserDispatcher.SuperuserOwner ) SuperuserCommands.NameTargets( state, dispatch );
 		var id = Guid.NewGuid().ToString();
 		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, arguments, dispatch.Targets, "", "" ) );
 		var result = Execute( state, host, caller, actor, actorName, dispatch, audited );

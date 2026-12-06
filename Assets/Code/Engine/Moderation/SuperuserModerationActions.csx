@@ -32,6 +32,10 @@ public static class SuperuserModerationActions
 		return Apply( state, host, actor, arguments.Player( "target" ), step, Reason( arguments, "reason" ), "" );
 	}
 
+	/// <summary>
+	/// Lifts the player's ban or gag. Without admin.players.unban, admin.players.unban.own lifts only a ban the caller
+	/// made themself.
+	/// </summary>
 	public static SuperuserCommandResult Lift( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments, SuperuserModerationKind kind )
 	{
 		var target = arguments.Player( "target" );
@@ -39,10 +43,15 @@ public static class SuperuserModerationActions
 		var now = SuperuserHostState.Now();
 		var problem = state.Data.Ledger.CheckLift( target, kind, actor, reason, now );
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "nochange", problem );
+		var active = state.Data.Ledger.Active( target, kind, now );
+		if ( kind == SuperuserModerationKind.Ban && !state.Has( actor, SuperuserPermissions.Unban ) && (active.Actor != actor || active.Policy) )
+			return SuperuserCommandResult.Refused( "denied", active.Policy
+				? $"Ban {active.ShortId} was made by the warning policy, not by you ({SuperuserPermissions.Unban} lifts it)."
+				: $"You can only lift bans you made; ban {active.ShortId} is by {Actor( state, active.Actor )} ({SuperuserPermissions.Unban} lifts any)." );
 		var refused = state.Commit( SuperuserJournalChange.Lift( state.Data.Ledger, target, kind, actor, reason, now ) );
 		if ( refused is not null ) return refused;
 		if ( kind == SuperuserModerationKind.VoiceGag ) state.GagsChanged( host );
-		return SuperuserCommandResult.Success( $"Lifted the {SuperuserPunishmentStep.Noun( kind )} on {state.Who( target )}: {reason}" );
+		return SuperuserCommandResult.Success( $"Lifted the {SuperuserPunishmentStep.Noun( kind )} {active.ShortId} on {state.Who( target )}: {reason}" );
 	}
 
 	/// <summary>A one-point warning, shown to the player; reaching a warning-points threshold applies its punishment.</summary>
@@ -69,7 +78,7 @@ public static class SuperuserModerationActions
 
 		// The server's warning policy acts, not the warner: recorded and audited as such
 		var policy = $"Policy escalation triggered by {state.Who( actor )}: {escalation.Reason}";
-		var applied = Apply( state, host, actor, target, escalation.Step, Fit( policy ), "" );
+		var applied = Applied( state, host, actor, target, escalation.Step, Fit( policy ), "", true );
 		state.Audit( Id(), SuperuserAuditStage.Outcome, actor, Name( state, actor ), "escalate", "", new List<string> { target }, applied.Outcome, policy + " " + applied.Message );
 		return new SuperuserCommandResult( applied.Outcome == "success" ? "success" : "failed", message + "\n" + policy + " " + applied.Message );
 	}
@@ -91,7 +100,7 @@ public static class SuperuserModerationActions
 		var now = SuperuserHostState.Now();
 		var lines = new List<string> { $"{state.Who( target )}: {page.Total} records, page {page.Page + 1} of {page.PageCount}" };
 		foreach ( var record in page.Records )
-			lines.Add( $"{SuperuserUtc.Text( record.Created )} {SuperuserModerationFormat.KindName( record.Kind )} by {Actor( state, record.Actor )}: {record.Reason}{State( record, now )}" );
+			lines.Add( $"{SuperuserUtc.Text( record.Created )} {SuperuserModerationFormat.KindName( record.Kind )} {record.ShortId} by {Actor( state, record.Actor )}: {record.Reason}{State( state, record, now )}" );
 		return SuperuserCommandResult.Success( string.Join( "\n", lines ) );
 	}
 
@@ -101,6 +110,13 @@ public static class SuperuserModerationActions
 	/// </summary>
 	public static SuperuserCommandResult Apply( SuperuserHostState state, SuperuserHost host, string actor, string target, SuperuserPunishmentStep step, string reason,
 		string template )
+	{
+		return Applied( state, host, actor, target, step, reason, template, false );
+	}
+
+	// As Apply; a ban or gag the warning policy makes (an escalation) is marked as the policy's, not the warner's own
+	static SuperuserCommandResult Applied( SuperuserHostState state, SuperuserHost host, string actor, string target, SuperuserPunishmentStep step, string reason,
+		string template, bool policy )
 	{
 		var ledger = state.Data.Ledger;
 		var now = SuperuserHostState.Now();
@@ -119,6 +135,7 @@ public static class SuperuserModerationActions
 		try
 		{
 			drafted = ledger.DraftRestriction( Id(), step.Kind, target, actor, reason, template, step.Duration, now );
+			if ( policy ) drafted.MarkPolicy();
 		}
 		catch ( Exception e )
 		{
@@ -131,8 +148,8 @@ public static class SuperuserModerationActions
 		var record = ledger.Active( target, step.Kind, now );
 		if ( step.Kind == SuperuserModerationKind.Ban )
 		{
-			if ( connection is not null && !connection.IsHost ) connection.Kick( SuperuserHostState.BanText( record ) );
-			return SuperuserCommandResult.Success( $"Banned {who} {SuperuserHostState.Until( record )}: {reason}" );
+			if ( connection is not null && !connection.IsHost ) connection.Kick( state.BanText( record, false ) );
+			return SuperuserCommandResult.Success( $"Banned {who} {SuperuserHostState.Until( record )}: {reason} (ID {record.ShortId})" );
 		}
 
 		state.GagsChanged( host );
@@ -156,11 +173,15 @@ public static class SuperuserModerationActions
 		return state.Commit( SuperuserJournalChange.Record( record ) );
 	}
 
-	static string State( SuperuserModerationRecord record, long now )
+	// Lifted (by whom) apart from expired (ran its length); edited records say so
+	static string State( SuperuserHostState state, SuperuserModerationRecord record, long now )
 	{
-		if ( record.IsRevoked ) return $" (lifted by {record.RevokedBy}: {record.RevokeReason})";
-		if ( record.IsActive( now ) ) return " (in force " + SuperuserHostState.Until( record ) + ")";
-		return record.IsRestriction ? " (ended)" : "";
+		var changed = record.EditCount > 0 ? $", changed {record.EditCount}x" : "";
+		var status = record.Status( now );
+		if ( status == SuperuserModerationRecord.RevokedStatus ) return $" (lifted by {Actor( state, record.RevokedBy )}: {record.RevokeReason}{changed})";
+		if ( status == SuperuserModerationRecord.ActiveStatus ) return $" (in force {SuperuserHostState.Until( record )}{changed})";
+		if ( status == SuperuserModerationRecord.ExpiredStatus ) return $" (expired {SuperuserUtc.Text( record.Expires )}{changed})";
+		return changed == "" ? "" : $" ({changed.Substring( 2 )})";
 	}
 
 	static string Actor( SuperuserHostState state, string actor ) => actor == SuperuserRankResolver.Console ? "the console" : state.Who( actor );

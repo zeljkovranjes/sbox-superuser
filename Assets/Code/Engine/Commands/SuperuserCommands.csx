@@ -14,6 +14,17 @@ public static class SuperuserCommands
 		if ( problem is not null ) Log.Warning( "Superuser: " + problem );
 	}
 
+	/// <summary>
+	/// Adds the players a command acts on that no player argument names, so its audit rows name them: /amend's
+	/// punishment ID stands for the punished player.
+	/// </summary>
+	public static void NameTargets( SuperuserHostState state, SuperuserDispatch dispatch )
+	{
+		if ( dispatch.Command.Name != "amend" || dispatch.Targets is null ) return;
+		var record = state.Data.Ledger.Find( dispatch.Arguments.Text( "id" ) );
+		if ( record is not null && !dispatch.Targets.Contains( record.Target ) ) dispatch.Targets.Add( record.Target );
+	}
+
 	public static SuperuserCommandResult Run( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, SuperuserDispatch dispatch )
 	{
 		var arguments = dispatch.Arguments;
@@ -32,6 +43,10 @@ public static class SuperuserCommands
 			case "warn": return SuperuserModerationActions.Warn( state, host, actor, arguments );
 			case "note": return SuperuserModerationActions.Note( state, actor, arguments );
 			case "history": return SuperuserModerationActions.History( state, arguments );
+			case "record": return SuperuserPunishmentEditActions.Show( state, arguments );
+			case "amend": return SuperuserPunishmentEditActions.Amend( state, actor, arguments );
+			case "banip": return SuperuserPunishmentEditActions.BanIp( state, host, actor, arguments );
+			case "rollback": return SuperuserRollbackActions.Run( state, host, actor, arguments );
 			case "punish": return SuperuserPunishActions.Punish( state, host, actor, arguments );
 			case "punishments": return SuperuserPunishActions.Rules( state );
 			case "punishment": return SuperuserPunishActions.Edit( state, arguments );
@@ -64,7 +79,10 @@ public static class SuperuserCommands
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose rank: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) ),
 			Change( "kick", SuperuserPermissions.Kick, "Remove a player from the server.", players ).Argument( Reason() ),
 			Change( "ban", SuperuserPermissions.Ban, "Ban a player, online or not, for a length of time or for good.", anyone ).Argument( Length() ).Argument( Reason() ),
-			Change( "unban", SuperuserPermissions.Unban, "Lift a player's ban.", SuperuserTargetPolicy.AnyPlayer ).Argument( Reason() ),
+			Change( "unban", SuperuserPermissions.Unban, "Lift a player's ban (with unban.own: only a ban you made).", SuperuserTargetPolicy.AnyPlayer )
+				.OrNarrow( SuperuserPermissions.UnbanOwn ).Argument( Reason() ),
+			Change( "banip", SuperuserPermissions.BanIp, "Ban a player and the network address they joined from (dedicated servers).", anyone )
+				.Argument( Length() ).Argument( Reason() ),
 			Change( "gag", SuperuserPermissions.Gag, "Stop everyone hearing a player's voice for a length of time.", anyone ).Argument( Length() ).Argument( Reason() ),
 			Change( "ungag", SuperuserPermissions.Ungag, "Lift a player's gag.", SuperuserTargetPolicy.AnyPlayer ).Argument( Reason() ),
 			Change( "warn", SuperuserPermissions.Warn, "Warn a player; enough warnings punish on their own.", anyone ).Argument( Reason() ),
@@ -77,6 +95,19 @@ public static class SuperuserCommands
 			Read( "history", SuperuserPermissions.History, "A player's bans, gags, warnings, notes and kicks, newest first." )
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose history.", SuperuserTargetPolicy.AnyPlayer ) )
 				.Argument( SuperuserArgumentDescriptor.Integer( "page", "The page, from 1." ).Between( 1, 1000 ).Optional() ),
+			Read( "record", SuperuserPermissions.History, "Show a punishment by its ID (the one on the ban screen): its state, who made it and every change." )
+				.Argument( SuperuserArgumentDescriptor.Text( "id", "The punishment ID, e.g. 3f2a9c1d." ) ),
+			new SuperuserCommandDescriptor( "amend", SuperuserPermissions.Amend, "Change a punishment's length (from when it was made) or reason; the change is kept in its history.",
+					SuperuserExecutionPolicy.ChangesState )
+				.OrNarrow( SuperuserPermissions.AmendOwn )
+				.Argument( SuperuserArgumentDescriptor.Text( "id", "The punishment ID, e.g. 3f2a9c1d." ) )
+				.Argument( SuperuserArgumentDescriptor.Choice( "what", "length or reason.", new List<string> { "length", "reason" } ) )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "value", "The new length (30m, 7d, perm) or reason." ) ),
+			new SuperuserCommandDescriptor( "rollback", SuperuserPermissions.Rollback, "Undo a staff member's bans, gags, warnings, notes, unbans and edits over a period: preview, then confirm.",
+					SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Player( "staff", "The staff member whose actions are undone.", SuperuserTargetPolicy.AnyPlayer ) )
+				.Argument( SuperuserArgumentDescriptor.Duration( "period", "How far back: 2h, 7d." ) )
+				.Argument( SuperuserArgumentDescriptor.Choice( "confirm", "confirm, to apply the plan you previewed.", new List<string> { "confirm" } ).Optional() ),
 			Change( "punish", SuperuserPermissions.Punish, "Punish a player by a template: their next step on its ladder, within your rank's limits.", anyone )
 				.Argument( SuperuserArgumentDescriptor.Text( "template", "The template, e.g. harassment (see /punishments)." ) )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "note", "Added to the template's reason." ).Optional() ),
