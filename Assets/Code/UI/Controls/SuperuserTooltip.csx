@@ -163,7 +163,7 @@ public sealed class SuperuserTooltip : Sandbox.UI.Panel
 			for ( int i = 0; i < at.ChildrenCount; i++ )
 			{
 				var child = at.GetChild( i, false );
-				if ( child is null || child == this || child == _measure || !child.HasHovered ) continue;
+				if ( child is null || child.HasClass( "superuser-tip" ) || child.HasClass( "superuser-measure" ) || !child.HasHovered ) continue;
 				at = child;
 				deeper = true;
 				break;
