@@ -5,6 +5,7 @@
 public sealed class SuperuserSeenBook
 {
 	public const int MaximumPlayers = 1500;
+	public const int DefaultAddressRetentionDays = 180;
 
 	Dictionary<string, SuperuserSeenPlayer> _players = new Dictionary<string, SuperuserSeenPlayer>();
 
@@ -48,6 +49,21 @@ public sealed class SuperuserSeenBook
 		Version++;
 	}
 
+	/// <summary>Drops IP addresses last seen more than <paramref name="retentionDays"/> days before <paramref name="now"/> across all seen players; returns how many went.</summary>
+	public int PruneAddresses( long now, int retentionDays )
+	{
+		if ( retentionDays < 1 ) return 0;
+		var removed = 0;
+		var checkedCount = 0;
+		foreach ( var player in _players.Values )
+		{
+			if ( ++checkedCount > MaximumPlayers ) break;
+			removed += player.PruneAddresses( now, retentionDays );
+		}
+
+		if ( removed > 0 ) Version++;
+		return removed;
+	}
 	/// <summary>Adds a player (loading, or a new one); the one seen longest ago goes when the book is full. Refuses a Steam ID already held.</summary>
 	public void Add( SuperuserSeenPlayer player )
 	{

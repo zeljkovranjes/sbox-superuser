@@ -6,30 +6,42 @@
 public sealed class SuperuserMenuSeen
 {
 	const float SaveSeconds = 60f;
+	const float PruneSeconds = 300f;
 	const int MaximumRejects = 8;
 
 	SuperuserDocumentFile _file = SuperuserDocumentFile.OfKind( SuperuserSeenFormat.Kind, SuperuserSeenFormat.Schema );
 	bool _loaded;
 	int _savedVersion;
 	float _savedAt;
+	float _prunedAt = -1000f;
 	string _saveError = "";
 	List<Connection> _waiting = new List<Connection>();
 	List<string> _waitingIds = new List<string>();
-
 	public SuperuserSeenBook Book { get; private set; } = new SuperuserSeenBook();
 
-	public void Update( SuperuserHostState state, SuperuserMenuHost menu )
+	public void Update( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu )
 	{
 		if ( !state.IsReady ) return;
 		if ( !_loaded )
 		{
-			Load( state );
+			Load( state, host, menu );
 			return;
 		}
 
-		if ( RealTime.Now - _savedAt < SaveSeconds ) return;
-		_savedAt = RealTime.Now;
+		var clock = RealTime.Now;
 		var now = SuperuserHostState.Now();
+		if ( clock - _prunedAt >= PruneSeconds )
+		{
+			_prunedAt = clock;
+			if ( Book.PruneAddresses( now, RetentionDays( state ) ) > 0 )
+			{
+				menu.Bump( "addresses" );
+				menu.Bump( "profile" );
+			}
+		}
+
+		if ( clock - _savedAt < SaveSeconds ) return;
+		_savedAt = clock;
 		foreach ( var connection in state.Players() )
 		{
 			var player = Book.Player( SuperuserHostState.PlayerId( connection ) );
@@ -37,7 +49,7 @@ public sealed class SuperuserMenuSeen
 		}
 
 		// Someone playing moves last seen and playtime: saved each minute, so a crash loses at most that
-		if ( Book.Version != _savedVersion || state.Players().Count > 0 ) Save( state, now );
+		if ( Book.Version != _savedVersion || state.Players().Count > 0 ) Save( state, host, now );
 	}
 
 	public void Join( Connection connection, string steamId )
@@ -67,10 +79,10 @@ public sealed class SuperuserMenuSeen
 
 	public void Flush( SuperuserHostState state )
 	{
-		if ( _loaded && Book.Version != _savedVersion ) Save( state, SuperuserHostState.Now() );
+		if ( _loaded && Book.Version != _savedVersion ) Save( state, null, SuperuserHostState.Now() );
 	}
 
-	void Load( SuperuserHostState state )
+	void Load( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu )
 	{
 		_loaded = true;
 		var now = SuperuserHostState.Now();
@@ -89,15 +101,23 @@ public sealed class SuperuserMenuSeen
 			}
 		}
 
-		foreach ( var warning in _file.TakeWarnings() ) Log.Warning( "Superuser: " + warning );
+		foreach ( var warning in _file.TakeWarnings() ) state.NotifyStaff( host, warning );
+		if ( !_file.CanWrite ) state.NotifyStaff( host, $"Superuser is running without the saved {_file.Name} and won't save it: {_file.Error}" );
 		for ( var i = 0; i < _waiting.Count; i++ ) Book.Join( _waitingIds[i], _waiting[i].DisplayName, Address( _waiting[i] ), now );
 		_waiting.Clear();
 		_waitingIds.Clear();
 		_savedVersion = Book.Version;
+		if ( Book.PruneAddresses( now, RetentionDays( state ) ) > 0 )
+		{
+			menu.Bump( "addresses" );
+			menu.Bump( "profile" );
+		}
+
 		_savedAt = RealTime.Now;
+		_prunedAt = RealTime.Now;
 	}
 
-	void Save( SuperuserHostState state, long now )
+	void Save( SuperuserHostState state, SuperuserHost host, long now )
 	{
 		if ( !_file.CanWrite ) return;
 		var failed = _file.Save( state.Store, SuperuserSeenFormat.Write( Book, now ) );
@@ -110,9 +130,20 @@ public sealed class SuperuserMenuSeen
 
 		if ( failed == _saveError ) return;
 		_saveError = failed;
-		Log.Warning( "Superuser: the seen players couldn't be saved: " + failed );
+		var message = "The seen players couldn't be saved: " + failed;
+		if ( host is not null ) state.NotifyStaff( host, message );
+		else
+		{
+			Log.Warning( "Superuser: " + message );
+			state.Menu.Warned( message );
+		}
 	}
 
+	static int RetentionDays( SuperuserHostState state )
+	{
+		var days = (int)state.Settings.Registry.Number( SuperuserCoreSettings.EvasionRetention );
+		return days > 0 ? days : SuperuserSeenBook.DefaultAddressRetentionDays;
+	}
 	// The address a dedicated server sees, without its port ("" for the listen server's own host, or when the engine gives none)
 	static string Address( Connection connection )
 	{

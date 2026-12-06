@@ -93,6 +93,8 @@ public sealed class SuperuserMenuHost
 		Bump( "module" );
 		Bump( "commands" );
 		Bump( "addresses" );
+		Bump( "linked" );
+		Bump( "evidence" );
 		foreach ( var list in _lists ) Bump( list );
 	}
 
@@ -252,7 +254,7 @@ public sealed class SuperuserMenuHost
 
 	public void Update( SuperuserHostState state, SuperuserHost host )
 	{
-		_seen.Update( state, this );
+		_seen.Update( state, host, this );
 		Audit.Update( state, host, this );
 		var now = RealTime.Now;
 		if ( now - _pingedAt >= PingSeconds )

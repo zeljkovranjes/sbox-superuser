@@ -40,7 +40,7 @@ public sealed class SuperuserMenuAudit
 		if ( !_settingsLoaded ) LoadSettings( state );
 		if ( IsLoading )
 		{
-			if ( LoadStep( state ) ) menu.Bump( "audit" );
+			if ( LoadStep( state, host ) ) menu.Bump( "audit" );
 			return;
 		}
 
@@ -82,7 +82,7 @@ public sealed class SuperuserMenuAudit
 
 	// ---- Loading, newest part first, one reader step a frame
 
-	bool LoadStep( SuperuserHostState state )
+	bool LoadStep( SuperuserHostState state, SuperuserHost host )
 	{
 		if ( _parts is null )
 		{
@@ -98,11 +98,15 @@ public sealed class SuperuserMenuAudit
 			var path = _parts[_next++];
 			_file = new SuperuserDocumentFile( SuperuserAuditFormat.Kind, SuperuserAuditFormat.Schema, path );
 			_file.Open( state.Store, SuperuserHostState.Now() );
+			foreach ( var warning in _file.TakeWarnings() ) state.NotifyStaff( host, warning );
+			if ( _file.Error is not null ) state.NotifyStaff( host, $"An audit log file couldn't be read: {_file.Error}" );
 			if ( _file.Document is not null ) _reader = new SuperuserAuditReader( _file.Document.Data, Day( path ) );
 			return false;
 		}
 
 		if ( !_reader.Step() ) return false;
+		if ( _reader.Error is not null ) state.NotifyStaff( host, $"An audit log file couldn't be read: {_reader.Error}" );
+		else if ( _reader.Skipped > 0 ) state.NotifyStaff( host, $"{_reader.Skipped} damaged entries of the {Day( _file.PathOf( SuperuserDocumentCopies.CopyA ) )} audit log were left out: {string.Join( " ", _reader.Problems )}" );
 		var entries = _reader.Error is null ? _reader.Entries : new List<SuperuserAuditEntry>();
 		_reader = null;
 		// Older than everything kept: appended, the file's newest first
