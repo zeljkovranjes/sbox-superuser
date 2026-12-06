@@ -38,21 +38,7 @@ public static class SuperuserMenuHostState
 	/// <summary>Drops everything the host sent and every request.</summary>
 	public static void Forget( SuperuserMenuData menu )
 	{
-		menu.SetAccess( false, false, null );
-		menu.SetOwner( false );
-		menu.SetImmunity( 0 );
-		menu.Players().Clear();
-		menu.Problems().Clear();
-		menu.Activity().Clear();
-		menu.Commands().Clear();
-		menu.Settings().Clear();
-		menu.Modules().Clear();
-		menu.Requests().Clear();
-		menu.ForgetPages( "" );
-		var server = menu.Server();
-		server.Name = "";
-		server.Map = "";
-		server.Players = 0;
+		menu.Forget();
 	}
 
 	static void Server( SuperuserMenuData menu, JsonObject json )

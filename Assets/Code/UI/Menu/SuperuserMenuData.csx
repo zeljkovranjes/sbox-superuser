@@ -65,6 +65,10 @@ public sealed class SuperuserMenuData
 		_admin = false;
 		_allPermissions = false;
 		_server = new SuperuserMenuServer();
+		_pages.Clear();
+		_commandInfo.Clear();
+		_owner = false;
+		_immunity = 0;
 		_version++;
 	}
 
