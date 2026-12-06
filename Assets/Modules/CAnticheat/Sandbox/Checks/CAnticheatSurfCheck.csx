@@ -1,9 +1,8 @@
 /// <summary>
-/// Prop surf and prop fly: riding something the player moves themselves. Standing on a prop their own hand carries, or
-/// on an object their own game moves (one their machine owns), and being lifted or carried by it; or a body fixed to
-/// something that isn't a seat (sitting fixes the body to the seat; anything else carries the player wherever it goes,
-/// and the movement checks take it for a seat). A physgun can't be ridden while held props aren't floors (CAnticheat
-/// lets go of a prop under its holder's feet).
+/// Prop surf and prop fly: riding something the player moves themselves. Standing on a prop their own hand carries, one
+/// their own physgun holds, or an object their own game moves (one their machine owns), and being lifted or carried by
+/// it; or a body fixed to something that isn't a seat (sitting fixes the body to the seat; anything else carries the
+/// player wherever it goes, and the movement checks take it for a seat).
 /// </summary>
 public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 {
@@ -16,8 +15,8 @@ public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 
 	public override string Id() => "surf";
 	public override string Title() => "Prop surf";
-	public override string Description() => "Riding something the player moves themselves: a prop their own hand carries, or an object their own game moves, lifting or carrying them; or a body fixed to something that isn't a seat. Log only out of the box.";
-	public override string Blind() => "Riding props other players move or hold (the movement checks excuse those), contraptions (thrusters, hoverballs: the server moves them), addon rides that fix the player to something other than a seat, and props held with the physgun when 'Held props aren't floors' is off (the server allows riding them then).";
+	public override string Description() => "Riding something the player moves themselves: a prop their own hand carries, one their own physgun holds, or an object their own game moves, lifting or carrying them; or a body fixed to something that isn't a seat. Log only out of the box.";
+	public override string Blind() => "Riding props other players move or hold (the movement checks excuse those), contraptions (thrusters, hoverballs: the server moves them), and addon rides that fix the player to something other than a seat.";
 	public override string DefaultAction() => "log";
 	public override string Actions() => "log,kick,ban";
 
@@ -57,7 +56,8 @@ public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 		if ( root.Network.Owner is not null && root.Network.Owner.Id == player.Id ) return "move with their own game";
 		var carry = owner.Components.Get<PlayerCarry>();
 		var held = carry is null ? null : carry.Held;
-		return held is not null && held.IsValid() && held.Root == root ? "carry" : null;
+		if ( held is not null && held.IsValid() && held.Root == root ) return "carry";
+		return CAnticheatReach.Holds( CAnticheatReach.PhysgunOf( player ), root ) ? "hold with the physgun" : null;
 	}
 
 	void Ride( Connection player, GameObject body, GameObject root, string how, double now )
