@@ -66,7 +66,6 @@ public sealed class SuperuserMenuData
 		_admin = false;
 		_allPermissions = false;
 		_server = new SuperuserMenuServer();
-		_pages.Clear();
 		_logKinds.Clear();
 		_logPages.Clear();
 		_auditStore = new SuperuserMenuAuditStore();
