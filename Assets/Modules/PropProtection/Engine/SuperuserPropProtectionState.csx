@@ -19,6 +19,8 @@ public sealed class SuperuserPropProtectionState
 	float _departedAt = -100f;
 	float _aimedAt = -100f;
 	bool _shielding;
+	bool _saving;
+	bool _fullNoted;
 	SuperuserPropProtectionRules _rules = new SuperuserPropProtectionRules();
 	List<SuperuserPropProtectionProp> _passing = new List<SuperuserPropProtectionProp>();
 	List<BBox> _bodies = new List<BBox>();
@@ -42,6 +44,8 @@ public sealed class SuperuserPropProtectionState
 		BuddiesProblem = buddiesProblem;
 		Settings.Read();
 		Running = true;
+		_shielding = Settings.GuardDamage;
+		if ( _shielding ) Props.ShieldAll();
 		NoteAbsentOwners();
 	}
 
@@ -50,6 +54,7 @@ public sealed class SuperuserPropProtectionState
 	{
 		Running = false;
 		_shielding = false;
+		_saving = false;
 		Props.ReleaseAll();
 	}
 
@@ -57,6 +62,7 @@ public sealed class SuperuserPropProtectionState
 	{
 		if ( !Running ) return;
 		var scene = net.Scene;
+		if ( _saving ) AfterSave( scene );
 		StepShields();
 		if ( RealTime.Now - _passedAt >= PassSeconds )
 		{
@@ -94,25 +100,44 @@ public sealed class SuperuserPropProtectionState
 	public bool MayBypass( Connection actor, string owner ) => Superuser.MayAct( actor, Bypass, owner );
 
 	/// <summary>Whether whoever is behind this attacker (a player, or the owner of a thrown prop) may damage the prop.</summary>
+	/// <summary>
+	/// Whether the player behind this attacker may damage the prop: the attacker itself, or whoever Sandbox blames for it
+	/// (who held or threw a prop in the last seconds, a vehicle's driver), never a prop's owner as such (a griefer could
+	/// knock one of Lisa's props into another). Gone (a player who died, a prop that broke): nobody.
+	/// </summary>
 	public bool MayDamage( GameObject attacker, SuperuserPropProtectionProp record )
 	{
+		if ( !attacker.IsValid() ) return false;
 		var root = attacker.Root;
+		if ( root is null ) return false;
 		var player = root.Components.Get<Player>();
-		if ( player is not null ) return MayTouch( player.Network.Owner, record );
-		var thrown = Props.Get( root );
-		if ( thrown is null || !thrown.IsOwned ) return false;
-		if ( thrown.Owner == record.Owner ) return true;
-		var thrower = Online( thrown.Owner );
-		return thrower is not null && MayTouch( thrower, record );
+		if ( player is null ) player = DamageBlame.Find( new DamageInfo( 0f, attacker, null ) );
+		return player.IsValid() && MayTouch( player.Network.Owner, record );
+	}
+
+	/// <summary>The player object of an online player, by Steam ID; null when they aren't in the game.</summary>
+	public GameObject PlayerObject( string steamId )
+	{
+		var connection = Online( steamId );
+		var player = connection is null ? null : Player.FindForConnection( connection );
+		return player.IsValid() ? player.GameObject : null;
 	}
 
 	// ---- Ownership
 
-	/// <summary>Records an object as this player's (and shields it when damage protection is on).</summary>
+	/// <summary>
+	/// Records an object as this player's: its networked hook names them on every machine from now on, and it is
+	/// shielded when damage protection is on. Null when the records are full (noted once in the log).
+	/// </summary>
 	public SuperuserPropProtectionProp Own( GameObject root, Connection owner )
 	{
 		var record = Props.Ensure( root );
-		if ( record is null ) return null;
+		if ( record is null )
+		{
+			NoteFull();
+			return null;
+		}
+
 		var id = owner.SteamId.ToString();
 		if ( record.Owner != id )
 		{
@@ -120,8 +145,16 @@ public sealed class SuperuserPropProtectionState
 			record.OwnerName = owner.DisplayName;
 		}
 
+		SuperuserPropProtectionHook.Claim( root, id );
 		if ( Settings.GuardDamage ) Props.Shield( record );
 		return record;
+	}
+
+	void NoteFull()
+	{
+		if ( _fullNoted ) return;
+		_fullNoted = true;
+		Log.Warning( $"Superuser: prop protection holds {SuperuserPropProtectionProps.MaximumProps} objects, its most: new spawns are refused until some are removed." );
 	}
 
 	/// <summary>A player finished joining: back within the grace period, their props are theirs again (Sandbox's ownership too, which forgot them when they left).</summary>
@@ -220,11 +253,29 @@ public sealed class SuperuserPropProtectionState
 
 	// ---- Spawning
 
+	/// <summary>Refuses spawns when the records are full (nothing new may stand unprotected), pastes when the duplicator is blocked for the rank, and blocked models and entities.</summary>
 	public void Spawning( Global.ISpawnEvents.SpawnData e )
 	{
 		var spawner = e.Spawner;
 		var player = e.Player;
 		if ( spawner is null || player is null ) return;
+		if ( Props.IsFull )
+		{
+			e.Cancelled = true;
+			NoteFull();
+			Notice( player, $"You can't spawn anything right now: prop protection is full ({SuperuserPropProtectionProps.MaximumProps} objects). Remove some first." );
+			return;
+		}
+
+		_fullNoted = false;
+		if ( spawner is DuplicatorSpawner )
+		{
+			if ( !SuperuserPropProtectionBlocklist.BlocksTool( Settings.Blocked( SuperuserPropProtectionSettings.BlockedTools, player ), "DuplicatorTool" ) ) return;
+			e.Cancelled = true;
+			Notice( player, "The duplicator is blocked for your rank." );
+			return;
+		}
+
 		string key;
 		if ( spawner is PropSpawner || spawner is MountSpawner ) key = SuperuserPropProtectionSettings.BlockedModels;
 		else if ( spawner is EntitySpawner || spawner is MountPrefabSpawner ) key = SuperuserPropProtectionSettings.BlockedEntities;
@@ -235,34 +286,58 @@ public sealed class SuperuserPropProtectionState
 		Notice( player, $"You can't spawn {spawner.DisplayName}: it's blocked for your rank." );
 	}
 
-	/// <summary>Owns what was spawned, removes blocked models (duplicator pastes included) and ghosts what landed in a player.</summary>
+	/// <summary>
+	/// Owns what was spawned (anything that can't be owned, the records being full, is removed), removes blocked models
+	/// and entities (duplicator pastes included), takes the pass-through tag off pasted copies, and ghosts what landed in
+	/// a player.
+	/// </summary>
 	public void Spawned( Global.ISpawnEvents.PostSpawnData e )
 	{
 		var player = e.Player;
 		var objects = e.Objects;
 		if ( player is null || objects is null ) return;
 		var models = Settings.Blocked( SuperuserPropProtectionSettings.BlockedModels, player );
+		var entities = Settings.Blocked( SuperuserPropProtectionSettings.BlockedEntities, player );
+		var paste = e.Spawner is DuplicatorSpawner;
 		var blocked = 0;
+		var refused = 0;
 		var count = 0;
 		foreach ( var spawned in objects )
 		{
 			if ( ++count > MaximumSpawned ) break;
 			if ( !spawned.IsValid() ) continue;
 			var root = spawned.Root;
-			if ( HasBlockedModel( root, models ) )
+			if ( HasBlockedModel( root, models ) || SuperuserPropProtectionBlocklist.BlocksPrefab( entities, root.PrefabInstanceSource ) )
 			{
 				root.Destroy();
 				blocked++;
 				continue;
 			}
 
-			SuperuserPropProtectionHook.Attach( root );
+			if ( paste ) Unpass( root );
 			var record = Own( root, player );
-			if ( record is not null && Settings.GhostSpawns && InsidePlayer( root ) ) record.Ghost = true;
-			if ( record is not null && record.Ghost ) SuperuserPropProtectionProps.SetPass( record, true );
+			if ( record is null )
+			{
+				root.Destroy();
+				refused++;
+				continue;
+			}
+
+			if ( Settings.GhostSpawns && InsidePlayer( root ) ) record.Ghost = true;
+			if ( record.Ghost ) SuperuserPropProtectionProps.SetPass( record, true );
 		}
 
 		if ( blocked > 0 ) Notice( player, $"{blocked} blocked {(blocked == 1 ? "object was" : "objects were")} removed from what you spawned." );
+		if ( refused > 0 ) Superuser.Notify( player, $"{refused} {(refused == 1 ? "object was" : "objects were")} removed: prop protection is full. Remove some first." );
+	}
+
+	// A copy saved or duplicated while it passed through players keeps the tag: only camera entities carry it for real
+	static void Unpass( GameObject root )
+	{
+		var tag = SuperuserPropProtectionProps.PassTag;
+		if ( !root.Tags.Has( tag ) || root.Components.Get<CameraEntity>() is not null ) return;
+		root.Tags.Remove( tag );
+		if ( root.Network.Active ) root.Network.Refresh();
 	}
 
 	static bool HasBlockedModel( GameObject root, List<string> models )
@@ -307,6 +382,18 @@ public sealed class SuperuserPropProtectionState
 		if ( held && Settings.PropKillMode == SuperuserPropProtectionSettings.PropKillPassThrough ) SuperuserPropProtectionProps.SetPass( record, true );
 	}
 
+	/// <summary>
+	/// A joined player's physgun holds the object: Sandbox only asks the host's grab check every tick (their pick-up runs
+	/// on their own machine), so the hold counts while those keep coming; the drop arrives as usual.
+	/// </summary>
+	public void Grabbing( GameObject root )
+	{
+		var record = Props.Ensure( root );
+		if ( record is null ) return;
+		record.GrabSeenAt = RealTime.Now;
+		if ( Settings.PropKillMode == SuperuserPropProtectionSettings.PropKillPassThrough ) SuperuserPropProtectionProps.SetPass( record, true );
+	}
+
 	/// <summary>An object hitting a player: no damage when a player held or threw it recently (or Sandbox blames one).</summary>
 	public void Damaging( Component.IDamageable.DamageEvent e )
 	{
@@ -319,7 +406,7 @@ public sealed class SuperuserPropProtectionState
 		var root = attacker.Root;
 		if ( root.Components.Get<Player>() is not null ) return;
 		var record = Props.Get( root );
-		var handled = record is not null && (record.Held || RealTime.Now - record.DroppedAt < Settings.PropKillWindow);
+		var handled = record is not null && record.IsRecent( RealTime.Now, Settings.PropKillWindow );
 		var instigator = e.Instigator;
 		var blamed = instigator.IsValid() && instigator.Id != victim.Id && instigator.Components.Get<Player>() is not null;
 		if ( handled || blamed ) e.Cancelled = true;
@@ -327,7 +414,7 @@ public sealed class SuperuserPropProtectionState
 
 	void StepPassing( Scene scene )
 	{
-		Props.Passing( _passing );
+		Props.Passing( _passing, Settings.PropKillWindow );
 		if ( _passing.Count == 0 ) return;
 		Bodies( scene );
 		var passThrough = Settings.PropKillMode == SuperuserPropProtectionSettings.PropKillPassThrough;
@@ -335,9 +422,26 @@ public sealed class SuperuserPropProtectionState
 		{
 			if ( !record.Root.IsValid() ) continue;
 			if ( record.Ghost && !Overlaps( record.Root.GetBounds() ) ) record.Ghost = false;
-			var recent = record.Held || RealTime.Now - record.DroppedAt < Settings.PropKillWindow;
+			var recent = record.IsRecent( RealTime.Now, Settings.PropKillWindow );
 			SuperuserPropProtectionProps.SetPass( record, (record.Ghost && Settings.GhostSpawns) || (passThrough && recent) );
 		}
+	}
+
+	// ---- Saves
+
+	/// <summary>Sandbox is about to capture the world for a save: real health and no tags of ours go into it.</summary>
+	public void BeforeSave()
+	{
+		_saving = true;
+		Props.ReleaseForSave();
+	}
+
+	/// <summary>The save was written (or, called from the next update, failed): every shield and pass-through back at once.</summary>
+	public void AfterSave( Scene scene )
+	{
+		_saving = false;
+		if ( Settings.GuardDamage ) Props.ShieldAll();
+		StepPassing( scene );
 	}
 
 	bool InsidePlayer( GameObject root )
