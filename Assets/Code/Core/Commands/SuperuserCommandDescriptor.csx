@@ -15,8 +15,13 @@ public sealed class SuperuserCommandDescriptor
 
 	public string Description { get; private set; }
 	public SuperuserExecutionPolicy ExecutionPolicy { get; private set; }
-	public List<SuperuserArgumentDescriptor> Arguments { get; private set; }
-	public List<string> Aliases { get; private set; }
+	/// <summary>The arguments in order (a copy; add with <see cref="Argument"/>).</summary>
+	public List<SuperuserArgumentDescriptor> Arguments => _arguments.ToList();
+	/// <summary>Other names it answers to (a copy; add with <see cref="Alias"/>).</summary>
+	public List<string> Aliases => _aliases.ToList();
+
+	List<SuperuserArgumentDescriptor> _arguments = new List<SuperuserArgumentDescriptor>();
+	List<string> _aliases = new List<string>();
 
 	public SuperuserCommandDescriptor( string name, string permission, string description, SuperuserExecutionPolicy executionPolicy )
 	{
@@ -29,27 +34,25 @@ public sealed class SuperuserCommandDescriptor
 		Permission = permission;
 		Description = description;
 		ExecutionPolicy = executionPolicy;
-		Arguments = new List<SuperuserArgumentDescriptor>();
-		Aliases = new List<string>();
 	}
 
 	/// <summary>Adds the next argument. Required ones can't follow optional ones; nothing can follow a remainder.</summary>
 	public SuperuserCommandDescriptor Argument( SuperuserArgumentDescriptor argument )
 	{
 		if ( argument is null ) throw new Exception( $"Command '{Name}': argument is missing." );
-		if ( Arguments.Count >= MaximumArguments ) throw new Exception( $"Command '{Name}' has more than {MaximumArguments} arguments." );
-		foreach ( var existing in Arguments )
+		if ( _arguments.Count >= MaximumArguments ) throw new Exception( $"Command '{Name}' has more than {MaximumArguments} arguments." );
+		foreach ( var existing in _arguments )
 			if ( existing.Name == argument.Name ) throw new Exception( $"Command '{Name}' declares argument '{argument.Name}' twice." );
 
-		if ( Arguments.Count > 0 )
+		if ( _arguments.Count > 0 )
 		{
-			var last = Arguments[Arguments.Count - 1];
+			var last = _arguments[_arguments.Count - 1];
 			if ( last.IsRemainder ) throw new Exception( $"Command '{Name}': '{last.Name}' takes the rest of the line, so it must be last." );
 			if ( last.IsOptional && !argument.IsOptional )
 				throw new Exception( $"Command '{Name}': required '{argument.Name}' can't follow optional '{last.Name}'." );
 		}
 
-		Arguments.Add( argument );
+		_arguments.Add( argument );
 		return this;
 	}
 
@@ -57,18 +60,21 @@ public sealed class SuperuserCommandDescriptor
 	public SuperuserCommandDescriptor Alias( string alias )
 	{
 		if ( !SuperuserKey.IsValid( alias ) ) throw new Exception( $"Command '{Name}': alias '{alias}' must be a lowercase key." );
-		if ( alias == Name || Aliases.Contains( alias ) ) throw new Exception( $"Command '{Name}' declares alias '{alias}' twice." );
-		if ( Aliases.Count >= MaximumAliases ) throw new Exception( $"Command '{Name}' has more than {MaximumAliases} aliases." );
-		Aliases.Add( alias );
+		if ( alias == Name || _aliases.Contains( alias ) ) throw new Exception( $"Command '{Name}' declares alias '{alias}' twice." );
+		if ( _aliases.Count >= MaximumAliases ) throw new Exception( $"Command '{Name}' has more than {MaximumAliases} aliases." );
+		_aliases.Add( alias );
 		return this;
 	}
+
+	/// <summary>Whether <c>name</c> is this command's name or one of its aliases (no copy, for lookups).</summary>
+	public bool Answers( string name ) => name == Name || _aliases.Contains( name );
 
 	/// <summary>Usage line without the prefix: `ban <target> <length> [reason...]`.</summary>
 	public string Syntax()
 	{
 		var text = new StringBuilder();
 		text.Append( Name );
-		foreach ( var argument in Arguments )
+		foreach ( var argument in _arguments )
 		{
 			var label = argument.IsRemainder ? argument.Name + "..." : argument.Name;
 			text.Append( argument.IsOptional ? " [" + label + "]" : " <" + label + ">" );
@@ -81,7 +87,7 @@ public sealed class SuperuserCommandDescriptor
 	public List<string> ArgumentHelp()
 	{
 		var lines = new List<string>();
-		foreach ( var argument in Arguments )
+		foreach ( var argument in _arguments )
 			lines.Add( argument.Name + ": " + argument.Description + " (" + SuperuserArgumentParser.Expected( argument ) + ")" );
 		return lines;
 	}

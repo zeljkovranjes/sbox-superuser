@@ -92,12 +92,25 @@ public sealed class SuperuserModerationRecord
 		Points = points;
 	}
 
+	/// <summary>
+	/// 1-256 visible characters: no control characters and no invisible formatting (zero-width spaces, right-to-left
+	/// overrides), which would let a player's text look different to staff than what is stored.
+	/// </summary>
 	public static bool IsReason( string text )
 	{
 		if ( string.IsNullOrWhiteSpace( text ) || text.Length > MaximumReasonLength ) return false;
 		foreach ( var character in text )
-			if ( char.IsControl( character ) ) return false;
+			if ( char.IsControl( character ) || IsInvisible( character ) ) return false;
 		return true;
+	}
+
+	// Unicode format characters that change how text shows without being seen; most text leaves at the first test
+	static bool IsInvisible( char character )
+	{
+		if ( character < '\u00AD' ) return false;
+		if ( character == '\u00AD' || character == '\u061C' || character == '\uFEFF' ) return true;
+		if ( character < '\u200B' || character > '\u2069' ) return false;
+		return character <= '\u200F' || (character >= '\u202A' && character <= '\u202E') || character >= '\u2060';
 	}
 
 	/// <summary>Record and request ids: 1-64 lowercase hex digits and dashes, as Guid.NewGuid().ToString() gives.</summary>

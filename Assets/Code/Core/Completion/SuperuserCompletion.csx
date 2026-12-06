@@ -47,11 +47,11 @@ public static class SuperuserCompletion
 		foreach ( var command in catalog )
 		{
 			if ( command.Name == typed ) hint = command.Syntax();
-			if ( command.Name.StartsWith( typed ) ) names.Add( command.Name );
+			if ( Starts( command.Name, typed ) ) names.Add( command.Name );
 			foreach ( var alias in command.Aliases )
 			{
 				if ( alias == typed ) hint = command.Syntax();
-				if ( alias.StartsWith( typed ) ) names.Add( alias );
+				if ( Starts( alias, typed ) ) names.Add( alias );
 			}
 		}
 
@@ -75,7 +75,7 @@ public static class SuperuserCompletion
 				break;
 		}
 
-		return values.Where( value => value.ToLowerInvariant().StartsWith( typed ) ).Take( MaximumSuggestions ).ToList();
+		return values.Where( value => Starts( value.ToLowerInvariant(), typed ) ).Take( MaximumSuggestions ).ToList();
 	}
 
 	// Names starting with the text first, then names containing it, then Steam IDs starting with it; quoted when needed
@@ -85,16 +85,16 @@ public static class SuperuserCompletion
 		sorted.Sort( ( a, b ) => string.CompareOrdinal( a.DisplayName.ToLowerInvariant(), b.DisplayName.ToLowerInvariant() ) );
 		var values = new List<string>();
 		foreach ( var player in sorted )
-			if ( player.DisplayName.ToLowerInvariant().StartsWith( typed ) ) values.Add( Quote( player.DisplayName ) );
+			if ( Starts( player.DisplayName.ToLowerInvariant(), typed ) ) values.Add( Quote( player.DisplayName ) );
 		foreach ( var player in sorted )
 		{
 			var name = player.DisplayName.ToLowerInvariant();
-			if ( typed.Length > 0 && !name.StartsWith( typed ) && name.Contains( typed ) ) values.Add( Quote( player.DisplayName ) );
+			if ( typed.Length > 0 && !Starts( name, typed ) && name.Contains( typed ) ) values.Add( Quote( player.DisplayName ) );
 		}
 
 		if ( SuperuserSteamId.IsDigits( typed ) )
 			foreach ( var player in players )
-				if ( player.SteamId.StartsWith( typed ) ) values.Add( player.SteamId );
+				if ( Starts( player.SteamId, typed ) ) values.Add( player.SteamId );
 		return values.Distinct().Take( MaximumSuggestions ).ToList();
 	}
 
@@ -109,12 +109,16 @@ public static class SuperuserCompletion
 		}
 
 		foreach ( var common in new[] { "5m", "1h", "1d", "1w", "perm" } )
-			if ( common.StartsWith( typed ) ) values.Add( common );
+			if ( Starts( common, typed ) ) values.Add( common );
 		return values;
 	}
 
 	static SuperuserCommandDescriptor Find( List<SuperuserCommandDescriptor> catalog, string name )
-		=> catalog.FirstOrDefault( command => command.Name == name || command.Aliases.Contains( name ) );
+		=> catalog.FirstOrDefault( command => command.Answers( name ) );
+
+	// An ordinal prefix test: string.StartsWith( string ) compares by culture, and StringComparison is out of reach
+	static bool Starts( string text, string prefix )
+		=> text.Length >= prefix.Length && string.CompareOrdinal( text, 0, prefix, 0, prefix.Length ) == 0;
 
 	// Where each token starts, for tokens that start before the caret; quotes keep spaces, as the tokenizer does
 	static List<int> TokenStarts( string text, int from, int caret )
