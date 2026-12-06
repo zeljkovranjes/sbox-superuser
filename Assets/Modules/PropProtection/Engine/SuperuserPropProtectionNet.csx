@@ -1,9 +1,9 @@
 /// <summary>
 /// Prop protection's networked object, spawned by the module on the host. On the host it holds the state and hears
-/// Sandbox's spawn, tool and damage events; on every machine it hooks props (see <see cref="SuperuserPropProtectionHook"/>)
+/// Sandbox's spawn, tool, damage and save events; on every machine it hooks props (see <see cref="SuperuserPropProtectionHook"/>)
 /// and adds buddy options to Sandbox's context menu. A component, so it survives scripts republishing.
 /// </summary>
-public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents, IToolActionEvents, Component.IDamageable.IEvents, IContextMenuEvent
+public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents, IToolActionEvents, Component.IDamageable.IEvents, IContextMenuEvent, Global.ISaveEvents
 {
 	public const int GuardPhysgun = 1;
 	public const int GuardToolgun = 2;
@@ -18,13 +18,8 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 	/// <summary>Which grabs every machine refuses itself (<see cref="GuardPhysgun"/>, …); 0 while the module is off.</summary>
 	[Sync( SyncFlags.FromHost )] public int Guards { get; set; }
 
-	/// <summary>"root id&gt;owner Steam ID" of props whose owner left (Sandbox no longer names an owner for them).</summary>
-	[Sync( SyncFlags.FromHost )] public string Departed { get; set; } = "";
-
 	SuperuserPropProtectionState _state;
 	SuperuserPropProtectionHooks _hooks = new SuperuserPropProtectionHooks();
-	Dictionary<string, string> _departedOwners = new Dictionary<string, string>();
-	string _departedRead = "";
 
 	/// <summary>The host's state (null elsewhere).</summary>
 	public SuperuserPropProtectionState State => _state;
@@ -40,24 +35,27 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 		return null;
 	}
 
+	// A restart (any module toggled, scripts republished) runs End and Begin in the same frame: the guards are
+	// published again at once and every prop shielded at once, so no change reaches the network or a griefer
 	public void Begin( SuperuserPropProtectionBuddies buddies, string buddiesProblem )
 	{
 		_state ??= new SuperuserPropProtectionState();
 		_state.Begin( buddies, buddiesProblem );
+		Publish( Allowed, Buddies, SuperuserPropProtectionRules.Guards( _state.Settings ) );
 	}
 
+	/// <summary>The module stopped: nothing is refused any more (the published pairs stay for a restart).</summary>
 	public void End()
 	{
 		if ( _state is not null ) _state.End();
-		Publish( "", "", 0, "" );
+		Publish( Allowed, Buddies, 0 );
 	}
 
-	public void Publish( string allowed, string buddies, int guards, string departed )
+	public void Publish( string allowed, string buddies, int guards )
 	{
 		if ( Allowed != allowed ) Allowed = allowed;
 		if ( Buddies != buddies ) Buddies = buddies;
 		if ( Guards != guards ) Guards = guards;
-		if ( Departed != departed ) Departed = departed;
 	}
 
 	protected override void OnUpdate()
@@ -68,8 +66,11 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 
 	// ---- Decisions (any machine)
 
-	/// <summary>Whether this player may touch the object in this way: the host's state there, the published pairs elsewhere.</summary>
-	public bool MayTouch( Connection actor, GameObject target, int guard )
+	/// <summary>
+	/// Whether this player may touch the object in this way: the host's state there; elsewhere the published pairs, with
+	/// the owner from the object's networked hook (<paramref name="owner"/>), else from Sandbox's Ownable.
+	/// </summary>
+	public bool MayTouch( Connection actor, GameObject target, int guard, string owner )
 	{
 		if ( target is null ) return true;
 		var root = target.Root;
@@ -81,39 +82,29 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 		}
 
 		if ( (Guards & guard) == 0 || actor is null ) return true;
-		var ownable = root.Components.Get<Ownable>();
-		var owner = ownable is null ? null : ownable.Owner;
-		var ownerId = owner is null ? DepartedOwner( root ) : owner.SteamId.ToString();
+		var ownerId = string.IsNullOrEmpty( owner ) ? OwnableOwner( root ) : owner;
 		if ( ownerId is null ) return true;
 		var actorId = actor.SteamId.ToString();
 		return actorId == ownerId || SuperuserPropProtectionRules.Holds( Allowed, actorId, ownerId );
 	}
 
-	// The Steam ID of a departed owner of this root, from the published list (read again only when it changed)
-	string DepartedOwner( GameObject root )
+	static string OwnableOwner( GameObject root )
 	{
-		var text = Departed ?? "";
-		if ( text == "" ) return null;
-		if ( text != _departedRead )
-		{
-			_departedRead = text;
-			_departedOwners.Clear();
-			var count = 0;
-			foreach ( var pair in text.Split( ',' ) )
-			{
-				if ( ++count > SuperuserPropProtectionRules.MaximumDeparted ) break;
-				var at = pair.IndexOf( '>' );
-				if ( at > 0 ) _departedOwners[pair.Substring( 0, at )] = pair.Substring( at + 1 );
-			}
-		}
-
-		var id = root.Id.ToString();
-		return _departedOwners.ContainsKey( id ) ? _departedOwners[id] : null;
+		var ownable = root.Components.Get<Ownable>();
+		var owner = ownable is null ? null : ownable.Owner;
+		return owner is null ? null : owner.SteamId.ToString();
 	}
 
 	public void Handled( GameObject root, bool held )
 	{
 		if ( IsRunning ) _state.Handled( root, held );
+	}
+
+	/// <summary>An allowed physgun grab check: on the host, Sandbox asks this every tick while a joined player holds the object.</summary>
+	public void Grabbing( GameObject root, Connection grabber )
+	{
+		var local = Connection.Local;
+		if ( IsRunning && grabber is not null && (local is null || grabber.Id != local.Id) ) _state.Grabbing( root );
 	}
 
 	// ---- Sandbox's events (scene-wide; the spawn, tool and damage ones run on the host)
@@ -136,6 +127,25 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 	public void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
 		if ( IsRunning && !e.Cancelled ) _state.Damaging( e );
+	}
+
+	// A save captures the real health and no tags of ours; protection is back as soon as it's written (or failed)
+	public void BeforeSave( string filename )
+	{
+		if ( IsRunning ) _state.BeforeSave();
+	}
+
+	public void AfterSave( string filename )
+	{
+		if ( IsRunning ) _state.AfterSave( Scene );
+	}
+
+	public void BeforeLoad( string filename )
+	{
+	}
+
+	public void AfterLoad( string filename )
+	{
 	}
 
 	// Right-clicking a player offers to add or remove them as a buddy; right-clicking someone's prop names its owner

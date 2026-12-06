@@ -1,33 +1,36 @@
 /// <summary>
 /// What every machine needs to refuse grabs and tool selections before they reach the host: which online players may
-/// touch which owners' props (buddies and higher ranks; owners online or gone less than the grace period), who is
-/// whose buddy, and whose the props of departed owners are. Worked out on the host a few pairs a frame and published
-/// on <see cref="SuperuserPropProtectionNet"/>. The host decides again on every action it sees.
+/// touch which owners' props (buddies and higher ranks; owners online or gone less than the grace period) and who is
+/// whose buddy. Worked out on the host a few pairs a frame and published on <see cref="SuperuserPropProtectionNet"/>
+/// (the text is rebuilt only when a pair changed). Whose a prop is travels with it (its networked hook). The host
+/// decides again on every action it sees.
 /// </summary>
 public sealed class SuperuserPropProtectionRules
 {
-	/// <summary>The most departed owners' props published (each "root id&gt;Steam ID", ~56 characters).</summary>
-	public const int MaximumDeparted = 2048;
 	const int MaximumPlayers = 128;
 	const int MaximumOwners = 256;
 	const int PairsPerFrame = 256;
 	const float SweepSeconds = 1f;
 
-	List<Connection> _players;
+	List<Connection> _players = new List<Connection>();
 	List<string> _ids = new List<string>();
 	List<string> _owners = new List<string>();
 	List<string> _away = new List<string>();
-	List<string> _departed = new List<string>();
-	HashSet<string> _awaySet = new HashSet<string>();
+	List<string> _sorted = new List<string>();
 	HashSet<string> _allowed = new HashSet<string>();
 	HashSet<string> _buddies = new HashSet<string>();
+	HashSet<string> _allowedSent = new HashSet<string>();
+	HashSet<string> _buddiesSent = new HashSet<string>();
+	string _allowedText = "";
+	string _buddiesText = "";
+	bool _sweeping;
 	int _pair;
 	float _sweptAt = -100f;
 
 	/// <summary>One frame of the sweep.</summary>
 	public void Sweep( SuperuserPropProtectionState state, SuperuserPropProtectionNet net )
 	{
-		if ( _players is null )
+		if ( !_sweeping )
 		{
 			if ( RealTime.Now - _sweptAt < SweepSeconds ) return;
 			_sweptAt = RealTime.Now;
@@ -56,14 +59,17 @@ public sealed class SuperuserPropProtectionRules
 		}
 
 		if ( _pair < total ) return;
-		net.Publish( Joined( _allowed ), Joined( _buddies ), Guards( state.Settings ), Joined( _departed ) );
-		_players = null;
+		_sweeping = false;
+		if ( !_allowed.SetEquals( _allowedSent ) ) _allowedText = Joined( _allowed, _allowedSent );
+		if ( !_buddies.SetEquals( _buddiesSent ) ) _buddiesText = Joined( _buddies, _buddiesSent );
+		net.Publish( _allowedText, _buddiesText, Guards( state.Settings ) );
 	}
 
 	// Actors are the players online; owners are those plus the departed owners whose props still stand
 	void Begin( SuperuserPropProtectionState state )
 	{
-		_players = new List<Connection>();
+		_sweeping = true;
+		_players.Clear();
 		_ids.Clear();
 		_owners.Clear();
 		foreach ( var connection in Connection.All )
@@ -76,28 +82,26 @@ public sealed class SuperuserPropProtectionRules
 		}
 
 		state.Departures.Away( _away, MaximumOwners );
-		_awaySet.Clear();
 		foreach ( var id in _away )
-		{
-			if ( _owners.Contains( id ) ) continue;
-			_awaySet.Add( id );
-			_owners.Add( id );
-		}
-
-		state.Props.Departed( _awaySet, _departed, MaximumDeparted );
+			if ( !_owners.Contains( id ) ) _owners.Add( id );
 		_allowed.Clear();
 		_buddies.Clear();
 		_pair = 0;
 	}
 
-	static string Joined( IEnumerable<string> pairs )
+	// The pairs, sorted, as published text; remembered as sent
+	string Joined( HashSet<string> pairs, HashSet<string> sent )
 	{
-		var list = pairs.ToList();
-		list.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
-		return string.Join( ",", list );
+		sent.Clear();
+		sent.UnionWith( pairs );
+		_sorted.Clear();
+		_sorted.AddRange( pairs );
+		_sorted.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
+		return string.Join( ",", _sorted );
 	}
 
-	static int Guards( SuperuserPropProtectionSettings settings )
+	/// <summary>Which grabs every machine refuses itself, from the settings.</summary>
+	public static int Guards( SuperuserPropProtectionSettings settings )
 	{
 		var guards = 0;
 		if ( settings.GuardPhysgun ) guards |= SuperuserPropProtectionNet.GuardPhysgun;

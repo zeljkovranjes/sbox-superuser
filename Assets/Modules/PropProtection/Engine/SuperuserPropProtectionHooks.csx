@@ -1,8 +1,8 @@
 /// <summary>
-/// Hooks objects on this machine: every owned object's root gets <see cref="SuperuserPropProtectionHook"/>, and on the
-/// host it is owned in the state (the spawn event owns most at once; this catches the rest, such as tool-made lights).
-/// The host also hooks every other prop, for prop kills. The scene is listed now and then and worked through a slice
-/// a frame.
+/// Hooks objects on this machine: on the host every owned object's root is owned in the state, which gives it its
+/// networked hook (the spawn event owns most at once; this catches the rest, such as tool-made lights); other machines
+/// put a local <see cref="SuperuserPropProtectionHook"/> on owned roots the host's hasn't reached yet. The host also
+/// hooks every other prop, for prop kills. The scene is listed now and then and worked through a slice a frame.
 /// </summary>
 public sealed class SuperuserPropProtectionHooks
 {
@@ -32,9 +32,9 @@ public sealed class SuperuserPropProtectionHooks
 			var ownable = _owned[i];
 			if ( !ownable.IsValid() ) continue;
 			var root = ownable.GameObject;
-			SuperuserPropProtectionHook.Attach( root );
 			var owner = ownable.Owner;
-			if ( running && owner is not null ) state.Own( root, owner );
+			if ( running && owner is not null && state.Own( root, owner ) is not null ) continue;
+			SuperuserPropProtectionHook.Attach( root );
 		}
 
 		_owned.RemoveRange( _owned.Count - count, count );
