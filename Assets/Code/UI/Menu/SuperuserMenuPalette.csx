@@ -159,7 +159,9 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 			var player = players[i];
 			if ( !Matches( player.Name, typed ) && !player.SteamId.StartsWith( typed ) ) continue;
 			var sub = (player.RankTitle != "" ? player.RankTitle + "   " : "") + player.SteamId;
-			items.Add( Item( "player", player.SteamId, player.Name, sub, "person" ) );
+			var item = Item( "player", player.SteamId, player.Name, sub, "person" );
+			item.Picture = "avatar:" + player.SteamId;
+			items.Add( item );
 			found++;
 		}
 	}

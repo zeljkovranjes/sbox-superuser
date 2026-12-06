@@ -119,9 +119,11 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 	void AddProblem( SuperuserMenuProblem problem )
 	{
 		var row = _problems.AddChild<Sandbox.UI.Panel>( "home-problem" );
-		row.AddChild<Sandbox.UI.Panel>( "home-dot " + (problem.Severity == "red" ? "red" : "amber") );
 		var words = row.AddChild<Sandbox.UI.Panel>( "home-problem-words" );
-		SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( problem.Title ) ) ).AddClass( "home-problem-title" );
+		// The state is the title's colour (red broken or lost, amber waiting), never a dot beside it
+		var title = SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( problem.Title ) ) );
+		title.AddClass( "home-problem-title" );
+		title.AddClass( problem.Severity == "red" ? "red" : "amber" );
 		if ( (problem.Detail ?? "") != "" )
 			SuperuserText.Clamp( words.AddChild( new Sandbox.UI.Label( problem.Detail ) ), 2, 18f ).AddClass( "home-problem-detail" );
 		if ( (problem.Section ?? "") == "" ) return;
@@ -152,11 +154,16 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		ago.AddClass( "home-entry-ago" );
 		_ago.Add( ago );
 		_agoTicks.Add( entry.AtTicks );
+		var avatar = row.AddChild( new SuperuserAvatar() );
+		avatar.AddClass( "home-entry-avatar" );
+		if ( (entry.ActorSteamId ?? "") != "" ) avatar.Show( entry.ActorSteamId );
 		var words = row.AddChild<Sandbox.UI.Panel>( "home-entry-words" );
 		var line = words.AddChild<Sandbox.UI.Panel>( "home-entry-line superuser-clip-joined" );
 		line.AddChild( new Sandbox.UI.Label( entry.Actor ) ).AddClass( "home-entry-actor" );
 		line.AddChild( new Sandbox.UI.Label( entry.Text ) ).AddClass( "home-entry-text" );
-		if ( (entry.Command ?? "") != "" ) SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( entry.Command ) ) ).AddClass( "home-entry-command" );
+		// The command it ran shows on hover only
+		row.TooltipClass = "superuser-tooltip";
+		row.Tooltip = entry.Command ?? "";
 		if ( entry.Outcome == "failed" ) row.AddChild( new SuperuserChip( "Failed", "error" ) ).AddClass( "home-entry-chip" );
 	}
 

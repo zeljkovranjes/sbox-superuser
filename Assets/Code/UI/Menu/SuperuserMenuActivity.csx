@@ -7,6 +7,9 @@ public sealed class SuperuserMenuActivity
 	/// <summary>Who did it ("Hoar", or "Server").</summary>
 	public string Actor { get; set; } = "";
 
+	/// <summary>Their SteamID (for the avatar); "" for the server.</summary>
+	public string ActorSteamId { get; set; } = "";
+
 	/// <summary>What happened, one line ("kicked Ralph: afk").</summary>
 	public string Text { get; set; } = "";
 
