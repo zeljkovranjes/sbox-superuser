@@ -15,6 +15,13 @@ public sealed class SuperuserMapsLookup
 	List<float> _askedAt = new List<float>();
 	int _generation;
 
+	// Idents sbox.game had no package for, and when: not asked again for a while, even after Drop (the engine doesn't
+	// remember "not found", and logs a warning for every ask)
+	List<string> _missing = new List<string>();
+	List<float> _missingAt = new List<float>();
+	const int MostMissing = 64;
+	const float MissingSeconds = 600f;
+
 	/// <summary>Goes up whenever an answer arrives.</summary>
 	public int Version { get; private set; }
 
@@ -26,6 +33,8 @@ public sealed class SuperuserMapsLookup
 	{
 		ident = ident ?? "";
 		if ( _known.ContainsKey( ident ) ) return _known[ident];
+		var missing = _missing.IndexOf( ident );
+		if ( missing >= 0 && RealTime.Now - _missingAt[missing] < MissingSeconds ) return Answer( ident );
 		if ( SuperuserMapsLists.IsIdent( ident ) && !_asking.Contains( ident ) && _asking.Count < MostAsking )
 		{
 			_asking.Add( ident );
@@ -61,12 +70,32 @@ public sealed class SuperuserMapsLookup
 			_askedAt.RemoveAt( at );
 		}
 
+		if ( package is null ) Missing( ident );
 		var info = package is null ? SuperuserMapsInfo.Unknown( ident ) : SuperuserMapsInfo.From( package );
 		info.Ident = ident;
 		info.Known = true;
 		if ( _known.Count >= MostKept ) _known.Clear();
 		_known[ident] = info;
 		Version++;
+	}
+
+	void Missing( string ident )
+	{
+		var at = _missing.IndexOf( ident );
+		if ( at >= 0 )
+		{
+			_missingAt[at] = RealTime.Now;
+			return;
+		}
+
+		if ( _missing.Count >= MostMissing )
+		{
+			_missing.RemoveAt( 0 );
+			_missingAt.RemoveAt( 0 );
+		}
+
+		_missing.Add( ident );
+		_missingAt.Add( RealTime.Now );
 	}
 
 	/// <summary>Once a frame while the page shows: a lookup that never answered frees its place (the ident stays the title).</summary>

@@ -43,6 +43,7 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 	int _shownLookup = -1;
 	int _shownData = -1;
 	int _shownRefusals;
+	SuperuserMapsSeen _refusalsOf;
 	string _refusal = "";
 	float _refusedAt;
 	bool _revealing;
@@ -141,6 +142,7 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 		if ( _detail is not null ) _detail.Forget();
 		if ( _current is not null ) _current.Forget();
 		_selected = "";
+		_refusalsOf = null;
 	}
 
 	public override void Update()
@@ -253,8 +255,9 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 	void Fill( SuperuserMapsNet net, SuperuserMapsSeen seen, SuperuserMenuData data )
 	{
 		_current.Show( seen is null || seen.Map == "" ? null : _lookup.Get( seen.Map ) );
-		var maps = Maps( seen );
 		var tab = _tabs.Value;
+		if ( tab != "browse" ) _localPage = Math.Min( _localPage, Math.Max( 0, (Count( seen, tab == "favourites" ) - 1) / SuperuserMapsBrowser.PageSize ) );
+		var maps = Maps( seen );
 		for ( int i = 0; i < _rows.Count; i++ )
 		{
 			var map = i < maps.Count ? maps[i] : null;
@@ -346,10 +349,15 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 		_revealing = waiting;
 	}
 
+	// Each refusal toasts once, while the page shows: those heard while it was hidden, or kept by another Maps object
+	// (after a module restart), are taken as seen without a toast
 	void Refused( SuperuserMapsSeen seen )
 	{
-		if ( seen is null || seen.Refusals == _shownRefusals ) return;
+		if ( seen is null || (seen == _refusalsOf && seen.Refusals == _shownRefusals) ) return;
+		var fresh = seen == _refusalsOf && seen.Refusal != "";
+		_refusalsOf = seen;
 		_shownRefusals = seen.Refusals;
+		if ( !fresh ) return;
 		_refusal = seen.Refusal;
 		_refusedAt = RealTime.Now;
 		SuperuserToasts.ShowReplacing( _body, "maps", seen.Refusal, "error", "", null );
