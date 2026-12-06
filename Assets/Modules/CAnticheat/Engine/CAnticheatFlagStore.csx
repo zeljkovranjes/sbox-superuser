@@ -19,12 +19,15 @@ public sealed class CAnticheatFlagStore
 
 	/// <summary>
 	/// The saved log (an empty one when there is none yet). A part that can't be read is left out, with a warning and a
-	/// problem on Home for staff; the rest is kept, and new flags never overwrite the part left out.
+	/// problem on Home for staff; the rest is kept, new flags never overwrite the part left out, and it is never deleted:
+	/// one whose text reads but isn't a flag log part this version understands is moved to superuser/damaged/ (copies
+	/// with no good text were already kept there by Superuser's storage, and stay where they are).
 	/// </summary>
 	public CAnticheatFlagLog Load()
 	{
 		var files = Superuser.ModuleFiles( CAnticheatSettings.Module );
 		var parts = new List<string>();
+		var numbers = new List<long>();
 		var problems = new List<string>();
 		long highest = -1;
 		for ( int i = 0; i < files.Count && i < MostSweep; i++ )
@@ -32,25 +35,51 @@ public sealed class CAnticheatFlagStore
 			var name = "canticheat." + files[i];
 			if ( !name.StartsWith( PartPrefix ) || parts.Count >= CAnticheatFlagLog.MostParts * 2 ) continue;
 			var number = PartNumber( name.Substring( PartPrefix.Length ) );
+			if ( number < 0 ) continue;
 			if ( number > highest ) highest = number;
+			string text = null;
 			try
 			{
-				var text = Superuser.ModuleRead( name );
-				if ( text is not null ) parts.Add( text );
+				text = Superuser.ModuleRead( name );
+				if ( text is null ) continue;
 			}
 			catch ( Exception e )
 			{
 				problems.Add( e.Message );
 			}
+
+			parts.Add( text );
+			numbers.Add( number );
 		}
 
-		var log = CAnticheatFlagLog.Read( parts, highest, problems );
+		var log = CAnticheatFlagLog.Read( parts, numbers, highest, problems );
 		Sweep( log, files );
 		if ( problems.Count == 0 ) return log;
-		Log.Warning( $"CAnticheat: {problems.Count} part(s) of the flag log couldn't be read and were left out: {problems[0]}" );
+		var moved = MoveDamaged( log, parts, numbers );
+		var where = moved == 0 ? "the files are kept." : $"{moved} of them were moved to superuser/damaged/, the rest are kept.";
+		Log.Warning( $"CAnticheat: {problems.Count} part(s) of the flag log couldn't be read and were left out ({where}): {problems[0]}" );
 		Superuser.MenuProblem( "canticheat.flaglog", "canticheat.view", "amber", $"CAnticheat: {problems.Count} part(s) of the flag log couldn't be read",
-			"Older flags in them aren't shown; the files are kept. " + problems[0], CAnticheatSettings.Module, "" );
+			$"Older flags in them aren't shown; {where} " + problems[0], CAnticheatSettings.Module, "" );
 		return log;
+	}
+
+	// Moves each left-out part whose text was read to superuser/damaged/ (kept there first, then removed from the
+	// module's files); one that can't be kept stays where it is. How many moved
+	static int MoveDamaged( CAnticheatFlagLog log, List<string> parts, List<long> numbers )
+	{
+		var leftOut = log.LeftOut();
+		var moved = 0;
+		for ( int i = 0; i < parts.Count; i++ )
+		{
+			if ( parts[i] is null || !leftOut.Contains( numbers[i] ) ) continue;
+			var name = PartPrefix + numbers[i];
+			var problem = Superuser.ModuleKeepDamaged( name, parts[i] );
+			if ( problem is null ) problem = Superuser.ModuleDelete( name );
+			if ( problem is null ) moved++;
+			else Log.Warning( $"CAnticheat: the unreadable {name} wasn't moved to superuser/damaged/ and stays: {problem}" );
+		}
+
+		return moved;
 	}
 
 	// The part number in a part file's name, or -1

@@ -24,6 +24,8 @@ public sealed class CAnticheatFlagLog
 	long _nextSeq;
 	// Parts older than this were deleted (or never written): nothing to delete below it
 	long _cleanBelow;
+	// Parts that couldn't be read: never offered for deletion (their owner moves them to superuser/damaged/ or leaves them)
+	HashSet<long> _leftOut = new HashSet<long>();
 
 	public int Count => _flags.Count;
 
@@ -66,12 +68,24 @@ public sealed class CAnticheatFlagLog
 		_dirty.Remove( part );
 	}
 
-	/// <summary>The part numbers whose flags have all gone (their files can be deleted); <see cref="Deleted"/> each.</summary>
+	/// <summary>
+	/// The part numbers whose flags have all gone (their files can be deleted); <see cref="Deleted"/> each. A part that
+	/// couldn't be read is never among them.
+	/// </summary>
 	public List<long> ObsoleteParts()
 	{
 		var parts = new List<long>();
 		var oldest = _flags.Count == 0 ? _nextSeq / PartSize : _flags[0].Seq / PartSize;
-		for ( var part = Math.Max( _cleanBelow, oldest - MostParts ); part < oldest; part++ ) parts.Add( part );
+		for ( var part = Math.Max( _cleanBelow, oldest - MostParts ); part < oldest; part++ )
+			if ( !_leftOut.Contains( part ) ) parts.Add( part );
+		return parts;
+	}
+
+	/// <summary>The part numbers that couldn't be read when the log was, oldest first.</summary>
+	public List<long> LeftOut()
+	{
+		var parts = new List<long>( _leftOut );
+		parts.Sort();
 		return parts;
 	}
 
@@ -96,28 +110,34 @@ public sealed class CAnticheatFlagLog
 	}
 
 	/// <summary>
-	/// Reads saved parts (any order). A part this version can't read (damaged, or from a newer version) is left out and
-	/// said why in <paramref name="problems"/>; the others are kept. Keeps the newest <see cref="MostFlags"/>, and evidence
-	/// only on the newest <see cref="MostWithEvidence"/> that had it. New flags are numbered after
-	/// <paramref name="highestPart"/> (the highest part number on disk, -1 for none), so no part left out is overwritten.
+	/// Reads saved parts (any order): <paramref name="parts"/>[i] is the text of part <paramref name="numbers"/>[i], null
+	/// when its file couldn't be read (its owner says why). A part this version can't read (damaged, or from a newer
+	/// version) is left out, said why in <paramref name="problems"/>, and listed by <see cref="LeftOut"/> (never deleted
+	/// as obsolete); the others are kept. Keeps the newest <see cref="MostFlags"/>, and evidence only on the newest
+	/// <see cref="MostWithEvidence"/> that had it. New flags are numbered after <paramref name="highestPart"/> (the
+	/// highest part number on disk, -1 for none), so no part left out is overwritten.
 	/// </summary>
-	public static CAnticheatFlagLog Read( List<string> parts, long highestPart, List<string> problems )
+	public static CAnticheatFlagLog Read( List<string> parts, List<long> numbers, long highestPart, List<string> problems )
 	{
 		var flags = new List<CAnticheatFlag>();
+		var leftOut = new HashSet<long>();
 		for ( int p = 0; p < parts.Count && p < MostParts * 2; p++ )
 		{
 			try
 			{
-				ReadPart( parts[p], flags );
+				if ( parts[p] is null ) leftOut.Add( numbers[p] );
+				else ReadPart( parts[p], flags );
 			}
 			catch ( Exception e )
 			{
+				leftOut.Add( numbers[p] );
 				if ( problems is not null ) problems.Add( e.Message );
 			}
 		}
 
 		flags.Sort( ( a, b ) => a.Seq.CompareTo( b.Seq ) );
 		var log = new CAnticheatFlagLog();
+		log._leftOut = leftOut;
 		var first = Math.Max( 0, flags.Count - MostFlags );
 		var withEvidence = 0;
 		for ( int i = flags.Count - 1; i >= first; i-- )
