@@ -13,6 +13,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 
 	List<SuperuserMenuPlayer> _madeUp = new List<SuperuserMenuPlayer>();
 	SuperuserMenuFakeModeration _moderation = new SuperuserMenuFakeModeration();
+	SuperuserMenuFakePlayers _people = new SuperuserMenuFakePlayers();
 	bool _filled;
 	int _connections = -1;
 	float _playersAt = -100f;
@@ -65,6 +66,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			page.Sent = true;
 			string list = page.Query.List;
 			if ( list == "restrictions" ) _moderation.AnswerRestrictions( page );
+			else if ( SuperuserMenuFakePlayers.Answers( list ) ) _people.Answer( menu, page );
 			else
 			{
 				page.State = "failed";
@@ -115,16 +117,20 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			request.Undo = error == "" ? UndoFor( menu, name, parsed.Arguments ) : "";
 			var known = error == "" && (name != "set" || Set( menu, line ));
 			if ( error == "" && !known ) error = "No setting has that key.";
+			// Players' records and the Bans list are two made-up stores: a command one of them carries out works
+			var said = known ? _people.Apply( menu, line ) : null;
 			var answer = known ? _moderation.Apply( menu, line ) : "";
-			if ( known && _moderation.LastFailed )
+			var peopleDid = said is not null && !_people.Failed;
+			var listDid = answer != "" && !_moderation.LastFailed;
+			if ( known && (said is not null || answer != "") && !peopleDid && !listDid )
 			{
 				known = false;
-				error = answer;
+				error = said ?? answer;
 				request.Undo = "";
 			}
 			if ( known ) Effect( menu, request, name, parsed.Arguments );
 			AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", known ? "ran /" + line : "tried /" + line, "/" + line, known ? "ok" : "failed", true );
-			menu.Answer( request.Request, known, known ? (answer != "" ? answer : "Done: /" + line) : error );
+			menu.Answer( request.Request, known, known ? (peopleDid ? said : listDid ? answer : "Done: /" + line) : error );
 		}
 	}
 
@@ -273,6 +279,8 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 		}
 		for ( int i = 0; i < _madeUp.Count; i++ ) players.Add( _madeUp[i] );
 		menu.Server().Players = players.Count;
+		_people.Fill( menu );
+		menu.ListChanged( "players" );
 	}
 
 	void MakePlayers( long now )
@@ -363,6 +371,9 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			.Argument( SuperuserArgumentDescriptor.Remainder( "reason", "Why." ).Optional() ) );
 		commands.Add( new SuperuserCommandDescriptor( "ungag", "admin.gag", "Lets a gagged player speak again.", change )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Who to ungag.", SuperuserTargetPolicy.OnlinePlayer ) ) );
+		commands.Add( new SuperuserCommandDescriptor( "note", "admin.players.note", "Adds a private staff note to a player's history; they aren't told.", change )
+			.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose history.", SuperuserTargetPolicy.AnyPlayer ) )
+			.Argument( SuperuserArgumentDescriptor.Remainder( "text", "The note." ) ) );
 		commands.Add( new SuperuserCommandDescriptor( "announce", "admin.announce", "Shows a message to everyone, in chat and centre screen.", change )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "message", "What to say." ) ) );
 		commands.Add( new SuperuserCommandDescriptor( "rank", "admin.ranks.manage", "Gives a player a rank, optionally for a time.", change )
