@@ -31,6 +31,8 @@ public sealed class CAnticheatSettings
 	public bool Alerts { get; private set; }
 	public double AlertSeconds { get; private set; }
 	public double Cooldown { get; private set; }
+	public bool Screenshot { get; private set; }
+	public double ScreenshotSeconds { get; private set; }
 	public bool HeldFloor { get; private set; }
 	public HashSet<string> ExemptGroups { get; private set; } = new HashSet<string>();
 	public HashSet<string> ExemptPlayers { get; private set; } = new HashSet<string>();
@@ -60,6 +62,10 @@ public sealed class CAnticheatSettings
 		Overall( "alerts", "bool", "true", 0, 0, "", "Alert staff", "Staff with canticheat.alerts get a chat line for each flag.", false );
 		Overall( "alerts.seconds", "integer", "30", 0, 600, "", "Seconds between alerts (per player and check)", "Repeated flags of one player by one check are alerted once in this time.", true );
 		Overall( "cooldown", "integer", "10", 1, 300, "", "Seconds between flags (per player and check)", "A check flags the same player at most once in this time; what it blocks stays blocked.", true );
+		Overall( "screenshot", "bool", "true", 0, 0, "", "Screenshot on flag", "Ask the flagged player's machine for a screenshot when a flag is raised (off in dry run; rate limited).", false );
+		Presets( "canticheat.screenshot", "false", "true", "true" );
+		Overall( "screenshot.seconds", "integer", "60", 15, 600, "", "Seconds between flag screenshots (per player)", "CAnticheat asks the same player for a screenshot at most once in this time.", true );
+		Presets( "canticheat.screenshot.seconds", "120", "60", "30" );
 		Overall( "exempt.groups", "list", "", 0, 0, "", "Exempt ranks", "Rank ids no check looks at (comma separated).", false );
 		Overall( "exempt.players", "list", "", 0, 0, "", "Exempt players", "Steam IDs no check looks at (comma separated).", false );
 		Overall( "weapons.exempt", "list", "", 0, 0, "", "Exempt weapons", "Weapons no shot check looks at: the name of the weapon's prefab file (mp5 for weapons/mp5/mp5.prefab) or of its object.", false );
@@ -123,6 +129,8 @@ public sealed class CAnticheatSettings
 		Alerts = Superuser.SettingBool( "canticheat.alerts" );
 		AlertSeconds = Superuser.SettingNumber( "canticheat.alerts.seconds" );
 		Cooldown = Superuser.SettingNumber( "canticheat.cooldown" );
+		Screenshot = Superuser.SettingBool( "canticheat.screenshot" );
+		ScreenshotSeconds = Superuser.SettingNumber( "canticheat.screenshot.seconds" );
 		HeldFloor = Superuser.SettingBool( "canticheat.heldfloor" );
 		ExemptGroups = Words( Superuser.SettingValue( "canticheat.exempt.groups" ) );
 		ExemptPlayers = Words( Superuser.SettingValue( "canticheat.exempt.players" ) );

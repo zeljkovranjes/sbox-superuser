@@ -10,6 +10,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	const int TickBudget = 8;
 	const double PushSeconds = 0.5;
 	const double FaultSeconds = 10;
+	const int MostWaitingShots = 16;
 
 	List<CAnticheatCheck> _checks = new List<CAnticheatCheck>();
 	CAnticheatSettings _settings = new CAnticheatSettings();
@@ -21,12 +22,15 @@ public sealed class CAnticheatModule : SuperuserModule
 	CAnticheatEnforcer _enforcer = new CAnticheatEnforcer();
 	Dictionary<string, double> _flaggedAt = new Dictionary<string, double>();
 	Dictionary<string, bool> _enforced = new Dictionary<string, bool>();
+	CAnticheatScreenshotLimiter _screenshots = new CAnticheatScreenshotLimiter();
+	List<string> _waitingShots = new List<string>();
 	GameObject _ticker;
 	bool _running;
 	bool _changed;
 	double _tickedAt = -100;
 	double _pushedAt = -100;
 	double _faultedAt = -100;
+	double _watchedShotsAt = -100;
 	// When the newest flag went on Home (RealTime); it leaves Home once flags stop for a while
 	double _problemAt = -1;
 	const double ProblemSeconds = 900;
@@ -72,6 +76,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	public override void Stop()
 	{
 		_running = false;
+		_waitingShots.Clear();
 		_store.Save( _log, true );
 		_store.SaveStrikes( _strikes, UnixSeconds(), _settings.Decay, true );
 		for ( int i = 0; i < _checks.Count; i++ )
@@ -166,6 +171,7 @@ public sealed class CAnticheatModule : SuperuserModule
 			_store.Save( _log, false );
 			_store.SaveStrikes( _strikes, UnixSeconds(), _settings.Decay, false );
 			Push( now );
+			WatchScreenshots( now );
 		}
 		catch ( Exception e )
 		{
@@ -184,6 +190,22 @@ public sealed class CAnticheatModule : SuperuserModule
 		Superuser.MenuChanged( "canticheat.summary" );
 		Superuser.MenuChanged( "canticheat.checks" );
 		Superuser.MenuChanged( "canticheat.flags" );
+	}
+
+	// While any flag screenshot is still arriving, notify open evidence panels once it finishes
+	void WatchScreenshots( double now )
+	{
+		if ( _waitingShots.Count == 0 || now - _watchedShotsAt < PushSeconds ) return;
+		_watchedShotsAt = now;
+		var done = false;
+		for ( int i = _waitingShots.Count - 1; i >= 0; i-- )
+		{
+			if ( Superuser.ScreenshotStatus( _waitingShots[i] ) == "waiting" ) continue;
+			_waitingShots.RemoveAt( i );
+			done = true;
+		}
+
+		if ( done ) Superuser.MenuChanged( "canticheat.evidence" );
 	}
 
 	// ---- Events: each check that is on hears them; a check that throws is logged and the others still run
@@ -388,14 +410,14 @@ public sealed class CAnticheatModule : SuperuserModule
 		var decision = logOnly
 			? new CAnticheatDecision( CAnticheatActions.Log, "the check only logs this one", _settings.DryRun )
 			: CAnticheatActions.Decide( own, _settings.Action, check.Actions(), strikes, counts ? _settings.KickAt : 0, counts ? _settings.BanAt : 0, _settings.DryRun );
-		var flag = Record( check, player, reason, facts, strikes, decision );
+		var flag = Record( check, player, reason, facts, strikes, decision, logOnly );
 		_flaggedAt[key] = now;
 		_enforced[key] = decision.Enforced;
 		Act( check, player, flag, decision );
 		return decision.Enforced;
 	}
 
-	CAnticheatFlag Record( CAnticheatCheck check, Connection player, string reason, string facts, double strikes, CAnticheatDecision decision )
+	CAnticheatFlag Record( CAnticheatCheck check, Connection player, string reason, string facts, double strikes, CAnticheatDecision decision, bool logOnly )
 	{
 		var flag = new CAnticheatFlag();
 		// A letter first: the id is part of the evidence file's name, a lowercase key
@@ -408,11 +430,36 @@ public sealed class CAnticheatModule : SuperuserModule
 		flag.Strikes = strikes;
 		flag.Action = decision.Action;
 		flag.DryRun = decision.DryRun;
-		var bundle = _evidence.Bundle( player.Id, RealTime.Now, flag.At, flag.Check, $"{flag.Name}: {flag.Reason}. {decision.Why}.", facts );
+		flag.ScreenshotId = CaptureScreenshot( check, player, flag.Reason, logOnly );
+		var bundle = _evidence.Bundle( player.Id, RealTime.Now, flag.At, flag.Check, $"{flag.Name}: {flag.Reason}. {decision.Why}.", facts, flag.ScreenshotId );
 		flag.HasEvidence = _store.WriteEvidence( flag.Id, bundle );
 		_store.DeleteEvidence( _log.Add( flag ) );
 		_changed = true;
 		return flag;
+	}
+
+	// Asks the flagged player's machine for a screenshot when enabled, not in dry run, not a review note and within limits
+	string CaptureScreenshot( CAnticheatCheck check, Connection player, string reason, bool logOnly )
+	{
+		if ( logOnly || !_settings.Screenshot || _settings.DryRun || player is null ) return "";
+		var steamId = player.SteamId.ToString();
+		var now = RealTime.Now;
+		if ( !_screenshots.CanTake( steamId, now, _settings.ScreenshotSeconds ) ) return "";
+		string id = null;
+		try
+		{
+			id = Superuser.RequestScreenshot( player, $"CAnticheat ({check.Title()}): {reason}" );
+		}
+		catch ( Exception e )
+		{
+			Fault( check, e );
+			return "";
+		}
+
+		if ( string.IsNullOrEmpty( id ) || !SuperuserScreenshotRecord.IsId( id ) ) return "";
+		_screenshots.Record( steamId, now, _settings.ScreenshotSeconds );
+		if ( _waitingShots.Count < MostWaitingShots ) _waitingShots.Add( id );
+		return id;
 	}
 
 	void Act( CAnticheatCheck check, Connection player, CAnticheatFlag flag, CAnticheatDecision decision )
@@ -454,7 +501,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	}
 
 	/// <summary>The checks, flags and evidence for the menu, a page at a time (the host checked canticheat.view).</summary>
-	public override string MenuPage( Connection caller, string list, string key, string search, int page ) => CAnticheatPages.Page( this, list, key, search, page );
+	public override string MenuPage( Connection caller, string list, string key, string search, int page ) => CAnticheatPages.Page( this, caller, list, key, search, page );
 
 	public static long UnixNow() => (DateTime.UtcNow.Ticks - 621355968000000000L) / 10000000L;
 

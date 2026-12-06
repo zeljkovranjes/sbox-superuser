@@ -58,7 +58,7 @@ public sealed class CAnticheatEvidence
 	/// the last <see cref="TickSeconds"/> frame by frame, what the check saw (<paramref name="detail"/>, plain words), its
 	/// figures (<paramref name="facts"/>, <see cref="CAnticheatFacts"/> as JSON text, or ""), and when (<paramref name="at"/>, UTC Unix seconds), as JSON text.
 	/// </summary>
-	public string Bundle( Guid id, double now, long at, string check, string detail, string facts )
+	public string Bundle( Guid id, double now, long at, string check, string detail, string facts, string screenshotId )
 	{
 		var history = Find( id ) ?? new CAnticheatHistory();
 		var bundle = history.Bundle( now, Seconds );
@@ -67,6 +67,7 @@ public sealed class CAnticheatEvidence
 		bundle["check"] = JsonValue.Create( check ?? "" );
 		bundle["detail"] = JsonValue.Create( detail ?? "" );
 		bundle["facts"] = CAnticheatFacts.Parse( facts );
+		if ( !string.IsNullOrEmpty( screenshotId ) ) bundle["screenshot"] = JsonValue.Create( screenshotId );
 		return bundle.ToJsonString();
 	}
 }

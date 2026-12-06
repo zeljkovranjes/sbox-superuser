@@ -107,9 +107,18 @@
 		letter-spacing: $track;
 		text-transform: uppercase;
 		color: $text-2;
-
+		&.ok { color: $green; }
 		&.warn { color: $amber; }
 		&.error { color: $red-text; }
+	}
+
+	.ac-shot-row
+	{
+		flex-direction: row;
+		flex-shrink: 0;
+		align-items: center;
+		justify-content: space-between;
+		gap: $s-3;
 	}
 
 	.ac-heading

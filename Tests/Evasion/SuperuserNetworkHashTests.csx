@@ -21,6 +21,9 @@ public static class SuperuserNetworkHashTests
 			&& SuperuserNetworkHash.IsPublic( "8.8.8.8" ) );
 		Check( failures, "anything else is no address", SuperuserNetworkHash.Address( "steamid:76561199000000001" ) == ""
 			&& SuperuserNetworkHash.Address( "256.1.1.1" ) == "" && SuperuserNetworkHash.Address( "1::2::3" ) == "" && SuperuserNetworkHash.Address( "1.2.3" ) == "" );
+		Check( failures, "IsPublic rejects malformed and non-IP strings", !SuperuserNetworkHash.IsPublic( "steamid:76561199000000001" )
+			&& !SuperuserNetworkHash.IsPublic( "1.2" ) && !SuperuserNetworkHash.IsPublic( "999.1.1.1" ) && !SuperuserNetworkHash.IsPublic( "not:an:ip" )
+			&& SuperuserNetworkHash.IsPublic( "203.0.113.7" ) && SuperuserNetworkHash.IsPublic( "2001:db8:0:0:0:0:0:1" ) );
 		Check( failures, "subnets", SuperuserNetworkHash.Subnet( "1.2.3.4" ) == "1.2.3.0/24" && SuperuserNetworkHash.Subnet( "2001:db8:0:0:0:0:0:1" ) == "2001:db8:0::/48" );
 
 		var salt = SuperuserNetworkHash.NewRandom();

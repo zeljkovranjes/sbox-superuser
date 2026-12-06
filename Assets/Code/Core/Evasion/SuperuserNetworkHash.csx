@@ -64,14 +64,17 @@ public static class SuperuserNetworkHash
 		if ( address.IndexOf( ':' ) < 0 )
 		{
 			var bytes = address.Split( '.' );
+			if ( bytes.Length != 4 ) return false;
 			var a = Number( bytes[0], 10, 3 );
 			var b = Number( bytes[1], 10, 3 );
+			if ( a < 0 || b < 0 || a > 255 || b > 255 ) return false;
 			if ( a == 0 || a == 10 || a == 127 ) return false;
 			if ( (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168) || (a == 169 && b == 254) || (a == 100 && b >= 64 && b <= 127) ) return false;
 			return true;
 		}
 
 		var first = Number( address.Substring( 0, address.IndexOf( ':' ) ), 16, 4 );
+		if ( first < 0 ) return false;
 		if ( address == "0:0:0:0:0:0:0:0" || address == "0:0:0:0:0:0:0:1" ) return false;
 		return (first & 0xfe00) != 0xfc00 && (first & 0xffc0) != 0xfe80;
 	}

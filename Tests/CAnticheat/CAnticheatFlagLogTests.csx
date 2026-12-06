@@ -79,7 +79,42 @@ public static class CAnticheatFlagLogTests
 		Check( failures, "no evidence is swept while a part is left out", unread.StaleEvidence( onDisk ).Count == 0 );
 		var stale = copy.StaleEvidence( onDisk );
 		Check( failures, "orphaned evidence is swept when every part reads", stale.Count == 1 && stale[0] == "orphan" );
+
+		CheckScreenshots( failures );
 		return failures;
+	}
+
+	static void CheckScreenshots( List<string> failures )
+	{
+		var shotLog = new CAnticheatFlagLog();
+		var withShot = Flag( 600, "camera" );
+		withShot.ScreenshotId = "1796580000-abcdef123456";
+		var withoutShot = Flag( 601, "camera" );
+		shotLog.Add( withShot );
+		shotLog.Add( withoutShot );
+		Check( failures, "row omits screenshot when empty and includes it when set", withoutShot.Row()["screenshot"] is null && withShot.Row()["screenshot"].GetValue<string>() == "1796580000-abcdef123456" );
+		var shotPart = shotLog.Part( 0 );
+		var shotCopy = CAnticheatFlagLog.Read( new List<string> { shotPart }, new List<long> { 0 }, 0, new List<string>() );
+		Check( failures, "screenshot id survives part save/read and missing field reads empty", shotCopy.Find( "f600" ).ScreenshotId == "1796580000-abcdef123456" && shotCopy.Find( "f601" ).ScreenshotId == "" );
+
+		var badRow = withShot.Row();
+		badRow["screenshot"] = JsonValue.Create( "../bad-id" );
+		var badThrown = false;
+		try
+		{
+			CAnticheatFlag.Read( badRow, "bad" );
+		}
+		catch ( Exception )
+		{
+			badThrown = true;
+		}
+
+		Check( failures, "malformed screenshot id in saved flag is rejected", badThrown );
+
+		var evidence = new CAnticheatEvidence();
+		var bundleWith = JsonNode.Parse( evidence.Bundle( Guid.Empty, 10, 1000, "camera", "detail", "", "1796580000-abcdef123456" ) ) as JsonObject;
+		var bundleWithout = JsonNode.Parse( evidence.Bundle( Guid.Empty, 10, 1000, "camera", "detail", "", "" ) ) as JsonObject;
+		Check( failures, "evidence bundle writes screenshot id only when present", bundleWith["screenshot"].GetValue<string>() == "1796580000-abcdef123456" && bundleWithout["screenshot"] is null );
 	}
 
 	static CAnticheatFlag Flag( int i, string check )
