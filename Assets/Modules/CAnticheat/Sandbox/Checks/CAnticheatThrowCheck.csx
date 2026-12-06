@@ -1,0 +1,99 @@
+/// <summary>
+/// Throw and launch speed: the player's own machine says how hard to throw. A hand throw sends the velocity it wants
+/// (Sandbox's is the hand's throw speed, 500 units/s, the way the player looks) and a physgun launch sends the force
+/// (2000 units/s); the host applies either as it comes. This check reads the object's speed just before and just after
+/// the push and holds the change against what the tool throws. Blocking takes the excess off, so the object flies at
+/// what the tool allows.
+/// </summary>
+public sealed class CAnticheatThrowCheck : CAnticheatPropCheck
+{
+	// Sandbox's Physgun.LaunchForce: the speed one launch adds (units/s)
+	const float LaunchSpeed = 2000f;
+	const int MostPending = 64;
+
+	List<Rigidbody> _bodies = new List<Rigidbody>();
+	List<Vector3> _before = new List<Vector3>();
+	List<Connection> _who = new List<Connection>();
+	List<float> _limits = new List<float>();
+	List<bool> _launches = new List<bool>();
+
+	public override string Id() => "throw";
+	public override string Title() => "Throw speed";
+	public override string Description() => "Objects thrown by hand or launched with the physgun much faster than the hand or the physgun throws: the player's game names the speed and the server applies it. Blocking takes the excess off the throw.";
+	public override string Blind() => "Throws within the slack, speed a physgun gives what it holds by swinging it (that follows the player's view, as in normal play), and objects thrown by addon tools.";
+
+	public override void Define()
+	{
+		Setting( "slack", "integer", "Speed slack (%)", "How much faster than the tool's own throw an object may leave.", 0, 400, "50", "25", "10", false );
+		Setting( "margin", "integer", "Speed margin (units/s)", "Speed on top of the slack, for knocks and gravity in the same physics step.", 0, 2000, "300", "200", "100", true );
+	}
+
+	public override void Join( Component hook )
+	{
+		var props = hook as CAnticheatPropHook;
+		if ( props is not null ) props.Throw = this;
+	}
+
+	/// <summary>
+	/// A physgun launch, freeze or unfreeze the player's machine asked for (the host asks the object first, then pushes):
+	/// the speed now is the speed before the push.
+	/// </summary>
+	public void Launching( GameObject root, IPhysgunEvent.GrabEvent e )
+	{
+		if ( e.Cancelled || root is null || !Watching( e.Grabber ) ) return;
+		Remember( root.Components.Get<Rigidbody>(), e.Grabber, LaunchSpeed, true );
+	}
+
+	/// <summary>A hand let go of an object to throw it (the push lands right after).</summary>
+	public void Thrown( GameObject root, Player player )
+	{
+		var who = player.Network.Owner;
+		if ( root is null || !Watching( who ) ) return;
+		var carry = player.Components.Get<PlayerCarry>();
+		var body = carry is null ? null : carry.HeldBody;
+		if ( body is null || !body.IsValid() || body.GameObject.Root != root ) body = root.Components.Get<Rigidbody>();
+		Remember( body, who, carry is null ? 500f : carry.ThrowSpeed, false );
+	}
+
+	void Remember( Rigidbody body, Connection who, float limit, bool launch )
+	{
+		if ( body is null || !body.IsValid() || !body.MotionEnabled || _bodies.Count >= MostPending ) return;
+		for ( int i = 0; i < _bodies.Count; i++ )
+			if ( _bodies[i] == body ) return;
+		_bodies.Add( body );
+		_before.Add( body.Velocity );
+		_who.Add( who );
+		_limits.Add( limit );
+		_launches.Add( launch );
+	}
+
+	/// <summary>Once a physics step: the push of each throw noted since has landed.</summary>
+	public void Settle()
+	{
+		for ( int i = 0; i < _bodies.Count; i++ ) Judge( _bodies[i], _before[i], _who[i], _limits[i], _launches[i] );
+		_bodies.Clear();
+		_before.Clear();
+		_who.Clear();
+		_limits.Clear();
+		_launches.Clear();
+	}
+
+	void Judge( Rigidbody body, Vector3 before, Connection who, float limit, bool launch )
+	{
+		// A freeze stops the body: no push to judge
+		if ( body is null || !body.IsValid() || !body.MotionEnabled || !Watching( who ) ) return;
+		var push = body.Velocity - before;
+		var change = push.Length;
+		var allowed = limit * (1f + (float)Number( "slack" ) / 100f) + (float)Number( "margin" );
+		if ( change <= allowed ) return;
+		var name = CAnticheatReach.Name( body.GameObject.Root );
+		var tool = launch ? "launched with the physgun" : "thrown by hand";
+		var facts = new CAnticheatFacts()
+			.Text( "object", name )
+			.Add( "speed added (units/s)", Math.Round( change ) )
+			.Add( "tool's throw (units/s)", Math.Round( limit ) )
+			.Add( "allowed (units/s)", Math.Round( allowed ) );
+		if ( !FlagWith( who, $"{name} {tool} at {Math.Round( change )} units/s, the {(launch ? "physgun" : "hand")} throws at {Math.Round( limit )}", facts.Json() ) ) return;
+		body.Velocity = before + push.Normal * allowed;
+	}
+}
