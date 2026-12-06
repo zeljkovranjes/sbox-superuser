@@ -21,7 +21,7 @@ public sealed class CAnticheatBeatBook
 	public const string Ignored = "ignored";
 
 	Dictionary<string, CAnticheatBeatState> _players = new Dictionary<string, CAnticheatBeatState>();
-	long _number;
+	string _prefix;
 
 	/// <summary>This run's mark, the first part of every nonce (8 hex digits).</summary>
 	public string Run { get; private set; }
@@ -29,6 +29,7 @@ public sealed class CAnticheatBeatBook
 	public CAnticheatBeatBook( string run )
 	{
 		Run = run ?? "";
+		_prefix = Run + "-";
 	}
 
 	/// <summary>
@@ -40,9 +41,14 @@ public sealed class CAnticheatBeatBook
 	{
 		var state = State( player, true );
 		if ( state is null ) return null;
-		if ( state.Open.Count >= MostOpen ) Drop( state, 0 );
-		_number++;
-		var nonce = Run + "-" + _number + "-" + (random ?? "");
+		if ( state.Open.Count >= MostOpen )
+		{
+			NoteForgotten( state, state.Open[0] );
+			Drop( state, 0 );
+		}
+
+		state.Number++;
+		var nonce = _prefix + state.Number + "-" + (random ?? "");
 		state.Open.Add( nonce );
 		state.SentAt.Add( now );
 		state.DueAt.Add( due );
@@ -53,7 +59,7 @@ public sealed class CAnticheatBeatBook
 	public string Answer( string player, string nonce, string proof, string expected, double now )
 	{
 		if ( string.IsNullOrEmpty( nonce ) || nonce.Length > MostNonce ) return Unknown;
-		if ( !nonce.StartsWith( Run + "-" ) ) return Ignored;
+		if ( !nonce.StartsWith( _prefix ) ) return Ignored;
 		var state = State( player, false );
 		if ( state is null ) return Unknown;
 		if ( state.Answered.Contains( nonce ) ) return Replayed;
@@ -81,9 +87,10 @@ public sealed class CAnticheatBeatBook
 			return Late;
 		}
 
-		// Too old to remember is late; a number this run never gave out, or one sent with another random part, was made up
+		// Wrong proof is forged; only a challenge that actually fell out of this player's expired/open lists can be late
+		if ( proof != expected ) return Forged;
 		var number = Number( nonce );
-		return number > 0 && number <= _number && !Changed( state, nonce ) ? Late : Unknown;
+		return number > 0 && number <= state.ForgottenExpired && !Changed( state, nonce ) ? Late : Unknown;
 	}
 
 	/// <summary>Moves the player's challenges past due to the expired ones; their misses in a row now.</summary>
@@ -94,6 +101,7 @@ public sealed class CAnticheatBeatBook
 		for ( int i = state.Open.Count - 1; i >= 0; i-- )
 		{
 			if ( now < state.DueAt[i] ) continue;
+			if ( state.Expired.Count >= MostKept ) NoteForgotten( state, state.Expired[0] );
 			Remember( state.Expired, state.Open[i] );
 			state.ExpiredAt.Add( state.DueAt[i] );
 			if ( state.ExpiredAt.Count > state.Expired.Count ) state.ExpiredAt.RemoveAt( 0 );
@@ -154,6 +162,12 @@ public sealed class CAnticheatBeatBook
 		kept.Add( nonce );
 	}
 
+	static void NoteForgotten( CAnticheatBeatState state, string nonce )
+	{
+		var number = Number( nonce );
+		if ( number > state.ForgottenExpired ) state.ForgottenExpired = number;
+	}
+
 	// The middle part of "<run>-<number>-<random>", or 0
 	static long Number( string nonce )
 	{
@@ -169,7 +183,7 @@ public sealed class CAnticheatBeatBook
 		return value;
 	}
 
-	// The same number as a challenge the player has open or expired, with another random part
+	// The same number as a challenge the player has open, expired or answered, with another random part
 	static bool Changed( CAnticheatBeatState state, string nonce )
 	{
 		var head = nonce.Substring( 0, nonce.LastIndexOf( '-' ) + 1 );
@@ -177,6 +191,8 @@ public sealed class CAnticheatBeatBook
 			if ( state.Open[i].StartsWith( head ) ) return true;
 		for ( int i = 0; i < state.Expired.Count; i++ )
 			if ( state.Expired[i].StartsWith( head ) ) return true;
+		for ( int i = 0; i < state.Answered.Count; i++ )
+			if ( state.Answered[i].StartsWith( head ) ) return true;
 		return false;
 	}
 }
