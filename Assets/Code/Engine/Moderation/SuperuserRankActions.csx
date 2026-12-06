@@ -106,6 +106,8 @@ public static class SuperuserRankActions
 	{
 		var who = state.Who( target );
 		if ( state.Data.Owners.Contains( target ) ) return $"{who} is an owner.";
+		// The listen server's host and the game's admins are owners while connected
+		if ( state.Resolver.RankGroup( target ) == SuperuserGroup.OwnerId ) return $"{who} is an owner while connected.";
 		var user = state.Data.Ranks.User( target );
 		var rank = Names( user is null ? new List<string>() : user.Groups() );
 		if ( user is null || !user.IsTemporary ) return $"{who} is {rank}.";
