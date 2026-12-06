@@ -48,6 +48,7 @@ public sealed class CAnticheatNet : Component
 		var holder = scene.CreateObject( true );
 		holder.Name = "CAnticheat net";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
+		Superuser.Own( holder );
 		var net = holder.Components.Create<CAnticheatNet>();
 		if ( Networking.IsActive ) holder.NetworkSpawn();
 		return net;

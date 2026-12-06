@@ -137,6 +137,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		_ticker = scene.CreateObject( true );
 		_ticker.Name = "CAnticheat";
 		_ticker.Flags = _ticker.Flags | GameObjectFlags.NotSaved;
+		Superuser.Own( _ticker );
 		_ticker.Components.Create<CAnticheatTicker>().Module = this;
 	}
 
