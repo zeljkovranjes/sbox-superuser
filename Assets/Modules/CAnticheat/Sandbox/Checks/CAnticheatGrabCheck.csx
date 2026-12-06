@@ -141,13 +141,16 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 	/// <summary>Once a physics step (<see cref="CAnticheatPropHook"/>): the holds and pickups noted since, now every listener has answered.</summary>
 	public void Settle()
 	{
-		for ( int i = 0; i < _asks.Count; i++ ) Refused( _asks[i], _askRoots[i], _askWho[i] );
-		_asks.Clear();
-		_askRoots.Clear();
-		_askWho.Clear();
-		for ( int i = 0; i < _carries.Count; i++ ) Pickup( _carries[i], _carryRoots[i] );
-		_carries.Clear();
-		_carryRoots.Clear();
+		if ( _asks.Count == 0 && _carries.Count == 0 ) return;
+		try
+		{
+			for ( int i = 0; i < _asks.Count; i++ ) Refused( _asks[i], _askRoots[i], _askWho[i] );
+			for ( int i = 0; i < _carries.Count; i++ ) Pickup( _carries[i], _carryRoots[i] );
+		}
+		finally
+		{
+			ClearTransient();
+		}
 	}
 
 	// Repeated holds the server's rules refused (host-only refusals and 1-2 s prop-protection sync lag are skipped)

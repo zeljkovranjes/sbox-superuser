@@ -79,8 +79,15 @@ public sealed class CAnticheatThrowCheck : CAnticheatPropCheck
 	/// <summary>Once a physics step: the push of each throw noted since has landed.</summary>
 	public void Settle()
 	{
-		for ( int i = 0; i < _bodies.Count; i++ ) Judge( _bodies[i], _before[i], _who[i], _limits[i], _launches[i] );
-		ClearTransient();
+		if ( _bodies.Count == 0 ) return;
+		try
+		{
+			for ( int i = 0; i < _bodies.Count; i++ ) Judge( _bodies[i], _before[i], _who[i], _limits[i], _launches[i] );
+		}
+		finally
+		{
+			ClearTransient();
+		}
 	}
 
 	public override void ClearTransient()

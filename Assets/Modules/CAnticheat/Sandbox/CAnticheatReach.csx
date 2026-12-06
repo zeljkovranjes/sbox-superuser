@@ -222,7 +222,7 @@ public static class CAnticheatReach
 		}
 
 		var host = SuperuserHost.Find( root.Scene );
-		return host is not null && host.State is not null && host.State.Modules.Grabbing( host.State, grabber, root, carry );
+		return host is not null && host.State is not null && host.State.Modules.Grabbing( host.State, host.Adapter, grabber, root, carry );
 	}
 
 	/// <summary>Whether the server's rules let the player select the object with the toolgun (asked of the object, as Sandbox asks it).</summary>

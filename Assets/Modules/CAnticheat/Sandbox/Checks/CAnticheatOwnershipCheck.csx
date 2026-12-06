@@ -135,13 +135,18 @@ public sealed class CAnticheatOwnershipCheck : CAnticheatPropCheck
 	public void Settle()
 	{
 		if ( _asks.Count == 0 ) return;
-		for ( int i = 0; i < _asks.Count; i++ )
+		try
 		{
-			if ( _askBlocked[i] || !_asks[i].Cancelled ) continue;
-			SettleRefused( i );
+			for ( int i = 0; i < _asks.Count; i++ )
+			{
+				if ( _askBlocked[i] || !_asks[i].Cancelled ) continue;
+				SettleRefused( i );
+			}
 		}
-
-		ClearTransient();
+		finally
+		{
+			ClearTransient();
+		}
 	}
 
 	void SettleRefused( int i )
