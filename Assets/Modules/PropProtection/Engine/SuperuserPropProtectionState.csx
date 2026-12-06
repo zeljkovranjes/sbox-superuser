@@ -24,6 +24,8 @@ public sealed class SuperuserPropProtectionState
 	bool _shielding;
 	bool _saving;
 	bool _fullNoted;
+	float _adoptedFrame = -1f;
+	bool _adoptAgain;
 	Guid _breaking;
 	string _breakingFor = "";
 	SuperuserPropProtectionRules _rules = new SuperuserPropProtectionRules();
@@ -68,6 +70,14 @@ public sealed class SuperuserPropProtectionState
 		if ( !Running ) return;
 		var scene = net.Scene;
 		if ( _saving ) AfterSave( scene );
+		if ( _adoptAgain )
+		{
+			// more tool actions came in the frame of the last pass: one more pass covers them all
+			_adoptAgain = false;
+			_adoptedFrame = Time.Now;
+			if ( Settings.GuardDamage ) Props.AdoptHealth();
+		}
+
 		StepShields();
 		if ( RealTime.Now - _passedAt >= PassSeconds )
 		{
@@ -354,7 +364,6 @@ public sealed class SuperuserPropProtectionState
 			}
 
 			if ( paste ) Unpass( root );
-			if ( SuperuserPropProtectionProps.IsWeapon( root ) ) continue;
 			var record = Own( root, player );
 			if ( record is null )
 			{
@@ -413,7 +422,13 @@ public sealed class SuperuserPropProtectionState
 	/// <summary>A tool (an addon's unbreakable/health tool) may just have given a closed shield health: adopt it now, before anyone's shot lands.</summary>
 	public void Tooled( IToolActionEvents.PostActionData e )
 	{
-		if ( Settings.GuardDamage ) Props.AdoptHealth();
+		if ( !Settings.GuardDamage ) return;
+		if ( _adoptedFrame == Time.Now ) _adoptAgain = true;
+		else
+		{
+			_adoptedFrame = Time.Now;
+			Props.AdoptHealth();
+		}
 	}
 
 	// ---- Prop kills and passing through players
@@ -429,8 +444,7 @@ public sealed class SuperuserPropProtectionState
 	bool AbsentIgniterPvp( GameObject victim, DamageInfo info )
 	{
 		if ( _breakingFor == "" || ServerSettings.AllowPvp ) return false;
-		var weapon = info.Weapon;
-		if ( !weapon.IsValid() || weapon.Root.Id != _breaking ) return false;
+		// any weapon: the bracket spans only Kill's synchronous call tree, which is that explosion and the chain it sets off
 		var player = victim.Components.Get<Player>();
 		var connection = player is null ? null : player.Network.Owner;
 		return connection is not null && connection.SteamId.ToString() != _breakingFor;

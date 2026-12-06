@@ -96,10 +96,10 @@ public sealed class SuperuserPropProtectionProps
 		return count;
 	}
 
-	/// <summary>Whether an object stands on its own in the world: not a weapon (picked up, it sits in its carrier's inventory) and not parented into anything.</summary>
-	public static bool Standalone( GameObject root ) => root.Root.Id == root.Id && !IsWeapon( root );
+	/// <summary>Whether an object stands on its own in the world, not parented into anything (a picked-up weapon sits in its carrier's inventory).</summary>
+	public static bool Standalone( GameObject root ) => root.Root.Id == root.Id;
 
-	/// <summary>Weapons are never owned: dropped, Sandbox names the dropper, but whoever picks one up carries it.</summary>
+	/// <summary>Dropped weapons are never owned through the Ownable scan: Sandbox names the dropper, but whoever picks one up carries it. Weapons spawned or pasted into the world are owned as usual.</summary>
 	public static bool IsWeapon( GameObject root ) => root.Components.Get<BaseCombatWeapon>() is not null;
 
 	/// <summary>Takes an owner's name off their objects (their shields too), so anyone may touch them; how many there were.</summary>
@@ -251,6 +251,13 @@ public sealed class SuperuserPropProtectionProps
 		var body = record.Body;
 		if ( !body.IsValid() ) return;
 		Adopt( record );
+		if ( body.IsOnFire && record.Burning && record.FireAllowed )
+		{
+			// an allowed fire closed by a re-shield (a save, a module toggle) keeps burning it down
+			Open( record );
+			return;
+		}
+
 		if ( body.IsOnFire && !record.Burning )
 		{
 			Open( record );
@@ -268,7 +275,10 @@ public sealed class SuperuserPropProtectionProps
 	public void AdoptHealth()
 	{
 		foreach ( var record in _all )
+		{
 			if ( record.Shielded && !record.IsOpen ) Adopt( record );
+			else if ( !record.Shielded && record.IsOwned ) Shield( record );
+		}
 	}
 
 	static void Adopt( SuperuserPropProtectionProp record )
