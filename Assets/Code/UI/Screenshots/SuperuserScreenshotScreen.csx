@@ -29,6 +29,8 @@ public sealed class SuperuserScreenshotScreen : PanelComponent
 		holder.Name = ObjectName;
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
 		holder.NetworkMode = NetworkMode.Never;
+		// Sandbox's map cleanup on a listen host would remove it (and an open viewer) otherwise
+		Superuser.Own( holder );
 		var panel = holder.Components.Create<ScreenPanel>();
 		panel.ZIndex = 210;
 		return holder.Components.Create<SuperuserScreenshotScreen>();

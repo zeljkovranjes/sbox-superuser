@@ -284,7 +284,8 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 			return;
 		}
 
-		if ( _id != "" ) return;
+		// Only from the page asked for: a list cached from an earlier visit (another page, or older) never picks
+		if ( _id != "" || shots.ListedPage( _steamId ) != _page ) return;
 		var listed = shots.Listed( _steamId );
 		if ( listed.Count == 0 ) return;
 		_id = listed[0];
@@ -364,6 +365,7 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		}
 
 		if ( _waiting ) return $"Waiting for {_name.Text}'s game… {(int)(RealTime.Now - _askedAt)} s";
+		if ( shots.ListedPage( _steamId ) == 0 ) return "Loading the list…";
 		return shots.ListedTotal( _steamId ) == 0 && shots.Listed( _steamId ).Count == 0 ? "No screenshots of this player are kept." : "";
 	}
 
