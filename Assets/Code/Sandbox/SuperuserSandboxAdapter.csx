@@ -1,15 +1,12 @@
 /// <summary>
 /// Superuser in Sandbox: Sandbox's admins are owners, a banned player is turned away before loading in, a gag mutes the
-/// player in Sandbox's voice mute list on every machine, Sandbox's spawn, tool, physgun and carry events reach the
-/// modules, and Sandbox's cleanups leave Superuser's own objects alone. Lives on Superuser's object, so it exists on
-/// every machine.
+/// player in Sandbox's voice mute list on every machine, and Sandbox's spawn, tool, physgun and carry events reach the
+/// modules. Lives on Superuser's object, so it exists on every machine.
 /// </summary>
-public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents, ICleanupEvents
+public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConnectionEvents, Global.ISpawnEvents, IToolActionEvents
 {
 	const float WatchSeconds = 1f;
 	const int MaximumGagged = 256;
-	// How far up from a cleaned-up object its ancestors are checked for Superuser's tag
-	const int MaximumTagDepth = 64;
 
 	HashSet<string> _silenced = new HashSet<string>();
 	SuperuserSandboxGrabs _grabs = new SuperuserSandboxGrabs();
@@ -87,28 +84,5 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	{
 		var host = SuperuserHost.Find( Scene );
 		return host is null ? null : host.State;
-	}
-
-	// Whole-map and per-player cleanups: Superuser's and the modules' own objects (tagged, or under a tagged object)
-	// stay; the cleanup itself always goes ahead
-	public void OnCleaningUp( CleanupEvent e )
-	{
-		if ( e.Objects is null ) return;
-		for ( var i = e.Objects.Count - 1; i >= 0; i-- )
-		{
-			if ( IsOwn( e.Objects[i] ) ) e.Objects.RemoveAt( i );
-		}
-	}
-
-	static bool IsOwn( GameObject target )
-	{
-		var current = target;
-		for ( var depth = 0; depth < MaximumTagDepth && current is not null; depth++ )
-		{
-			if ( current.Tags.Has( SuperuserTags.Own ) ) return true;
-			current = current.Parent;
-		}
-
-		return false;
 	}
 }

@@ -17,8 +17,8 @@ public sealed class SuperuserSandboxBoot : GameObjectSystem, Global.IConnectionE
 		if ( Scene.IsEditor || !SuperuserHost.IsHostMachine() || SuperuserHost.Find( Scene ) is not null ) return;
 		var holder = Scene.CreateObject( true );
 		holder.Name = "Superuser";
-		holder.Tags.Add( SuperuserTags.Own );
-		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
+		// Hidden: Sandbox's whole-map cleanup skips hidden objects, so the cleanup leaves Superuser running
+		holder.Flags = holder.Flags | GameObjectFlags.NotSaved | GameObjectFlags.Hidden;
 		holder.Components.Create<SuperuserHost>();
 		holder.Components.Create<SuperuserSandboxAdapter>();
 		if ( Networking.IsActive ) holder.NetworkSpawn();

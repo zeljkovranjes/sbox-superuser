@@ -201,6 +201,18 @@ public static class Superuser
 	}
 
 	/// <summary>
+	/// Marks an object the module created for itself as its own, so the game's map cleanup leaves it (and everything
+	/// under it) alone: it is flagged <see cref="GameObjectFlags.Hidden"/>, which also keeps it out of the editor's
+	/// hierarchy. Call it on the host whenever the module creates the object. Never give such an object an owner
+	/// (Sandbox's Ownable): a player's cleanup removes what they own.
+	/// </summary>
+	public static void Own( GameObject target )
+	{
+		if ( target is null || !target.IsValid() ) throw new Exception( "Superuser.Own needs a valid object." );
+		target.Flags = target.Flags | GameObjectFlags.Hidden;
+	}
+
+	/// <summary>
 	/// Whether the player with this Steam ID holds a permission (exact key), online or not: from the saved ranks and
 	/// owners, plus the owners who are online now (a listen host, the game's admins). False for anything but a Steam ID.
 	/// </summary>
