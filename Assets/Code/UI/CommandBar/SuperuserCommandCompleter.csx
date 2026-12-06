@@ -57,7 +57,7 @@ public static class SuperuserCommandCompleter
 	{
 		var players = data.Players();
 		var named = 0;
-		for ( int i = 0; i < players.Count; i++ )
+		for ( int i = 0; i < players.Count && i < SuperuserArgumentParser.MaximumOnlinePlayers; i++ )
 			if ( Names( players[i], value ) ) named++;
 		if ( named == 0 ) return false;
 		for ( int i = 0; i < players.Count && rows.Count < SuperuserCompletion.MaximumSuggestions; i++ )

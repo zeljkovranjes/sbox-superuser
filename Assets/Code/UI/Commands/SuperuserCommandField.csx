@@ -237,7 +237,7 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 	string Named( string steamId )
 	{
 		var players = SuperuserMenuSections.Data( this ).Players();
-		for ( int i = 0; i < players.Count; i++ )
+		for ( int i = 0; i < players.Count && i < SuperuserArgumentParser.MaximumOnlinePlayers; i++ )
 			if ( players[i].SteamId == steamId ) return players[i].Name;
 		return steamId;
 	}
