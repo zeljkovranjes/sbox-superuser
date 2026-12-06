@@ -13,12 +13,12 @@ public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEv
 	SuperuserPlayerCommandsWorld _world;
 	SuperuserPlayerCommandsLocal _local = new SuperuserPlayerCommandsLocal();
 
-	/// <summary>The host's state (made on first use); null on other machines.</summary>
+	/// <summary>The host's state (made on first use, once Superuser is ready); null on other machines and until then.</summary>
 	public SuperuserPlayerCommandsWorld World
 	{
 		get
 		{
-			if ( _world is not null || !SuperuserHost.IsHostMachine() ) return _world;
+			if ( _world is not null || !SuperuserHost.IsHostMachine() || !Superuser.IsReady() ) return _world;
 			_world = new SuperuserPlayerCommandsWorld();
 			_world.Load( Scene );
 			return _world;
@@ -143,7 +143,7 @@ public sealed class SuperuserPlayerCommandsNet : Component, Global.IConnectionEv
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		Superuser.Own( holder );
 		var net = holder.Components.Create<SuperuserPlayerCommandsNet>();
-		if ( Networking.IsActive ) holder.NetworkSpawn();
+		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 		return net;
 	}
 }

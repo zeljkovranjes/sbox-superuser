@@ -85,6 +85,34 @@ What vanish can't do:
 
 <br>
 
+## Player-hosted games
+
+When a player hosts from their own game, that player is an owner while they
+host, and Superuser keeps its data in their data folder (`superuser/`).
+
+When the host leaves and s&box hands the game to another player, Superuser
+moves with it. The leaving host hands the new host its owners, ranks, bans,
+gags, warnings, punishment rules, module switches and module settings and
+files, unsaved changes included, and the new host enforces them at once.
+Whoever hosted the game before stays an owner of it; the new host keeps the
+rank they had and isn't made an owner for hosting. Menus carry on with the new
+host.
+
+The new host keeps that data in memory for the rest of the game: changes made
+after the switch aren't saved to any disk, and the new host's own Superuser
+data is left as it was. The leaving host's data stays as it was when they left.
+
+What doesn't move: the audit and chat logs, backups, screenshots and the
+ban-evasion identities (hashes of players' addresses and machines). The new
+host starts those afresh, in memory. If nothing usable arrives (for example
+the old host's Superuser hadn't finished loading), the new host runs Superuser
+with no owners, ranks or bans until the game ends, and tells staff why.
+
+Sandbox itself treats whoever hosts as an admin in its own menus; that is the
+game's rule, not Superuser's.
+
+<br>
+
 #### License
 
 Licensed under the [MIT license](LICENSE).

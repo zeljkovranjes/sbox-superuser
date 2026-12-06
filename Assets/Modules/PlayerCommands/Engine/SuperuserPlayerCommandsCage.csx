@@ -35,7 +35,7 @@ public static class SuperuserPlayerCommandsCage
 			Part( root, new Vector3( Inside + Bar * 0.5f, along, Height * 0.5f ), new Vector3( Bar, Bar, Height ) );
 		}
 
-		if ( Networking.IsActive ) root.NetworkSpawn();
+		if ( Networking.IsActive ) root.NetworkSpawn( true, null );
 		return root;
 	}
 

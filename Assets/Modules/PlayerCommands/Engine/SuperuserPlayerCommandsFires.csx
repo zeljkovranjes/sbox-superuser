@@ -8,11 +8,11 @@
 public sealed class SuperuserPlayerCommandsFires
 {
 	public const string Prefab = "/prefabs/engine/ignite.prefab";
+	public const string FlameTag = "superuser_burn_flames";
 	public const int MaximumBurning = 64;
 	public const string DamageSetting = "playercommands.burndamage";
 	public const float DefaultDamage = 5f;
 	public const float DamageSeconds = 0.5f;
-
 	List<string> _ids = new List<string>();
 	List<GameObject> _flames = new List<GameObject>();
 	List<Player> _bodies = new List<Player>();
@@ -56,6 +56,7 @@ public sealed class SuperuserPlayerCommandsFires
 		var flames = GameObject.Clone( Prefab, config );
 		if ( flames is null || !flames.IsValid() ) return "The fire effect couldn't be loaded.";
 		flames.Flags = flames.Flags | GameObjectFlags.NotSaved;
+		flames.Tags.Add( FlameTag );
 		foreach ( var damage in flames.Components.GetAll<FireDamage>( FindMode.EverythingInSelfAndDescendants ).ToList() ) damage.Destroy();
 		foreach ( var emitter in flames.Components.GetAll<ParticleModelEmitter>( FindMode.EverythingInSelfAndDescendants ) )
 			emitter.Target = player.Body;
@@ -118,6 +119,13 @@ public sealed class SuperuserPlayerCommandsFires
 		for ( var i = _ids.Count - 1; i >= 0; i-- ) RemoveAt( i );
 	}
 
+	/// <summary>Removes any leftover flame effects in the scene when the module starts.</summary>
+	public void Clean( Scene scene )
+	{
+		if ( scene is null ) return;
+		foreach ( var flame in scene.FindAllWithTag( FlameTag ).ToList() )
+			if ( flame.IsValid() && !flame.IsDestroyed ) flame.Destroy();
+	}
 	void RemoveAt( int index )
 	{
 		if ( _flames[index].IsValid() ) _flames[index].Destroy();

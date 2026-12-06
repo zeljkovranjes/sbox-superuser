@@ -55,12 +55,12 @@ public sealed class SuperuserPlayerCommandsServer
 	public string SaveSchedule() => Superuser.ModuleWrite( ScheduleFile, Schedule.Write().ToJsonString() );
 
 	/// <summary>
-	/// Why a joining player is turned away (locked or not whitelisted, without the bypass permission), or null. The game's
-	/// own admins (owners while online) always get in, so they can come back and unlock.
+	/// Why a joining player is turned away (locked or not whitelisted, without the bypass permission), or null. Owners
+	/// always get in, so they can come back and unlock.
 	/// </summary>
 	public string JoinRefusal( Connection client )
 	{
-		if ( client is null || Gate.Mode == SuperuserPlayerCommandsGate.Open || Permissions.Has( client, Permissions.Admin ) ) return null;
+		if ( client is null || Gate.Mode == SuperuserPlayerCommandsGate.Open ) return null;
 		var id = SuperuserPlayerCommandsBodies.Id( client );
 		if ( Reload.IsReturning( id, SuperuserUtc.Seconds( DateTime.UtcNow ) ) ) return null;
 		return Gate.Refusal( id, Superuser.Has( client, BypassPermission ) );
@@ -69,14 +69,16 @@ public sealed class SuperuserPlayerCommandsServer
 	/// <summary>
 	/// The first start in a scene (a server start, a restart, a map change): players who connected before the gate was
 	/// listening and whom it refuses are sent away. Later starts in the same scene (a module toggle, a script reload) leave
-	/// the players who are on alone, as the lock promises. The scene remembers with a small marker object.
+	/// the players who are on alone, as the lock promises. The scene remembers with a small marker object, host-only and
+	/// handed to a new host with the scene when the host of a player-hosted game leaves, so a host change isn't a first start.
 	/// </summary>
 	public void GateFirstPlayers( Scene scene )
 	{
 		if ( scene is null || scene.FindAllWithTag( GateMarkTag ).Any() ) return;
 		var mark = scene.CreateObject( true );
 		mark.Name = "Superuser player commands: gate listening";
-		mark.Flags = mark.Flags | GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
+		mark.NetworkMode = NetworkMode.Never;
+		mark.Flags = mark.Flags | GameObjectFlags.NotSaved;
 		mark.Tags.Add( GateMarkTag );
 		Superuser.Own( mark );
 		if ( Gate.Mode == SuperuserPlayerCommandsGate.Open ) return;

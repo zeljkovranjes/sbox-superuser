@@ -366,7 +366,10 @@ public static class Superuser
 	public static bool Has( Connection player, string permission )
 	{
 		var id = SuperuserHostState.PlayerId( player );
-		return id is not null && State().Has( id, permission );
+		if ( id is null ) return false;
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( host is null || host.State is null ) throw new Exception( "This part of Superuser runs on the host only." );
+		return host.State.Has( id, permission ) || (host.State.IsPermission( permission ) && host.State.IsRuntimeOwner( host.Adapter, player ));
 	}
 
 	/// <summary>
@@ -500,6 +503,17 @@ public static class Superuser
 	/// player left first), "failed", or "" for an id the host doesn't keep (never asked, or removed since).
 	/// </summary>
 	public static string ScreenshotStatus( string id ) => State().Screenshots.Status( id );
+
+	/// <summary>
+	/// Whether Superuser runs on this machine as the host and has loaded its data. A module's object can be on the host
+	/// before that (a player who took over a player-hosted game gets the old host's objects with the scene): make the
+	/// module's host state only once this is true, or it can't read its files or settings.
+	/// </summary>
+	public static bool IsReady()
+	{
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		return host is not null && host.State is not null && host.State.IsReady;
+	}
 
 	static SuperuserHostState State()
 	{

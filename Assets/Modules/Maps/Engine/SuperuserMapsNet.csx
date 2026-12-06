@@ -11,12 +11,12 @@ public sealed class SuperuserMapsNet : Component
 	bool _halted;
 	SuperuserMapsSeen _seen = new SuperuserMapsSeen();
 
-	/// <summary>The host's state (made on first use); null on other machines.</summary>
+	/// <summary>The host's state (made on first use, once Superuser is ready); null on other machines and until then.</summary>
 	public SuperuserMapsHost Host
 	{
 		get
 		{
-			if ( _host is not null || _halted || !SuperuserHost.IsHostMachine() ) return _host;
+			if ( _host is not null || _halted || !SuperuserHost.IsHostMachine() || !Superuser.IsReady() ) return _host;
 			_host = new SuperuserMapsHost();
 			_host.Load();
 			return _host;
@@ -140,7 +140,7 @@ public sealed class SuperuserMapsNet : Component
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		Superuser.Own( holder );
 		var net = holder.Components.Create<SuperuserMapsNet>();
-		if ( Networking.IsActive ) holder.NetworkSpawn();
+		if ( Networking.IsActive ) holder.NetworkSpawn( true, null );
 		return net;
 	}
 }
