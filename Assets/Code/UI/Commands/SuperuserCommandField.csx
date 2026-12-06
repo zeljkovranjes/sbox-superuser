@@ -16,6 +16,7 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 	SuperuserAvatar _avatar;
 	SuperuserSegmented _presets;
 	SuperuserToggle _toggle;
+	SuperuserDropdown _choice;
 	string _pickedId = "";
 	string _pickedName = "";
 	string _seen = "";
