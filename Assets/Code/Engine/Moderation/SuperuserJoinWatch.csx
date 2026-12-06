@@ -1,8 +1,10 @@
 /// <summary>
-/// Tells staff (holders of admin.players.history) when a returning offender or a flagged account joins: a ban that
+/// Tells staff when a returning offender or a flagged account joins: a ban that
 /// ended lately, active warning points, recent kicks, a staff link to a banned account, a ban-evasion score, or a
 /// module's flag (<see cref="Superuser.JoinAlert"/>, e.g. CAnticheat's). What one frame finds about a player goes out
-/// as one notice; later finds (a score a few seconds on) follow as their own. The alert stays for staff's Home and
+/// as one notice per permission; later finds (a score a few seconds on) follow as their own. Each line says which
+/// permission sees it: history findings need admin.players.history, ban-evasion findings (staff links, the score)
+/// admin.evasion.review; notices, /alerts and Home show each staff member only their lines. The alert stays for staff's Home and
 /// /alerts while the player is online, until dismissed.
 /// </summary>
 public sealed class SuperuserJoinWatch
@@ -10,10 +12,10 @@ public sealed class SuperuserJoinWatch
 	public const int MaximumAlerts = 32;
 
 	List<SuperuserJoinAlert> _alerts = new List<SuperuserJoinAlert>();
-	// New lines per player not yet told to staff (sent once a frame)
-	Dictionary<string, List<string>> _untold = new Dictionary<string, List<string>>();
-	// Players whose alert staff already heard (later lines say "more on")
-	HashSet<string> _told = new HashSet<string>();
+	// New lines per player not yet told to staff, as indexes into their alert (sent once a frame)
+	Dictionary<string, List<int>> _untold = new Dictionary<string, List<int>>();
+	// Per player, the permissions whose holders already heard about them (later lines say "more on")
+	Dictionary<string, HashSet<string>> _told = new Dictionary<string, HashSet<string>>();
 
 	/// <summary>Goes up whenever an alert is added, grows, is dismissed or goes (the player left).</summary>
 	public int Version { get; private set; }
@@ -21,35 +23,56 @@ public sealed class SuperuserJoinWatch
 	/// <summary>The alerts of players online now, newest first (a copy).</summary>
 	public List<SuperuserJoinAlert> Current() => _alerts.ToList();
 
+	/// <summary>The alerts as <c>actor</c> may see them (only their permitted lines; alerts with none left out), newest first.</summary>
+	public List<SuperuserJoinAlert> Visible( SuperuserHostState state, string actor )
+	{
+		var allowed = new HashSet<string>();
+		var asked = new HashSet<string>();
+		var visible = new List<SuperuserJoinAlert>();
+		foreach ( var alert in _alerts )
+		{
+			for ( var i = 0; i < alert.Count; i++ )
+			{
+				var permission = alert.Permission( i );
+				if ( asked.Add( permission ) && state.Has( actor, permission ) ) allowed.Add( permission );
+			}
+
+			var seen = alert.For( allowed );
+			if ( seen is not null ) visible.Add( seen );
+		}
+
+		return visible;
+	}
+
 	/// <summary>A player joined: what their history and staff decisions say, when the setting is on.</summary>
 	public void Joined( SuperuserHostState state, Connection connection, string steamId )
 	{
 		if ( !Enabled( state ) ) return;
 		var now = SuperuserHostState.Now();
 		var days = (int)state.Settings.Registry.Number( SuperuserCoreSettings.AlertsDays );
-		var lines = SuperuserReturningOffender.Reasons( state.Data.Ledger, state.Data.Punishment.Warnings, steamId, now, days );
+		foreach ( var line in SuperuserReturningOffender.Reasons( state.Data.Ledger, state.Data.Punishment.Warnings, steamId, now, days ) )
+			Add( steamId, connection.DisplayName, line, SuperuserPermissions.History, true );
 		var identity = state.Data.Identities.Find( steamId );
 		if ( identity is not null )
 			foreach ( var banned in identity.Links().Take( 3 ) )
-				lines.Add( $"Linked by staff to {banned}, a banned account." );
-		foreach ( var line in lines ) Add( steamId, connection.DisplayName, line, true );
+				Add( steamId, connection.DisplayName, $"Linked by staff to {banned}, a banned account.", SuperuserPermissions.EvasionReview, true );
 	}
 
 	/// <summary>
-	/// Something more about a player online now (a ban-evasion score, a module's flag); <c>tell</c>: staff hear it too
-	/// (false when the caller told them already). Null when kept, else why not.
+	/// Something more about a player online now (a ban-evasion score, a module's flag), for holders of
+	/// <c>permission</c>; <c>tell</c>: they hear it too (false when the caller told them already). Null when kept, else why not.
 	/// </summary>
-	public string Flag( SuperuserHostState state, string steamId, string line, bool tell )
+	public string Flag( SuperuserHostState state, string steamId, string line, string permission, bool tell )
 	{
 		if ( !Enabled( state ) ) return null;
 		var connection = state.FindPlayer( steamId );
 		if ( connection is null ) return $"{steamId} isn't online.";
 		if ( string.IsNullOrWhiteSpace( line ) ) return "A join alert needs a line of text.";
-		Add( steamId, connection.DisplayName, line, tell );
+		Add( steamId, connection.DisplayName, line, permission, tell );
 		return null;
 	}
 
-	void Add( string steamId, string name, string line, bool tell )
+	void Add( string steamId, string name, string line, string permission, bool tell )
 	{
 		var alert = Find( steamId );
 		if ( alert is null )
@@ -63,14 +86,14 @@ public sealed class SuperuserJoinWatch
 			}
 		}
 
-		if ( !alert.Add( line ) ) return;
+		if ( !alert.Add( line, permission ) ) return;
 		Version++;
 		if ( !tell ) return;
-		if ( !_untold.ContainsKey( steamId ) ) _untold[steamId] = new List<string>();
-		_untold[steamId].Add( alert.Lines().Last() );
+		if ( !_untold.ContainsKey( steamId ) ) _untold[steamId] = new List<int>();
+		_untold[steamId].Add( alert.Count - 1 );
 	}
 
-	/// <summary>Sends what this frame found, one notice per player.</summary>
+	/// <summary>Sends what this frame found: per player, one notice to the holders of each line's permission.</summary>
 	public void Update( SuperuserHostState state, SuperuserHost host )
 	{
 		if ( _untold.Count == 0 ) return;
@@ -78,9 +101,22 @@ public sealed class SuperuserJoinWatch
 		{
 			var alert = Find( steamId );
 			if ( alert is null ) continue;
-			var head = _told.Contains( steamId ) ? $"Join alert, more on {alert.Name} ({steamId}):" : $"Join alert: {alert.Name} ({steamId}):";
-			_told.Add( steamId );
-			state.TellHolders( host, SuperuserPermissions.History, head + " " + string.Join( " ", _untold[steamId] ) + $" (/history {steamId})" );
+			if ( !_told.ContainsKey( steamId ) ) _told[steamId] = new HashSet<string>();
+			var byPermission = new Dictionary<string, List<string>>();
+			foreach ( var index in _untold[steamId] )
+			{
+				if ( index >= alert.Count ) continue;
+				var permission = alert.Permission( index );
+				if ( !byPermission.ContainsKey( permission ) ) byPermission[permission] = new List<string>();
+				byPermission[permission].Add( alert.Line( index ) );
+			}
+
+			foreach ( var permission in byPermission.Keys )
+			{
+				var head = _told[steamId].Add( permission ) ? $"Join alert: {alert.Name} ({steamId}):" : $"Join alert, more on {alert.Name} ({steamId}):";
+				var more = permission == SuperuserPermissions.EvasionReview ? $" (/evasion {steamId})" : $" (/history {steamId})";
+				state.TellHolders( host, permission, head + " " + string.Join( " ", byPermission[permission] ) + more );
+			}
 		}
 
 		_untold.Clear();

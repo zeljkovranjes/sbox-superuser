@@ -53,6 +53,20 @@ public static class SuperuserJoinAlertTests
 		ledger.Lift( Lisa, SuperuserModerationKind.Ban, Mod, "Appeal", Now - 3600 );
 		Check( failures, "a lifted ban says so", SuperuserReturningOffender.Reasons( ledger, policy, Lisa, Now, 30 )[0] == "Ban for 'Griefing' was lifted 1h ago." );
 		Check( failures, "a clean player has none", SuperuserReturningOffender.Reasons( ledger, policy, Mod, Now, 30 ).Count == 0 );
+
+		// Ban-evasion findings are only for those who may review ban evasion
+		var alert = new SuperuserJoinAlert( Ralph, "Ralph", Now );
+		alert.Add( "1 active warning point.", "admin.players.history" );
+		alert.Add( "Linked by staff to 76561199000000005, a banned account.", "admin.evasion.review" );
+		alert.Add( "Ban evasion: Score 105: likely evading the ban on 76561199000000005.", "admin.evasion.review" );
+		var historyOnly = alert.For( new HashSet<string> { "admin.players.history" } );
+		var both = alert.For( new HashSet<string> { "admin.players.history", "admin.evasion.review" } );
+		Check( failures, "a history-only reader sees no ban-evasion line", historyOnly is not null && historyOnly.Count == 1
+			&& historyOnly.Line( 0 ) == "1 active warning point." && both.Count == 3 );
+		var evasionOnly = new SuperuserJoinAlert( Lisa, "Lisa", Now );
+		evasionOnly.Add( "Ban evasion: Score 90.", "admin.evasion.review" );
+		Check( failures, "an alert with no line a reader may see is left out", evasionOnly.For( new HashSet<string> { "admin.players.history" } ) is null );
+		Check( failures, "control characters in a line become spaces", alert.Add( "CAnticheat:\n3 flags", "admin.players.history" ) && alert.Line( 3 ) == "CAnticheat: 3 flags" );
 		return failures;
 	}
 

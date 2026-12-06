@@ -390,7 +390,7 @@ public static class Superuser
 		var state = State();
 		var id = SuperuserHostState.PlayerId( player );
 		if ( id is null ) return "That connection isn't a player.";
-		return state.JoinWatch.Flag( state, id, text, true );
+		return state.JoinWatch.Flag( state, id, text, SuperuserPermissions.History, true );
 	}
 
 	/// <summary>Physgun grabs and hand pickups of this object reach the modules, where the game has them (players are always watched).</summary>
