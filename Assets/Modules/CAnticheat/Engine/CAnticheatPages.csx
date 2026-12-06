@@ -10,12 +10,12 @@ public static class CAnticheatPages
 	const long Day = 86400;
 
 	/// <summary>The page, or null for a list it doesn't know.</summary>
-	public static string Page( CAnticheatModule module, string list, string key, string search, int page )
+	public static string Page( CAnticheatModule module, Connection caller, string list, string key, string search, int page )
 	{
 		if ( list == "canticheat.summary" ) return Wrap( One( Summary( module ) ), 1 );
 		if ( list == "canticheat.checks" ) return Checks( module, Math.Max( 0, page ) );
-		if ( list == "canticheat.flags" ) return Flags( module, key ?? "", (search ?? "").Trim().ToLowerInvariant(), Math.Max( 0, page ) );
-		if ( list == "canticheat.evidence" ) return Evidence( module, key ?? "" );
+		if ( list == "canticheat.flags" ) return Flags( module, caller, key ?? "", (search ?? "").Trim().ToLowerInvariant(), Math.Max( 0, page ) );
+		if ( list == "canticheat.evidence" ) return Evidence( module, caller, key ?? "" );
 		return null;
 	}
 
@@ -67,16 +67,18 @@ public static class CAnticheatPages
 		return Wrap( items, checks.Count );
 	}
 
-	static string Flags( CAnticheatModule module, string key, string search, int page )
+	static string Flags( CAnticheatModule module, Connection caller, string key, string search, int page )
 	{
 		var check = key.StartsWith( "player:" ) ? "" : key;
 		var steamId = key.StartsWith( "player:" ) ? key.Substring( 7 ) : "";
 		var total = new int[1];
 		var flags = module.Flags.Page( check, steamId, search, page, Size, total );
+		var canShot = MaySeeScreenshots( caller );
 		var items = new JsonArray();
 		foreach ( var flag in flags )
 		{
 			var row = flag.Row();
+			if ( !canShot ) row.Remove( "screenshot" );
 			row["checkTitle"] = JsonValue.Create( Title( module, flag.Check ) );
 			items.Add( row );
 		}
@@ -84,16 +86,30 @@ public static class CAnticheatPages
 		return Wrap( items, total[0] );
 	}
 
-	static string Evidence( CAnticheatModule module, string flagId )
+	static string Evidence( CAnticheatModule module, Connection caller, string flagId )
 	{
 		var flag = module.Flags.Find( flagId );
 		if ( flag is null ) return Wrap( new JsonArray(), 0 );
+		var canShot = MaySeeScreenshots( caller );
 		var row = flag.Row();
 		row["checkTitle"] = JsonValue.Create( Title( module, flag.Check ) );
 		var text = flag.HasEvidence ? module.Store.ReadEvidence( flag.Id ) : null;
-		row["bundle"] = text is null ? null : JsonNode.Parse( text );
+		var bundle = text is null ? null : JsonNode.Parse( text ) as JsonObject;
+		if ( !canShot )
+		{
+			row.Remove( "screenshot" );
+			if ( bundle is not null ) bundle.Remove( "screenshot" );
+		}
+		else if ( flag.ScreenshotId != "" )
+		{
+			row["screenshotStatus"] = JsonValue.Create( Superuser.ScreenshotStatus( flag.ScreenshotId ) );
+		}
+
+		row["bundle"] = bundle;
 		return Wrap( One( row ), 1 );
 	}
+
+	static bool MaySeeScreenshots( Connection caller ) => caller is not null && Superuser.Has( caller, SuperuserPermissions.Screenshot );
 
 	static string Title( CAnticheatModule module, string id )
 	{

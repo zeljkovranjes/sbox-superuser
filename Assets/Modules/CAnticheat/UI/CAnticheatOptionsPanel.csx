@@ -30,9 +30,10 @@ public sealed class CAnticheatOptionsPanel : Sandbox.UI.Panel
 		Group( scroll, "Strikes", true, "Each flag adds strikes; enough of them kick or ban whatever the check's action.",
 			"canticheat.strikes.kick,canticheat.strikes.ban,canticheat.strikes.decay,canticheat.ban.minutes" );
 		Group( scroll, "Alerts", true, "Staff holding canticheat.alerts get a chat line for each flag.", "canticheat.alerts" );
+		Group( scroll, "Screenshots", true, "Ask the flagged player's machine for a screenshot when a flag is raised (off in dry run).", "canticheat.screenshot" );
 		Group( scroll, "Exemptions", true, "No check looks at anyone listed here. Owners and holders of canticheat.exempt are always exempt.",
 			"canticheat.exempt.groups,canticheat.exempt.players" );
-		Group( scroll, "Advanced", false, "", "canticheat.alerts.seconds,canticheat.cooldown" );
+		Group( scroll, "Advanced", false, "", "canticheat.alerts.seconds,canticheat.cooldown,canticheat.screenshot.seconds" );
 		BuildCopies( scroll );
 	}
 

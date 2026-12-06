@@ -11,6 +11,9 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 	Sandbox.UI.Label _who;
 	Sandbox.UI.Label _what;
 	Sandbox.UI.Label _outcome;
+	Sandbox.UI.Panel _shotRow;
+	Sandbox.UI.Label _shotStatus;
+	SuperuserButton _shotButton;
 	Sandbox.UI.Label _detail;
 	Sandbox.UI.Label _facts;
 	Sandbox.UI.Label _numbers;
@@ -22,7 +25,8 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 	List<SuperuserTableRow> _sampleRows = new List<SuperuserTableRow>();
 	int _version = -1;
 	int _stamp = -1;
-
+	string _steamId = "";
+	string _screenshotId = "";
 	/// <summary>Shows flag <paramref name="flagId"/>'s evidence in the evidence window (opened on the menu the first time).</summary>
 	public static void Show( Sandbox.UI.Panel anyPanel, string flagId )
 	{
@@ -67,6 +71,11 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		_who = Line( scroll, "ac-who" );
 		_what = Line( scroll, "ac-text" );
 		_outcome = Line( scroll, "ac-state" );
+		_shotRow = scroll.AddChild<Sandbox.UI.Panel>( "ac-shot-row" );
+		_shotStatus = Line( _shotRow, "ac-state" );
+		System.Action openShot = OpenScreenshot;
+		_shotButton = _shotRow.AddChild( new SuperuserButton( "Open screenshot", "secondary", openShot ) );
+		_shotRow.AddClass( "hidden" );
 		_detail = Line( scroll, "ac-text" );
 		_facts = Line( scroll, "ac-state" );
 		_numbers = Line( scroll, "ac-state" );
@@ -99,6 +108,9 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		_query.Key = flagId;
 		_version = -1;
 		_stamp = -1;
+		_steamId = "";
+		_screenshotId = "";
+		_shotRow.SetClass( "hidden", true );
 		_who.Text = "Asking the server for the evidence";
 		var parent = _window.Parent;
 		if ( parent is not null ) parent.SetChildIndex( _window, parent.ChildrenCount - 1 );
@@ -117,10 +129,10 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		if ( page.State == "failed" ) _who.Text = "The server didn't send the evidence: " + page.Problem;
 		var flag = CAnticheatUi.Item( page, 0 );
 		if ( page.State == "ok" && flag is null ) _who.Text = "That flag is no longer kept.";
-		if ( flag is not null ) ShowFlag( flag );
+		if ( flag is not null ) ShowFlag( flag, data );
 	}
 
-	void ShowFlag( JsonObject flag )
+	void ShowFlag( JsonObject flag, SuperuserMenuData data )
 	{
 		var at = (long)CAnticheatUi.Number( flag, "at" );
 		var action = CAnticheatUi.Text( flag, "action" );
@@ -132,11 +144,53 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		_outcome.Text = $"{(failed == "" ? CAnticheatUi.Outcome( action, dry, "" ) : failed)}, {CAnticheatUi.Strikes( flag )}, {CAnticheatUi.Exact( at )}";
 		_outcome.SetClass( "error", CAnticheatUi.Tone( action, dry ) == "error" );
 		_outcome.SetClass( "warn", CAnticheatUi.Tone( action, dry ) == "warn" );
+		ShowScreenshot( flag, data );
 		var bundle = flag["bundle"] as JsonObject;
 		_detail.Text = bundle is null ? "Its evidence is gone: only the newest flags keep it." : CAnticheatUi.Text( bundle, "detail" );
 		_facts.Text = bundle is null ? "" : CAnticheatFacts.Line( bundle["facts"] as JsonArray );
 		ShowSamples( bundle is null ? null : bundle["samples"] as JsonArray );
 		ShowShots( bundle is null ? null : bundle["shots"] as JsonArray );
+	}
+
+	void ShowScreenshot( JsonObject flag, SuperuserMenuData data )
+	{
+		_steamId = CAnticheatUi.Text( flag, "steamId" );
+		_screenshotId = CAnticheatUi.Text( flag, "screenshot" );
+		if ( _screenshotId == "" || !data.Has( SuperuserPermissions.Screenshot ) )
+		{
+			_shotRow.SetClass( "hidden", true );
+			return;
+		}
+
+		var status = CAnticheatUi.Text( flag, "screenshotStatus" );
+		_shotRow.SetClass( "hidden", false );
+		_shotStatus.Text = ScreenshotLabel( status );
+		_shotStatus.SetClass( "ok", status == SuperuserScreenshotRecord.Ok );
+		_shotStatus.SetClass( "warn", status == SuperuserScreenshotRecord.NoAnswer || status == SuperuserScreenshotRecord.Left );
+		_shotStatus.SetClass( "error", status == SuperuserScreenshotRecord.Failed );
+		var missing = status == "";
+		var ready = !missing && status != "waiting";
+		_shotButton.SetClass( "hidden", missing );
+		_shotButton.SetEnabled( ready, "Still waiting for the player's screenshot to arrive." );
+		if ( ready ) _shotButton.Tooltip = status == SuperuserScreenshotRecord.Ok ? "Open this flag's screenshot in the viewer" : "Open the screenshot record in the viewer";
+	}
+
+	static string ScreenshotLabel( string status )
+	{
+		if ( status == SuperuserScreenshotRecord.Ok ) return "Screenshot captured";
+		if ( status == "waiting" ) return "Screenshot: waiting for player's game…";
+		if ( status == SuperuserScreenshotRecord.NoAnswer ) return "Screenshot: no answer";
+		if ( status == SuperuserScreenshotRecord.Left ) return "Screenshot: player left first";
+		if ( status == SuperuserScreenshotRecord.Failed ) return "Screenshot: capture failed";
+		return "Screenshot: no longer kept";
+	}
+
+	void OpenScreenshot()
+	{
+		if ( _steamId == "" || _screenshotId == "" ) return;
+		var data = SuperuserMenuSections.Data( this );
+		if ( !data.Has( SuperuserPermissions.Screenshot ) ) return;
+		SuperuserScreenshotViewer.Open( this, _steamId, _screenshotId );
 	}
 
 	// The rows, plus what they add up to: distance covered, top speed between samples, the sharpest turn of aim
