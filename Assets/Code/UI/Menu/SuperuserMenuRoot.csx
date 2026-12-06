@@ -236,7 +236,8 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		_main.AddClose( close );
 		// The mark sits before the wordmark (the window's title) on its title bar
 		var bar = _main.Tools.Parent;
-		var mark = bar.AddChild<Sandbox.UI.Panel>( "brand-mark" );
+		var mark = SuperuserIcons.Add( bar, "superuser-mark" );
+		mark.AddClass( "brand-mark" );
 		bar.SetChildIndex( mark, 1 );
 		System.Action palette = () => { TogglePalette(); };
 		_main.Tools.AddChild( new SuperuserIconButton( "search", "Search sections, players, commands and settings", "Ctrl+K", palette ) );

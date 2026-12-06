@@ -107,7 +107,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		if ( problems.Count == 0 )
 		{
 			var calm = _problems.AddChild<Sandbox.UI.Panel>( "home-calm" );
-			calm.AddChild<Sandbox.UI.Panel>( "home-calm-mark" );
+			SuperuserIcons.Add( calm, "superuser-mark" ).AddClass( "home-calm-mark" );
 			calm.AddChild( new Sandbox.UI.Label( "Nothing needs you right now" ) ).AddClass( "home-calm-text" );
 			return;
 		}

@@ -16,7 +16,7 @@ public class SuperuserMenuSection
 	/// <summary>Its name in the rail, the palette and its window's title bar ("Players").</summary>
 	public virtual string Title() => Id();
 
-	/// <summary>Its rail icon: a file name in <c>Assets/ui/actions</c> without ".svg" ("person").</summary>
+	/// <summary>Its rail icon: an icon name (<see cref="SuperuserIcons"/>, "person").</summary>
 	public virtual string Icon() => "";
 
 	/// <summary>
