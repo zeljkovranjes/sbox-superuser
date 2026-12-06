@@ -1,16 +1,30 @@
 /// <summary>
 /// A checked effect script, ready to run once per letter on a value stack. Jumps only go forwards and a script has at
-/// most <see cref="MaximumInstructions"/> instructions, so a letter costs at most that many steps; at most
-/// <see cref="SuperuserPrefixLetters.MaximumLetters"/> letters are drawn per part. Running never throws: a problem
-/// stops this frame, sets <see cref="LastError"/> and the caller draws the text plain. Values live in plain arrays
-/// (kind, number, text), so a run allocates only when the script builds text. Not thread-safe; render from one thread.
+/// most <see cref="MaximumInstructions"/> instructions, so a letter runs each at most once; at most
+/// <see cref="SuperuserPrefixLetters.MaximumLetters"/> letters are drawn per part.
+/// <para>
+/// Every render is charged in work units (about 150 instructions each at most): each letter its overhead plus the
+/// instructions it may run, and text building, list-to-text and colour functions by their size. A render stops at
+/// <see cref="MaximumWork"/> units, or earlier at the caller's limit, so no effect can cost more than that per part.
+/// </para>
+/// Running never throws: a problem stops this frame, sets <see cref="LastError"/> and the caller draws the text plain.
+/// Values live in plain arrays (kind, number, text), so a run allocates only when the script builds text. Not
+/// thread-safe; render from one thread.
 /// </summary>
 public sealed class SuperuserPrefixEffectProgram
 {
 	public const int MaximumSourceLength = 2048;
 	public const int MaximumTextLength = 256;
 	public const int MaximumCharLength = 8;
-	public const int MaximumInstructions = 4096;
+	public const int MaximumInstructions = 512;
+
+	/// <summary>Work units one render of a part may use.</summary>
+	public const int MaximumWork = 1024;
+
+	/// <summary>Work units each letter costs before its instructions: setting it up and adding its glyph.</summary>
+	public const int LetterWork = 4;
+
+	public const string TooMuchWork = "this effect does too much work; simplify it";
 
 	int[] _op;
 	int[] _a;
@@ -39,6 +53,10 @@ public sealed class SuperuserPrefixEffectProgram
 	string[] _itemText;
 
 	string[] _ascii = new string[128];
+	int _letterWork;
+	int _work;
+	int _workLimit;
+	int _described;
 	string[] _parameters = new string[SuperuserPrefixEffectFunctions.Count];
 	SuperuserPrefixEffectDiagnostic _error;
 
@@ -56,6 +74,15 @@ public sealed class SuperuserPrefixEffectProgram
 
 	/// <summary>Why the most recent render stopped, or null when it finished.</summary>
 	public SuperuserPrefixEffectDiagnostic LastError => _error;
+
+	/// <summary>Work units the most recent render used.</summary>
+	public int LastWork => _work;
+
+	/// <summary>The most recent render stopped at the caller's limit (below <see cref="MaximumWork"/>): try again with more.</summary>
+	public bool OutOfWork { get; private set; }
+
+	/// <summary>Work units one letter costs at most, before text and list sizes.</summary>
+	public int LetterCost => _letterWork;
 
 	public SuperuserPrefixEffectProgram( string source, SuperuserPrefixEffectCode code, SuperuserPrefixEffectChecker checker )
 	{
@@ -110,9 +137,11 @@ public sealed class SuperuserPrefixEffectProgram
 	void Link()
 	{
 		if ( _op.Length > MaximumInstructions ) throw new Exception( "An effect program is too long." );
+		_letterWork = LetterWork;
 		for ( var pc = 0; pc < _op.Length; pc++ )
 		{
 			var op = _op[pc];
+			_letterWork += InstructionWork( op, _a[pc], _b[pc] );
 			if ( SuperuserPrefixEffectOps.IsJump( op ) && (_a[pc] <= pc || _a[pc] > _op.Length) ) throw new Exception( "An effect program jumps backwards." );
 			if ( op == SuperuserPrefixEffectOps.Call || op == SuperuserPrefixEffectOps.CallChecked ) _parameters[_a[pc]] = SuperuserPrefixEffectFunctions.Parameters( _a[pc] );
 			if ( op != SuperuserPrefixEffectOps.Const ) continue;
@@ -123,14 +152,28 @@ public sealed class SuperuserPrefixEffectProgram
 		}
 	}
 
+	// What an instruction costs at most, in work units, besides sizes charged while running
+	static int InstructionWork( int op, int a, int b )
+	{
+		if ( op == SuperuserPrefixEffectOps.List ) return 1 + b / 2;
+		if ( op != SuperuserPrefixEffectOps.Call && op != SuperuserPrefixEffectOps.CallChecked ) return 1;
+		if ( a >= SuperuserPrefixEffectFunctions.Rgb && a <= SuperuserPrefixEffectFunctions.Fade ) return 4;
+		if ( a == SuperuserPrefixEffectFunctions.Pow || a >= SuperuserPrefixEffectFunctions.PingPong ) return 2;
+		return 1;
+	}
+
 	/// <summary>
-	/// Styles one part letter by letter into <c>output</c>. Returns false (and an empty output) when the script failed
-	/// this frame; <see cref="LastError"/> says why.
+	/// Styles one part letter by letter into <c>output</c>, using at most <c>workLimit</c> work units (never more than
+	/// <see cref="MaximumWork"/>). Returns false (and an empty output) when the script failed or ran out of work this
+	/// frame; <see cref="LastError"/> says why and <see cref="OutOfWork"/> whether more work would have helped.
 	/// </summary>
 	public bool Render( SuperuserPrefixLetters letters, string part, double time, int seed, SuperuserPrefixPalette palette,
-		string name, string prefix, SuperuserPrefixGlyphs output )
+		string name, string prefix, SuperuserPrefixGlyphs output, int workLimit )
 	{
 		_error = null;
+		_work = 0;
+		_workLimit = Math.Min( Math.Max( workLimit, 0 ), MaximumWork );
+		OutOfWork = false;
 		output.Clear();
 		SetSlot( SuperuserPrefixEffectSlots.Time, SuperuserPrefixEffectKind.Number, time, null );
 		SetSlot( SuperuserPrefixEffectSlots.Part, SuperuserPrefixEffectKind.Text, 0, part ?? "" );
@@ -150,7 +193,7 @@ public sealed class SuperuserPrefixEffectProgram
 		for ( var index = 0; index < letters.Count; index++ )
 		{
 			StartLetter( index, letters.Letter( index ) );
-			if ( !RunLetter() )
+			if ( !Charge( _letterWork ) || !RunLetter() )
 			{
 				output.Clear();
 				return false;
@@ -311,7 +354,9 @@ public sealed class SuperuserPrefixEffectProgram
 
 		if ( op == SuperuserPrefixEffectOps.Add && (_kind[left] == SuperuserPrefixEffectKind.Text || _kind[right] == SuperuserPrefixEffectKind.Text) )
 		{
+			_described = 0;
 			var joined = Describe( left ) + Describe( right );
+			if ( !Charge( 1 + joined.Length / 16 + _described ) ) return false;
 			if ( joined.Length > MaximumTextLength ) return Fail( _start[pc], _length[pc], $"text can be at most {MaximumTextLength} letters long" );
 			Set( left, SuperuserPrefixEffectKind.Text, 0, joined );
 			return true;
@@ -354,7 +399,9 @@ public sealed class SuperuserPrefixEffectProgram
 		if ( problem is not null ) return Fail( _operandStart[operand], _operandLength[operand], problem );
 		if ( slot == SuperuserPrefixEffectSlots.Char )
 		{
+			_described = 0;
 			var letter = Describe( value );
+			if ( !Charge( letter.Length / 16 + _described ) ) return false;
 			SetSlot( slot, SuperuserPrefixEffectKind.Text, 0, letter.Length <= MaximumCharLength ? letter : letter.Substring( 0, MaximumCharLength ) );
 		}
 		else if ( slot == SuperuserPrefixEffectSlots.Bold || slot == SuperuserPrefixEffectSlots.Italic || slot == SuperuserPrefixEffectSlots.Hidden )
@@ -509,7 +556,8 @@ public sealed class SuperuserPrefixEffectProgram
 		return DescribeList( (int)number );
 	}
 
-	// "[a, b, [c]]" without recursion: an explicit stack of open lists, stopping once longer than any text may be
+	// "[a, b, [c]]" without recursion: an explicit stack of open lists, stopping once longer than any text may be.
+	// Each item adds 2 to the work the caller charges.
 	string DescribeList( int list )
 	{
 		var builder = new StringBuilder();
@@ -529,6 +577,7 @@ public sealed class SuperuserPrefixEffectProgram
 			}
 
 			var item = _listOffset[current] + next[top];
+			_described += 2;
 			if ( next[top] > 0 ) builder.Append( ", " );
 			next[top]++;
 			if ( _itemKind[item] != SuperuserPrefixEffectKind.List )
@@ -570,6 +619,19 @@ public sealed class SuperuserPrefixEffectProgram
 	}
 
 	void SetBool( int value, bool truth ) => Set( value, SuperuserPrefixEffectKind.Bool, truth ? 1 : 0, null );
+
+	// Spends work units; past the limit the render fails (the caller draws plain, or retries with more)
+	bool Charge( int units )
+	{
+		if ( _work + units <= _workLimit )
+		{
+			_work += units;
+			return true;
+		}
+
+		OutOfWork = _workLimit < MaximumWork;
+		return Fail( 0, 1, TooMuchWork );
+	}
 
 	bool Fail( int start, int length, string message )
 	{
