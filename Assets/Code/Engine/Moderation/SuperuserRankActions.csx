@@ -33,7 +33,7 @@ public static class SuperuserRankActions
 		var undo = UndoLine( state, target, now, rank == SuperuserGroup.OwnerId );
 		if ( length is not null && !length.IsPermanent ) return Temporary( state, host, actor, target, rank, length, arguments, now, undo );
 		if ( arguments.Has( "back" ) || arguments.Has( "until" ) ) return SuperuserCommandResult.Refused( "invalid", "back and until need a length." );
-		if ( rank == SuperuserGroup.OwnerId ) return MakeOwner( state, host, target, undo );
+		if ( rank == SuperuserGroup.OwnerId ) return MakeOwner( state, host, target, actor == SuperuserRankResolver.Console ? undo : "" );
 		// Journaled before it takes effect: the new group alone, for good, and no longer an owner
 		var refused = state.Commit( SuperuserJournalChange.Rank( target, rank ) );
 		if ( refused is not null ) return refused;
@@ -98,7 +98,9 @@ public static class SuperuserRankActions
 		state.Claim.Close( state );
 		state.Rebuild( host );
 		state.Notify( host, state.FindPlayer( target ), "You are now an owner of this server." );
-		return SuperuserCommandResult.Undoable( $"{state.Who( target )} is now an owner.", undo );
+		// Only the console may act on an owner, so only its Undo can work
+		var text = $"{state.Who( target )} is now an owner.";
+		return undo == "" ? SuperuserCommandResult.Success( text ) : SuperuserCommandResult.Undoable( text, undo );
 	}
 
 	/// <summary>"Ralph (…) is admin for 1h 20m more (until 2026-12-06 16:00 UTC), then moderator again." or "… is moderator."</summary>

@@ -768,6 +768,22 @@ public sealed class SuperuserHostState
 		return null;
 	}
 
+	/// <summary>Appends an entry made earlier (<see cref="SuperuserAuditEntry.Create"/>), e.g. one held back until it is worth logging.</summary>
+	public void AuditMade( SuperuserAuditEntry entry )
+	{
+		string failed;
+		try
+		{
+			failed = _data.Audit.Append( _store, entry );
+		}
+		catch ( Exception e )
+		{
+			failed = e.Message;
+		}
+
+		if ( failed is not null ) Log.Warning( "Superuser: an audit entry wasn't logged: " + failed );
+	}
+
 	/// <summary>
 	/// Audits a refusal (no permission, a banned player joining) at most once a minute per key, with how many were left
 	/// out since, and never in the day's last parts, which stay for staff actions.
