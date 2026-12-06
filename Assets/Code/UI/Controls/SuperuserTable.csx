@@ -21,14 +21,14 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	List<bool> _rightAligned = new List<bool>();
 	List<bool> _sortable = new List<bool>();
 	List<bool> _players = new List<bool>();
+	List<bool> _quiet = new List<bool>();
 	List<SuperuserTableRowView> _pool = new List<SuperuserTableRowView>();
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
 	List<int> _order = new List<int>();
-	// What each key's cells, Steam ids and tones read when last handed over (copies, updated in place), which keys
-	// came this time, and which changed
-	Dictionary<string, List<string>> _seen = new Dictionary<string, List<string>>();
-	Dictionary<string, List<string>> _seenIds = new Dictionary<string, List<string>>();
-	Dictionary<string, List<string>> _seenTones = new Dictionary<string, List<string>>();
+	// How each key's row read when last handed over (copies, updated in place), which keys came this time, which
+	// changed (they glow) and whether only quiet columns or tips changed (shown again, no glow)
+	Dictionary<string, SuperuserTableRow> _seen = new Dictionary<string, SuperuserTableRow>();
+	bool _touched;
 	HashSet<string> _present = new HashSet<string>();
 	HashSet<string> _changed = new HashSet<string>();
 	List<string> _gone = new List<string>();
@@ -101,6 +101,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		_rightAligned.Add( numbers );
 		_sortable.Add( sortable );
 		_players.Add( player );
+		_quiet.Add( false );
 		return index;
 	}
 
@@ -127,8 +128,18 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		var moved = Compare();
 		var wasFilled = _filled;
 		_filled = true;
-		if ( wasFilled && !moved && _changed.Count == 0 ) return;
+		if ( wasFilled && !moved && !_touched && _changed.Count == 0 ) return;
 		Rearrange();
+	}
+
+	/// <summary>
+	/// Marks <paramref name="column"/> quiet: a change only there (a live countdown) updates the text without the
+	/// row's glow.
+	/// </summary>
+	public void SetQuiet( int column )
+	{
+		if ( column < 0 || column >= _quiet.Count ) return;
+		_quiet[column] = true;
 	}
 
 	// Which rows are new or changed since the last SetRows (none the first time); forgets the keys that went. True
@@ -137,6 +148,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 	{
 		_present.Clear();
 		_changed.Clear();
+		_touched = false;
 		var count = Math.Min( _rows.Count, SuperuserUiLimits.MostTableRows );
 		var moved = count != _lastKeys.Count;
 		for ( int i = 0; i < count; i++ )
@@ -145,34 +157,40 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 			var key = row is null ? null : row.Key;
 			if ( !moved && key != _lastKeys[i] ) moved = true;
 			if ( key is null || !_present.Add( key ) ) continue;
-			if ( !_seen.ContainsKey( row.Key ) )
+			if ( !_seen.ContainsKey( key ) )
 			{
-				_seen[row.Key] = new List<string>( row.Cells ?? new List<string>() );
-				_seenIds[row.Key] = new List<string>( row.SteamIds ?? new List<string>() );
-				_seenTones[row.Key] = new List<string>( row.Tones ?? new List<string>() );
-				if ( _filled ) _changed.Add( row.Key );
+				var copy = new SuperuserTableRow();
+				Remember( copy, row );
+				_seen[key] = copy;
+				if ( _filled ) _changed.Add( key );
 				continue;
 			}
-			if ( Kept( row ) ) continue;
-			_changed.Add( row.Key );
+			var kept = _seen[key];
+			if ( Same( kept, row, null ) ) continue;
+			if ( Same( kept, row, _quiet ) ) _touched = true;
+			else _changed.Add( key );
+			Remember( kept, row );
 		}
 		Forget();
 		if ( moved ) KeepKeys( count );
 		return moved;
 	}
 
-	// Whether the row reads as last time; when not, remembers how it reads now
-	bool Kept( SuperuserTableRow row )
+	// Whether row reads as kept; skipping the quiet columns (and tips: unseen until hovered) when skip is given
+	static bool Same( SuperuserTableRow kept, SuperuserTableRow row, List<bool> skip )
 	{
-		var cells = _seen[row.Key];
-		var ids = _seenIds[row.Key];
-		var tones = _seenTones[row.Key];
-		if ( SuperuserTableView.SameCells( cells, row.Cells ) && SuperuserTableView.SameCells( ids, row.SteamIds )
-			&& SuperuserTableView.SameCells( tones, row.Tones ) ) return true;
-		Copy( cells, row.Cells );
-		Copy( ids, row.SteamIds );
-		Copy( tones, row.Tones );
-		return false;
+		return SuperuserTableView.SameExcept( kept.Cells, row.Cells, skip )
+			&& SuperuserTableView.SameCells( kept.SteamIds, row.SteamIds )
+			&& SuperuserTableView.SameExcept( kept.Tones, row.Tones, skip )
+			&& (skip is not null || SuperuserTableView.SameCells( kept.Tips, row.Tips ));
+	}
+
+	static void Remember( SuperuserTableRow kept, SuperuserTableRow row )
+	{
+		Copy( kept.Cells, row.Cells );
+		Copy( kept.SteamIds, row.SteamIds );
+		Copy( kept.Tones, row.Tones );
+		Copy( kept.Tips, row.Tips );
 	}
 
 	static void Copy( List<string> kept, List<string> now )
@@ -193,12 +211,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		if ( _seen.Count == _present.Count ) return;
 		_gone.Clear();
 		foreach ( var key in _seen.Keys ) if ( !_present.Contains( key ) ) _gone.Add( key );
-		for ( int i = 0; i < _gone.Count; i++ )
-		{
-			_seen.Remove( _gone[i] );
-			_seenIds.Remove( _gone[i] );
-			_seenTones.Remove( _gone[i] );
-		}
+		for ( int i = 0; i < _gone.Count; i++ ) _seen.Remove( _gone[i] );
 	}
 
 	/// <summary>Shows only the rows with a cell containing <paramref name="query"/> (ignoring case; "" shows all), from the first page.</summary>

@@ -46,13 +46,22 @@ public static class SuperuserTableView
 	public static int PageCount( int count, int pageSize ) => pageSize <= 0 ? 1 : Math.Max( 1, (count + pageSize - 1) / pageSize );
 
 	/// <summary>Whether two rows' cells read the same (both cut at <see cref="SuperuserUiLimits.MostColumns"/>).</summary>
-	public static bool SameCells( List<string> a, List<string> b )
+	public static bool SameCells( List<string> a, List<string> b ) => SameExcept( a, b, null );
+
+	/// <summary>
+	/// As <see cref="SameCells"/>, ignoring the columns marked true in <paramref name="skip"/> (null skips none); a
+	/// different count of cells always differs.
+	/// </summary>
+	public static bool SameExcept( List<string> a, List<string> b, List<bool> skip )
 	{
 		var countA = a is null ? 0 : Math.Min( a.Count, SuperuserUiLimits.MostColumns );
 		var countB = b is null ? 0 : Math.Min( b.Count, SuperuserUiLimits.MostColumns );
 		if ( countA != countB ) return false;
 		for ( int i = 0; i < countA; i++ )
+		{
+			if ( skip is not null && i < skip.Count && skip[i] ) continue;
 			if ( (a[i] ?? "") != (b[i] ?? "") ) return false;
+		}
 		return true;
 	}
 }

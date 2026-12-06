@@ -18,6 +18,9 @@ public sealed class SuperuserTableRow
 	/// </summary>
 	public List<string> Tones { get; set; } = new List<string>();
 
+	/// <summary>Per cell, the words shown on hover (an exact UTC time under a relative one); null or "": none.</summary>
+	public List<string> Tips { get; set; } = new List<string>();
+
 	/// <summary>The text cell <paramref name="column"/> sorts by: its sort key when it has one, else its text; "" past the end.</summary>
 	public string SortKeyAt( int column )
 	{
@@ -34,4 +37,7 @@ public sealed class SuperuserTableRow
 
 	/// <summary>The tone of cell <paramref name="column"/>; "" for none or past the end.</summary>
 	public string ToneAt( int column ) => Tones is not null && column >= 0 && column < Tones.Count ? Tones[column] ?? "" : "";
+
+	/// <summary>The hover words of cell <paramref name="column"/>; "" for none or past the end.</summary>
+	public string TipAt( int column ) => Tips is not null && column >= 0 && column < Tips.Count ? Tips[column] ?? "" : "";
 }

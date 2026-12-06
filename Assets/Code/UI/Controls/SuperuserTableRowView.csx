@@ -57,18 +57,28 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		SetClass( "alt", alternate );
 		SetClass( "selected", selected );
 		if ( row is null ) return;
-		for ( int c = 0; c < _cells.Count; c++ )
+		for ( int c = 0; c < _cells.Count; c++ ) ShowCell( c, row );
+	}
+
+	// One cell: its text, avatar, tone and hover words, each set only when it differs
+	void ShowCell( int c, SuperuserTableRow row )
+	{
+		var label = _cells[c];
+		var text = row.CellAt( c );
+		if ( label.Text != text ) label.Text = text;
+		var avatar = _avatars[c];
+		if ( avatar is not null ) avatar.Show( row.SteamIdAt( c ) );
+		var tip = row.TipAt( c );
+		if ( (label.Tooltip ?? "") != tip )
 		{
-			var text = row.CellAt( c );
-			if ( _cells[c].Text != text ) _cells[c].Text = text;
-			var avatar = _avatars[c];
-			if ( avatar is not null ) avatar.Show( row.SteamIdAt( c ) );
-			var tone = row.ToneAt( c );
-			if ( tone == _tones[c] ) continue;
-			if ( _tones[c] != "" ) _cells[c].RemoveClass( _tones[c] );
-			if ( tone != "" ) _cells[c].AddClass( tone );
-			_tones[c] = tone;
+			label.Tooltip = tip == "" ? null : tip;
+			label.TooltipClass = "superuser-tooltip";
 		}
+		var tone = row.ToneAt( c );
+		if ( tone == _tones[c] ) return;
+		if ( _tones[c] != "" ) label.RemoveClass( _tones[c] );
+		if ( tone != "" ) label.AddClass( tone );
+		_tones[c] = tone;
 	}
 
 	protected override void OnClick( Sandbox.UI.MousePanelEvent e )
