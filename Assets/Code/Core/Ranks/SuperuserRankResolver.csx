@@ -187,6 +187,18 @@ public sealed class SuperuserRankResolver
 	}
 
 	/// <summary>
+	/// May the actor change rank definitions: create or delete groups, change a group's permissions, immunity or
+	/// inheritance? Owners (and the console) only; <see cref="SuperuserPermissions.RanksManage"/> doesn't allow it, it
+	/// only assigns ranks (<see cref="MayChangeRank"/>).
+	/// </summary>
+	public SuperuserRankDecision MayEditRanks( string actor )
+	{
+		if ( actor == Console || _owners.Contains( actor ) ) return Allowed( "Owners define the ranks.", Immunity( actor ), 0 );
+		if ( !SuperuserSteamId.IsValid( actor ) ) return Denied( "The caller couldn't be identified.", 0 );
+		return Denied( "Only owners can create, delete or change ranks.", Immunity( actor ) );
+	}
+
+	/// <summary>
 	/// May the actor give the target this rank, or take it away? They need <see cref="SuperuserPermissions.RanksManage"/>
 	/// and to outrank the target (<see cref="MayAct"/>, strictly, whatever the equal-rank setting), and the rank, counting
 	/// the immunity it inherits, must sit below their own, granting no permission they lack themselves: nobody hands out

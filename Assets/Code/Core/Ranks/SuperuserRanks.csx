@@ -21,6 +21,10 @@ public sealed class SuperuserRanks
 	bool _validated;
 	long _validatedChanges;
 
+	// Groups and players added or removed: with the edits counted inside them, tells an edit from none
+	long _reshapes;
+	long _validatedReshapes;
+
 	public SuperuserRanks( long revision )
 	{
 		if ( revision < 0 ) throw new Exception( "The ranks revision can't be negative." );
@@ -33,6 +37,26 @@ public sealed class SuperuserRanks
 		if ( _groups.Count >= MaximumGroups ) throw new Exception( $"At most {MaximumGroups} groups." );
 		_groups[group.Id] = group;
 		_ancestors = null;
+		_reshapes++;
+	}
+
+	/// <summary>
+	/// Deletes a group. Refused (the reason, else null) for `player`, an unknown group, and a group in use: a player is
+	/// in it or another group inherits it. Owner-only, see <see cref="SuperuserRankResolver.MayEditRanks"/>.
+	/// </summary>
+	public string RemoveGroup( string id )
+	{
+		if ( id is null || !_groups.ContainsKey( id ) ) return "Group does not exist.";
+		var used = id == PlayerGroup;
+		foreach ( var group in _groups.Values )
+			if ( group.Parents().Contains( id ) ) used = true;
+		foreach ( var user in _users.Values )
+			if ( user.Groups().Contains( id ) ) used = true;
+		if ( used ) return "Cannot delete player or a referenced group; remove explicit references first.";
+		_groups.Remove( id );
+		_ancestors = null;
+		_reshapes++;
+		return null;
 	}
 
 	public void AddUser( SuperuserRankUser user )
@@ -41,6 +65,7 @@ public sealed class SuperuserRanks
 		if ( _users.Count >= MaximumUsers ) throw new Exception( $"At most {MaximumUsers} stored players." );
 		_users[user.SteamId] = user;
 		_ancestors = null;
+		_reshapes++;
 	}
 
 	/// <summary>A group by id, or null.</summary>
@@ -80,9 +105,10 @@ public sealed class SuperuserRanks
 
 		_ancestors = ancestors;
 		var changes = Changes();
-		if ( _validated && changes != _validatedChanges ) Revision++;
+		if ( _validated && (changes != _validatedChanges || _reshapes != _validatedReshapes) ) Revision++;
 		_validated = true;
 		_validatedChanges = changes;
+		_validatedReshapes = _reshapes;
 		return null;
 	}
 
@@ -94,10 +120,10 @@ public sealed class SuperuserRanks
 		return _ancestors[groupId].ToList();
 	}
 
-	// Every edit adds to this (there are no removals of groups or players), so a different total means an edit
+	// Every edit inside a group or player adds to this; adding or removing one counts in _reshapes
 	long Changes()
 	{
-		long changes = _groups.Count + _users.Count;
+		long changes = 0;
 		foreach ( var group in _groups.Values ) changes += group.Changes;
 		foreach ( var user in _users.Values ) changes += user.Changes;
 		return changes;
