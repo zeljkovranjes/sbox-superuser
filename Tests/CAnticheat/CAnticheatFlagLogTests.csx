@@ -39,7 +39,8 @@ public static class CAnticheatFlagLogTests
 		texts.Add( log.Part( 4 ) );
 		texts.Reverse();
 
-		var copy = CAnticheatFlagLog.Read( texts, 4, new List<string>() );
+		var numbers = new List<long> { 4, 3, 2, 1, 0 };
+		var copy = CAnticheatFlagLog.Read( texts, numbers, 4, new List<string>() );
 		Check( failures, "the saved parts read back, evidence only on the newest", copy.Count == log.Count && copy.Last( "" ).Id == "f500"
 			&& !copy.Find( "f50" ).HasEvidence && copy.Find( "f51" ).HasEvidence && copy.WithEvidence().Count == CAnticheatFlagLog.MostWithEvidence
 			&& copy.Find( "f3" ).Check == "names" && copy.DirtyParts().Count == 0 );
@@ -57,10 +58,27 @@ public static class CAnticheatFlagLogTests
 		var problems = new List<string>();
 		// texts are parts 4, 3, 2, 1, 0
 		var damaged = new List<string> { texts[0].Substring( 0, 40 ), texts[1].Replace( "\"schema\":2", "\"schema\":3" ), texts[2], texts[3], texts[4] };
-		var kept = CAnticheatFlagLog.Read( damaged, 4, problems );
+		var kept = CAnticheatFlagLog.Read( damaged, numbers, 4, problems );
 		kept.Add( Flag( 502, "floods" ) );
 		Check( failures, "an unreadable part is left out, the others kept, numbering after it", problems.Count == 2 && kept.Count == 151
 			&& kept.Find( "f502" ).Seq == 250 && kept.DirtyParts()[0] == 5 );
+
+		// Part 0 damaged, older than the oldest readable part: it is left out and never offered for deletion
+		var oldest = new List<string> { texts[0], texts[1], texts[2], texts[3], "{\"kind\":" };
+		var unread = CAnticheatFlagLog.Read( oldest, numbers, 4, new List<string>() );
+		var obsoleteNow = unread.ObsoleteParts();
+		var left = unread.LeftOut();
+		Check( failures, "an unreadable oldest part is listed as left out and never deleted as obsolete", !obsoleteNow.Contains( 0 ) && left.Count == 1 && left[0] == 0 );
+		var missing = CAnticheatFlagLog.Read( new List<string> { texts[0], null }, new List<long> { 4, 3 }, 4, new List<string> { "copies damaged" } );
+		Check( failures, "a part whose file couldn't be read is left out too", missing.LeftOut().Count == 1 && missing.LeftOut()[0] == 3 && !missing.ObsoleteParts().Contains( 3 ) );
+
+		// A newer version's well-formed part stays in place; a damaged one may be moved
+		Check( failures, "a part of another schema is left out but never moved, a damaged one may be", !kept.Movable( 3 ) && kept.Movable( 4 ) && kept.LeftOut().Contains( 3 ) );
+		// Evidence isn't swept while a part is left out; once every part reads, orphans go
+		var onDisk = new List<string> { "f199", "orphan" };
+		Check( failures, "no evidence is swept while a part is left out", unread.StaleEvidence( onDisk ).Count == 0 );
+		var stale = copy.StaleEvidence( onDisk );
+		Check( failures, "orphaned evidence is swept when every part reads", stale.Count == 1 && stale[0] == "orphan" );
 		return failures;
 	}
 

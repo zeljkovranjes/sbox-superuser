@@ -69,6 +69,100 @@ public sealed class CAnticheatHistory
 		if ( until > ExcusedUntil ) ExcusedUntil = until;
 	}
 
+	// ---- Blasts: excused only when one visibly threw the player
+
+	/// <summary>Seconds after a blast its throw may show in the player's movement (their machine moves them: ping included).</summary>
+	public const double ThrowWindow = 0.75;
+	// Speeds are measured over at least this long (host positions are interpolated, single frames are noisy)
+	const double SpanSeconds = 0.1;
+	// Share of Sandbox's knockback the speed change along it must reach (gravity, lag and interpolation eat the rest)
+	const double ThrowShare = 0.4;
+	// Sandbox's world gravity (units/s²): an airborne player's fall isn't counted against the throw
+	const double Gravity = 800;
+	// Sandbox's knockback: 900 units/s at the blast, falling to 300 at 512 units and beyond (Player.GetExplosionKnockback)
+	const double KnockNear = 900;
+	const double KnockFar = 300;
+	const double KnockFalloff = 512;
+
+	double _blastAt = -1;
+	float _blastX;
+	float _blastY;
+	float _blastZ;
+
+	/// <summary>
+	/// A blast at (x, y, z) went off at <paramref name="time"/> with the player in its reach: <see cref="Thrown"/> excuses
+	/// them only once their movement shows its knockback. The latest blast wins.
+	/// </summary>
+	public void Blasted( double time, float x, float y, float z )
+	{
+		_blastAt = time;
+		_blastX = x;
+		_blastY = y;
+		_blastZ = z;
+	}
+
+	/// <summary>
+	/// Whether the latest blast visibly threw the player: within <see cref="ThrowWindow"/> their speed changed along
+	/// Sandbox's knockback (away from the blast and up) by a fair share of its strength. When it did, movement checks
+	/// leave them alone for <paramref name="excuseSeconds"/> from the throw. The blast is forgotten once seen or its
+	/// window passed; the ticks are read, so a late look still sees it.
+	/// </summary>
+	public bool Thrown( double now, double excuseSeconds )
+	{
+		if ( _blastAt < 0 ) return false;
+		var at = ThrowAt();
+		if ( at >= 0 ) Excuse( at + excuseSeconds );
+		if ( at >= 0 || now - _blastAt > ThrowWindow ) _blastAt = -1;
+		return at >= 0;
+	}
+
+	// When the knockback showed (host clock), or -1
+	double ThrowAt()
+	{
+		var start = TickAt( _blastAt );
+		var before = start < 0 ? -1 : TickAt( _tTime[TickIndex( start )] - SpanSeconds );
+		if ( start < 0 || before < 0 || before == start ) return -1;
+		var s = TickIndex( start );
+		var b = TickIndex( before );
+		var span = _tTime[s] - _tTime[b];
+		var vx = (_tX[s] - _tX[b]) / span;
+		var vy = (_tY[s] - _tY[b]) / span;
+		var vz = (_tZ[s] - _tZ[b]) / span;
+		// Knockback direction and strength from where the player stood (Sandbox measures from the feet)
+		double ox = _tX[s] - _blastX;
+		double oy = _tY[s] - _blastY;
+		double oz = _tZ[s] - _blastZ;
+		var distance = Length( ox, oy, oz );
+		double dx = 0;
+		double dy = 0;
+		double dz = 1;
+		if ( distance > 0.001 )
+		{
+			dx = ox / distance;
+			dy = oy / distance;
+			dz = oz / distance + 1;
+		}
+
+		var norm = Length( dx, dy, dz );
+		if ( norm < 0.001 ) return -1;
+		var strength = KnockFar + (KnockNear - KnockFar) * Math.Max( 0.0, 1.0 - distance / KnockFalloff );
+		var need = ThrowShare * strength * norm;
+		for ( int back = start - 1; back >= 0; back-- )
+		{
+			var i = TickIndex( back );
+			if ( _tTime[i] - _blastAt > ThrowWindow ) break;
+			var older = TickAt( _tTime[i] - SpanSeconds );
+			if ( older < 0 || older <= back ) continue;
+			var o = TickIndex( older );
+			var dt = _tTime[i] - _tTime[o];
+			var fall = _tGround[i] ? 0.0 : Gravity * (_tTime[i] - _tTime[s]);
+			var gain = ((_tX[i] - _tX[o]) / dt - vx) * dx + ((_tY[i] - _tY[o]) / dt - vy) * dy + ((_tZ[i] - _tZ[o]) / dt - vz + fall) * dz;
+			if ( gain >= need ) return _tTime[i];
+		}
+
+		return -1;
+	}
+
 	/// <summary>Results of <see cref="Seek"/>.</summary>
 	public float SeekX { get; private set; }
 	public float SeekY { get; private set; }

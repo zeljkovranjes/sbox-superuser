@@ -1,8 +1,8 @@
 /// <summary>
 /// Shared base of the Sandbox movement checks (teleport, speed, fly, fake lag, air jump); not a check itself (no id).
 /// Looks at a few players each tick, tells its check when a player can move in ways walking can't, and why:
-/// seated or driving (the host moves them), held by a physgun or shoved by a prop someone else holds, just thrown by an
-/// explosion (any blast Sandbox sets off nearby, god mode or not) or hit by a prop or vehicle, put back by CAnticheat
+/// seated or driving (the host moves them), held by a physgun or touched by a moving prop someone else holds, thrown
+/// by an explosion (a blast nearby whose knockback shows in their movement, god mode or not) or hit by a prop or vehicle, put back by CAnticheat
 /// (kept in the player's history, so every movement check sees them), or a new body (respawn). A player another
 /// module moved on purpose (a staff bring, goto, slap: <see cref="CAnticheatCheck.OnMoved"/>) is noted, so a jump right
 /// after it is forgiven for them alone.
@@ -13,11 +13,18 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	const double LaunchSeconds = 3;
 	const double SeatSeconds = 1.5;
 	const double HeldSeconds = 2;
-	// A player this close to a prop someone else holds may be shoved by it
+	// A map push trigger this close to a player may throw them
 	const float ShoveReach = 64f;
+	// A prop someone else holds shoves a player only when it touches their body (this close) while moving this fast
+	const float ContactReach = 16f;
+	const float ShoveSpeed = 40f;
+	const float BodyRadius = 16f;
+	const float BodyHeight = 72f;
 	const int MostHeld = 64;
-	// A blast's reach is its radius and this much more (bodies are big, knockback spreads)
+	// A blast's reach is its radius (at most MostBlastReach: Sandbox's default dynamite radius; a client may set 4096)
+	// and this much more (bodies are big, knockback spreads)
 	const float BlastMargin = 64f;
+	const float MostBlastReach = 1024f;
 	const double PushSeconds = 5;
 
 	// Public properties with private setters, made on first use: Breen refuses a base method writing a private field of a
@@ -30,9 +37,13 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	/// <summary>The roots every physgun holds or pulls this tick.</summary>
 	public HashSet<Guid> HeldRoots { get; private set; }
 
-	/// <summary>The bounds of each held root this tick, and who holds it (same order).</summary>
+	/// <summary>The bounds of each held root moving this tick, and who holds it (same order).</summary>
 	public List<BBox> HeldBounds { get; private set; }
 	public List<Connection> HeldBy { get; private set; }
+
+	/// <summary>Where each held root was at the last tick, and when that was (to tell a moving prop).</summary>
+	public Dictionary<Guid, Vector3> HeldWas { get; private set; }
+	public double HeldAt { get; private set; }
 
 	/// <summary>The bounds of the map's push triggers (jump pads) this tick: whoever is in one is pushed by the map.</summary>
 	public List<BBox> Pushes { get; private set; }
@@ -60,6 +71,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		HeldRoots = new HashSet<Guid>();
 		HeldBounds = new List<BBox>();
 		HeldBy = new List<Connection>();
+		HeldWas = new Dictionary<Guid, Vector3>();
 		Pushes = new List<BBox>();
 		MovedAt = new Dictionary<Guid, double>();
 		Bodies = new Dictionary<Guid, Guid>();
@@ -108,25 +120,33 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		}
 	}
 
-	// The roots every physgun holds or pulls right now, their bounds and holders (once a tick, not once a player)
+	// The roots every physgun holds or pulls right now, and the bounds and holders of those moving (once a tick, not
+	// once a player)
 	public virtual void Held( Scene scene )
 	{
 		HeldRoots.Clear();
 		HeldBounds.Clear();
 		HeldBy.Clear();
+		var now = RealTime.Now;
+		var dt = now - HeldAt;
+		HeldAt = now;
+		if ( HeldWas.Count >= MostHeld * 4 ) HeldWas.Clear();
 		foreach ( var gun in scene.GetAllComponents<Physgun>() )
 		{
 			var state = gun._state;
 			if ( !(state.Active || state.Pulling) || state.GameObject is null || !state.GameObject.IsValid() ) continue;
 			var root = state.GameObject.Root;
-			HeldRoots.Add( root.Id );
-			if ( HeldBounds.Count >= MostHeld ) continue;
+			var rootId = root.Id;
+			HeldRoots.Add( rootId );
+			var position = root.WorldPosition;
+			var moving = HeldWas.ContainsKey( rootId ) && dt > 0 && dt < 1 && (position - HeldWas[rootId]).Length / dt >= ShoveSpeed;
+			HeldWas[rootId] = position;
+			if ( !moving || HeldBounds.Count >= MostHeld ) continue;
 			HeldBounds.Add( root.GetBounds() );
 			HeldBy.Add( gun.Network.Owner );
 		}
 
 		// Map triggers seldom change: looked up again every few seconds (bounds are slow to work out)
-		var now = RealTime.Now;
 		if ( now - PushesAt < PushSeconds ) return;
 		PushesAt = now;
 		Pushes.Clear();
@@ -146,14 +166,15 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		return false;
 	}
 
-	/// <summary>Whether a prop someone else holds is within shoving reach of the player (they may be pushed or lifted by it).</summary>
+	/// <summary>Whether a moving prop someone else holds touches the player's body (it may push or lift them).</summary>
 	public virtual bool Shoved( Connection owner, Vector3 at )
 	{
-		var middle = at + Vector3.Up * 36f;
+		var middle = at + Vector3.Up * (BodyHeight / 2);
 		for ( int i = 0; i < HeldBounds.Count; i++ )
 		{
 			if ( HeldBy[i] == owner ) continue;
-			if ( HeldBounds[i].ClosestPoint( middle ).Distance( middle ) <= ShoveReach ) return true;
+			var touch = HeldBounds[i].ClosestPoint( middle );
+			if ( CAnticheatHistory.BodyGap( at.x, at.y, at.z, touch.x, touch.y, touch.z, BodyRadius, BodyHeight ) <= ContactReach ) return true;
 		}
 
 		return false;
@@ -176,12 +197,16 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		BlastHook = hook;
 	}
 
-	/// <summary>A blast Sandbox set off: every player within its reach is excused for a while (it may have thrown them, god mode or not).</summary>
+	/// <summary>
+	/// A blast Sandbox set off: every player within its reach (capped) is noted, and excused only once their movement
+	/// shows its knockback (<see cref="CAnticheatHistory.Thrown"/>), god mode or not.
+	/// </summary>
 	public virtual void Blast( Vector3 at, float radius )
 	{
 		var scene = Game.ActiveScene;
 		if ( scene is null ) return;
-		var reach = Math.Max( 0f, radius ) + BlastMargin;
+		var reach = Math.Min( Math.Max( 0f, radius ), MostBlastReach ) + BlastMargin;
+		var now = RealTime.Now;
 		var seen = 0;
 		foreach ( var player in scene.GetAllComponents<Player>() )
 		{
@@ -189,7 +214,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 			var owner = player.Network.Owner;
 			if ( owner is null || (player.WorldPosition + Vector3.Up * 36f).Distance( at ) > reach ) continue;
 			var history = History( owner ) as CAnticheatHistory;
-			if ( history is not null ) history.Excuse( RealTime.Now + LaunchSeconds );
+			if ( history is not null ) history.Blasted( now, at.x, at.y, at.z );
 		}
 	}
 
@@ -202,6 +227,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		if ( seated ) Excuse( id, now + SeatSeconds );
 		if ( held ) Excuse( id, now + HeldSeconds );
 		var history = History( owner ) as CAnticheatHistory;
+		if ( history is not null ) history.Thrown( now, LaunchSeconds );
 		var shared = history is not null && now < history.ExcusedUntil;
 		return seated || held || shared || (ExcusedUntil.ContainsKey( id ) && now < ExcusedUntil[id]);
 	}
@@ -234,19 +260,30 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		return Math.Max( player.Controller.RunSpeed, player.Controller.WalkSpeed );
 	}
 
-	// An explosion throws whoever it hits, and a prop or vehicle hitting a player shoves them: their odd movement for a
-	// few seconds is that (every movement check's). Sandbox's own blasts also come through the blast hook, which hears
-	// them when god mode drops the damage
+	// A prop or vehicle hitting a player shoves them: their odd movement for a few seconds is that (every movement
+	// check's). An explosion's damage notes the blast like the blast hook does (for blasts Sandbox didn't set off): the
+	// player is excused once their movement shows the throw
 	public override void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
 		var info = e.DamageInfo;
 		if ( info is null || e.Victim is null || !e.Victim.IsValid() ) return;
 		var tags = info.Tags;
-		if ( tags is null || !(tags.Has( "explosion" ) || tags.Has( "impact" )) ) return;
+		if ( tags is null ) return;
+		var blast = tags.Has( "explosion" );
+		if ( !blast && !tags.Has( "impact" ) ) return;
 		var owner = e.Victim.Root.Network.Owner;
 		if ( owner is null ) return;
 		var history = History( owner ) as CAnticheatHistory;
-		if ( history is not null ) history.Excuse( RealTime.Now + LaunchSeconds );
+		if ( history is null ) return;
+		var now = RealTime.Now;
+		if ( !blast )
+		{
+			history.Excuse( now + LaunchSeconds );
+			return;
+		}
+
+		var origin = info.Origin == Vector3.Zero ? e.Victim.Root.WorldPosition : info.Origin;
+		history.Blasted( now, origin.x, origin.y, origin.z );
 	}
 
 	/// <summary>On or by a ladder (Sandbox climbs anything tagged "ladder").</summary>

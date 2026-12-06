@@ -7,6 +7,8 @@ public static class SuperuserBackups
 {
 	public const int KeptDays = 14;
 	public const int KeptDamaged = 20;
+	/// <summary>Damaged copies a module may keep (its own folder, so they never push out Superuser's own).</summary>
+	public const int KeptModuleDamaged = 32;
 
 	/// <summary>Folder entries looked at when listing, so a folder someone filled by hand can't stall a frame.</summary>
 	public const int MaximumListed = 512;
@@ -56,6 +58,24 @@ public static class SuperuserBackups
 		var files = store.Files( DamagedFolder ).Take( MaximumListed ).ToList();
 		files.Sort( ( a, b ) => string.CompareOrdinal( b, a ) );
 		for ( var i = KeptDamaged; i < files.Count; i++ ) store.Delete( $"{DamagedFolder}/{files[i]}" );
+		return null;
+	}
+
+	/// <summary>
+	/// Keeps the text of a module file its module can't read as
+	/// superuser/damaged/modules/&lt;module&gt;/&lt;unix time&gt;-&lt;name&gt;.json and drops that module's oldest past
+	/// <see cref="KeptModuleDamaged"/> (never anything outside its folder). Null when kept, else why not.
+	/// </summary>
+	public static string KeepModuleDamaged( SuperuserStore store, string module, string name, string text, long now )
+	{
+		if ( string.IsNullOrEmpty( text ) ) return "Nothing to keep.";
+		var folder = $"{DamagedFolder}/modules/{module}";
+		var failed = store.Write( $"{folder}/{now}-{name}.json", text );
+		if ( failed is not null ) return failed;
+
+		var files = store.Files( folder ).Take( MaximumListed ).ToList();
+		files.Sort( ( a, b ) => string.CompareOrdinal( b, a ) );
+		for ( var i = KeptModuleDamaged; i < files.Count; i++ ) store.Delete( $"{folder}/{files[i]}" );
 		return null;
 	}
 

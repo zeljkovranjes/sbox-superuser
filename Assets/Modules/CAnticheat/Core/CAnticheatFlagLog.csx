@@ -24,6 +24,10 @@ public sealed class CAnticheatFlagLog
 	long _nextSeq;
 	// Parts older than this were deleted (or never written): nothing to delete below it
 	long _cleanBelow;
+	// Parts that couldn't be read: never offered for deletion (their owner moves them to superuser/damaged/ or leaves them)
+	HashSet<long> _leftOut = new HashSet<long>();
+	// Of those, the well-formed parts of another schema (a newer version's): left where they are, never moved
+	HashSet<long> _inPlace = new HashSet<long>();
 
 	public int Count => _flags.Count;
 
@@ -66,13 +70,42 @@ public sealed class CAnticheatFlagLog
 		_dirty.Remove( part );
 	}
 
-	/// <summary>The part numbers whose flags have all gone (their files can be deleted); <see cref="Deleted"/> each.</summary>
+	/// <summary>
+	/// The part numbers whose flags have all gone (their files can be deleted); <see cref="Deleted"/> each. A part that
+	/// couldn't be read is never among them.
+	/// </summary>
 	public List<long> ObsoleteParts()
 	{
 		var parts = new List<long>();
 		var oldest = _flags.Count == 0 ? _nextSeq / PartSize : _flags[0].Seq / PartSize;
-		for ( var part = Math.Max( _cleanBelow, oldest - MostParts ); part < oldest; part++ ) parts.Add( part );
+		for ( var part = Math.Max( _cleanBelow, oldest - MostParts ); part < oldest; part++ )
+			if ( !_leftOut.Contains( part ) ) parts.Add( part );
 		return parts;
+	}
+
+	/// <summary>The part numbers that couldn't be read when the log was, oldest first.</summary>
+	public List<long> LeftOut()
+	{
+		var parts = new List<long>( _leftOut );
+		parts.Sort();
+		return parts;
+	}
+
+	/// <summary>Whether a left-out part may be moved to the damaged folder: it is damaged, not a well-formed part of another schema.</summary>
+	public bool Movable( long part ) => _leftOut.Contains( part ) && !_inPlace.Contains( part );
+
+	/// <summary>
+	/// Of the evidence file ids on disk, those no flag keeps (to delete). None while any part is left out: its flags'
+	/// evidence must outlive it until it is read again or recovered.
+	/// </summary>
+	public List<string> StaleEvidence( List<string> ids )
+	{
+		var stale = new List<string>();
+		if ( _leftOut.Count > 0 ) return stale;
+		var keep = WithEvidence();
+		for ( int i = 0; i < ids.Count; i++ )
+			if ( !keep.Contains( ids[i] ) ) stale.Add( ids[i] );
+		return stale;
 	}
 
 	/// <summary>Part <paramref name="part"/>'s file was deleted.</summary>
@@ -96,28 +129,45 @@ public sealed class CAnticheatFlagLog
 	}
 
 	/// <summary>
-	/// Reads saved parts (any order). A part this version can't read (damaged, or from a newer version) is left out and
-	/// said why in <paramref name="problems"/>; the others are kept. Keeps the newest <see cref="MostFlags"/>, and evidence
-	/// only on the newest <see cref="MostWithEvidence"/> that had it. New flags are numbered after
-	/// <paramref name="highestPart"/> (the highest part number on disk, -1 for none), so no part left out is overwritten.
+	/// Reads saved parts (any order): <paramref name="parts"/>[i] is the text of part <paramref name="numbers"/>[i], null
+	/// when its file couldn't be read (its owner says why). A part this version can't read (damaged, or from a newer
+	/// version) is left out, said why in <paramref name="problems"/>, and listed by <see cref="LeftOut"/> (never deleted
+	/// as obsolete); the others are kept. Keeps the newest <see cref="MostFlags"/>, and evidence only on the newest
+	/// <see cref="MostWithEvidence"/> that had it. New flags are numbered after <paramref name="highestPart"/> (the
+	/// highest part number on disk, -1 for none), so no part left out is overwritten.
 	/// </summary>
-	public static CAnticheatFlagLog Read( List<string> parts, long highestPart, List<string> problems )
+	public static CAnticheatFlagLog Read( List<string> parts, List<long> numbers, long highestPart, List<string> problems )
 	{
 		var flags = new List<CAnticheatFlag>();
+		var leftOut = new HashSet<long>();
+		var inPlace = new HashSet<long>();
 		for ( int p = 0; p < parts.Count && p < MostParts * 2; p++ )
 		{
 			try
 			{
-				ReadPart( parts[p], flags );
+				if ( parts[p] is null ) leftOut.Add( numbers[p] );
+				else
+				{
+					var other = ReadPart( parts[p], flags );
+					if ( other is not null )
+					{
+						leftOut.Add( numbers[p] );
+						inPlace.Add( numbers[p] );
+						if ( problems is not null ) problems.Add( other );
+					}
+				}
 			}
 			catch ( Exception e )
 			{
+				leftOut.Add( numbers[p] );
 				if ( problems is not null ) problems.Add( e.Message );
 			}
 		}
 
 		flags.Sort( ( a, b ) => a.Seq.CompareTo( b.Seq ) );
 		var log = new CAnticheatFlagLog();
+		log._leftOut = leftOut;
+		log._inPlace = inPlace;
 		var first = Math.Max( 0, flags.Count - MostFlags );
 		var withEvidence = 0;
 		for ( int i = flags.Count - 1; i >= first; i-- )
@@ -133,13 +183,15 @@ public sealed class CAnticheatFlagLog
 		return log;
 	}
 
-	static void ReadPart( string text, List<CAnticheatFlag> flags )
+	// Reads a part into flags; throws when it is damaged, returns why when it is a well-formed part of another schema
+	// (a newer version's: left out but never moved), null when read
+	static string ReadPart( string text, List<CAnticheatFlag> flags )
 	{
 		if ( string.IsNullOrEmpty( text ) || text.Length > MostPartText ) throw new Exception( "A flag log part is empty or too large." );
 		var root = JsonNode.Parse( text ) as JsonObject;
 		if ( root is null || root["kind"] is null || root["kind"].GetValue<string>() != Kind ) throw new Exception( "This isn't a CAnticheat flag log part." );
 		var schema = root["schema"].GetValue<int>();
-		if ( schema != Schema ) throw new Exception( $"The flag log has schema {schema}; this version reads {Schema}." );
+		if ( schema != Schema ) return $"The flag log has schema {schema}; this version reads {Schema}.";
 		var part = root["part"].GetValue<long>();
 		var list = root["flags"] as JsonArray;
 		if ( list is null || list.Count > PartSize ) throw new Exception( $"Part {part} of the flag log is missing its list or too long." );
@@ -155,6 +207,7 @@ public sealed class CAnticheatFlagLog
 		}
 
 		flags.AddRange( read );
+		return null;
 	}
 
 	// ---- Reading for the menu

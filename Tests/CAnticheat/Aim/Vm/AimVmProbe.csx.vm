@@ -1,0 +1,37 @@
+// VM only (not shipped): copied as Assets/AimVm/AimVmProbe.csx. Called from run_csharp on the editor host:
+// Game.Scripting.Run<string>( "return AimVmProbe.Setup();" ), "return AimVmProbe.Enable();", "return AimVmProbe.Mode( \"snap\" );",
+// "return AimVmProbe.Status();".
+public static class AimVmProbe
+{
+	public static string Setup() => AimVmArena.Setup();
+
+	/// <summary>CAnticheat on (Standard preset) with the six aim checks on: they start off in every preset.</summary>
+	public static string Enable()
+	{
+		Superuser.Run( null, "preset load canticheat standard" );
+		Superuser.Run( null, "set canticheat.on true" );
+		foreach ( var id in new List<string> { "silentaim", "psilent", "aimbot", "triggerbot", "wallhack" } )
+			Superuser.Run( null, $"set canticheat.{id}.on true" );
+		return "enabled";
+	}
+
+	public static string Mode( string mode )
+	{
+		var driver = Driver();
+		if ( driver is null ) return "no driver";
+		driver.Mode = mode;
+		return "mode " + mode;
+	}
+
+	public static string Status()
+	{
+		var driver = Driver();
+		return driver is null ? "no driver" : $"mode={driver.Mode} shots={driver.Shots} t={RealTime.Now:0.0} last: {driver.Note}";
+	}
+
+	static AimVmDriver Driver()
+	{
+		foreach ( var d in Game.ActiveScene.GetAllComponents<AimVmDriver>() ) return d;
+		return null;
+	}
+}

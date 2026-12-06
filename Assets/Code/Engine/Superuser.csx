@@ -215,6 +215,22 @@ public static class Superuser
 		return state.WriteModuleData( parts[0], parts[1], null );
 	}
 
+	/// <summary>
+	/// Keeps the text of a module file the module can't read in superuser/damaged/modules/&lt;module&gt;/ (the newest
+	/// <see cref="SuperuserBackups.KeptModuleDamaged"/> per module are kept), so the module may then remove the file
+	/// without losing it. Null when kept, else why not.
+	/// </summary>
+	public static string ModuleKeepDamaged( string name, string text )
+	{
+		var state = State();
+		var parts = SuperuserModuleData.Split( name );
+		if ( parts is null || !state.Modules.Has( parts[0] ) ) return $"'{name}' must be <module id>.<file name> of an installed module.";
+		var problem = SuperuserModuleData.NameProblem( parts[0], parts[1] );
+		if ( problem is not null ) return problem;
+		if ( string.IsNullOrEmpty( text ) || text.Length > SuperuserModuleData.MaximumLength ) return "Nothing to keep, or too large to keep.";
+		return SuperuserBackups.KeepModuleDamaged( state.Store, parts[0], parts[1], text, SuperuserHostState.Now() );
+	}
+
 	/// <summary>The names of a module's files (without the module id), sorted.</summary>
 	public static List<string> ModuleFiles( string module )
 	{
