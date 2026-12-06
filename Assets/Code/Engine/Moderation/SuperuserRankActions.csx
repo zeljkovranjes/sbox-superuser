@@ -38,8 +38,11 @@ public static class SuperuserRankActions
 	{
 		if ( rank == SuperuserGroup.OwnerId ) return SuperuserCommandResult.Refused( "invalid", "Owner can't be given for a time; leave out the length." );
 		if ( length.Seconds > SuperuserUtc.MaximumSeconds - now ) return SuperuserCommandResult.Refused( "invalid", "That length is too long; use perm for good." );
+		// Saved owners, the listen server's host and the game's admins are owners whatever rank they hold
 		if ( state.Data.Owners.Contains( target ) )
 			return SuperuserCommandResult.Refused( "invalid", $"{state.Who( target )} is an owner; give them a rank for good first, then a temporary one." );
+		if ( state.Resolver.RankGroup( target ) == SuperuserGroup.OwnerId )
+			return SuperuserCommandResult.Refused( "invalid", $"{state.Who( target )} is an owner while connected (the host, or a game admin); a temporary rank would change nothing." );
 		var restore = SuperuserRankUser.ReturnTo( state.Data.Ranks.User( target ) );
 		var until = now + length.Seconds;
 		var refused = state.Commit( SuperuserJournalChange.TemporaryRank( target, rank, until, restore ) );
@@ -80,7 +83,9 @@ public static class SuperuserRankActions
 		var user = state.Data.Ranks.User( target );
 		var rank = user is null ? SuperuserRanks.PlayerGroup : Top( state.Data.Ranks, user.Groups() );
 		if ( user is null || !user.IsTemporary || user.Until <= now ) return $"rank {target} {rank}";
-		return $"rank {target} {rank} {SuperuserDuration.OfSeconds( user.Until - now ).Text()}";
+		// Rounded up to the minute, so it reads "45m" rather than "2689s"
+		var left = (user.Until - now + SuperuserDuration.Minute - 1) / SuperuserDuration.Minute * SuperuserDuration.Minute;
+		return $"rank {target} {rank} {SuperuserDuration.OfSeconds( left ).Text()}";
 	}
 
 	// The group with the highest immunity (first on a tie); "player" for none
