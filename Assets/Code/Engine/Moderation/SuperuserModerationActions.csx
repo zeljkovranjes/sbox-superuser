@@ -1,6 +1,7 @@
 /// <summary>
 /// Kick, ban, gag, warn and note, on the host, after the dispatcher checked permission, rank and immunity: each is
-/// recorded in the moderation ledger (saved next frame), applied through the engine, and told to the player.
+/// drafted, written to the journal (see <see cref="SuperuserHostState.Commit"/>), recorded in the moderation ledger,
+/// and only then applied through the engine and told to the player.
 /// </summary>
 public static class SuperuserModerationActions
 {
@@ -12,9 +13,8 @@ public static class SuperuserModerationActions
 		var connection = state.FindPlayer( target );
 		if ( connection is null ) return SuperuserCommandResult.Refused( "notfound", $"{target} isn't online any more." );
 		var reason = Reason( arguments, "reason" );
-		var problem = state.Data.Ledger.Log( Id(), SuperuserModerationKind.Kick, target, actor, reason, "", 0, SuperuserHostState.Now() );
-		if ( problem is not null ) return SuperuserCommandResult.Refused( "conflict", problem );
-		state.Data.MarkModeration();
+		var refused = Record( state, SuperuserModerationKind.Kick, target, actor, reason, 0 );
+		if ( refused is not null ) return refused;
 		var who = state.Who( target );
 		connection.Kick( reason );
 		return SuperuserCommandResult.Success( $"Kicked {who}: {reason}" );
@@ -36,9 +36,11 @@ public static class SuperuserModerationActions
 	{
 		var target = arguments.Player( "target" );
 		var reason = Reason( arguments, "reason" );
-		var problem = state.Data.Ledger.Lift( target, kind, actor, reason, SuperuserHostState.Now() );
+		var now = SuperuserHostState.Now();
+		var problem = state.Data.Ledger.CheckLift( target, kind, actor, reason, now );
 		if ( problem is not null ) return SuperuserCommandResult.Refused( "nochange", problem );
-		state.Data.MarkModeration();
+		var refused = state.Commit( SuperuserJournalChange.Lift( state.Data.Ledger, target, kind, actor, reason, now ) );
+		if ( refused is not null ) return refused;
 		if ( kind == SuperuserModerationKind.VoiceGag ) state.GagsChanged( host );
 		return SuperuserCommandResult.Success( $"Lifted the {SuperuserPunishmentStep.Noun( kind )} on {state.Who( target )}: {reason}" );
 	}
@@ -49,9 +51,8 @@ public static class SuperuserModerationActions
 		var target = arguments.Player( "target" );
 		var reason = Reason( arguments, "reason" );
 		var now = SuperuserHostState.Now();
-		var problem = state.Data.Ledger.Log( Id(), SuperuserModerationKind.Warn, target, actor, reason, "", 1, now );
-		if ( problem is not null ) return SuperuserCommandResult.Refused( "conflict", problem );
-		state.Data.MarkModeration();
+		var refused = Record( state, SuperuserModerationKind.Warn, target, actor, reason, 1 );
+		if ( refused is not null ) return refused;
 		state.Notify( host, state.FindPlayer( target ), "Warning from staff: " + reason );
 
 		var message = $"Warned {state.Who( target )}: {reason}";
@@ -70,9 +71,8 @@ public static class SuperuserModerationActions
 	{
 		var target = arguments.Player( "target" );
 		var text = Reason( arguments, "text" );
-		var problem = state.Data.Ledger.Log( Id(), SuperuserModerationKind.Note, target, actor, text, "", 0, SuperuserHostState.Now() );
-		if ( problem is not null ) return SuperuserCommandResult.Refused( "conflict", problem );
-		state.Data.MarkModeration();
+		var refused = Record( state, SuperuserModerationKind.Note, target, actor, text, 0 );
+		if ( refused is not null ) return refused;
 		return SuperuserCommandResult.Success( $"Noted on {state.Who( target )}." );
 	}
 
@@ -98,16 +98,25 @@ public static class SuperuserModerationActions
 		if ( step.Kind == SuperuserModerationKind.Kick )
 		{
 			if ( connection is null ) return SuperuserCommandResult.Refused( "notfound", $"{who} isn't online to kick." );
-			var refused = ledger.Log( Id(), SuperuserModerationKind.Kick, target, actor, reason, "", 0, now );
-			if ( refused is not null ) return SuperuserCommandResult.Refused( "conflict", refused );
-			state.Data.MarkModeration();
+			var refused = Record( state, SuperuserModerationKind.Kick, target, actor, reason, 0 );
+			if ( refused is not null ) return refused;
 			connection.Kick( reason );
 			return SuperuserCommandResult.Success( $"Kicked {who}." );
 		}
 
-		var problem = ledger.Restrict( Id(), step.Kind, target, actor, reason, "", step.Duration, now );
-		if ( problem is not null ) return SuperuserCommandResult.Refused( "conflict", problem );
-		state.Data.MarkModeration();
+		SuperuserModerationRecord drafted;
+		try
+		{
+			drafted = ledger.DraftRestriction( Id(), step.Kind, target, actor, reason, "", step.Duration, now );
+		}
+		catch ( Exception e )
+		{
+			return SuperuserCommandResult.Refused( "conflict", e.Message );
+		}
+
+		// Journaled before the ledger changes, the kick and the answer
+		var unsaved = state.Commit( SuperuserJournalChange.Record( drafted ) );
+		if ( unsaved is not null ) return unsaved;
 		var record = ledger.Active( target, step.Kind, now );
 		if ( step.Kind == SuperuserModerationKind.Ban )
 		{
@@ -118,6 +127,22 @@ public static class SuperuserModerationActions
 		state.GagsChanged( host );
 		state.Notify( host, connection, $"You are gagged {SuperuserHostState.Until( record )}: {reason}. Other players can't hear your voice." );
 		return SuperuserCommandResult.Success( $"Gagged {who} {SuperuserHostState.Until( record )}: {reason}" );
+	}
+
+	// A warning, note or kick: drafted, journaled, then in the ledger. Null when recorded, else the refusal
+	static SuperuserCommandResult Record( SuperuserHostState state, SuperuserModerationKind kind, string target, string actor, string reason, int points )
+	{
+		SuperuserModerationRecord record;
+		try
+		{
+			record = state.Data.Ledger.DraftLog( Id(), kind, target, actor, reason, "", points, SuperuserHostState.Now() );
+		}
+		catch ( Exception e )
+		{
+			return SuperuserCommandResult.Refused( "conflict", e.Message );
+		}
+
+		return state.Commit( SuperuserJournalChange.Record( record ) );
 	}
 
 	static string State( SuperuserModerationRecord record, long now )
