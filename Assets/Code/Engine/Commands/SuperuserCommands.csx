@@ -47,7 +47,7 @@ public static class SuperuserCommands
 			case "amend": return SuperuserPunishmentEditActions.Amend( state, actor, arguments );
 			case "banip": return SuperuserPunishmentEditActions.BanIp( state, host, actor, arguments );
 			case "rollback": return SuperuserRollbackActions.Run( state, host, actor, arguments );
-			case "recent": return SuperuserCommandResult.Success( string.Join( "\n", state.Departures.Page( arguments.Has( "page" ) ? (int)arguments.Integer( "page" ) - 1 : 0, SuperuserHostState.Now() ) ) );
+			case "recent": return SuperuserCommandResult.Success( string.Join( "\n", state.Departures.Page( arguments.Has( "page" ) ? (int)arguments.Integer( "page" ) - 1 : 0, SuperuserHostState.Now(), state.Vanish.MayFind( state, actor ) ) ) );
 			case "alerts": return Alerts( state, actor, arguments );
 			case "punish": return SuperuserPunishActions.Punish( state, host, actor, arguments );
 			case "punishments": return SuperuserPunishActions.Rules( state );
@@ -213,9 +213,13 @@ public static class SuperuserCommands
 		{
 			if ( !arguments.Has( "target" ) ) return SuperuserCommandResult.Refused( "invalid", "Name whose alert to dismiss: /alerts dismiss <player>." );
 			var target = arguments.Player( "target" );
-			return state.JoinWatch.Dismiss( target )
-				? SuperuserCommandResult.Success( $"Dismissed the join alert on {state.Who( target )}." )
-				: SuperuserCommandResult.Refused( "notfound", $"{state.Who( target )} has no join alert." );
+			if ( !state.JoinWatch.Dismiss( target ) ) return SuperuserCommandResult.Refused( "notfound", $"{state.WhoFor( target, actor )} has no join alert." );
+			// It goes for every staff member, so who took it away is recorded (/alerts itself is read-only, never audited)
+			var dismissed = $"Dismissed the join alert on {state.WhoFor( target, actor )}.";
+			var by = state.FindPlayer( actor );
+			state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, by is null ? "" : by.DisplayName, "alerts", "dismiss " + target,
+				new List<string> { target }, "success", dismissed );
+			return SuperuserCommandResult.Success( dismissed );
 		}
 
 		if ( what.Length == 0 || what.Length > 4 || !Digits( what ) || int.Parse( what ) < 1 )

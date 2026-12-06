@@ -18,27 +18,34 @@ public static class SuperuserJoinAlertTests
 		for ( var i = 0; i < SuperuserDepartures.MaximumKept + 5; i++ )
 		{
 			departures.Arrived( "c" + i, "7656119900000" + (1000 + i), "Player" + i );
-			departures.Left( "c" + i, Now + i );
+			departures.Left( "c" + i, Now + i, false );
 		}
 
 		departures.Arrived( "r1", Ralph, "Ralph" );
-		departures.Left( "r1", Now + 500 );
+		departures.Left( "r1", Now + 500, false );
 		Check( failures, "the list keeps the newest, bounded", departures.Count == SuperuserDepartures.MaximumKept && departures.SteamId( 0 ) == Ralph
 			&& departures.NameOf( "76561199000001000" ) is null );
 		departures.Arrived( "r2", Ralph, "Ralph" );
 		Check( failures, "a player who joins again leaves the list", departures.NameOf( Ralph ) is null && departures.Connected( "r2" ) == Ralph );
-		departures.Left( "r2", Now + 600 );
+		departures.Left( "r2", Now + 600, false );
 
 		var warn = Command( SuperuserTargetPolicy.PunitiveAnyPlayer );
 		var kick = Command( SuperuserTargetPolicy.PunitiveOnlinePlayer );
 		var players = new List<SuperuserPlayerCandidate> { new SuperuserPlayerCandidate( Lisa, "Lisa" ) };
-		players.AddRange( departures.Candidates() );
+		players.AddRange( departures.Candidates( false ) );
 		var offline = SuperuserArgumentParser.Parse( warn, new List<string> { "ralph" }, players );
 		Check( failures, "an offline action names a departed player", offline.Error is null && offline.Arguments.Player( "target" ) == Ralph );
 		Check( failures, "an online-only action doesn't", SuperuserArgumentParser.Parse( kick, new List<string> { "Ralph" }, players ).Error is not null );
 		players.Add( new SuperuserPlayerCandidate( "76561199000000013", "Ralph" ) );
 		var twice = SuperuserArgumentParser.Parse( warn, new List<string> { "Ralph" }, players );
 		Check( failures, "a name both an online and a departed player have is never guessed", twice.Error is not null && twice.PlayerChoices.Count == 2 );
+
+		var staff = new SuperuserDepartures();
+		staff.Arrived( "v1", Mod, "Hidden" );
+		staff.Left( "v1", Now, true );
+		Check( failures, "a player who left vanished is listed and nameable only for those who may find them",
+			staff.Candidates( false ).Count == 0 && staff.Candidates( true ).Count == 1 && staff.Page( 0, Now, false ).Count == 1
+			&& staff.Page( 0, Now, true ).Count == 2 );
 
 		var policy = SuperuserDefaultPunishment.Create().Warnings;
 		var ledger = new SuperuserModerationLedger();

@@ -23,14 +23,19 @@ public sealed class SuperuserJoinWatch
 	/// <summary>The alerts of players online now, newest first (a copy).</summary>
 	public List<SuperuserJoinAlert> Current() => _alerts.ToList();
 
-	/// <summary>The alerts as <c>actor</c> may see them (only their permitted lines; alerts with none left out), newest first.</summary>
+	/// <summary>
+	/// The alerts as <c>actor</c> may see them, newest first: only their permitted lines, alerts with none left out, and
+	/// none about a vanished player they can't find (to them that player is offline).
+	/// </summary>
 	public List<SuperuserJoinAlert> Visible( SuperuserHostState state, string actor )
 	{
 		var allowed = new HashSet<string>();
 		var asked = new HashSet<string>();
 		var visible = new List<SuperuserJoinAlert>();
+		var findsVanished = state.Vanish.MayFind( state, actor );
 		foreach ( var alert in _alerts )
 		{
+			if ( !findsVanished && state.Vanish.IsVanished( alert.SteamId ) ) continue;
 			for ( var i = 0; i < alert.Count; i++ )
 			{
 				var permission = alert.Permission( i );
@@ -115,7 +120,7 @@ public sealed class SuperuserJoinWatch
 			{
 				var head = _told[steamId].Add( permission ) ? $"Join alert: {alert.Name} ({steamId}):" : $"Join alert, more on {alert.Name} ({steamId}):";
 				var more = permission == SuperuserPermissions.EvasionReview ? $" (/evasion {steamId})" : $" (/history {steamId})";
-				state.TellHolders( host, permission, head + " " + string.Join( " ", byPermission[permission] ) + more );
+				state.TellHoldersAbout( host, permission, steamId, head + " " + string.Join( " ", byPermission[permission] ) + more );
 			}
 		}
 
