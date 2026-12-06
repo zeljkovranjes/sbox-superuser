@@ -129,7 +129,7 @@ public static class SuperuserPlayerCommandsBodyCommands
 
 	static void Respawn( Connection target, string name )
 	{
-		var manager = GameManager.Current;
+		var manager = Game.ActiveScene.GetSystem<GameManager>();
 		var player = manager is null ? null : manager.Respawn( target );
 		if ( player is null ) Superuser.Refuse( "failed", $"Sandbox didn't respawn {name}." );
 		else Superuser.Reply( $"Respawned {name}." );
