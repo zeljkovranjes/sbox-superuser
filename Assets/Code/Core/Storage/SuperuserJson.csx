@@ -1,0 +1,113 @@
+/// <summary>
+/// Strict reading of Superuser's JSON files with the JSON DOM scripts can reach. Every getter throws an Exception that
+/// names the field and what it must be; the format classes let it reach the storage adapter, which logs it.
+/// </summary>
+public static class SuperuserJson
+{
+	/// <summary>The largest file Superuser reads, in characters.</summary>
+	public const int MaximumLength = 8000000;
+
+	public static JsonObject Parse( string text )
+	{
+		if ( string.IsNullOrEmpty( text ) ) throw new Exception( "The file is empty." );
+		if ( text.Length > MaximumLength ) throw new Exception( $"The file is larger than {MaximumLength} characters." );
+		JsonNode root = null;
+		try
+		{
+			root = JsonNode.Parse( text );
+		}
+		catch ( Exception e )
+		{
+			throw new Exception( "The file isn't valid JSON: " + e.Message );
+		}
+
+		if ( root is JsonObject document ) return document;
+		throw new Exception( "The file must hold a JSON object." );
+	}
+
+	/// <summary>Refuses fields other than the comma-separated <c>allowed</c> ones, and missing ones.</summary>
+	public static void Fields( JsonObject json, string allowed, string where )
+	{
+		var names = allowed.Split( ',' );
+		foreach ( var pair in json )
+			if ( !names.Contains( pair.Key ) ) throw new Exception( $"{where}: unknown field '{pair.Key}'." );
+		foreach ( var name in names )
+			if ( !json.ContainsKey( name ) ) throw new Exception( $"{where}: field '{name}' is missing." );
+	}
+
+	public static JsonObject Object( JsonObject json, string name, string where )
+	{
+		if ( json[name] is JsonObject value ) return value;
+		throw new Exception( $"{where}: '{name}' must be an object." );
+	}
+
+	/// <summary>An array of at most <c>maximum</c> items.</summary>
+	public static JsonArray Array( JsonObject json, string name, int maximum, string where )
+	{
+		if ( json[name] is not JsonArray value ) throw new Exception( $"{where}: '{name}' must be a list." );
+		if ( value.Count > maximum ) throw new Exception( $"{where}: '{name}' has more than {maximum} items." );
+		return value;
+	}
+
+	public static JsonObject Item( JsonArray array, int index, string where )
+	{
+		if ( array[index] is JsonObject value ) return value;
+		throw new Exception( $"{where}: item {index + 1} must be an object." );
+	}
+
+	public static string Text( JsonObject json, string name, int maximumLength, string where )
+	{
+		var value = TextOf( json[name], $"{where}: '{name}'" );
+		if ( value.Length > maximumLength ) throw new Exception( $"{where}: '{name}' is longer than {maximumLength} characters." );
+		return value;
+	}
+
+	public static long Long( JsonObject json, string name, string where )
+	{
+		var node = json[name];
+		if ( node is not JsonValue ) throw new Exception( $"{where}: '{name}' must be a whole number." );
+		try
+		{
+			return node.GetValue<long>();
+		}
+		catch ( Exception )
+		{
+			throw new Exception( $"{where}: '{name}' must be a whole number." );
+		}
+	}
+
+	/// <summary>A list of at most <c>maximum</c> strings, each at most <c>maximumLength</c> long.</summary>
+	public static List<string> Texts( JsonObject json, string name, int maximum, int maximumLength, string where )
+	{
+		var array = Array( json, name, maximum, where );
+		var values = new List<string>();
+		for ( var i = 0; i < array.Count; i++ )
+		{
+			var value = TextOf( array[i], $"{where}: '{name}' item {i + 1}" );
+			if ( value.Length > maximumLength ) throw new Exception( $"{where}: '{name}' item {i + 1} is too long." );
+			values.Add( value );
+		}
+
+		return values;
+	}
+
+	public static JsonArray TextArray( List<string> values )
+	{
+		var array = new JsonArray();
+		foreach ( var value in values ) array.Add( JsonValue.Create( value ) );
+		return array;
+	}
+
+	static string TextOf( JsonNode node, string what )
+	{
+		if ( node is not JsonValue ) throw new Exception( what + " must be text." );
+		try
+		{
+			return node.GetValue<string>();
+		}
+		catch ( Exception )
+		{
+			throw new Exception( what + " must be text." );
+		}
+	}
+}
