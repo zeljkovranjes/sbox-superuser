@@ -43,7 +43,7 @@ public static class SuperuserCommands
 			case "warn": return SuperuserModerationActions.Warn( state, host, actor, arguments );
 			case "note": return SuperuserModerationActions.Note( state, actor, arguments );
 			case "history": return SuperuserModerationActions.History( state, arguments );
-			case "record": return SuperuserPunishmentEditActions.Show( state, arguments );
+			case "record": return SuperuserPunishmentEditActions.Show( state, actor, arguments );
 			case "amend": return SuperuserPunishmentEditActions.Amend( state, actor, arguments );
 			case "banip": return SuperuserPunishmentEditActions.BanIp( state, host, actor, arguments );
 			case "rollback": return SuperuserRollbackActions.Run( state, host, actor, arguments );

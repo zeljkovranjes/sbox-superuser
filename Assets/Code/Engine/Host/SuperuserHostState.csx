@@ -365,6 +365,9 @@ public sealed class SuperuserHostState
 		return connection is null ? steamId : $"{connection.DisplayName} ({steamId})";
 	}
 
+	/// <summary><see cref="Who"/> as <c>viewer</c> may read it: a vanished player they can't find reads as offline (the Steam ID).</summary>
+	public string WhoFor( string steamId, string viewer ) => Vanish.IsVanished( steamId ) && !Vanish.MayFind( this, viewer ) ? steamId : Who( steamId );
+
 	// ---- Ranks
 
 	/// <summary>Makes a new resolver over the current ranks, saved and runtime owners and every registered permission.</summary>

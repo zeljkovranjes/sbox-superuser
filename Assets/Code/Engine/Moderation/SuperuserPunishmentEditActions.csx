@@ -7,7 +7,7 @@
 /// </summary>
 public static class SuperuserPunishmentEditActions
 {
-	public static SuperuserCommandResult Show( SuperuserHostState state, SuperuserArguments arguments )
+	public static SuperuserCommandResult Show( SuperuserHostState state, string actor, SuperuserArguments arguments )
 	{
 		var ledger = state.Data.Ledger;
 		var record = ledger.Find( arguments.Text( "id" ) );
@@ -15,14 +15,14 @@ public static class SuperuserPunishmentEditActions
 		var now = SuperuserHostState.Now();
 		var lines = new List<string>
 		{
-			$"{Title( record )} {record.ShortId} on {state.Who( record.Target )} by {Who( state, record.Actor )}, {SuperuserUtc.Text( record.Created )}: {record.Reason}",
-			Status( state, record, now ),
+			$"{Title( record )} {record.ShortId} on {state.WhoFor( record.Target, actor )} by {Who( state, record.Actor, actor )}, {SuperuserUtc.Text( record.Created )}: {record.Reason}",
+			Status( state, actor, record, now ),
 		};
 		if ( record.Ip != "" ) lines.Add( $"Bans the network address the player joined from too: it keeps out players below immunity {record.IpRank} (its author's rank then), never owners." );
-		if ( record.Policy ) lines.Add( $"Made by the warning policy, triggered by {Who( state, record.Actor )}'s warning." );
+		if ( record.Policy ) lines.Add( $"Made by the warning policy, triggered by {Who( state, record.Actor, actor )}'s warning." );
 		if ( record.Template != "" ) lines.Add( $"Template: {record.Template}" );
 		if ( record.Points > 0 ) lines.Add( $"Warning points: {record.Points}" );
-		foreach ( var edit in record.Edits() ) lines.Add( Change( state, edit ) );
+		foreach ( var edit in record.Edits() ) lines.Add( Change( state, actor, edit ) );
 		lines.Add( $"Full ID: {record.Id}" );
 		return SuperuserCommandResult.Success( string.Join( "\n", lines ) );
 	}
@@ -61,7 +61,7 @@ public static class SuperuserPunishmentEditActions
 		var unsaved = state.Commit( SuperuserJournalChange.Moderation( SuperuserModerationChanges.Amend( record.Id, edit ) ) );
 		if ( unsaved is not null ) return unsaved;
 		var what = length ? $"length {was} → {LengthText( record )} ({Ends( record )})" : $"reason \"{was}\" → \"{record.Reason}\"";
-		return SuperuserCommandResult.Undoable( $"Changed {Title( record ).ToLowerInvariant()} {record.ShortId} on {state.Who( record.Target )}: {what}.",
+		return SuperuserCommandResult.Undoable( $"Changed {Title( record ).ToLowerInvariant()} {record.ShortId} on {state.WhoFor( record.Target, actor )}: {what}.",
 			$"amend {record.ShortId} {field} {was}" );
 	}
 
@@ -72,7 +72,7 @@ public static class SuperuserPunishmentEditActions
 		if ( !any && (record.Actor != actor || record.Policy) )
 			return SuperuserCommandResult.Refused( "denied", record.Policy
 				? $"{record.ShortId} was made by the warning policy, not by you ({SuperuserPermissions.Amend} changes it)."
-				: $"You can only change punishments you made; {record.ShortId} is by {Who( state, record.Actor )} ({SuperuserPermissions.Amend} changes any)." );
+				: $"You can only change punishments you made; {record.ShortId} is by {Who( state, record.Actor, actor )} ({SuperuserPermissions.Amend} changes any)." );
 		var permission = KindPermission( record.Kind );
 		if ( !state.Has( actor, permission ) ) return SuperuserCommandResult.Refused( "denied", $"Changing a {Title( record ).ToLowerInvariant()} needs {permission} too." );
 		var decision = state.Resolver.MayAct( actor, any ? SuperuserPermissions.Amend : SuperuserPermissions.AmendOwn, record.Target );
@@ -97,7 +97,7 @@ public static class SuperuserPunishmentEditActions
 		var identity = state.Data.Identities.Find( target );
 		var ip = connection is not null ? SuperuserEvasionHost.IpHash( state, connection ) : LastIp( identity );
 		if ( ip == "" )
-			return SuperuserCommandResult.Refused( "unsupported", $"No public network address is known for {state.Who( target )}: IP bans work on dedicated servers, for players who joined it. Use /ban." );
+			return SuperuserCommandResult.Refused( "unsupported", $"No public network address is known for {state.WhoFor( target, actor )}: IP bans work on dedicated servers, for players who joined it. Use /ban." );
 
 		var now = SuperuserHostState.Now();
 		var stale = state.Data.UseCurrentSalt( now );
@@ -109,7 +109,7 @@ public static class SuperuserPunishmentEditActions
 		if ( staff.Count > 0 && !state.Confirmations.Take( actor, key, now ) )
 		{
 			state.Confirmations.Ask( actor, key, now );
-			return SuperuserCommandResult.Refused( "nochange", $"Staff seen on that address would be kept out too: {Names( state, staff )}. "
+			return SuperuserCommandResult.Refused( "nochange", $"Staff seen on that address would be kept out too: {Names( state, actor, staff )}. "
 				+ $"Nothing changed; type the same /banip again within {SuperuserConfirmations.KeptSeconds / 60} minutes to ban anyway." );
 		}
 
@@ -129,8 +129,8 @@ public static class SuperuserPunishmentEditActions
 		if ( unsaved is not null ) return unsaved;
 		var kicked = KickBanned( state );
 		var which = connection is not null ? "the address they are connected from" : $"the address they last joined from (last seen {SuperuserUtc.Text( identity.LastSeen )})";
-		var lines = new List<string> { $"Banned {state.Who( target )} and {which} {SuperuserHostState.Until( drafted )}: {reason} (ID {drafted.ShortId})." };
-		lines.AddRange( SharerLines( state, drafted, sharers ) );
+		var lines = new List<string> { $"Banned {state.WhoFor( target, actor )} and {which} {SuperuserHostState.Until( drafted )}: {reason} (ID {drafted.ShortId})." };
+		lines.AddRange( SharerLines( state, actor, drafted, sharers ) );
 		if ( kicked > 0 ) lines.Add( $"{kicked} player(s) online were kicked." );
 		return SuperuserCommandResult.Undoable( string.Join( "\n", lines ), $"unban {target} Undo of /banip" );
 	}
@@ -153,7 +153,7 @@ public static class SuperuserPunishmentEditActions
 		return staff;
 	}
 
-	static List<string> SharerLines( SuperuserHostState state, SuperuserModerationRecord ban, List<string> sharers )
+	static List<string> SharerLines( SuperuserHostState state, string actor, SuperuserModerationRecord ban, List<string> sharers )
 	{
 		var held = new List<string>();
 		var free = new List<string>();
@@ -164,16 +164,16 @@ public static class SuperuserPunishmentEditActions
 		}
 
 		var lines = new List<string>();
-		if ( held.Count > 0 ) lines.Add( $"Also kept out from that address: {Names( state, held )}." );
-		if ( free.Count > 0 ) lines.Add( $"Not kept out (they outrank you, or are you): {Names( state, free )}." );
+		if ( held.Count > 0 ) lines.Add( $"Also kept out from that address: {Names( state, actor, held )}." );
+		if ( free.Count > 0 ) lines.Add( $"Not kept out (they outrank you, or are you): {Names( state, actor, free )}." );
 		return lines;
 	}
 
 	// Up to 8 accounts by name or Steam ID, then how many more
-	static string Names( SuperuserHostState state, List<string> ids )
+	static string Names( SuperuserHostState state, string actor, List<string> ids )
 	{
 		var shown = new List<string>();
-		for ( var i = 0; i < ids.Count && i < 8; i++ ) shown.Add( state.Who( ids[i] ) );
+		for ( var i = 0; i < ids.Count && i < 8; i++ ) shown.Add( state.WhoFor( ids[i], actor ) );
 		return ids.Count > 8 ? $"{string.Join( ", ", shown )} and {ids.Count - 8} more" : string.Join( ", ", shown );
 	}
 
@@ -201,20 +201,20 @@ public static class SuperuserPunishmentEditActions
 		return ips.Count == 0 ? "" : ips[ips.Count - 1];
 	}
 
-	static string Status( SuperuserHostState state, SuperuserModerationRecord record, long now )
+	static string Status( SuperuserHostState state, string actor, SuperuserModerationRecord record, long now )
 	{
 		var status = record.Status( now );
 		if ( status == SuperuserModerationRecord.RevokedStatus )
-			return $"Lifted {SuperuserUtc.Text( record.Revoked )} by {Who( state, record.RevokedBy )}: {record.RevokeReason}";
+			return $"Lifted {SuperuserUtc.Text( record.Revoked )} by {Who( state, record.RevokedBy, actor )}: {record.RevokeReason}";
 		if ( status == SuperuserModerationRecord.ActiveStatus ) return $"In force {SuperuserHostState.Until( record )} (length {LengthText( record )}).";
 		if ( status == SuperuserModerationRecord.ExpiredStatus ) return $"Expired {SuperuserUtc.Text( record.Expires )} (length {LengthText( record )}).";
 		return "Recorded.";
 	}
 
-	static string Change( SuperuserHostState state, SuperuserModerationEdit edit )
+	static string Change( SuperuserHostState state, string actor, SuperuserModerationEdit edit )
 	{
 		var what = edit.IsExpires ? $"end {EndText( edit.FromTime )} → {EndText( edit.ToTime )}" : $"reason \"{edit.From}\" → \"{edit.To}\"";
-		return $"Changed {SuperuserUtc.Text( edit.Time )} by {Who( state, edit.Actor )}: {what}";
+		return $"Changed {SuperuserUtc.Text( edit.Time )} by {Who( state, edit.Actor, actor )}: {what}";
 	}
 
 	static string EndText( long time ) => time == 0 ? "permanent" : SuperuserUtc.Text( time );
@@ -251,7 +251,7 @@ public static class SuperuserPunishmentEditActions
 		return SuperuserPermissions.Kick;
 	}
 
-	static string Who( SuperuserHostState state, string actor ) => actor == SuperuserRankResolver.Console ? "the console" : state.Who( actor );
+	static string Who( SuperuserHostState state, string who, string viewer ) => who == SuperuserRankResolver.Console ? "the console" : state.WhoFor( who, viewer );
 
 	static string Fit( string text ) => text.Length > SuperuserModerationRecord.MaximumReasonLength ? text.Substring( 0, SuperuserModerationRecord.MaximumReasonLength ) : text;
 }
