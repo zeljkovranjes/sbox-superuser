@@ -19,6 +19,15 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 	string _id = "";
 	bool _waiting;
 	float _askedAt;
+	// When this screenshot or player was asked for: refusals about no screenshot in particular count from then
+	float _since;
+	// The host never said how a request ended
+	bool _stalled;
+	// The page of the player's list shown, and which end of it to show once it arrives (1 the newest, -1 the oldest)
+	int _page = 1;
+	int _edge;
+	// Whether the words in the image's place are a refusal or a problem (amber)
+	bool _warn;
 	int _version = -1;
 	float _refreshedAt;
 	bool _actualSize;
@@ -175,10 +184,14 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		Player( steamId );
 		_id = id;
 		_waiting = false;
+		_stalled = false;
+		_page = 1;
+		_edge = 0;
+		_since = RealTime.Now;
 		var shots = Shots();
 		if ( shots is null ) return;
 		var host = SuperuserHost.Find( Game.ActiveScene );
-		shots.Browse( host, _steamId, 1 );
+		shots.Browse( host, _steamId, _page );
 		if ( _id != "" ) shots.Fetch( host, _id );
 		Redraw();
 	}
@@ -188,7 +201,10 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		Player( steamId );
 		_id = "";
 		_waiting = true;
+		_stalled = false;
+		_edge = 0;
 		_askedAt = RealTime.Now;
+		_since = _askedAt;
 		var shots = Shots();
 		if ( shots is null ) return;
 		shots.Take( SuperuserHost.Find( Game.ActiveScene ), _steamId, reason );
@@ -235,8 +251,8 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		_again.SetEnabled( !_waiting, "Waiting for this one first." );
 	}
 
-	// A request in flight becomes its screenshot once the host names it; a refusal ends the wait; an open player with
-	// no id shows their newest
+	// A request in flight becomes its screenshot once the host names it; a refusal ends the wait, and so does silence
+	// past the answer time; an open player with no id shows their newest, a step past a page's end its next page's
 	void Follow( SuperuserScreenshotClient shots )
 	{
 		if ( _waiting )
@@ -244,7 +260,24 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 			var pending = shots.Pending( _steamId );
 			if ( pending != "" && _id == "" ) _id = pending;
 			if ( _id != "" && shots.Record( _id ) is not null ) _waiting = false;
-			if ( _id == "" && shots.Refused( _steamId ) != "" ) _waiting = false;
+			else if ( _id == "" && (shots.Refused( _steamId ) != "" || shots.RefusedSince( _since ) != "") ) _waiting = false;
+			else if ( RealTime.Now - _askedAt > SuperuserScreenshotLimits.AnswerSeconds + SuperuserScreenshotLimits.AnswerMarginSeconds )
+			{
+				_waiting = false;
+				_stalled = true;
+			}
+
+			return;
+		}
+
+		if ( _edge != 0 )
+		{
+			if ( shots.RefusedSince( _since ) != "" ) _edge = 0;
+			if ( _edge == 0 || shots.ListedPage( _steamId ) != _page ) return;
+			var page = shots.Listed( _steamId );
+			if ( page.Count > 0 ) _id = _edge > 0 ? page[0] : page[page.Count - 1];
+			_edge = 0;
+			shots.Fetch( SuperuserHost.Find( Game.ActiveScene ), _id );
 			return;
 		}
 
@@ -293,7 +326,7 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		var words = Words( shots, record );
 		_message.Text = words;
 		_message.SetClass( "hidden", words == "" );
-		_message.SetClass( "warn", record is not null && !record.HasImage || (record is null && !_waiting && _id == "" && shots.Refused( _steamId ) != "") );
+		_message.SetClass( "warn", _warn );
 		var facts = record is not null && record.HasImage;
 		_facts.SetClass( "hidden", !facts );
 		if ( facts )
@@ -306,13 +339,21 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		_window.SetChip( Chip( record ), record is not null && !record.HasImage, record is null ? "" : SuperuserScreenshots.Summary( record ) );
 	}
 
-	// What stands in the image's place: the wait, why there is none, or the image still arriving
+	// What stands in the image's place: the wait, why there is none, or the image still arriving; sets _warn when it
+	// isn't the image (a refusal, a problem, no answer)
 	string Words( SuperuserScreenshotClient shots, SuperuserScreenshotRecord record )
 	{
+		_warn = false;
 		if ( _id != "" && shots.IsDeleting( _id ) ) return "Deleted.";
+		_warn = true;
 		if ( record is not null && !record.HasImage ) return SuperuserScreenshots.Summary( record );
-		if ( record is not null && shots.HasImage( _id ) ) return "";
 		if ( _id != "" && shots.Problem( _id ) != "" ) return shots.Problem( _id );
+		if ( _stalled && record is null ) return "The server didn't answer; try again.";
+		var general = shots.RefusedSince( _since );
+		if ( general != "" && !(record is not null && shots.HasImage( _id )) ) return general;
+		if ( _id == "" && !_waiting && shots.Refused( _steamId ) != "" ) return shots.Refused( _steamId );
+		_warn = false;
+		if ( record is not null && shots.HasImage( _id ) ) return "";
 		if ( record is not null )
 		{
 			var progress = shots.Progress( _id );
@@ -320,7 +361,6 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		}
 
 		if ( _waiting ) return $"Waiting for {_name.Text}'s game… {(int)(RealTime.Now - _askedAt)} s";
-		if ( shots.Refused( _steamId ) != "" ) return shots.Refused( _steamId );
 		return shots.ListedTotal( _steamId ) == 0 && shots.Listed( _steamId ).Count == 0 ? "No screenshots of this player are kept." : "";
 	}
 
@@ -352,14 +392,17 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		}
 	}
 
+	// The position counts across pages; a step past a page's end asks for the next (or previous) page
 	void ShowSteps( SuperuserScreenshotClient shots )
 	{
 		var listed = shots.Listed( _steamId );
 		var at = listed.IndexOf( _id );
 		var total = shots.ListedTotal( _steamId );
-		_position.Text = at < 0 || total == 0 ? "" : $"{at + 1} / {total}";
-		_previous.SetEnabled( at >= 0 && at + 1 < listed.Count, "No older screenshot on this page." );
-		_next.SetEnabled( at > 0, "This is the newest." );
+		var before = (Math.Max( 1, shots.ListedPage( _steamId ) ) - 1) * SuperuserScreenshotLimits.PageSize;
+		var still = _edge == 0 && at >= 0;
+		_position.Text = at < 0 || total == 0 ? "" : $"{before + at + 1} / {total}";
+		_previous.SetEnabled( still && before + at + 1 < total, "This is the oldest." );
+		_next.SetEnabled( still && before + at > 0, "This is the newest." );
 	}
 
 	// ---- Actions
@@ -371,13 +414,27 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 	void Step( int by )
 	{
 		var shots = Shots();
-		if ( shots is null ) return;
+		if ( shots is null || _edge != 0 ) return;
+		var host = SuperuserHost.Find( Game.ActiveScene );
 		var listed = shots.Listed( _steamId );
-		var at = listed.IndexOf( _id ) + by;
-		if ( at < 0 || at >= listed.Count ) return;
-		_id = listed[at];
+		var at = listed.IndexOf( _id );
+		if ( at < 0 ) return;
 		_waiting = false;
-		shots.Fetch( SuperuserHost.Find( Game.ActiveScene ), _id );
+		_stalled = false;
+		_since = RealTime.Now;
+		if ( at + by >= 0 && at + by < listed.Count )
+		{
+			_id = listed[at + by];
+			shots.Fetch( host, _id );
+			Redraw();
+			return;
+		}
+
+		var page = Math.Max( 1, shots.ListedPage( _steamId ) ) + by;
+		if ( page < 1 ) return;
+		_page = page;
+		_edge = by > 0 ? 1 : -1;
+		shots.Browse( host, _steamId, _page );
 		Redraw();
 	}
 

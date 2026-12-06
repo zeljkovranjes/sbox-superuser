@@ -2,7 +2,9 @@
 /// Screenshots on this machine. As a player: answers the host's requests (<see cref="SuperuserScreenshotCapture"/>).
 /// As staff: asks the host to take, list, fetch and delete screenshots, and keeps what it heard back: records, the
 /// last list per player, images that arrived (decoded to textures, the latest few only), requests waiting for an
-/// answer and refusals. <see cref="Version"/> goes up on every change, for the viewer to redraw.
+/// answer and refusals. A screenshot this machine asked for opens in the viewer when it arrives, and /screenshots
+/// opens a player's (<see cref="SuperuserScreenshotScreen"/>). <see cref="Version"/> goes up on every change, for the
+/// viewer to redraw.
 /// </summary>
 public sealed class SuperuserScreenshotClient
 {
@@ -25,6 +27,12 @@ public sealed class SuperuserScreenshotClient
 	Dictionary<string, int> _totals = new Dictionary<string, int>();
 	List<string> _deleting = new List<string>();
 	List<float> _deleteAt = new List<float>();
+	Dictionary<string, int> _pages = new Dictionary<string, int>();
+	string _general = "";
+	float _generalAt = -1f;
+	// What to open in the viewer next frame (the host's news arrives in an RPC): a player, and a screenshot or ""
+	string _openTarget;
+	string _openId = "";
 
 	public int Version { get; private set; }
 
@@ -35,7 +43,7 @@ public sealed class SuperuserScreenshotClient
 		for ( var i = _incoming.Count - 1; i >= 0; i-- )
 		{
 			if ( !_incoming[i].Expired( now, SuperuserScreenshotLimits.ReceiveSeconds ) ) continue;
-			_problems[_incoming[i].Key] = "The image stopped arriving; open it again to retry.";
+			_problems[_incoming[i].Key] = "The image didn't arrive; open it again to retry.";
 			_incoming.RemoveAt( i );
 			Version++;
 		}
@@ -47,10 +55,18 @@ public sealed class SuperuserScreenshotClient
 			_deleting.RemoveAt( i );
 			_deleteAt.RemoveAt( i );
 		}
+
+		if ( _openTarget is null ) return;
+		var target = _openTarget;
+		_openTarget = null;
+		SuperuserScreenshotScreen.Show( host.Scene, target, _openId );
 	}
 
 	/// <summary>The host asks this machine for its screen.</summary>
 	public void Capture( SuperuserHost host, string nonce ) => _capture.Begin( host, nonce );
+
+	/// <summary>What this machine's last answer to the host cost, per step ("" before one).</summary>
+	public string CaptureTimings => _capture.Timings;
 
 	public void Stop()
 	{
@@ -68,19 +84,32 @@ public sealed class SuperuserScreenshotClient
 	public void Take( SuperuserHost host, string steamId, string reason )
 	{
 		_refusals.Remove( steamId ?? "" );
-		Send( host, "take", "target", steamId ?? "", SuperuserAuditEntry.Brief( reason, SuperuserScreenshotLimits.MaximumReason ), 0 );
+		Send( host, "take", "target", steamId ?? "", SuperuserScreenshotLimits.FitReason( SuperuserAuditEntry.Brief( reason, SuperuserScreenshotLimits.MaximumReason ) ), 0 );
 		Version++;
 	}
 
 	/// <summary>Asks for page <c>page</c> (from 1) of a player's screenshots ("" for everyone's), newest first.</summary>
 	public void Browse( SuperuserHost host, string steamId, int page ) => Send( host, "list", "target", steamId ?? "", "", Math.Max( 1, page ) );
 
-	/// <summary>Asks for a screenshot's record and image, unless the image is here or on its way.</summary>
+	/// <summary>
+	/// Asks for a screenshot's record and image, unless the image is here or on its way. An image that doesn't come
+	/// within <see cref="SuperuserScreenshotLimits.ReceiveSeconds"/> (a request the host dropped too) ends as a problem.
+	/// </summary>
 	public void Fetch( SuperuserHost host, string id )
 	{
-		if ( HasImage( id ) || Incoming( id ) is not null ) return;
+		if ( !SuperuserScreenshotRecord.IsId( id ) || HasImage( id ) || Incoming( id ) is not null ) return;
 		_problems.Remove( id );
+		var record = Record( id );
+		if ( record is null || record.HasImage ) Expect( id );
 		Send( host, "fetch", "id", id, "", 0 );
+	}
+
+	// An image is coming: its parts are awaited from now, and it isn't asked for again meanwhile
+	void Expect( string id )
+	{
+		if ( Incoming( id ) is not null ) return;
+		if ( _incoming.Count >= KeptImages ) _incoming.RemoveAt( 0 );
+		_incoming.Add( new SuperuserScreenshotParts( id, RealTime.Now ) );
 	}
 
 	/// <summary>Deletes a screenshot after <see cref="SuperuserScreenshotLimits.DeleteUndoSeconds"/>, unless <see cref="Undelete"/> comes first.</summary>
@@ -127,9 +156,10 @@ public sealed class SuperuserScreenshotClient
 				case "record": Remember( news ); break;
 				case "pending": _pending[SuperuserJson.Text( news, "target", 20, "news" )] = SuperuserJson.Text( news, "id", SuperuserScreenshotRecord.MaximumIdLength, "news" ); break;
 				case "refused": _refusals[SuperuserJson.Text( news, "target", 20, "news" )] = SuperuserJson.Text( news, "text", 1024, "news" ); break;
-				case "problem": _problems[SuperuserJson.Text( news, "id", SuperuserScreenshotRecord.MaximumIdLength, "news" )] = SuperuserJson.Text( news, "text", 1024, "news" ); break;
+				case "problem": HeardProblem( SuperuserJson.Text( news, "id", SuperuserScreenshotRecord.MaximumIdLength, "news" ), SuperuserJson.Text( news, "text", 1024, "news" ) ); break;
 				case "list": HeardList( news ); break;
 				case "deleted": Forget( SuperuserJson.Text( news, "id", SuperuserScreenshotRecord.MaximumIdLength, "news" ) ); break;
+				case "open": OpenLater( SuperuserJson.Text( news, "target", 20, "news" ), "" ); break;
 			}
 
 			Version++;
@@ -162,8 +192,33 @@ public sealed class SuperuserScreenshotClient
 			_mayDelete.Add( mayDelete );
 		}
 
-		// A request that ended is no longer waiting
-		if ( _pending.ContainsKey( record.Target ) && _pending[record.Target] == record.Id ) _pending.Remove( record.Target );
+		if ( !record.HasImage ) Drop( record.Id );
+		// A request from this machine that ended: no longer waiting, and the viewer opens on it (its image follows)
+		if ( !_pending.ContainsKey( record.Target ) || _pending[record.Target] != record.Id ) return;
+		_pending.Remove( record.Target );
+		if ( record.HasImage ) Expect( record.Id );
+		OpenLater( record.Target, record.Id );
+	}
+
+	void OpenLater( string target, string id )
+	{
+		if ( !SuperuserSteamId.IsValid( target ) ) return;
+		_openTarget = target;
+		_openId = id ?? "";
+	}
+
+	// A refusal of a request about no screenshot in particular (a list, or one the host couldn't read) is kept with its time
+	void HeardProblem( string id, string text )
+	{
+		if ( id != "" )
+		{
+			Drop( id );
+			_problems[id] = text;
+			return;
+		}
+
+		_general = text;
+		_generalAt = RealTime.Now;
 	}
 
 	void HeardList( JsonObject news )
@@ -178,9 +233,16 @@ public sealed class SuperuserScreenshotClient
 			ids.Add( SuperuserJson.Text( SuperuserJson.Object( item, "record", "news" ), "id", SuperuserScreenshotRecord.MaximumIdLength, "news" ) );
 		}
 
-		if ( !_lists.ContainsKey( target ) && _lists.Count >= KeptLists ) _lists.Clear();
+		if ( !_lists.ContainsKey( target ) && _lists.Count >= KeptLists )
+		{
+			_lists.Clear();
+			_totals.Clear();
+			_pages.Clear();
+		}
+
 		_lists[target] = ids;
 		_totals[target] = (int)Math.Clamp( SuperuserJson.Long( news, "total", "news" ), 0L, 100000L );
+		_pages[target] = (int)Math.Clamp( SuperuserJson.Long( news, "page", "news" ), 1L, 1000L );
 	}
 
 	/// <summary>A part of an image the host is sending.</summary>
@@ -211,9 +273,11 @@ public sealed class SuperuserScreenshotClient
 		Version++;
 	}
 
+	// Checked as on the host before anything decodes it: a whole baseline JPEG of the record's size
 	void Store( string id, string text )
 	{
-		var texture = SuperuserScreenshotImage.Show( text );
+		var record = Record( id );
+		var texture = record is null ? null : SuperuserScreenshotImage.Show( text, record.Width, record.Height );
 		if ( texture is null )
 		{
 			_problems[id] = "The image doesn't decode.";
@@ -318,6 +382,12 @@ public sealed class SuperuserScreenshotClient
 	public List<string> Listed( string steamId ) => _lists.ContainsKey( steamId ?? "" ) ? _lists[steamId].ToList() : new List<string>();
 
 	public int ListedTotal( string steamId ) => _totals.ContainsKey( steamId ?? "" ) ? _totals[steamId] : 0;
+
+	/// <summary>The page (from 1) of the last list heard for a player, or 0 before one arrived.</summary>
+	public int ListedPage( string steamId ) => _pages.ContainsKey( steamId ?? "" ) ? _pages[steamId] : 0;
+
+	/// <summary>The host's last refusal about no screenshot in particular, when it came after <c>since</c> (RealTime); else "".</summary>
+	public string RefusedSince( float since ) => _generalAt >= since ? _general : "";
 
 	/// <summary>Writes the image to this machine's data folder as a .jpg; the path, or why not ("!" first).</summary>
 	public string Save( string id )
