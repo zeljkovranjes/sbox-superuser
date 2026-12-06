@@ -1,6 +1,8 @@
 /// <summary>
 /// The longest ban or gag each rank may give (e.g. moderators ban at most 1d). A limit belongs to one group and
-/// isn't inherited: the caller's rank is their highest-immunity group. No limit set means no limit. Owners, the
+/// isn't inherited. The caller's limit is the strictest among their groups at their highest immunity (a limit beats
+/// no limit, so a tied group can't lift it). When none of the caller's groups grants the ban or gag permission (it was
+/// allowed to them directly), the strictest limit any group has applies. No limit set means no limit. Owners, the
 /// console and holders of <see cref="SuperuserPermissions.LimitsBypass"/> have none.
 /// </summary>
 public sealed class SuperuserRankLimits
@@ -48,11 +50,32 @@ public sealed class SuperuserRankLimits
 		if ( rank == SuperuserRankResolver.Console || rank == SuperuserGroup.OwnerId ) return Allowed( step, "Owners and the console have no length limits." );
 		if ( resolver.Explain( actor, SuperuserPermissions.LimitsBypass ).IsAllowed ) return Allowed( step, "Your rank may exceed length limits." );
 
-		var limit = Limit( rank, step.Kind );
-		if ( limit is null || step.Duration.IsWithin( limit ) ) return Allowed( step, limit is null ? $"Rank '{rank}' has no {SuperuserPunishmentStep.Noun( step.Kind )} limit." : $"Within rank '{rank}''s limit of {limit.Text()}." );
+		var noun = SuperuserPunishmentStep.Noun( step.Kind );
+		var permission = step.Kind == SuperuserModerationKind.Ban ? SuperuserPermissions.Ban : SuperuserPermissions.Gag;
+		var direct = resolver.Explain( actor, permission ).IsAllowed && !resolver.GrantedByGroups( actor, permission );
+		var limited = Strictest( direct ? Groups( step.Kind ) : resolver.RankGroups( actor ), step.Kind );
+		if ( limited is null ) return Allowed( step, $"Rank '{rank}' has no {noun} limit." );
 
+		var limit = Limit( limited, step.Kind );
+		var source = direct ? $"A {noun} allowed to you directly keeps the strictest rank limit ('{limited}')" : $"Rank '{limited}'";
+		if ( step.Duration.IsWithin( limit ) ) return Allowed( step, $"Within {source}: {limit.Text()}." );
 		var most = limit.IsPermanent ? "permanently" : "for at most " + limit.Text();
-		return new SuperuserPunishmentDecision( false, $"Rank '{rank}' can {SuperuserPunishmentStep.Noun( step.Kind )} {most}; ask a higher rank.", null, 0 );
+		var says = direct ? $"{source}: {noun} {most}" : $"{source} can {noun} {most}";
+		return new SuperuserPunishmentDecision( false, $"{says}; ask a higher rank.", null, 0 );
+	}
+
+	// The group with the shortest limit for this kind among these, or null when none has one
+	string Strictest( List<string> groups, SuperuserModerationKind kind )
+	{
+		string strictest = null;
+		foreach ( var group in groups )
+		{
+			var limit = Limit( group, kind );
+			if ( limit is null ) continue;
+			if ( strictest is null || !Limit( strictest, kind ).IsWithin( limit ) ) strictest = group;
+		}
+
+		return strictest;
 	}
 
 	static SuperuserPunishmentDecision Allowed( SuperuserPunishmentStep step, string reason ) => new SuperuserPunishmentDecision( true, reason, step, 0 );
