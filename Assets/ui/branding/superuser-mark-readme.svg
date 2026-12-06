@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke-width="5" stroke-linecap="square">
+  <style>.m{stroke:#1a1a1c;fill:#1a1a1c}@media (prefers-color-scheme:dark){.m{stroke:#f2f2f2;fill:#f2f2f2}}</style>
+  <g class="m">
+    <path d="M22 12 L18 52"/>
+    <path d="M38 12 L34 52"/>
+    <path d="M10 25 L46 25"/>
+    <path d="M8 39 L44 39"/>
+    <rect x="50" y="33" width="12" height="19" stroke="none"/>
+  </g>
+</svg>
