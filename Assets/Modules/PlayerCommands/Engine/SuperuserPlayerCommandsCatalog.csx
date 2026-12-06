@@ -60,9 +60,9 @@ public static class SuperuserPlayerCommandsCatalog
 		return new List<SuperuserCommandDescriptor>
 		{
 			Change( "freeze", "freeze", "Hold a player where they stand: no moving, shooting or tools." ).Argument( Target() ),
-			Change( "unfreeze", "freeze", "Let a frozen player move again." ).Argument( Target() ),
+			Change( "unfreeze", "freeze", "Let a frozen player move again (also one who left)." ).Argument( Anyone() ),
 			Change( "jail", "jail", "Lock a player in a cell where they stand; they can't get out or use tools." ).Argument( Target() ),
-			Change( "unjail", "jail", "Free a jailed player and put them back where they were." ).Argument( Target() ),
+			Change( "unjail", "jail", "Free a jailed player and put them back where they were (also one who left)." ).Argument( Anyone() ),
 			Change( "bring", "teleport", "Bring a player to you." ).Argument( Target() ),
 			Change( "goto", "teleport", "Go to a player." ).Argument( Online( "target", "Who to go to." ) ),
 			Change( "send", "teleport", "Send one player to another." ).Argument( Target() ).Argument( Online( "to", "Who to send them to." ) ),
@@ -107,6 +107,9 @@ public static class SuperuserPlayerCommandsCatalog
 
 	static SuperuserArgumentDescriptor Target()
 		=> SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.PunitiveOnlinePlayer );
+
+	static SuperuserArgumentDescriptor Anyone()
+		=> SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID (also for players who left).", SuperuserTargetPolicy.PunitiveAnyPlayer );
 
 	static SuperuserArgumentDescriptor Self()
 		=> SuperuserArgumentDescriptor.Player( "target", "The player: their exact name or a Steam ID; leave out for yourself.", SuperuserTargetPolicy.PunitiveOnlinePlayer ).Optional();

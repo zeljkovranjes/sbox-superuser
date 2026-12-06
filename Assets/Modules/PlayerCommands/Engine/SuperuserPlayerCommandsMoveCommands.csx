@@ -11,6 +11,8 @@ public static class SuperuserPlayerCommandsMoveCommands
 			case "goto": Goto( net, world, caller ); return;
 			case "send": Send( net, world, caller ); return;
 			case "unspectate": Unspectate( net, world, caller ); return;
+			case "unfreeze": Unfreeze( world ); return;
+			case "unjail": Unjail( net, world ); return;
 		}
 
 		var target = SuperuserPlayerCommandsAsk.Target( "target", caller );
@@ -19,8 +21,6 @@ public static class SuperuserPlayerCommandsMoveCommands
 		var undoTarget = SuperuserPlayerCommandsAsk.UndoTarget( target, caller );
 		switch ( command )
 		{
-			case "unfreeze": Unfreeze( world, target, id ); return;
-			case "unjail": Unjail( net, world, target, id ); return;
 			case "spectate": Spectate( net, world, caller, target, id ); return;
 			case "return": Return( net, world, target, id ); return;
 		}
@@ -61,20 +61,24 @@ public static class SuperuserPlayerCommandsMoveCommands
 		Superuser.Undo( "unfreeze " + id );
 	}
 
-	static void Unfreeze( SuperuserPlayerCommandsWorld world, Connection target, string id )
+	// Online or not (by Steam ID): a player who left while held can still be freed; only their saved hold changes
+	static void Unfreeze( SuperuserPlayerCommandsWorld world )
 	{
+		var id = Superuser.ArgPlayer( "target" );
+		var target = Superuser.ArgConnection( "target" );
+		var name = target is null ? id : target.DisplayName;
 		var held = world.Held( id );
 		if ( held is null || !held.Frozen )
 		{
-			Superuser.Refuse( "nochange", $"{target.DisplayName} isn't frozen." );
+			Superuser.Refuse( "nochange", $"{name} isn't frozen." );
 			return;
 		}
 
 		var before = held.Copy();
 		held.Frozen = false;
 		if ( Unsaved( world, held, before ) ) return;
-		Superuser.Reply( $"{target.DisplayName} can move again." );
-		Superuser.Undo( "freeze " + id );
+		Superuser.Reply( $"{name} can move again." );
+		if ( target is not null ) Superuser.Undo( "freeze " + id );
 	}
 
 	static void Jail( SuperuserPlayerCommandsNet net, SuperuserPlayerCommandsWorld world, Connection target, Player body, string id )
@@ -99,12 +103,15 @@ public static class SuperuserPlayerCommandsMoveCommands
 		Superuser.Undo( "unjail " + id );
 	}
 
-	static void Unjail( SuperuserPlayerCommandsNet net, SuperuserPlayerCommandsWorld world, Connection target, string id )
+	static void Unjail( SuperuserPlayerCommandsNet net, SuperuserPlayerCommandsWorld world )
 	{
+		var id = Superuser.ArgPlayer( "target" );
+		var target = Superuser.ArgConnection( "target" );
+		var name = target is null ? id : target.DisplayName;
 		var held = world.Held( id );
 		if ( held is null || !held.Jailed )
 		{
-			Superuser.Refuse( "nochange", $"{target.DisplayName} isn't jailed." );
+			Superuser.Refuse( "nochange", $"{name} isn't jailed." );
 			return;
 		}
 
@@ -116,8 +123,8 @@ public static class SuperuserPlayerCommandsMoveCommands
 		if ( held.Cage.IsValid() ) held.Cage.Destroy();
 		held.Cage = null;
 		if ( saved.Placed && SuperuserPlayerCommandsBodies.Body( target ) is not null ) net.SendMove( target, before, 0f, false );
-		Superuser.Reply( $"Freed {target.DisplayName} and put them back where they were." );
-		Superuser.Undo( "jail " + id );
+		Superuser.Reply( target is null ? $"Freed {name} (offline): they won't be jailed when they come back." : $"Freed {name} and put them back where they were." );
+		if ( target is not null ) Superuser.Undo( "jail " + id );
 	}
 
 	static void Bring( SuperuserPlayerCommandsNet net, SuperuserPlayerCommandsWorld world, Connection caller, Connection target, Player body, string id )
