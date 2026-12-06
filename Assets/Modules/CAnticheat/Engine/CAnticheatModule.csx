@@ -139,7 +139,7 @@ public sealed class CAnticheatModule : SuperuserModule
 				Each( Ticking, null, null, null );
 			}
 
-			_enforcer.Run( _settings, _log );
+			if ( _enforcer.Run( _settings, _log ) ) _changed = true;
 			if ( _problemAt >= 0 && now - _problemAt > ProblemSeconds )
 			{
 				_problemAt = -1;
