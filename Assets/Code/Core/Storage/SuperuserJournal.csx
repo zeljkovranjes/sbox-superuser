@@ -30,7 +30,7 @@ public sealed class SuperuserJournal
 	/// <summary>Files written (or found at startup) whose changes aren't known to be saved yet.</summary>
 	public int Waiting => _waiting.Count;
 
-	/// <summary>Changes replayed from the journal at startup.</summary>
+	/// <summary>Changes replayed from the journal at startup (those already saved included: replaying them changed nothing).</summary>
 	public int Recovered { get; private set; }
 
 	public bool HasWarnings => _warnings.Count > 0;
@@ -63,9 +63,7 @@ public sealed class SuperuserJournal
 	{
 		var end = Math.Min( _replay.Count, _replayed + ReplaysPerCall );
 		for ( ; _replayed < end; _replayed++ ) ReplayFile( store, data, _replay[_replayed], now );
-		if ( _replayed < _replay.Count ) return false;
-		if ( Recovered > 0 ) _warnings.Add( $"Replayed {Recovered} journaled change(s) the last run may not have saved." );
-		return true;
+		return _replayed >= _replay.Count;
 	}
 
 	/// <summary>A command that may change something starts: its intent goes into its first journal file.</summary>
