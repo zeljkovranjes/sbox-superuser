@@ -7,9 +7,10 @@
 /// </summary>
 public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 {
-	// Vertical speed is read over this span either side of a tick: the host sees a remote player move ~60 times a second
-	// (VM probe 2026-12-06: median gap 16.6 ms), so 50 ms holds three of their updates
-	const double Span = 0.05;
+	// Vertical speed is read over this span either side of a tick. The host sees a remote player's height smoothed by
+	// interpolation: on the VM (2026-12-06, 60 updates/s) a client's mid-air jump of 300 read 197-259 units/s over 50 ms
+	// spans but 272-295 over 100 ms, so 100 ms reads the whole kick
+	const double Span = 0.1;
 	// After the kick the player stays off the ground at least this long (a step up onto a ledge isn't a jump)
 	const double After = 0.12;
 	// The wider support test at the kick: anything this far below the feet, or this far around them, held them
