@@ -158,6 +158,7 @@ public sealed class SuperuserModules
 		state.UnregisterPermissions( id );
 		state.Settings.Registry.Unregister( id );
 		state.Settings.Changed();
+		state.Menu.UnregisterLists( id );
 	}
 
 	/// <summary>An owner switched a module: saved, and the modules restart on the next scan.</summary>
@@ -363,6 +364,50 @@ public sealed class SuperuserModules
 		foreach ( var entry in _entries )
 			if ( entry.IsRunning ) return true;
 		return false;
+	}
+
+	/// <summary>Every module found, in the order they were found (a copy).</summary>
+	public List<SuperuserModuleEntry> Entries() => _entries.ToList();
+
+	/// <summary>A module's own description ("" when it gives none or throws).</summary>
+	public string Describe( string id )
+	{
+		var index = Index( id );
+		if ( index < 0 || _instances[index] is null ) return "";
+		try
+		{
+			var text = _instances[index].Description() ?? "";
+			return text.Length > SuperuserModuleEntry.MaximumTextLength ? text.Substring( 0, SuperuserModuleEntry.MaximumTextLength ) : text;
+		}
+		catch ( Exception )
+		{
+			return "";
+		}
+	}
+
+	/// <summary>Why a module isn't running, as its errors list (empty when it runs).</summary>
+	public List<string> Errors( string id )
+	{
+		var errors = new List<string>();
+		var index = Index( id );
+		if ( index >= 0 && !_entries[index].IsRunning && _entries[index].Reason != "" ) errors.Add( _entries[index].Reason );
+		return errors;
+	}
+
+	/// <summary>Asks a running module for a page of one of its menu lists; null when it isn't running, gave none or threw.</summary>
+	public string MenuPage( string id, Connection caller, string list, string key, string search, int page )
+	{
+		var index = Index( id );
+		if ( index < 0 || !_entries[index].IsRunning ) return null;
+		try
+		{
+			return _instances[index].MenuPage( caller, list, key, search, page );
+		}
+		catch ( Exception e )
+		{
+			Fault( index, "MenuPage", e );
+			return null;
+		}
 	}
 
 	void Fault( int index, string where, Exception e )

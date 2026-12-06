@@ -1,0 +1,159 @@
+/// <summary>
+/// Players for the admin menu: online (join order), recently left (newest first), and one player's profile head. What
+/// the asking staff member may do to each comes from the host's own permission and immunity checks; warnings and the
+/// history counts only with admin.players.history, addresses only with admin.players.ip.
+/// </summary>
+public static class SuperuserMenuPlayerLists
+{
+	public static JsonObject Online( SuperuserHostState state, string actor, SuperuserMenuRequest request )
+	{
+		var matches = new List<Connection>();
+		foreach ( var connection in state.Players() )
+			if ( SuperuserMenuJson.Matches( request.Search, connection.DisplayName, SuperuserHostState.PlayerId( connection ) ) ) matches.Add( connection );
+		matches.Sort( ( a, b ) => state.Menu.JoinedAt( SuperuserHostState.PlayerId( a ) ).CompareTo( state.Menu.JoinedAt( SuperuserHostState.PlayerId( b ) ) ) );
+
+		var now = SuperuserHostState.Now();
+		var items = new JsonArray();
+		var first = SuperuserMenuJson.First( matches.Count, request.Page );
+		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
+		{
+			var connection = matches[i];
+			var id = SuperuserHostState.PlayerId( connection );
+			var row = Row( state, actor, id, connection.DisplayName, true, now );
+			row["ping"] = JsonValue.Create( (int)connection.Ping );
+			row["joined"] = JsonValue.Create( SuperuserMenuJson.Ticks( state.Menu.JoinedAt( id ) ) );
+			items.Add( row );
+		}
+
+		return SuperuserMenuJson.Page( items, matches.Count );
+	}
+
+	public static JsonObject Recent( SuperuserHostState state, SuperuserMenuHost menu, string actor, SuperuserMenuRequest request )
+	{
+		var matches = new List<SuperuserMenuDeparted>();
+		foreach ( var departed in menu.Departed() )
+			if ( SuperuserMenuJson.Matches( request.Search, departed.Name, departed.SteamId ) ) matches.Add( departed );
+
+		var now = SuperuserHostState.Now();
+		var items = new JsonArray();
+		var first = SuperuserMenuJson.First( matches.Count, request.Page );
+		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
+		{
+			var departed = matches[i];
+			var row = Row( state, actor, departed.SteamId, departed.Name, false, now );
+			row["joined"] = JsonValue.Create( SuperuserMenuJson.Ticks( departed.Joined ) );
+			row["left"] = JsonValue.Create( SuperuserMenuJson.Ticks( departed.Left ) );
+			items.Add( row );
+		}
+
+		return SuperuserMenuJson.Page( items, matches.Count );
+	}
+
+	// What every player row holds: rank, restrictions in force, warnings (history readers only) and the caller's actions
+	static JsonObject Row( SuperuserHostState state, string actor, string id, string name, bool online, long now )
+	{
+		var resolver = state.Resolver;
+		var rank = resolver.RankGroup( id );
+		var json = new JsonObject();
+		json["steamId"] = JsonValue.Create( id );
+		json["name"] = JsonValue.Create( name ?? "" );
+		json["rank"] = JsonValue.Create( rank );
+		json["rankTitle"] = JsonValue.Create( SuperuserMenuJson.Title( rank ) );
+		json["staff"] = JsonValue.Create( state.IsStaff( id ) );
+		json["online"] = JsonValue.Create( online );
+		json["warnings"] = JsonValue.Create( state.Has( actor, SuperuserPermissions.History ) ? state.Data.Ledger.WarningPoints( id, 0 ) : -1 );
+		var ban = state.Data.Ledger.Active( id, SuperuserModerationKind.Ban, now );
+		var gag = state.Data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, now );
+		json["banned"] = JsonValue.Create( ban is not null );
+		json["banEnds"] = JsonValue.Create( ban is null ? 0 : SuperuserMenuJson.Ticks( ban.Expires ) );
+		json["banBy"] = JsonValue.Create( ban is null ? "" : SuperuserMenuJson.Name( state, ban.Actor ) );
+		json["gagged"] = JsonValue.Create( gag is not null );
+		json["gagEnds"] = JsonValue.Create( gag is null ? 0 : SuperuserMenuJson.Ticks( gag.Expires ) );
+		json["gagBy"] = JsonValue.Create( gag is null ? "" : SuperuserMenuJson.Name( state, gag.Actor ) );
+		Actions( state, actor, id, online, ban is not null, gag is not null, json );
+		return json;
+	}
+
+	/// <summary>
+	/// Writes "actions" (what the caller may do to the player now, by the host's permission and immunity checks) and
+	/// "refused" (why an action their rank has is refused on this player; "" when none is).
+	/// </summary>
+	public static void Actions( SuperuserHostState state, string actor, string target, bool online, bool banned, bool gagged, JsonObject json )
+	{
+		var actions = new List<string>();
+		var refused = "";
+		var names = new List<string> { "kick", "gag", "ungag", "warn", "ban", "unban", "note" };
+		var keys = new List<string> { SuperuserPermissions.Kick, SuperuserPermissions.Gag, SuperuserPermissions.Ungag, SuperuserPermissions.Warn,
+			SuperuserPermissions.Ban, SuperuserPermissions.Unban, SuperuserPermissions.Note };
+		for ( var i = 0; i < names.Count; i++ )
+		{
+			string name = names[i];
+			if ( (name == "kick" && !online) || (name == "ungag" && !gagged) || (name == "gag" && gagged) || (name == "unban" && !banned) || (name == "ban" && banned) ) continue;
+			if ( !state.Has( actor, keys[i] ) ) continue;
+			var decision = state.Resolver.MayAct( actor, keys[i], target );
+			if ( decision.IsAllowed ) actions.Add( name );
+			else if ( refused == "" ) refused = decision.Reason;
+		}
+
+		json["actions"] = SuperuserMenuJson.Texts( actions );
+		json["refused"] = JsonValue.Create( refused );
+	}
+
+	/// <summary>The head of a player's profile (online or not); its lists come as their own pages when opened.</summary>
+	public static JsonObject Profile( SuperuserHostState state, string actor, string steamId )
+	{
+		if ( !SuperuserSteamId.IsValid( steamId ) ) return SuperuserMenuJson.Failed( "Name a player by Steam ID." );
+		var now = SuperuserHostState.Now();
+		var connection = state.FindPlayer( steamId );
+		var seen = state.Menu.Seen.Player( steamId );
+		var rank = state.Resolver.RankGroup( steamId );
+		var history = state.Has( actor, SuperuserPermissions.History );
+		var json = new JsonObject();
+		json["steamId"] = JsonValue.Create( steamId );
+		json["name"] = JsonValue.Create( SuperuserMenuJson.Name( state, steamId ) );
+		json["names"] = SuperuserMenuJson.Texts( seen is null ? new List<string>() : seen.Names() );
+		json["rank"] = JsonValue.Create( rank );
+		json["rankTitle"] = JsonValue.Create( SuperuserMenuJson.Title( rank ) );
+		json["online"] = JsonValue.Create( connection is not null );
+		json["ping"] = JsonValue.Create( connection is null ? 0 : (int)connection.Ping );
+		json["firstSeen"] = JsonValue.Create( seen is null ? 0 : SuperuserMenuJson.Ticks( seen.First ) );
+		json["lastSeen"] = JsonValue.Create( seen is null ? 0 : SuperuserMenuJson.Ticks( connection is null ? seen.Last : now ) );
+		json["sessions"] = JsonValue.Create( seen is null ? 0 : seen.Sessions );
+		json["playtimeMinutes"] = JsonValue.Create( seen is null ? 0 : (seen.Playtime + (seen.Since > 0 ? now - seen.Since : 0)) / 60 );
+		Counts( state, actor, steamId, history, json );
+		json["known"] = JsonValue.Create( connection is not null || seen is not null || json["historyCount"].GetValue<int>() > 0 || state.Data.Ranks.User( steamId ) is not null );
+		var ban = state.Data.Ledger.Active( steamId, SuperuserModerationKind.Ban, now );
+		var gag = state.Data.Ledger.Active( steamId, SuperuserModerationKind.VoiceGag, now );
+		var restrictions = new JsonArray();
+		if ( ban is not null ) restrictions.Add( SuperuserMenuJson.Record( state, ban, now ) );
+		if ( gag is not null ) restrictions.Add( SuperuserMenuJson.Record( state, gag, now ) );
+		json["restrictions"] = restrictions;
+		Actions( state, actor, steamId, connection is not null, ban is not null, gag is not null, json );
+		return SuperuserMenuJson.One( json );
+	}
+
+	// History, notes and warning points with the history permission (else -1); addresses with admin.players.ip (else -1)
+	static void Counts( SuperuserHostState state, string actor, string steamId, bool history, JsonObject json )
+	{
+		var records = 0;
+		var notes = 0;
+		if ( history )
+		{
+			foreach ( var record in state.Data.Ledger.All() )
+			{
+				if ( record.Target != steamId ) continue;
+				if ( record.Kind == SuperuserModerationKind.Note ) notes++;
+				else records++;
+			}
+		}
+
+		var seen = state.Menu.Seen.Player( steamId );
+		json["historyCount"] = JsonValue.Create( history ? records : -1 );
+		json["notesCount"] = JsonValue.Create( history ? notes : -1 );
+		json["warningPoints"] = JsonValue.Create( history ? state.Data.Ledger.WarningPoints( steamId, 0 ) : -1 );
+		json["addressCount"] = JsonValue.Create( !state.Has( actor, SuperuserPermissions.PlayersIp ) ? -1 : seen is null ? 0 : seen.Addresses().Count );
+		json["linkedCount"] = JsonValue.Create( -1 );
+		json["flagsCount"] = JsonValue.Create( -1 );
+		json["evasionScore"] = JsonValue.Create( -1 );
+	}
+}
