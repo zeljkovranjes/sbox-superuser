@@ -173,6 +173,11 @@ public static class SuperuserModerationChanges
 		if ( type == RecordType )
 		{
 			var record = SuperuserModerationFormat.ReadRecord( SuperuserJson.Object( step, "record", "change" ), "change" );
+			if ( data.Ledger.Contains( record.Id ) ) return null;
+			// A ban or gag put back never hides one of that kind in force (made after the preview): left out. Judged at the
+			// record's own time, so a replay decides the same way
+			if ( record.IsRestriction && data.Ledger.Active( record.Target, record.Kind, record.Created ) is not null )
+				return $"{record.Target} has a {SuperuserModerationFormat.KindName( record.Kind )} in force already.";
 			return SuperuserJournalChange.Record( record ).Apply( data, now );
 		}
 

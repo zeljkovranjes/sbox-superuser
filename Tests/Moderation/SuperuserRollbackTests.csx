@@ -59,7 +59,23 @@ public static class SuperuserRollbackTests
 		Check( failures, "their edits are changed back (a lifted record's reason too), all kept in history", e.Expires == Now - 8 * Hour + 7 * 24 * Hour
 			&& e.EditCount == 2 && ledger.ById( "f0" ).Reason == "Spam, confirmed" && ledger.ById( "a0" ).Reason == "Before the period" );
 		Check( failures, "the note after the preview stays", !ledger.ById( "b2" ).IsRevoked );
+		NewerBan( failures );
 		return failures;
+	}
+
+	// A ban made between the preview and the confirmation stays the one enforced: the put-back is left out
+	static void NewerBan( List<string> failures )
+	{
+		var data = new SuperuserData();
+		var ledger = data.Ledger;
+		ledger.Restrict( "d0", SuperuserModerationKind.Ban, D, Admin, "Cheating", "", SuperuserDuration.Parse( "1w" ), Now - 8 * Hour );
+		ledger.Lift( D, SuperuserModerationKind.Ban, Rogue, "Friend", Now - Hour );
+		var plan = SuperuserRollbackPlan.Make( ledger, "79", Rogue, Owner, Now - 2 * Hour, Now );
+		ledger.Restrict( "d1", SuperuserModerationKind.Ban, D, Admin, "New offence", "", SuperuserDuration.Permanent(), Now + 10 );
+		var change = plan.Change();
+		SuperuserJournalChange.Moderation( change ).Apply( data, Now + 20 );
+		Check( failures, "a put-back never hides a ban made after the preview", plan.Reinstates == 1 && SuperuserModerationChanges.Landed( change, ledger ) == 0
+			&& ledger.Active( D, SuperuserModerationKind.Ban, Now + 30 ).Id == "d1" && ledger.All().Count == 2 );
 	}
 
 	static void Check( List<string> failures, string what, bool ok )
