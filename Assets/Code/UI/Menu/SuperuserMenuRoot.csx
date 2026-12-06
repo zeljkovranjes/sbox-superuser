@@ -25,6 +25,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	List<SuperuserWindow> _adopted = new List<SuperuserWindow>();
 	List<string> _done = new List<string>();
 	List<string> _undo = new List<string>();
+	List<bool> _hostUndo = new List<bool>();
 	SuperuserTooltip _tooltip;
 	SuperuserWindow _main;
 	SuperuserMenuRail _rail;
@@ -499,10 +500,14 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 
 	/// <summary>
 	/// Asks the host to run <paramref name="commandLine"/>: a pending toast now; then <paramref name="doneText"/> (the
-	/// host's answer when "") with Undo when <paramref name="undoLines"/> holds command lines ('\n' between them), or the
-	/// host's reason when it failed. Returns the request's id (0: nothing sent).
+	/// host's answer when "") with Undo when <paramref name="undoLines"/> holds command lines ('\n' between them), else
+	/// the host's own undo for it (a warning's id, say), or the host's reason when it failed. Returns the request's id
+	/// (0: nothing sent).
 	/// </summary>
-	public int Change( string commandLine, string doneText, string undoLines )
+	public int Change( string commandLine, string doneText, string undoLines ) => Send( commandLine, doneText, undoLines, true );
+
+	// An undo running takes no Undo of its own from the host (no ping-pong of Undo toasts)
+	int Send( string commandLine, string doneText, string undoLines, bool hostUndo )
 	{
 		var request = Data.Run( commandLine );
 		if ( request == 0 )
@@ -515,10 +520,12 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			_pending.RemoveAt( 0 );
 			_done.RemoveAt( 0 );
 			_undo.RemoveAt( 0 );
+			_hostUndo.RemoveAt( 0 );
 		}
 		_pending.Add( request );
 		_done.Add( doneText ?? "" );
 		_undo.Add( undoLines ?? "" );
+		_hostUndo.Add( hostUndo );
 		SuperuserToasts.ShowReplacing( this, "request-" + request, "Working on it", "info", "", null );
 		return request;
 	}
@@ -533,9 +540,11 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			var request = _pending[i];
 			var done = _done[i];
 			var undo = _undo[i];
+			if ( undo == "" && _hostUndo[i] && result is not null ) undo = result.Undo ?? "";
 			_pending.RemoveAt( i );
 			_done.RemoveAt( i );
 			_undo.RemoveAt( i );
+			_hostUndo.RemoveAt( i );
 			if ( result is null ) continue;
 			Answered( request, result, done, undo );
 		}
@@ -564,7 +573,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	{
 		var parts = lines.Split( '\n' );
 		for ( int i = 0; i < parts.Length && i < MostPending; i++ )
-			if ( parts[i].Trim() != "" ) Change( parts[i], "Undone.", "" );
+			if ( parts[i].Trim() != "" ) Send( parts[i], "Undone.", "", false );
 	}
 
 	/// <summary>Turns reduced motion on or off for the whole menu; kept.</summary>
