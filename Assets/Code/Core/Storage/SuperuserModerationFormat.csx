@@ -1,16 +1,17 @@
 /// <summary>
-/// The moderation data (kind "moderation", schema 3): a manifest whose "records" and "tallies" lists are sharded
+/// The moderation data (kind "moderation", schema 4): a manifest whose "records" and "tallies" lists are sharded
 /// (<see cref="SuperuserShardedFile"/>). A record: {"id","kind","target","actor","reason","template","points",
-/// "created","expires","revoked","revokedBy","revokeReason"}; a tally: {"id","target","template","points","created"};
-/// both oldest first. Schemas 1 and 2 were one file, {"records":[…],"tallies":[…]} (schema 1 without tallies, tallies
-/// without ids), read by <see cref="SuperuserModerationReader"/> and saved sharded. An archive file holds
-/// {"records":[…]}. Times are UTC Unix seconds, so an expiry reads back exactly as it was made. Reading throws an
-/// Exception naming the bad record.
+/// "created","expires","revoked","revokedBy","revokeReason","ip","edits"}, where "ip" is an IP ban's address hash ("" for
+/// none) and "edits" its changes, oldest first ({"id","time","actor","field","from","to"}); a tally:
+/// {"id","target","template","points","created"}; both oldest first. Schema 3 records had neither "ip" nor "edits" and
+/// still read. Schemas 1 and 2 were one file, {"records":[…],"tallies":[…]} (schema 1 without tallies, tallies without
+/// ids), read by <see cref="SuperuserModerationReader"/> and saved sharded. An archive file holds {"records":[…]}. Times
+/// are UTC Unix seconds, so an expiry reads back exactly as it was made. Reading throws an Exception naming the bad record.
 /// </summary>
 public static class SuperuserModerationFormat
 {
 	public const string Kind = "moderation";
-	public const int Schema = 3;
+	public const int Schema = 4;
 
 	/// <summary>The first schema kept as a manifest and shards.</summary>
 	public const int FirstSharded = 3;
@@ -74,7 +75,37 @@ public static class SuperuserModerationFormat
 		json["revoked"] = JsonValue.Create( record.Revoked );
 		json["revokedBy"] = JsonValue.Create( record.RevokedBy );
 		json["revokeReason"] = JsonValue.Create( record.RevokeReason );
+		json["ip"] = JsonValue.Create( record.Ip );
+		var edits = new JsonArray();
+		foreach ( var edit in record.Edits() ) edits.Add( WriteEdit( edit ) );
+		json["edits"] = edits;
 		return json;
+	}
+
+	/// <summary>One change of a record, as the record and the journal hold it.</summary>
+	public static JsonObject WriteEdit( SuperuserModerationEdit edit )
+	{
+		var json = new JsonObject();
+		json["id"] = JsonValue.Create( edit.Id );
+		json["time"] = JsonValue.Create( edit.Time );
+		json["actor"] = JsonValue.Create( edit.Actor );
+		json["field"] = JsonValue.Create( edit.Field );
+		json["from"] = JsonValue.Create( edit.From );
+		json["to"] = JsonValue.Create( edit.To );
+		return json;
+	}
+
+	/// <summary>Reads one change; throws naming what is wrong.</summary>
+	public static SuperuserModerationEdit ReadEdit( JsonObject json, string where )
+	{
+		var length = SuperuserModerationRecord.MaximumReasonLength;
+		SuperuserJson.Fields( json, EditFields, where );
+		var edit = new SuperuserModerationEdit( SuperuserJson.Text( json, "id", SuperuserModerationRecord.MaximumIdLength, where ),
+			SuperuserJson.Long( json, "time", where ), SuperuserJson.Text( json, "actor", length, where ), SuperuserJson.Text( json, "field", SuperuserKey.MaximumLength, where ),
+			SuperuserJson.Text( json, "from", length, where ), SuperuserJson.Text( json, "to", length, where ) );
+		var problem = edit.Problem();
+		if ( problem is not null ) throw new Exception( $"{where}: {problem}" );
+		return edit;
 	}
 
 	/// <summary>One tally as a shard holds it.</summary>
@@ -110,13 +141,27 @@ public static class SuperuserModerationFormat
 		{
 			record.Classify( template, (int)points );
 			if ( revoked != 0 ) record.Revoke( revokedBy, revokeReason, revoked );
+			if ( current ) ReadAdditions( record, json, where );
 		}
 		catch ( Exception e )
 		{
-			throw new Exception( $"{where}: {e.Message}" );
+			throw new Exception( e.Message.StartsWith( where ) ? e.Message : $"{where}: {e.Message}" );
 		}
 
 		return record;
+	}
+
+	// Schema 4: the IP ban's address hash and the record's changes
+	static void ReadAdditions( SuperuserModerationRecord record, JsonObject json, string where )
+	{
+		var ip = SuperuserJson.Text( json, "ip", SuperuserNetworkHash.HexLength, where );
+		if ( ip != "" ) record.BanAddress( ip );
+		var edits = SuperuserJson.Array( json, "edits", SuperuserModerationRecord.MaximumEdits, where );
+		for ( var i = 0; i < edits.Count; i++ )
+		{
+			var at = $"{where} change {i + 1}";
+			record.RestoreEdit( ReadEdit( SuperuserJson.Item( edits, i, at ), at ) );
+		}
 	}
 
 	/// <summary>

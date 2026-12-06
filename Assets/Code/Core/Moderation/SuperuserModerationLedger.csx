@@ -13,6 +13,9 @@ public sealed class SuperuserModerationLedger
 	public const int MaximumRecords = 5000;
 	public const int PageSize = 20;
 
+	/// <summary>Characters of a punishment ID that find it (the ban screen shows <see cref="SuperuserModerationRecord.ShortIdLength"/>).</summary>
+	public const int MinimumPrefix = 6;
+
 	/// <summary>Places kept free of active restrictions, for warnings, notes and kicks.</summary>
 	public const int Headroom = 500;
 
@@ -35,6 +38,9 @@ public sealed class SuperuserModerationLedger
 	List<SuperuserModerationRecord> _pruned = new List<SuperuserModerationRecord>();
 	List<SuperuserModerationTally> _tallies = new List<SuperuserModerationTally>();
 	HashSet<string> _tallyIds = new HashSet<string>();
+
+	// IP bans (records with an address hash), oldest first; few, so lookups walk them
+	List<SuperuserModerationRecord> _ipBans = new List<SuperuserModerationRecord>();
 
 	// Count windows from the punishment settings: until set, warnings and every template count forever
 	int _warningDays;
@@ -171,12 +177,12 @@ public sealed class SuperuserModerationLedger
 		return count;
 	}
 
-	/// <summary>The player's warning points from warnings made after <c>since</c>.</summary>
+	/// <summary>The player's warning points from warnings made after <c>since</c>; lifted warnings don't count.</summary>
 	public int WarningPoints( string target, long since )
 	{
 		var points = 0;
 		foreach ( var record in _records )
-			if ( record.Target == target && record.Kind == SuperuserModerationKind.Warn && record.Created > since ) points += record.Points;
+			if ( record.Target == target && record.Kind == SuperuserModerationKind.Warn && record.Created > since && !record.IsRevoked ) points += record.Points;
 		foreach ( var tally in _tallies )
 			if ( tally.Target == target && tally.Created > since ) points += tally.Points;
 		return points;
@@ -270,6 +276,7 @@ public sealed class SuperuserModerationLedger
 		_records.Add( record );
 		_ids.Add( record.Id );
 		if ( record.IsRestriction ) _latest[(int)record.Kind][record.Target] = record;
+		if ( record.Ip != "" ) _ipBans.Add( record );
 	}
 
 	// The oldest record nothing counts any more goes first; else the oldest inactive one, leaving its tally behind
@@ -280,7 +287,7 @@ public sealed class SuperuserModerationLedger
 		{
 			var record = _records[i];
 			if ( record.IsActive( now ) ) continue;
-			if ( !Counts( record.Template, record.IsRevoked, record.Points, record.Created, now ) )
+			if ( !Counts( record.Template, record.IsRevoked, record.IsRevoked ? 0 : record.Points, record.Created, now ) )
 			{
 				Prune( i );
 				return true;
@@ -303,7 +310,18 @@ public sealed class SuperuserModerationLedger
 		_ids.Remove( record.Id );
 		if ( record.IsRestriction && _latest[(int)record.Kind].ContainsKey( record.Target ) && _latest[(int)record.Kind][record.Target].Id == record.Id )
 			_latest[(int)record.Kind].Remove( record.Target );
+		if ( record.Ip != "" ) DropIpBan( record.Id );
 		_pruned.Add( record );
+	}
+
+	void DropIpBan( string id )
+	{
+		for ( var i = 0; i < _ipBans.Count; i++ )
+		{
+			if ( _ipBans[i].Id != id ) continue;
+			_ipBans.RemoveAt( i );
+			return;
+		}
 	}
 
 	void AddTally( SuperuserModerationTally tally, long now )
