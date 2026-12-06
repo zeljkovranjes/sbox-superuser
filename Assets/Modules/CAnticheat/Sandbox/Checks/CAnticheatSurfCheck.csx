@@ -1,8 +1,9 @@
 /// <summary>
-/// Prop surf and prop fly: riding something the player moves themselves. Standing on a prop their own hand carries, on
-/// one their own physgun holds while held props aren't floors, or on an object their own game moves (one their machine
-/// owns), and being lifted or carried by it; or a body fixed to something that isn't a seat (sitting fixes the body to
-/// the seat; anything else carries the player wherever it goes, past the movement checks).
+/// Prop surf and prop fly: riding something the player moves themselves. Standing on a prop their own hand carries, or
+/// on an object their own game moves (one their machine owns), and being lifted or carried by it; or a body fixed to
+/// something that isn't a seat (sitting fixes the body to the seat; anything else carries the player wherever it goes,
+/// and the movement checks take it for a seat). A physgun can't be ridden while held props aren't floors (CAnticheat
+/// lets go of a prop under its holder's feet).
 /// </summary>
 public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 {
@@ -15,8 +16,8 @@ public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 
 	public override string Id() => "surf";
 	public override string Title() => "Prop surf";
-	public override string Description() => "Riding something the player moves themselves: a prop their own hand carries, one their own physgun holds (while held props aren't floors), or an object their own game moves, lifting or carrying them; or a body fixed to something that isn't a seat. Log only out of the box.";
-	public override string Blind() => "Riding props other players move (the movement checks excuse those), contraptions (thrusters, hoverballs: the server moves them), and addon rides that fix the player to something other than a seat; held props as floors when 'Held props aren't floors' is off (the server allows them then).";
+	public override string Description() => "Riding something the player moves themselves: a prop their own hand carries, or an object their own game moves, lifting or carrying them; or a body fixed to something that isn't a seat. Log only out of the box.";
+	public override string Blind() => "Riding props other players move or hold (the movement checks excuse those), contraptions (thrusters, hoverballs: the server moves them), addon rides that fix the player to something other than a seat, and props held with the physgun when 'Held props aren't floors' is off (the server allows riding them then).";
 	public override string DefaultAction() => "log";
 	public override string Actions() => "log,kick,ban";
 
@@ -36,8 +37,9 @@ public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 			return;
 		}
 
+		// A body fixed to something reads as seated to the movement checks: looked at whatever excuses the player
 		Fixed( player, body, now );
-		var root = CAnticheatReach.Underfoot( owner );
+		var root = excused ? null : CAnticheatReach.Underfoot( owner );
 		var how = root is null ? null : Ridden( player, owner, root );
 		if ( how is null )
 		{
@@ -55,10 +57,7 @@ public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 		if ( root.Network.Owner is not null && root.Network.Owner.Id == player.Id ) return "move with their own game";
 		var carry = owner.Components.Get<PlayerCarry>();
 		var held = carry is null ? null : carry.Held;
-		if ( held is not null && held.IsValid() && held.Root == root ) return "carry";
-		var module = Runtime as CAnticheatModule;
-		if ( module is null || !module.Config.HeldFloor ) return null;
-		return CAnticheatReach.Holds( CAnticheatReach.PhysgunOf( player ), root ) ? "hold with the physgun" : null;
+		return held is not null && held.IsValid() && held.Root == root ? "carry" : null;
 	}
 
 	void Ride( Connection player, GameObject body, GameObject root, string how, double now )
@@ -98,7 +97,8 @@ public sealed class CAnticheatSurfCheck : CAnticheatMotionCheck
 	{
 		var id = player.Id;
 		var parent = body.Parent;
-		if ( parent is null || body.Root == body || body.Components.Get<BaseChair>( FindMode.Enabled | FindMode.Disabled | FindMode.InAncestors ) is not null )
+		// Sandbox's own test for sitting: something to sit on above the body
+		if ( parent is null || body.Root == body || body.GetComponentInParent<ISitTarget>( false ) is not null )
 		{
 			_fixedSince.Remove( id );
 			return;
