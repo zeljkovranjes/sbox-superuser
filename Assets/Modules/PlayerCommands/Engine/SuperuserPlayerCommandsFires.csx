@@ -10,6 +10,7 @@ public sealed class SuperuserPlayerCommandsFires
 	public const string Prefab = "/prefabs/engine/ignite.prefab";
 	public const int MaximumBurning = 64;
 	public const string DamageSetting = "playercommands.burndamage";
+	public const float DefaultDamage = 5f;
 	public const float DamageSeconds = 0.5f;
 
 	List<string> _ids = new List<string>();
@@ -19,6 +20,22 @@ public sealed class SuperuserPlayerCommandsFires
 	List<float> _hurtAt = new List<float>();
 
 	public bool IsBurning( string steamId ) => Index( steamId ) >= 0;
+
+	/// <summary>
+	/// The burn damage setting; its default while the setting isn't declared yet (scripts reloaded with this setting new
+	/// declare it only when the module next starts).
+	/// </summary>
+	public static float DamagePerSecond()
+	{
+		try
+		{
+			return (float)Superuser.SettingNumber( DamageSetting );
+		}
+		catch ( Exception )
+		{
+			return DefaultDamage;
+		}
+	}
 
 	/// <summary>Sets the player alight until <c>seconds</c> from now (longer if already burning). Null when lit, else why not.</summary>
 	public string Ignite( Player player, string steamId, float seconds )
@@ -66,7 +83,7 @@ public sealed class SuperuserPlayerCommandsFires
 	{
 		if ( _ids.Count == 0 ) return;
 		var now = RealTime.Now;
-		var perSecond = (float)Superuser.SettingNumber( DamageSetting );
+		var perSecond = DamagePerSecond();
 		for ( var i = _ids.Count - 1; i >= 0; i-- )
 		{
 			if ( !_flames[i].IsValid() || !_bodies[i].IsValid() )

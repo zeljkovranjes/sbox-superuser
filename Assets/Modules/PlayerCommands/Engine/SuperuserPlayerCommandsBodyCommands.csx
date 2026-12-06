@@ -83,7 +83,7 @@ public static class SuperuserPlayerCommandsBodyCommands
 			return;
 		}
 
-		var perSecond = Superuser.SettingNumber( SuperuserPlayerCommandsFires.DamageSetting );
+		var perSecond = SuperuserPlayerCommandsFires.DamagePerSecond();
 		var hurt = world.IsGod( id ) ? " They are in god mode, so it won't hurt."
 			: perSecond > 0 ? $" It does {perSecond:0.#} damage a second." : " Burning does no damage (the burn damage setting is 0).";
 		Superuser.Reply( $"Set {name} on fire for {seconds} s." + hurt );
