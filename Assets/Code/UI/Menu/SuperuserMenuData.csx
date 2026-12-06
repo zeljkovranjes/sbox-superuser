@@ -146,6 +146,25 @@ public sealed class SuperuserMenuData
 		_version++;
 	}
 
+	Dictionary<string, SuperuserMenuCommandInfo> _commandInfo = new Dictionary<string, SuperuserMenuCommandInfo>();
+	SuperuserMenuCommandInfo _noCommandInfo = new SuperuserMenuCommandInfo();
+
+	/// <summary>Command <paramref name="name"/>'s module and when to ask first; an empty one (Superuser's own, never asks) when the feed said nothing. Never null; read it, never change it.</summary>
+	public SuperuserMenuCommandInfo CommandInfo( string name )
+	{
+		if ( name is not null && _commandInfo.ContainsKey( name ) ) return _commandInfo[name];
+		return _noCommandInfo;
+	}
+
+	/// <summary>Feeds: what the menu knows about a command (kept by its name; at most 1024).</summary>
+	public void SetCommandInfo( SuperuserMenuCommandInfo info )
+	{
+		if ( info is null || (info.Name ?? "") == "" ) return;
+		if ( !_commandInfo.ContainsKey( info.Name ) && _commandInfo.Count >= 1024 ) return;
+		_commandInfo[info.Name] = info;
+		_version++;
+	}
+
 	// Paged lists: every list that can grow comes from the host a page at a time (SuperuserMenuQuery / SuperuserMenuPage)
 	const int MostPages = 32;
 	List<SuperuserMenuPage> _pages = new List<SuperuserMenuPage>();
