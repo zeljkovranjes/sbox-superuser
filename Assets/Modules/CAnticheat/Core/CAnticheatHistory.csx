@@ -57,6 +57,18 @@ public sealed class CAnticheatHistory
 	/// <summary>When the last tick was recorded; negative before the first.</summary>
 	public double TickedAt { get; private set; } = -1;
 
+	/// <summary>
+	/// Until when (host clock) the player's movement is explained by something that moved them (an explosion, CAnticheat
+	/// putting them back): every movement check leaves them alone until then. Negative when nothing did.
+	/// </summary>
+	public double ExcusedUntil { get; private set; } = -1;
+
+	/// <summary>Something moved the player: movement checks leave them alone until <paramref name="until"/> (the later time wins).</summary>
+	public void Excuse( double until )
+	{
+		if ( until > ExcusedUntil ) ExcusedUntil = until;
+	}
+
 	/// <summary>Results of <see cref="Seek"/>.</summary>
 	public float SeekX { get; private set; }
 	public float SeekY { get; private set; }

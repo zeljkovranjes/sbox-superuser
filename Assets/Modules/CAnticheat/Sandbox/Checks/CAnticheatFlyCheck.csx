@@ -36,7 +36,7 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 		var at = body.WorldPosition;
 		var history = History( player ) as CAnticheatHistory;
 		var noclip = NoclipAllowed( body );
-		if ( excused || fresh || noclip || history is null || history.Ticks == 0 || history.TickGrounded( 0 ) || Climbing( body, at ) )
+		if ( excused || fresh || noclip || history is null || history.Ticks == 0 || history.TickGrounded( 0 ) || OnLadder( at ) )
 		{
 			air.Ground( at.z );
 			_insideSince.Remove( id );
@@ -96,13 +96,6 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 		if ( now - _noclipSince[id] < 1.0 ) return;
 		FlagWith( player, "noclipping although Sandbox doesn't allow them noclip", new CAnticheatFacts().Add( "seconds", Math.Round( now - _noclipSince[id], 1 ) ).Json() );
 		_noclipSince.Remove( id );
-	}
-
-	// On or by a ladder (Sandbox climbs anything tagged "ladder")
-	static bool Climbing( GameObject body, Vector3 at )
-	{
-		var trace = Game.ActiveScene.Trace.Sphere( 40f, at + Vector3.Up * 36f, at + Vector3.Up * 36f ).WithTag( "ladder" ).Run();
-		return trace.Hit || trace.StartedSolid;
 	}
 
 	public override void Forget( Connection player )
