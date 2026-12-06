@@ -55,6 +55,11 @@ public class CAnticheatCheck
 	{
 	}
 
+	/// <summary>A module moved the player on purpose (a staff teleport, a slap): what their movement does next is its doing.</summary>
+	public virtual void OnMoved( Connection player )
+	{
+	}
+
 	/// <summary>A player is about to spawn something; <see cref="Flag"/> returning true means: cancel it with Superuser.Cancel().</summary>
 	public virtual void OnSpawn( Connection player )
 	{
