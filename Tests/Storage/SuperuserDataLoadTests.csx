@@ -65,7 +65,7 @@ public static class SuperuserDataLoadTests
 		Check( failures, "everything at its cap loads", data.Ledger.Count == SuperuserModerationLedger.MaximumRecords
 			&& data.Ranks.Users().Count == SuperuserRanks.MaximumUsers && data.Owners.Contains( Player( 1 ) ) );
 		Check( failures, "the pruned record is archived and the ledger saved", state.Saved == "logged"
-			&& state.Store.Read( "superuser/moderation-archive/2026-12-05.a.json" ) is not null && state.Store.Read( "superuser/moderation.b.json" ) is not null );
+			&& state.Store.Files( "superuser/moderation-archive" ).Count == 1 && state.Data.Ledger.PendingPruned().Count == 0 && state.Store.Read( "superuser/moderation.b.json" ) is not null );
 		Check( failures, "startup takes a bounded number of frames", state.Frames < 200 );
 		return failures;
 	}

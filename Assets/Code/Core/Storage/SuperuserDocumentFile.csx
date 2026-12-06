@@ -56,6 +56,9 @@ public sealed class SuperuserDocumentFile
 	/// <summary>False when saving would overwrite something that must be kept (a newer schema, or only damaged copies).</summary>
 	public bool CanWrite => _choice is not null && _choice.CanWrite;
 
+	/// <summary>The generation the next save writes; 0 when nothing can be saved.</summary>
+	public long NextGeneration => _choice is null || !_choice.CanWrite ? 0 : _choice.NextGeneration;
+
 	/// <summary>"a", "b", the day of the backup loaded, or "" when nothing was loaded.</summary>
 	public string LoadedFrom { get; private set; }
 

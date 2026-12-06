@@ -2,11 +2,12 @@
 /// Everything Superuser keeps on the host's disk, loaded across frames (<see cref="Step"/>, one stage or one reader
 /// step per call, inside the instruction budget) and saved one kind per call (<see cref="SaveNext"/>). A kind that
 /// can't be loaded runs on its defaults and is never saved over (its error becomes a staff warning). Records pruned
-/// from the moderation ledger reach the archive before the ledger that dropped them is saved.
+/// from the moderation ledger go to a new archive file before the ledger that dropped them is saved, and are forgotten
+/// only once both are written.
 /// </summary>
 public sealed class SuperuserData
 {
-	const int Done = 11;
+	const int Done = 9;
 	const int MaximumRejects = 40;
 
 	SuperuserDocumentFile _ownersFile = SuperuserDocumentFile.OfKind( SuperuserOwnersFormat.Kind, SuperuserOwnersFormat.Schema );
@@ -16,7 +17,6 @@ public sealed class SuperuserData
 	SuperuserDocumentFile _modulesFile = SuperuserDocumentFile.OfKind( SuperuserModulesFormat.Kind, SuperuserModulesFormat.Schema );
 	SuperuserRanksReader _ranksReader;
 	SuperuserModerationReader _moderationReader;
-	List<SuperuserModerationRecord> _unarchived = new List<SuperuserModerationRecord>();
 	List<string> _warnings = new List<string>();
 	int _stage;
 	bool _ownersDirty;
@@ -32,11 +32,10 @@ public sealed class SuperuserData
 	public SuperuserPunishmentSettings Punishment { get; private set; } = SuperuserDefaultPunishment.Create();
 	public SuperuserModuleSwitches Modules { get; private set; } = new SuperuserModuleSwitches();
 	public SuperuserAuditLog Audit { get; private set; } = new SuperuserAuditLog();
-	public SuperuserModerationArchive Archive { get; private set; } = new SuperuserModerationArchive();
 
 	public bool IsLoaded => _stage >= Done;
 
-	public bool IsDirty => _ownersDirty || _ranksDirty || _moderationDirty || _punishmentDirty || _modulesDirty || Audit.IsDirty || Archive.IsDirty;
+	public bool IsDirty => _ownersDirty || _ranksDirty || _moderationDirty || _punishmentDirty || _modulesDirty || Audit.IsDirty;
 
 	public void MarkOwners() => _ownersDirty = true;
 	public void MarkRanks() => _ranksDirty = true;
@@ -51,7 +50,6 @@ public sealed class SuperuserData
 		_warnings = new List<string>();
 		foreach ( var file in Files() ) warnings.AddRange( file.TakeWarnings() );
 		warnings.AddRange( Audit.TakeWarnings() );
-		warnings.AddRange( Archive.TakeWarnings() );
 		return warnings;
 	}
 
@@ -65,12 +63,10 @@ public sealed class SuperuserData
 			case 2: if ( !StepRanks( store, now ) ) return false; break;
 			case 3: _moderationFile.Open( store, now ); _moderationReader = ModerationReader(); break;
 			case 4: if ( !StepModeration( store, now ) ) return false; break;
-			case 5: LoadPunishment( store, now ); break;
+			case 5: LoadPunishment( store, now ); Ledger.UseWindows( Punishment ); break;
 			case 6: LoadModules( store, now ); break;
 			case 7: Audit.Open( store, now ); break;
-			case 8: if ( !Audit.Step( store, now ) ) return false; break;
-			case 9: Archive.Open( store, now ); break;
-			case 10: if ( !Archive.Step( store, now ) ) return false; Unsaveable(); break;
+			case 8: if ( !Audit.Step( store, now ) ) return false; Unsaveable(); break;
 			default: return true;
 		}
 
@@ -79,14 +75,13 @@ public sealed class SuperuserData
 	}
 
 	/// <summary>
-	/// Saves the next changed kind (archive before the ledger, the audit log last). Null when it saved or nothing
+	/// Saves the next changed kind (the audit log last). Null when it saved or nothing
 	/// needed saving, else why it failed: the kind stays changed and is tried again on a later call.
 	/// </summary>
 	public string SaveNext( SuperuserStore store, long now )
 	{
 		if ( !IsLoaded ) return null;
-		if ( _moderationDirty && (_unarchived.Count > 0 || Archive.IsDirty || PrunedWaiting()) ) return SaveArchive( store, now );
-		if ( _moderationDirty ) return Save( store, _moderationFile, SuperuserModerationFormat.Write( Ledger ), "moderation" );
+		if ( _moderationDirty ) return SaveModeration( store, now );
 		if ( _ownersDirty ) return SaveOwners( store );
 		if ( _ranksDirty ) return Save( store, _ranksFile, SuperuserRanksFormat.Write( Ranks ), "ranks" );
 		if ( _punishmentDirty ) return Save( store, _punishmentFile, SuperuserPunishmentFormat.Write( Punishment ), "punishment settings" );
@@ -111,23 +106,41 @@ public sealed class SuperuserData
 
 	List<SuperuserDocumentFile> Files() => new List<SuperuserDocumentFile> { _ownersFile, _ranksFile, _moderationFile, _punishmentFile, _modulesFile };
 
-	bool PrunedWaiting()
+	// Pruned records first go to a new archive file named after the ledger generation about to be saved; they are
+	// forgotten once that ledger is saved too. A retry after a failed ledger save writes the same archive again whole.
+	string SaveModeration( SuperuserStore store, long now )
 	{
-		_unarchived.AddRange( Ledger.TakePruned() );
-		return _unarchived.Count > 0;
-	}
-
-	string SaveArchive( SuperuserStore store, long now )
-	{
-		if ( _unarchived.Count > 0 )
+		var pending = Ledger.PendingPruned();
+		if ( pending.Count > 0 )
 		{
-			var refused = Archive.Append( store, _unarchived, now );
-			if ( refused is not null ) return "Couldn't archive pruned moderation records: " + refused;
-			_unarchived = new List<SuperuserModerationRecord>();
+			var archived = Archive( store, now, pending );
+			if ( archived is not null ) return "Couldn't archive pruned moderation records, so the moderation file wasn't saved: " + archived;
 		}
 
-		var failed = Archive.Flush( store );
-		return failed is null ? null : "Couldn't save the moderation archive: " + failed;
+		var failed = Save( store, _moderationFile, SuperuserModerationFormat.Write( Ledger ), "moderation" );
+		if ( failed is not null || pending.Count == 0 ) return failed;
+		var refused = Ledger.ConfirmArchived( pending.Count );
+		return refused is null ? null : "The moderation archive couldn't be confirmed: " + refused;
+	}
+
+	string Archive( SuperuserStore store, long now, List<SuperuserModerationRecord> pending )
+	{
+		var generation = _moderationFile.NextGeneration;
+		var path = SuperuserStoragePaths.ModerationArchive( now, generation );
+		string text;
+		try
+		{
+			var data = SuperuserModerationFormat.WriteRecords( pending );
+			text = SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserModerationFormat.Kind, SuperuserModerationFormat.Schema, generation, data ) );
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
+
+		var failed = store.Write( path, text );
+		if ( failed is null && store.Read( path ) != text ) failed = $"{path} didn't read back as written.";
+		return failed;
 	}
 
 	string SaveOwners( SuperuserStore store )
