@@ -42,8 +42,15 @@ public static class SuperuserDayParts
 		}
 
 		days.Sort( ( a, b ) => string.CompareOrdinal( b, a ) );
-		var floor = days.Count > keptDays ? days[keptDays - 1] : "";
-		var cutoff = string.CompareOrdinal( floor, oldestKept ) < 0 ? floor : oldestKept;
+		// Days before the newest keptDays present and before the date cutoff go; a listing cut short may miss the newest
+		// days, so then the date cutoff alone decides and pruning never stalls
+		var cutoff = oldestKept;
+		if ( files.Count <= MaximumListed )
+		{
+			if ( days.Count <= keptDays ) return null;
+			if ( string.CompareOrdinal( days[keptDays - 1], cutoff ) < 0 ) cutoff = days[keptDays - 1];
+		}
+
 		var deleted = 0;
 		for ( var i = 0; i < files.Count && i < MaximumListed && deleted < MaximumPrunedPerCall; i++ )
 		{
