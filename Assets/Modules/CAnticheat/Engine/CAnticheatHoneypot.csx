@@ -121,7 +121,7 @@ public sealed class CAnticheatHoneypot : Component
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
 		Superuser.Own( holder );
 		var trap = holder.Components.Create<CAnticheatHoneypot>();
-		holder.NetworkSpawn();
+		holder.NetworkSpawn( true, null );
 		return trap;
 	}
 
