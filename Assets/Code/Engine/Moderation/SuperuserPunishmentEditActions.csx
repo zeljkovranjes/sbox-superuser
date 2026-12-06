@@ -127,7 +127,7 @@ public static class SuperuserPunishmentEditActions
 
 		var unsaved = state.Commit( SuperuserJournalChange.Record( drafted ) );
 		if ( unsaved is not null ) return unsaved;
-		var kicked = KickBanned( state );
+		var kicked = KickBanned( state, host );
 		var which = connection is not null ? "the address they are connected from" : $"the address they last joined from (last seen {SuperuserUtc.Text( identity.LastSeen )})";
 		var lines = new List<string> { $"Banned {state.WhoFor( target, actor )} and {which} {SuperuserHostState.Until( drafted )}: {reason} (ID {drafted.ShortId})." };
 		lines.AddRange( SharerLines( state, actor, drafted, sharers ) );
@@ -178,13 +178,14 @@ public static class SuperuserPunishmentEditActions
 	}
 
 	/// <summary>Kicks every online player (not the host) a ban now keeps out, with the ban screen's text; how many.</summary>
-	public static int KickBanned( SuperuserHostState state )
+	public static int KickBanned( SuperuserHostState state, SuperuserHost host )
 	{
 		var kicked = 0;
+		var adapter = host is null ? null : host.Adapter;
 		foreach ( var connection in state.Players() )
 		{
 			var id = SuperuserHostState.PlayerId( connection );
-			var ban = connection.IsHost ? null : state.BanFor( connection, id );
+			var ban = connection.IsHost ? null : state.BanFor( adapter, connection, id );
 			if ( ban is null ) continue;
 			connection.Kick( state.BanText( ban, ban.Target != id ) );
 			kicked++;
