@@ -67,6 +67,10 @@ public sealed class SuperuserPrefixLine
 	/// <summary>The line as of the last update, as plain text.</summary>
 	public string Plain() => Compose( false );
 
+	/// <summary>The tag's and the name's keyframe keys as of the last update: equal keys draw the same line, so callers can keep each line they composed.</summary>
+	public long TagKey => _tagKey;
+	public long NameKey => _nameKey;
+
 	/// <summary>The line as of the last update, as styled runs for custom drawing.</summary>
 	public void Fill( SuperuserPrefixRuns runs )
 	{
