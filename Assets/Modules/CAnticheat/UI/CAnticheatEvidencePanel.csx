@@ -12,6 +12,7 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 	Sandbox.UI.Label _what;
 	Sandbox.UI.Label _outcome;
 	Sandbox.UI.Label _detail;
+	Sandbox.UI.Label _facts;
 	Sandbox.UI.Label _numbers;
 	Sandbox.UI.Label _shotsHeading;
 	SuperuserTable _shots;
@@ -67,6 +68,7 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		_what = Line( scroll, "ac-text" );
 		_outcome = Line( scroll, "ac-state" );
 		_detail = Line( scroll, "ac-text" );
+		_facts = Line( scroll, "ac-state" );
 		_numbers = Line( scroll, "ac-state" );
 		_shotsHeading = Line( scroll, "ac-heading" );
 		_shotsHeading.Text = "Hits claimed";
@@ -132,6 +134,7 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		_outcome.SetClass( "warn", CAnticheatUi.Tone( action, dry ) == "warn" );
 		var bundle = flag["bundle"] as JsonObject;
 		_detail.Text = bundle is null ? "Its evidence is gone: only the newest flags keep it." : CAnticheatUi.Text( bundle, "detail" );
+		_facts.Text = bundle is null ? "" : CAnticheatFacts.Line( bundle["facts"] as JsonArray );
 		ShowSamples( bundle is null ? null : bundle["samples"] as JsonArray );
 		ShowShots( bundle is null ? null : bundle["shots"] as JsonArray );
 	}
@@ -143,7 +146,7 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		var distance = 0.0;
 		var speed = 0.0;
 		var turn = 0.0;
-		for ( int i = 0; samples is not null && i < samples.Count && i < CAnticheatTrail.MostSamples; i++ )
+		for ( int i = 0; samples is not null && i < samples.Count && i < CAnticheatHistory.MostSamples; i++ )
 		{
 			var sample = samples[i] as JsonArray;
 			if ( sample is null || sample.Count < 6 ) continue;
@@ -170,7 +173,7 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 	void ShowShots( JsonArray shots )
 	{
 		_shotRows.Clear();
-		for ( int i = 0; shots is not null && i < shots.Count && i < CAnticheatTrail.MostShots; i++ )
+		for ( int i = 0; shots is not null && i < shots.Count && i < CAnticheatHistory.MostFires; i++ )
 		{
 			var shot = shots[i] as JsonArray;
 			if ( shot is null || shot.Count < 3 ) continue;

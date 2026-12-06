@@ -1,4 +1,4 @@
-/// <summary>The flag log: newest-first pages with totals, evidence kept only for the newest, and its saved form.</summary>
+/// <summary>The flag log: newest-first pages with totals, evidence kept only for the newest, and its saved parts.</summary>
 public static class CAnticheatFlagLogTests
 {
 	public static List<string> Run()
@@ -24,19 +24,43 @@ public static class CAnticheatFlagLogTests
 		Check( failures, "only the newest keep evidence, and the owner hears which goes", !log.Find( "f45" ).HasEvidence && log.Last( "" ).HasEvidence
 			&& expired.Count == 50 && expired[0] == "f0" && log.WithEvidence().Count == CAnticheatFlagLog.MostWithEvidence );
 
-		var copy = CAnticheatFlagLog.Read( log.Write() );
-		Check( failures, "the saved form reads back", copy.Count == log.Count && copy.Last( "" ).HasEvidence && !copy.Find( "f3" ).HasEvidence && copy.Find( "f3" ).Check == "names" );
-		var refused = false;
-		try
+		var parts = log.DirtyParts();
+		Check( failures, "every part holding flags is waiting to be saved", parts.Count == 4 && parts[0] == 0 && parts[3] == 3 );
+		var texts = new List<string>();
+		foreach ( var part in parts )
 		{
-			CAnticheatFlagLog.Read( log.Write().Replace( "\"schema\":1", "\"schema\":2" ) );
-		}
-		catch ( Exception )
-		{
-			refused = true;
+			texts.Add( log.Part( part ) );
+			log.Saved( part );
 		}
 
-		Check( failures, "a newer schema is refused", refused );
+		log.Add( Flag( 500, "floods" ) );
+		parts = log.DirtyParts();
+		Check( failures, "a new flag rewrites only the newest part, even when an old flag's evidence expires", parts.Count == 1 && parts[0] == 4 && !log.Find( "f50" ).HasEvidence );
+		texts.Add( log.Part( 4 ) );
+		texts.Reverse();
+
+		var copy = CAnticheatFlagLog.Read( texts, 4, new List<string>() );
+		Check( failures, "the saved parts read back, evidence only on the newest", copy.Count == log.Count && copy.Last( "" ).Id == "f500"
+			&& !copy.Find( "f50" ).HasEvidence && copy.Find( "f51" ).HasEvidence && copy.WithEvidence().Count == CAnticheatFlagLog.MostWithEvidence
+			&& copy.Find( "f3" ).Check == "names" && copy.DirtyParts().Count == 0 );
+		copy.Add( Flag( 501, "floods" ) );
+		Check( failures, "numbering goes on after reading", copy.Find( "f501" ).Seq == 201 && copy.DirtyParts()[0] == 4 );
+
+		var full = new CAnticheatFlagLog();
+		for ( int i = 0; i < CAnticheatFlagLog.MostFlags + 120; i++ ) full.Add( Flag( i, "floods" ) );
+		var obsolete = full.ObsoleteParts();
+		Check( failures, "parts whose flags all went can be deleted", obsolete.Count == 2 && obsolete[0] == 0 && obsolete[1] == 1 );
+		full.Deleted( 1 );
+		Check( failures, "deleted parts aren't offered again", full.ObsoleteParts().Count == 0 );
+
+		// Part 4 damaged, part 3 from a newer version: the rest is kept, and new flags go after the highest part on disk
+		var problems = new List<string>();
+		// texts are parts 4, 3, 2, 1, 0
+		var damaged = new List<string> { texts[0].Substring( 0, 40 ), texts[1].Replace( "\"schema\":2", "\"schema\":3" ), texts[2], texts[3], texts[4] };
+		var kept = CAnticheatFlagLog.Read( damaged, 4, problems );
+		kept.Add( Flag( 502, "floods" ) );
+		Check( failures, "an unreadable part is left out, the others kept, numbering after it", problems.Count == 2 && kept.Count == 151
+			&& kept.Find( "f502" ).Seq == 250 && kept.DirtyParts()[0] == 5 );
 		return failures;
 	}
 

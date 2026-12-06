@@ -31,8 +31,15 @@ public sealed class CAnticheatSettings
 	public bool Alerts { get; private set; }
 	public double AlertSeconds { get; private set; }
 	public double Cooldown { get; private set; }
+	public bool HeldFloor { get; private set; }
 	public HashSet<string> ExemptGroups { get; private set; } = new HashSet<string>();
 	public HashSet<string> ExemptPlayers { get; private set; } = new HashSet<string>();
+	public HashSet<string> ExemptWeapons { get; private set; } = new HashSet<string>();
+	public HashSet<string> JudgedWeapons { get; private set; } = new HashSet<string>();
+	public HashSet<string> AllowedComponents { get; private set; } = new HashSet<string>();
+
+	/// <summary>Sandbox's own guns: the weapons statistical checks judge out of the box (addon guns may aim, home or skip spread on purpose).</summary>
+	public const string StockWeapons = "colt1911,crowbar,fists,m4a1,mp5,revolver,shotgun,sniper,usp";
 
 	/// <summary>The settings of CAnticheat as a whole.</summary>
 	public void DeclareOverall()
@@ -55,6 +62,11 @@ public sealed class CAnticheatSettings
 		Overall( "cooldown", "integer", "10", 1, 300, "", "Seconds between flags (per player and check)", "A check flags the same player at most once in this time; what it blocks stays blocked.", true );
 		Overall( "exempt.groups", "list", "", 0, 0, "", "Exempt ranks", "Rank ids no check looks at (comma separated).", false );
 		Overall( "exempt.players", "list", "", 0, 0, "", "Exempt players", "Steam IDs no check looks at (comma separated).", false );
+		Overall( "weapons.exempt", "list", "", 0, 0, "", "Exempt weapons", "Weapons no shot check looks at: the name of the weapon's prefab file (mp5 for weapons/mp5/mp5.prefab) or of its object.", false );
+		Overall( "weapons.judged", "list", StockWeapons, 0, 0, "", "Weapons statistics judge", "Statistical shot checks (spread, aim) judge only these weapons; any other gun may aim, home or skip spread by design.", true );
+		Overall( "components.allowed", "list", "", 0, 0, "", "Allowed components",
+			"Component types (class names, e.g. HighlightOutline) the spawn guard and visual tampering never remove from what players bring in. What the game, installed addons and modules add on the server is never touched, whatever this says.", false );
+		Overall( "heldfloor", "bool", "true", 0, 0, "", "Held props aren't floors", "A prop a player holds with the physgun is let go while it is under their own feet, so nobody climbs on what they hold.", false );
 	}
 
 	void Overall( string name, string kind, string value, double min, double max, string choices, string title, string description, bool advanced )
@@ -67,8 +79,9 @@ public sealed class CAnticheatSettings
 	{
 		var id = check.Id();
 		var group = "canticheat." + id;
-		Superuser.Setting( group + ".on", "bool", "true", 0, 0, "", group, "", "On", "Whether " + check.Title() + " looks at players.", false );
-		Superuser.Setting( group + ".action", "choice", "default", 0, 0, "default," + check.Actions(), group, "", "Action", "What a flag does; default follows CAnticheat's default action.", false );
+		var on = check.StartsOn() ? "true" : "false";
+		Superuser.Setting( group + ".on", "bool", on, 0, 0, "", group, "", "On", "Whether " + check.Title() + " looks at players.", false );
+		Superuser.Setting( group + ".action", "choice", check.DefaultAction(), 0, 0, "default," + check.Actions(), group, "", "Action", "What a flag does; default follows CAnticheat's default action.", false );
 		Superuser.Setting( group + ".strikes", "number", "1", 0, 10, "", group, "", "Strikes per flag", "How much one flag counts towards the kick and ban thresholds.", true );
 		Superuser.Setting( group + ".exempt.groups", "list", "", 0, 0, "", group, "", "Exempt ranks", "Rank ids this check doesn't look at.", false );
 		Superuser.Setting( group + ".exempt.players", "list", "", 0, 0, "", group, "", "Exempt players", "Steam IDs this check doesn't look at.", false );
@@ -110,8 +123,12 @@ public sealed class CAnticheatSettings
 		Alerts = Superuser.SettingBool( "canticheat.alerts" );
 		AlertSeconds = Superuser.SettingNumber( "canticheat.alerts.seconds" );
 		Cooldown = Superuser.SettingNumber( "canticheat.cooldown" );
+		HeldFloor = Superuser.SettingBool( "canticheat.heldfloor" );
 		ExemptGroups = Words( Superuser.SettingValue( "canticheat.exempt.groups" ) );
 		ExemptPlayers = Words( Superuser.SettingValue( "canticheat.exempt.players" ) );
+		ExemptWeapons = Words( Superuser.SettingValue( "canticheat.weapons.exempt" ).ToLowerInvariant() );
+		JudgedWeapons = Words( Superuser.SettingValue( "canticheat.weapons.judged" ).ToLowerInvariant() );
+		AllowedComponents = Words( Superuser.SettingValue( "canticheat.components.allowed" ).ToLowerInvariant() );
 		foreach ( var check in checks ) ReadCheck( check );
 	}
 
@@ -139,6 +156,13 @@ public sealed class CAnticheatSettings
 	public string CheckAction( string id ) => _checkAction.ContainsKey( id ) && _checkAction[id] != "default" ? _checkAction[id] : "";
 
 	public double CheckStrikes( string id ) => _checkStrikes.ContainsKey( id ) ? _checkStrikes[id] : 1;
+
+	/// <summary>Whether any player or rank is exempt from everything or from this check (else nobody is: no need to ask).</summary>
+	public bool AnyExempt( string id )
+	{
+		if ( ExemptPlayers.Count > 0 || ExemptGroups.Count > 0 ) return true;
+		return (_checkPlayers.ContainsKey( id ) && _checkPlayers[id].Count > 0) || (_checkGroups.ContainsKey( id ) && _checkGroups[id].Count > 0);
+	}
 
 	/// <summary>Whether a player (Steam ID, rank id) is exempt from everything or from this check.</summary>
 	public bool Exempt( string id, string steamId, string rank )
