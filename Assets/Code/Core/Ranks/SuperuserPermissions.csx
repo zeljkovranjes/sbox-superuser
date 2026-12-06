@@ -117,7 +117,7 @@ public static class SuperuserPermissions
 	};
 
 	/// <summary>The keys that open the players lists and profiles: viewing, or any player action.</summary>
-	public static List<string> PlayerViewers() => new List<string> { PlayersView, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, History };
+	public static List<string> PlayerViewers() => new List<string> { PlayersView, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, History, Screenshot };
 
 	/// <summary>
 	/// The key to change one setting: admin.settings.&lt;setting key&gt; (e.g. admin.settings.sbox.noclip,
