@@ -3,15 +3,20 @@
 /// them, so each can be undone: saving or deleting a prefix records how it was before (with the ranks and players
 /// that wore it) under a revision number, and <see cref="Restore"/> puts that back (recording the state it replaces,
 /// so a restore can be undone too). Assigning prefixes needs no revision: its undo is the opposite assignment.
-/// The history is kept in its own file, prefixes.history. Engine-free.
+/// The history is kept in its own file, prefixes.history, and drops its oldest changes sooner when they are large so
+/// the file stays under <see cref="MostHistoryLength"/>. Engine-free.
 /// </summary>
 public sealed class SuperuserPrefixesBook
 {
 	public const int MostRevisions = 32;
+	/// <summary>The history file's most characters: well under a module file's 512 KB, so a change never fails on it.</summary>
+	public const int MostHistoryLength = 400000;
+	const int HistoryOverhead = 64;
 	const string HistoryFields = "schema,next,revisions";
 	const string RevisionFields = "number,id,before,ranks,players";
 
 	List<SuperuserPrefixesRevision> _revisions = new List<SuperuserPrefixesRevision>();
+	List<int> _lengths = new List<int>();
 	long _next = 1;
 
 	public SuperuserPrefixCatalog Catalog { get; private set; }
@@ -94,9 +99,29 @@ public sealed class SuperuserPrefixesBook
 	long Keep( SuperuserPrefixesRevision revision )
 	{
 		_next++;
-		_revisions.Add( revision );
-		while ( _revisions.Count > MostRevisions ) _revisions.RemoveAt( 0 );
+		Add( revision );
+		Trim();
 		return revision.Number;
+	}
+
+	void Add( SuperuserPrefixesRevision revision )
+	{
+		_revisions.Add( revision );
+		_lengths.Add( RevisionJson( revision ).ToJsonString().Length + 1 );
+	}
+
+	// Oldest out past the count, and until the file fits a module file with room to spare (each revision's length is
+	// measured once, when it is kept)
+	void Trim()
+	{
+		var total = HistoryOverhead;
+		foreach ( var length in _lengths ) total += length;
+		while ( _revisions.Count > 1 && (_revisions.Count > MostRevisions || total > MostHistoryLength) )
+		{
+			total -= _lengths[0];
+			_revisions.RemoveAt( 0 );
+			_lengths.RemoveAt( 0 );
+		}
 	}
 
 	static List<string> Holders( Dictionary<string, string> map, string id )
@@ -115,21 +140,22 @@ public sealed class SuperuserPrefixesBook
 		root["schema"] = JsonValue.Create( SuperuserPrefixesFormat.Schema );
 		root["next"] = JsonValue.Create( _next );
 		var revisions = new JsonArray();
-		foreach ( var revision in _revisions )
-		{
-			var item = new JsonObject();
-			item["number"] = JsonValue.Create( revision.Number );
-			item["id"] = JsonValue.Create( revision.Id );
-			var before = new JsonArray();
-			if ( revision.Before is not null ) before.Add( SuperuserPrefixesFormat.PrefixJson( revision.Before ) );
-			item["before"] = before;
-			item["ranks"] = SuperuserJson.TextArray( revision.Ranks );
-			item["players"] = SuperuserJson.TextArray( revision.Players );
-			revisions.Add( item );
-		}
-
+		foreach ( var revision in _revisions ) revisions.Add( RevisionJson( revision ) );
 		root["revisions"] = revisions;
 		return root.ToJsonString();
+	}
+
+	static JsonObject RevisionJson( SuperuserPrefixesRevision revision )
+	{
+		var item = new JsonObject();
+		item["number"] = JsonValue.Create( revision.Number );
+		item["id"] = JsonValue.Create( revision.Id );
+		var before = new JsonArray();
+		if ( revision.Before is not null ) before.Add( SuperuserPrefixesFormat.PrefixJson( revision.Before ) );
+		item["before"] = before;
+		item["ranks"] = SuperuserJson.TextArray( revision.Ranks );
+		item["players"] = SuperuserJson.TextArray( revision.Players );
+		return item;
 	}
 
 	/// <summary>Takes the history from its file's text; a wrong file throws and changes nothing.</summary>
@@ -157,6 +183,9 @@ public sealed class SuperuserPrefixesBook
 		}
 
 		_next = next;
-		_revisions = revisions;
+		_revisions = new List<SuperuserPrefixesRevision>();
+		_lengths = new List<int>();
+		foreach ( var revision in revisions ) Add( revision );
+		Trim();
 	}
 }

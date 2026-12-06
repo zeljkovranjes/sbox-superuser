@@ -12,6 +12,7 @@ public static class SuperuserPrefixesBookTests
 		var failures = new List<string>();
 		Files( failures );
 		Undo( failures );
+		Bounded( failures );
 		Display( failures );
 		return failures;
 	}
@@ -52,6 +53,26 @@ public static class SuperuserPrefixesBookTests
 		Check( failures, "undoing a new prefix removes it", reloaded.Catalog.Find( "new" ) is null );
 		for ( var i = 0; i < SuperuserPrefixesBook.MostRevisions; i++ ) reloaded.Save( new SuperuserPrefix( "p" + i, "", "", null, null, null, null ) );
 		Check( failures, "old revisions are let go", Throws( () => { reloaded.Restore( deleted ); } ) );
+	}
+
+	// Many wearers and long effects: the history drops old revisions so its file always fits, and the newest still undoes
+	static void Bounded( List<string> failures )
+	{
+		var book = SuperuserPrefixesBook.Starter();
+		var script = SuperuserPrefixStyle.Parse( "// " + new string( '<', 1900 ) + "\ncolor = white" );
+		book.Save( new SuperuserPrefix( "vip", "VIP", "[VIP]", null, script, script, null ) );
+		for ( var i = 0; i < SuperuserPrefixCatalog.MaximumUserAssignments; i++ ) book.Catalog.AssignUser( (76561199100000000L + i).ToString(), "vip" );
+		long last = 0;
+		var longest = 0;
+		for ( var i = 0; i < 14; i++ )
+		{
+			last = book.Save( new SuperuserPrefix( "vip", "VIP " + i, "[VIP]", null, script, script, null ) );
+			longest = Math.Max( longest, book.WriteHistory().Length );
+		}
+
+		book.Restore( last );
+		Check( failures, "the history stays under its cap and the newest change still undoes", longest <= SuperuserPrefixesBook.MostHistoryLength
+			&& book.Catalog.Find( "vip" ).Name == "VIP 12" && book.Catalog.UserPrefix( "76561199100000000" ) == "vip" );
 	}
 
 	static void Display( List<string> failures )
