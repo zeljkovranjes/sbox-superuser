@@ -77,6 +77,13 @@ public static class SuperuserSettingsTests
 		for ( var p = 0; p < 64; p++ )
 			if ( checker.MayChangeAnySetting( "765611990000001" + (10 + p) ) ) allowed++;
 		Check( failures, "who may change any setting is answered per player, not per key", allowed == 1 );
+
+		// A module with an owners-only setting: only owners use its presets (they'd set it too)
+		var core = new SuperuserSettingRegistry();
+		core.Declare( new SuperuserSettingDefinition( "audit", "audit.retention_days", "integer", "180", 7, 3650, "", "", "", "Days", "", false ).ForOwners(), empty );
+		core.Declare( limit, empty );
+		Check( failures, "presets of owners-only settings are for owners only", core.PresetRefusal( "audit", false ) is not null
+			&& core.PresetRefusal( "audit", true ) is null && core.PresetRefusal( "example", false ) is null );
 		return failures;
 	}
 

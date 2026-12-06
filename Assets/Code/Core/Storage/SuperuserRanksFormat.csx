@@ -1,15 +1,16 @@
 /// <summary>
-/// The ranks data (kind "ranks", schema 3): a manifest {"revision":3,"defaulted":[…],"groups":…,"users":…} whose two lists are sharded
+/// The ranks data (kind "ranks", schema 4): a manifest {"revision":3,"defaulted":[…],"groups":…,"users":…} whose two lists are sharded
 /// (<see cref="SuperuserShardedFile"/>). A group: {"id","immunity","parents":[],"allow":[],"deny":[]}; a stored player:
 /// {"steamId","groups":[],"allow":[],"deny":[]}. "defaulted" lists the module permissions whose default grant was applied
-/// once (schema 2 files may have it too; older manifests and files lack it). Schemas 1 and 2 were one file with both lists as arrays, read by
+/// once (schema 2 files may have it too; schema 3 manifests and older files lack it). Schemas 1 and 2 were one file with both lists as arrays, read by
 /// <see cref="SuperuserRanksReader"/> and saved sharded. Reading throws an Exception naming the bad field; the result
 /// is validated.
 /// </summary>
 public static class SuperuserRanksFormat
 {
 	public const string Kind = "ranks";
-	public const int Schema = 3;
+	/// <summary>4: the manifest's head lists the applied default grants ("defaulted"); 3's has only the revision.</summary>
+	public const int Schema = 4;
 
 	/// <summary>The first schema kept as a manifest and shards.</summary>
 	public const int FirstSharded = 3;

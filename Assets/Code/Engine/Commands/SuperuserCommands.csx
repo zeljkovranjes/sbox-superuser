@@ -35,7 +35,7 @@ public static class SuperuserCommands
 			case "module": return state.Modules.Toggle( state, host, arguments.Text( "id" ), arguments.Text( "state" ) == "on" );
 			case "set": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, false );
 			case "reset": return SuperuserSettingActions.Set( state, host, caller, actor, arguments, true );
-			case "preset": return SuperuserSettingActions.Preset( state, arguments );
+			case "preset": return SuperuserSettingActions.Preset( state, actor, arguments );
 		}
 
 		return SuperuserCommandResult.Refused( "unsupported", $"/{name} has no handler." );

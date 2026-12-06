@@ -182,6 +182,18 @@ public sealed class SuperuserSettingRegistry
 
 	// ---- Presets
 
+	/// <summary>
+	/// Why the actor can't use a module's presets, or null: a preset sets every setting of its module, so where one of
+	/// them is for owners only (Superuser's audit settings), only owners use its presets.
+	/// </summary>
+	public string PresetRefusal( string module, bool owner )
+	{
+		if ( owner ) return null;
+		foreach ( var key in _order )
+			if ( _definitions[key].Module == module && _definitions[key].OwnersOnly ) return $"Only owners can use the presets of {module}: {key} is for owners only.";
+		return null;
+	}
+
 	/// <summary>A module's preset names: declared first (in order), then saved ones (sorted).</summary>
 	public List<string> PresetNames( string module, SuperuserSettingsFiles files )
 	{

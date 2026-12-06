@@ -133,7 +133,7 @@ public static class SuperuserModuleStateTests
 		for ( var call = 0; call < 20 && data.IsDirty; call++ ) data.SaveNext( store, Noon );
 		Check( failures, "applied grants are remembered in the ranks file", Load( store ).Ranks.IsDefaulted( "example.hello" ) );
 
-		// A schema 2 file (one file, before sharding) with a revoked default grant: migrated to schema 3, the revoke holds
+		// A schema 2 file (one file, before sharding) with a revoked default grant: migrated to schema 4, the revoke holds
 		var revoked = SuperuserDefaultRanks.Create();
 		revoked.MarkDefaulted( "example.hello" );
 		var older = SuperuserRanksFormat.WriteSingle( revoked );
@@ -144,7 +144,7 @@ public static class SuperuserModuleStateTests
 		for ( var call = 0; call < 200 && migrating.IsDirty; call++ ) migrating.SaveNext( oldStore, Noon );
 		var migrated = Load( oldStore );
 		var manifest = (oldStore.Read( "superuser/ranks.a.json" ) ?? "") + (oldStore.Read( "superuser/ranks.b.json" ) ?? "");
-		Check( failures, "a revoked default grant survives the move to sharded ranks", manifest.Contains( "\"schema\":3" )
+		Check( failures, "a revoked default grant survives the move to sharded ranks", manifest.Contains( "\"schema\":4" )
 			&& migrated.Ranks.IsDefaulted( "example.hello" ) && migrated.Ranks.Group( "player" ).Permissions.Effect( "example.hello" ) == SuperuserPermissionEffect.Unset
 			&& migrated.Ranks.Group( "moderator" ) is not null );
 	}

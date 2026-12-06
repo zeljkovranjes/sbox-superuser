@@ -24,6 +24,12 @@ public static class SuperuserSettingActions
 		return decision.IsAllowed ? null : Refused( "denied", decision.Reason );
 	}
 
+	static bool IsOwner( SuperuserHostState state, string actor )
+	{
+		var rank = state.Resolver.RankGroup( actor );
+		return rank == SuperuserGroup.OwnerId || rank == SuperuserRankResolver.Console;
+	}
+
 	/// <summary>A refusal when only owners may change this setting and the actor isn't one (or the console); else null.</summary>
 	public static SuperuserCommandResult OwnersRefusal( SuperuserHostState state, string actor, SuperuserSettingDefinition definition )
 	{
@@ -63,6 +69,10 @@ public static class SuperuserSettingActions
 		if ( failed is not null ) return failed;
 		var undo = old is null ? $"reset {key} {RankFlag} {rank}" : $"set {key} {Quote( old )}{RankSuffix( rank )}";
 		var was = old is null ? "the server's value" : Show( old );
+		var lowered = key == SuperuserCoreSettings.AuditRetention && old is not null && SuperuserSettingDefinition.NumberOf( wanted ) < SuperuserSettingDefinition.NumberOf( old );
+		// Deleted days can't come back, so no Undo is offered for that
+		if ( lowered )
+			return SuperuserCommandResult.Success( $"{Label( definition )} is now {Show( wanted )} (was {Show( old )}). Audit days older than {Show( wanted )} days are deleted at the next check and can't be brought back." );
 		return SuperuserCommandResult.Undoable( $"{Label( definition )} is now {Show( wanted )}{For( rank )} (was {was}).", undo );
 	}
 
@@ -118,10 +128,13 @@ public static class SuperuserSettingActions
 
 	// ---- Presets
 
-	public static SuperuserCommandResult Preset( SuperuserHostState state, SuperuserArguments arguments )
+	public static SuperuserCommandResult Preset( SuperuserHostState state, string actor, SuperuserArguments arguments )
 	{
 		var module = arguments.Text( "module" ).ToLowerInvariant();
 		if ( state.Settings.Registry.Definitions( module ).Count == 0 ) return Refused( "notfound", $"No running module '{module}' has settings." );
+		var owner = IsOwner( state, actor );
+		var refusal = state.Settings.Registry.PresetRefusal( module, owner );
+		if ( refusal is not null ) return Refused( "denied", refusal );
 		var name = arguments.Has( "name" ) ? arguments.Text( "name" ).ToLowerInvariant() : "";
 		string action = arguments.Text( "action" ).ToLowerInvariant();
 		if ( action == "list" ) return List( state, module );
