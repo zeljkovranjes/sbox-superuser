@@ -4,8 +4,8 @@
 /// </summary>
 public static class SuperuserGameplaySpawns
 {
-	// Objects, components and values a dupe may hold for its contents check
-	const int MaximumDupeNodes = 65536;
+	// Objects a dupe may spawn for its contents check
+	const int MaximumDupeObjects = 4096;
 
 	/// <summary>Why the player may not spawn this, or null when they may.</summary>
 	public static string Refusal( Connection player, ISpawner spawner )
@@ -19,10 +19,6 @@ public static class SuperuserGameplaySpawns
 			if ( !SuperuserGameplayNames.Allows( name, allowed, denied ) ) return $"You can't use the {name} here.";
 		}
 		else if ( !Superuser.SettingBoolFor( Key( kind ), player ) ) return $"You can't spawn {Plural( kind )} here.";
-		var dupe = spawner as DuplicatorSpawner;
-		var inside = dupe is null || kind != "dupe" ? null : DupeRefusal( player, dupe );
-		if ( inside == "large" ) return "That dupe is too large to check here.";
-		if ( inside is not null ) return $"That dupe holds {Plural( inside )}, which you can't spawn here.";
 
 		if ( IsCloud( spawner ) && !Superuser.SettingBoolFor( SuperuserGameplaySettings.SpawnCloud, player ) )
 			return "You can't spawn Workshop content here.";
@@ -58,71 +54,54 @@ public static class SuperuserGameplaySpawns
 		return !string.IsNullOrEmpty( spawner.FullIdent );
 	}
 
-	// A dupe brings what it holds: each component type its objects carry ("__type") is checked against the switch of
-	// its kind, and so is each prefab its objects are instances of ("__Prefab"). Read from the parsed objects, so escaped
-	// names can't hide them. Null when every kind is allowed, else the first refused kind ("large" past the bound)
-	static string DupeRefusal( Connection player, DuplicatorSpawner dupe )
+	/// <summary>
+	/// What a dupe brought, judged on the objects it spawned (decoded, so nothing in its file can hide them): each
+	/// component's kind (NPC, vehicle, prop, entity) is checked against its switch. Null when every kind is allowed,
+	/// else the first refused kind, or "large" when there are more objects than the check goes through.
+	/// </summary>
+	public static string SpawnedRefusal( Connection player, List<GameObject> spawned )
 	{
-		var objects = dupe.Dupe is null ? null : dupe.Dupe.Objects;
-		if ( objects is null ) return null;
-		var stack = new List<JsonNode>();
-		var seen = new HashSet<string>();
-		stack.Add( objects );
-		var pushed = 1;
+		if ( spawned is null ) return null;
+		var stack = new List<GameObject>();
+		foreach ( var go in spawned )
+			if ( go is not null && go.IsValid() ) stack.Add( go );
+		var visited = 0;
 		while ( stack.Count > 0 )
 		{
-			var node = stack[stack.Count - 1];
+			if ( ++visited > MaximumDupeObjects ) return "large";
+			var go = stack[stack.Count - 1];
 			stack.RemoveAt( stack.Count - 1 );
-			var array = node as JsonArray;
-			if ( array is not null )
+			// an NPC or a vehicle is judged as one, not by the props and parts it is made of
+			var whole = go.Components.Get<BaseNpc>() is not null ? "npc" : go.Components.Get<FourWheelVehicle>() is not null ? "vehicle" : null;
+			if ( whole is not null )
 			{
-				foreach ( var item in array )
-				{
-					if ( item is null ) continue;
-					if ( ++pushed > MaximumDupeNodes ) return "large";
-					stack.Add( item );
-				}
-
+				if ( !Superuser.SettingBoolFor( Key( whole ), player ) ) return whole;
 				continue;
 			}
 
-			var obj = node as JsonObject;
-			if ( obj is null ) continue;
-			var kind = DupeKind( Text( obj["__type"] ) ?? "" );
-			if ( kind is not null && !Superuser.SettingBoolFor( Key( kind ), player ) ) return kind;
-			var prefab = obj["__Prefab"];
-			var path = prefab is JsonObject ? Text( prefab["Path"] ) : Text( prefab );
-			if ( path is not null && seen.Add( path ) )
+			foreach ( var component in go.Components.GetAll() )
 			{
-				kind = PrefabKind( GameObject.GetPrefab( path ) );
-				if ( kind is not null && kind != "weapon" && !Superuser.SettingBoolFor( Key( kind ), player ) ) return kind;
+				var kind = ComponentKind( component );
+				if ( kind is not null && !Superuser.SettingBoolFor( Key( kind ), player ) ) return kind;
 			}
 
-			foreach ( var field in obj )
-			{
-				if ( field.Value is null || field.Value is JsonValue ) continue;
-				if ( ++pushed > MaximumDupeNodes ) return "large";
-				stack.Add( field.Value );
-			}
+			foreach ( var child in go.Children )
+				if ( child is not null && child.IsValid() ) stack.Add( child );
 		}
 
 		return null;
 	}
 
-	// A JSON value's text (a string's without quotes or escapes), or null for objects, arrays and missing names
-	static string Text( JsonNode node )
-	{
-		var value = node as JsonValue;
-		return value is null ? null : value.ToString();
-	}
+	/// <summary>The chat line for a refused kind from <see cref="SpawnedRefusal"/>.</summary>
+	public static string DupeLine( string kind ) => kind == "large"
+		? "That dupe is too large to check here."
+		: $"That dupe holds {Plural( kind )}, which you can't spawn here.";
 
-	static string DupeKind( string type )
+	static string ComponentKind( Component component )
 	{
-		if ( type.EndsWith( "FourWheelVehicle" ) ) return "vehicle";
-		if ( type.EndsWith( "Npc" ) ) return "npc";
-		if ( type.EndsWith( ".Prop" ) || type == "Prop" ) return "prop";
-		if ( type.EndsWith( "Entity" ) ) return "entity";
-		return null;
+		if ( component is Prop ) return "prop";
+		var type = component.TypeDescription;
+		return type is not null && type.ToString().EndsWith( "Entity" ) ? "entity" : null;
 	}
 
 	static string Key( string kind )

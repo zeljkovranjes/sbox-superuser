@@ -12,7 +12,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	// Bodies one blast may credit, and bodies waiting for their move check or tagged as flung at once
 	const int MaximumFlung = 256;
 	const int MaximumFlungTracked = 2048;
-	// A body that moved less than this between the blast and the next physics step wasn't flung by it (units)
+	// A body that moved less than this in the physics steps after the blast wasn't flung by it (units)
 	const float FlungDistance = 1f;
 	// How long a flung body stays tagged: Sandbox's throw memory (DamageBlame.ThrowMemory)
 	const float FlungSeconds = 5f;
@@ -29,10 +29,12 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	// The attackers of the player blasts going off right now, innermost last (cleared when a frame left one behind)
 	List<GameObject> _chain;
 	float _chainAt;
-	// Bodies inside a player's blast, checked on the next physics step for whether it moved them
+	// Bodies inside a player's blast, checked a couple of physics steps later for whether it moved them
 	List<GameObject> _pendingRoots;
 	List<Vector3> _pendingFrom;
 	List<Player> _pendingBy;
+	// Physics steps since the first of them was noted: they're checked after two, once the blast's push has moved them
+	int _pendingSteps;
 	// Bodies tagged as flung, and until when
 	List<GameObject> _flung;
 	List<float> _flungUntil;
@@ -83,7 +85,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	}
 
 	// After a player's blast: the bodies in its reach that nobody else owns (map props, gibs of what it broke, the
-	// player's own props) are noted, and those it actually moved by the next physics step count as flung by the player
+	// player's own props) are noted, and those it actually moved in the next physics steps count as flung by the player
 	// (see Flung)
 	public void OnExploded( ExplosionEvent e, GameObject explosion )
 	{
@@ -95,6 +97,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		_pendingFrom ??= new List<Vector3>();
 		_pendingBy ??= new List<Player>();
 		var owner = player.Network.Owner;
+		if ( _pendingRoots.Count == 0 ) _pendingSteps = 0;
 		var added = 0;
 		foreach ( var go in Scene.FindInPhysics( new Sphere( e.Position, e.Radius ) ) )
 		{
@@ -147,7 +150,7 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	// is their hit, not the world's; tagged for as long, so PropProtection can tell them from a deliberate throw
 	void Flung()
 	{
-		if ( _pendingRoots is not null && _pendingRoots.Count > 0 )
+		if ( _pendingRoots is not null && _pendingRoots.Count > 0 && ++_pendingSteps >= 2 )
 		{
 			_flung ??= new List<GameObject>();
 			_flungUntil ??= new List<float>();
@@ -369,6 +372,17 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		if ( refusal is null ) return;
 		e.Cancelled = true;
 		Tell( e.Player, "spawn", refusal );
+	}
+
+	// A dupe is judged on what it actually spawned: anything the player's rank may not spawn takes the whole dupe away
+	public void OnPostSpawn( Global.ISpawnEvents.PostSpawnData e )
+	{
+		if ( !SuperuserHost.IsHostMachine() || e.Player is null || e.Objects is null || e.Spawner is not DuplicatorSpawner ) return;
+		var refusal = SuperuserGameplaySpawns.SpawnedRefusal( e.Player, e.Objects );
+		if ( refusal is null ) return;
+		foreach ( var go in e.Objects )
+			if ( go is not null && go.IsValid() ) go.Destroy();
+		Tell( e.Player, "spawn", SuperuserGameplaySpawns.DupeLine( refusal ) );
 	}
 
 	public void OnToolAction( IToolActionEvents.ActionData e )
