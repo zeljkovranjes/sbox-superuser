@@ -48,6 +48,18 @@ public sealed class SuperuserDispatcher
 	/// <summary>A command by name or alias (lowercase), or null.</summary>
 	public SuperuserCommandDescriptor Find( string name ) => name is not null && _names.ContainsKey( name ) ? _commands[_names[name]] : null;
 
+	/// <summary>Who registered a command ("superuser", a module id); "" for an unknown name.</summary>
+	public string OwnerOf( string name ) => name is not null && _names.ContainsKey( name ) ? _owners[_names[name]] : "";
+
+	/// <summary>The names of an owner's commands, in the order registered.</summary>
+	public List<string> Names( string owner )
+	{
+		var names = new List<string>();
+		for ( var i = 0; i < _commands.Count; i++ )
+			if ( _owners[i] == owner ) names.Add( _commands[i].Name );
+		return names;
+	}
+
 	/// <summary>The commands this actor may run, in the order registered.</summary>
 	public List<SuperuserCommandDescriptor> Catalog( SuperuserRankResolver resolver, string actor )
 	{
