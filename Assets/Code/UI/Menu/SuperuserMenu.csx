@@ -15,6 +15,8 @@ public sealed class SuperuserMenu : PanelComponent
 	const float PeekSeconds = 0.3f;
 	// How often the key and the settings are read again (they change only in the menu's own settings)
 	const float RereadSeconds = 0.5f;
+	// How often the menu's callbacks are checked for a script reload
+	const float ReloadCheckSeconds = 1f;
 
 	SuperuserMenuRoot _root;
 	SuperuserMenuFeed _feed;
@@ -23,6 +25,7 @@ public sealed class SuperuserMenu : PanelComponent
 	bool _freeze;
 	bool _peek = true;
 	float _readAt = -100f;
+	float _checkedAt;
 	bool _held;
 	bool _openedByPress;
 	float _downAt;
@@ -56,8 +59,28 @@ public sealed class SuperuserMenu : PanelComponent
 	{
 		base.OnTreeFirstBuilt();
 		Panel.AddClass( "superuser-menu-screen" );
+		MakeRoot();
+	}
+
+	void MakeRoot()
+	{
 		_root = Panel.AddChild( new SuperuserMenuRoot() );
 		_root.Data = Data;
+	}
+
+	// After a script reload every callback in the old tree is stale: the menu is made again (what it remembers is kept
+	// on disk, the data here), open again if it was
+	void CheckReload( SuperuserMenuRoot root )
+	{
+		if ( RealTime.Now - _checkedAt < ReloadCheckSeconds ) return;
+		_checkedAt = RealTime.Now;
+		if ( root.CallbacksCurrent() ) return;
+		var open = root.IsOpen;
+		root.Delete( true );
+		_feedFound = false;
+		MakeRoot();
+		Log.Info( "Superuser menu: made again after a script reload" );
+		if ( open && Data.IsAdmin() ) _root.SetOpen( true );
 	}
 
 	protected override void OnUpdate()
@@ -65,6 +88,8 @@ public sealed class SuperuserMenu : PanelComponent
 		Feed();
 		var root = _root;
 		if ( root is null || !root.IsValid() ) return;
+		CheckReload( root );
+		root = _root;
 		Reread();
 		Keys( root );
 		if ( !root.Built )
@@ -113,7 +138,8 @@ public sealed class SuperuserMenu : PanelComponent
 		if ( Input.Keyboard.Pressed( _key ) ) KeyDown( root );
 		if ( _held && !Input.Keyboard.Down( _key ) ) KeyUp( root );
 		if ( !root.IsOpen ) return;
-		if ( Input.Keyboard.Pressed( "escape" ) )
+		// Escape while the game has the keyboard: taken from the game (no pause menu) and backs out one level
+		if ( Input.EscapePressed )
 		{
 			Input.EscapePressed = false;
 			root.Back();
