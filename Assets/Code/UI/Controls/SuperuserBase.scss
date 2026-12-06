@@ -1,0 +1,151 @@
+// Text roles, icons, scrolling, the wordmark and the tooltip. Imported by SuperuserControls.scss.
+
+.superuser-ui
+{
+	font-family: $font-body;
+	font-size: $fs-body;
+	color: $text;
+}
+
+.superuser-wordmark
+{
+	font-family: $font-ui;
+	font-size: $fs-label;
+	font-weight: 500;
+	letter-spacing: $track-brand;
+	text-transform: uppercase;
+	color: $text;
+	white-space: nowrap;
+}
+
+.superuser-kbd
+{
+	flex-shrink: 0;
+	height: 18px;
+	padding: 0 4px;
+	align-items: center;
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	letter-spacing: 0.04em;
+	color: $text-2;
+	background-color: $bg-well;
+	white-space: nowrap;
+}
+
+// Text that could run past its box (SuperuserText): cut with an ellipsis; SuperuserTooltip shows the whole when cut
+.superuser-clip
+{
+	min-width: 0;
+	flex-shrink: 1;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.superuser-clamp
+{
+	min-width: 0;
+	flex-shrink: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+// The drawn separator between inline items of a row: no dot characters in UI text
+.superuser-sep
+{
+	width: 4px;
+	height: 4px;
+	flex-shrink: 0;
+	align-self: center;
+	margin: 0 4px;
+	background-color: $text-2;
+	pointer-events: none;
+}
+
+// SuperuserTooltip's measure of a hovered label's full text: laid out, never seen
+.superuser-measure
+{
+	position: absolute;
+	left: 0px;
+	top: 0px;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.superuser-tip
+{
+	position: absolute;
+	left: 0px;
+	top: 0px;
+	max-width: 320px;
+	padding: 6px 10px;
+	background-color: $bg-raised;
+	border: 1px solid $line-outline;
+	font-family: $font-body;
+	font-size: $fs-body;
+	line-height: 18px;
+	color: $text;
+	white-space: pre-line;
+	pointer-events: none;
+	z-index: 10000;
+	display: none;
+	opacity: 0;
+	transition: opacity $t-pop $ease-out;
+
+	&.shown { display: flex; }
+	&.placed { opacity: 1; }
+}
+
+// White line art tinted by the stylesheet
+.superuser-icon
+{
+	width: $icon;
+	height: $icon;
+	flex-shrink: 0;
+	background-size: 100%;
+	background-repeat: no-repeat;
+	background-position: center;
+	background-tint: $text;
+	pointer-events: none;
+}
+
+// Every scrolling list: a 3px bar over the right padding (no gutter), shown while hovered, scrolled or dragged
+.superuser-scroll
+{
+	overflow-y: scroll;
+	scrollbar-width: 3px;
+	scrollbar-thumb-color: $text-2;
+	scrollbar-track-color: transparent;
+	scrollbar-gutter: auto;
+
+	> scrollbar { opacity: 0; transition: opacity $t-section $ease-out; }
+	&:hover > scrollbar, > scrollbar.visible, > scrollbar:hover, > scrollbar.dragging { opacity: 1; }
+	> scrollbar > .thumb { border-radius: 0px; opacity: 0.5; }
+	> scrollbar > .thumb:hover, > scrollbar.dragging > .thumb { opacity: 1; }
+}
+
+// A notice's chip (SuperuserChip): a word on a tone with a dot in the outcome's colour; pending pulses until its result
+.superuser-chip
+{
+	flex-shrink: 0;
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	height: 20px;
+	padding: 0 8px;
+	background-color: $bg-well;
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+	white-space: nowrap;
+
+	.chip-dot { width: 6px; height: 6px; border-radius: 3px; background-color: $text-2; }
+
+	&.pending .chip-dot { animation: superuser-pulse 900ms ease-in-out infinite alternate; }
+	&.ok { color: $text; .chip-dot { background-color: $green; } }
+	&.warn { color: $text; .chip-dot { background-color: $amber; } }
+	&.error { color: $text; .chip-dot { background-color: $red; } }
+	&.result { animation: superuser-fade 150ms $ease-out 1; }
+}

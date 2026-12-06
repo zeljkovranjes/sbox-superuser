@@ -1,0 +1,17 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// The admin UI kit's styles, dark only. A Superuser root (the menu, a HUD) loads this once and carries the class
+// `superuser-ui` (SuperuserUiRoot.Prepare); every control and popup under it takes these rules. The window, the
+// suggest field, the user picker and the code editor load their own stylesheets as well.
+// Rules: separate by space, tone and type. Fields are filled wells; selection is tone and weight; hover lifts the whole
+// row's tone; table rows alternate tone. Lines only: the window outline, the full focus ring and one line under a
+// table header. Sharp corners (circles only for markers and avatars), no shadows, no accent bars or underlines.
+
+@import "/Code/UI/Controls/SuperuserBase.scss";
+@import "/Code/UI/Controls/SuperuserButtons.scss";
+@import "/Code/UI/Controls/SuperuserFields.scss";
+@import "/Code/UI/Controls/SuperuserRows.scss";
+@import "/Code/UI/Controls/SuperuserPopups.scss";
+@import "/Code/UI/Controls/SuperuserColour.scss";
+@import "/Code/UI/Controls/SuperuserTable.scss";
+@import "/Code/UI/Controls/SuperuserMotion.scss";

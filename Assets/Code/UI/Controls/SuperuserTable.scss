@@ -1,0 +1,96 @@
+// SuperuserTable: headers in mono capitals over the one line under a table header, rows of 28px on alternating tones,
+// hover a tone lighter, the selected row lighter still at full text. Imported by SuperuserControls.scss.
+
+.superuser-table
+{
+	flex-direction: column;
+	flex-shrink: 1;
+	min-height: 0;
+
+	.table-header
+	{
+		flex-direction: row;
+		flex-shrink: 0;
+		height: $row;
+		border-bottom: 1px solid $line-header;
+	}
+
+	.header-cell
+	{
+		flex-direction: row;
+		align-items: center;
+		gap: 4px;
+		min-width: 0;
+		padding: 0 8px;
+
+		&.grow { flex-grow: 1; flex-basis: 0; }
+		&.right { justify-content: flex-end; }
+		&.sortable { cursor: pointer; }
+		&.sortable:hover { background-color: $tone-hover; .header-title { color: $text; } }
+
+		.header-title
+		{
+			min-width: 0;
+			font-family: $font-ui;
+			font-size: $fs-kbd;
+			font-weight: 500;
+			letter-spacing: $track;
+			text-transform: uppercase;
+			color: $text-2;
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.sort-mark { width: 10px; height: 10px; display: none; }
+
+		&.sorted .header-title { color: $text; }
+		&.sorted .sort-mark { display: flex; transform: rotate( 180deg ); }
+		&.sorted.descending .sort-mark { transform: rotate( 0deg ); }
+	}
+
+	.table-body { flex-direction: column; flex-shrink: 1; min-height: 0; }
+
+	.table-row
+	{
+		position: relative;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		height: $row;
+		cursor: pointer;
+		transition: background-color $t-hover $ease-out;
+
+		&.alt { background-color: $tone-alt; }
+		&:hover { background-color: $tone-hover; }
+		&.selected { background-color: $tone-active; .table-cell { color: $text; } }
+		&:active { background-color: $tone-press; }
+		&.hidden { display: none; }
+	}
+
+	.table-cell
+	{
+		min-width: 0;
+		padding: 0 8px;
+		font-family: $font-body;
+		font-size: $fs-body;
+		color: $text;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+
+		&.grow { flex-grow: 1; flex-basis: 0; }
+		&.right { text-align: right; font-family: $font-ui; font-size: $fs-label; font-variant-numeric: tabular-nums; }
+	}
+
+	.table-empty
+	{
+		padding: 12px 8px;
+		font-size: $fs-body;
+		color: $text-2;
+
+		&.hidden { display: none; }
+	}
+
+	> .superuser-pager { margin-top: 4px; }
+}
