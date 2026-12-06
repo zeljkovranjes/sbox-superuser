@@ -11,11 +11,12 @@ public static class SuperuserArgumentParser
 	const int MaximumIntegerDigits = 18;
 	const int ShownChoices = 16;
 
-	/// <summary>Parses the tokens after the command name (as <see cref="SuperuserTokenizer"/> made them).</summary>
+	/// <summary>Parses the tokens after the command name, from <see cref="SuperuserTokenizer"/> or a menu form (checked here either way).</summary>
 	public static SuperuserParseResult Parse( SuperuserCommandDescriptor command, List<string> tokens, List<SuperuserPlayerCandidate> onlinePlayers )
 	{
 		var choices = new List<SuperuserPlayerCandidate>();
-		if ( tokens is null || tokens.Count > SuperuserTokenizer.MaximumTokens ) return Failed( "Too many command tokens.", choices );
+		var invalid = SuperuserTokenizer.Validate( tokens );
+		if ( invalid is not null ) return Failed( invalid, choices );
 		if ( onlinePlayers is null || onlinePlayers.Count > MaximumOnlinePlayers )
 			return Failed( "The online player list is unavailable or too long.", choices );
 
@@ -110,7 +111,8 @@ public static class SuperuserArgumentParser
 		return $"'{name}' must be {Expected( argument )}.";
 	}
 
-	// A Steam ID (online or not, as the policy allows), else one online player's exact name, without case
+	// A Steam ID (online or not, as the policy allows), else one online player's exact name, without case. A name made
+	// of digits that is also someone else's Steam ID is never guessed: both are offered.
 	static string PutPlayer( SuperuserArgumentDescriptor argument, string text, List<SuperuserPlayerCandidate> players,
 		SuperuserArguments values, List<SuperuserPlayerCandidate> choices )
 	{
@@ -118,6 +120,14 @@ public static class SuperuserArgumentParser
 		if ( SuperuserSteamId.IsDigits( text ) )
 		{
 			if ( !SuperuserSteamId.IsValid( text ) ) return $"'{name}': {text} isn't a valid Steam ID.";
+			var named = players.FirstOrDefault( player => player.DisplayName == text && player.SteamId != text );
+			if ( named is not null )
+			{
+				choices.Add( named );
+				choices.Add( players.FirstOrDefault( player => player.SteamId == text ) ?? new SuperuserPlayerCandidate( text, "(Steam ID, not online)" ) );
+				return $"'{name}': {text} is a Steam ID and also another online player's name. Pick one.";
+			}
+
 			if ( RequiresOnline( argument ) && !players.Any( player => player.SteamId == text ) )
 				return $"'{name}': no player with Steam ID {text} is online.";
 			values.PutPlayer( name, text );
