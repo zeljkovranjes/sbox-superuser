@@ -1,7 +1,9 @@
 # Action icon sources
 
-White 1.5-stroke line art on a 24 grid, tinted by the stylesheet (`background-tint`). Most were drawn for Picasso
-(astra, same owner) and are reused here. These come from Lucide and were restyled (white stroke, 1.5 wide, 24 grid):
+White 1.5-stroke line art on a 24 grid. `Tools/SuperuserIconFont` turns these and the branding mark into the icon
+font the UI draws with (`Assets/fonts/superuser-icons`); the SVGs are its source and don't ship. Most were drawn for
+Picasso (astra, same owner) and are reused here. These come from Lucide and were restyled (white stroke, 1.5 wide,
+24 grid):
 
 | File | Source | Licence |
 |---|---|---|
@@ -14,6 +16,12 @@ White 1.5-stroke line art on a 24 grid, tinted by the stylesheet (`background-ti
 | arrow-left.svg | Lucide `arrow-left` (lucide-static 1.82.0, https://lucide.dev) | ISC |
 | eye.svg | Lucide `eye` (lucide-static 0.468.0, https://lucide.dev) | ISC |
 | eye-off.svg | Lucide `eye-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| home.svg | Lucide `house`, simplified, sharp corners (https://lucide.dev) | ISC |
+| pop-out.svg | Lucide `external-link`, sharp corners (https://lucide.dev) | ISC |
+| mic-off.svg | Lucide `mic-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| flag.svg | Lucide `flag` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| wifi-off.svg | Lucide `wifi-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| module.svg | Lucide `blocks`, sharp corners (lucide-static 0.468.0, https://lucide.dev) | ISC |
 
 ## Lucide licence (ISC)
 
