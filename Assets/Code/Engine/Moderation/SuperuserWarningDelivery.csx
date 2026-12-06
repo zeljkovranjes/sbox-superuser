@@ -14,6 +14,8 @@ public sealed class SuperuserWarningDelivery
 	public const int SentAtOnce = 5;
 
 	SuperuserWarningInbox _inbox;
+	// Confirmations have their own budget (a full inbox's worth), so typed commands never crowd them out; by Steam ID
+	SuperuserRateLimiter _seenLimiter;
 	string _readError;
 	string _saveError = "";
 
@@ -21,7 +23,7 @@ public sealed class SuperuserWarningDelivery
 	public string Issued( SuperuserHostState state, SuperuserHost host, SuperuserModerationRecord record )
 	{
 		var inbox = Inbox( state, host );
-		var kept = inbox is not null && inbox.Add( record.Target, record.Id ) && Save( state, host );
+		var kept = inbox is not null && inbox.Add( record.Target, record.Id, SuperuserHostState.Now() ) && Save( state, host );
 		var connection = state.FindPlayer( record.Target );
 		if ( connection is not null )
 		{
@@ -37,8 +39,14 @@ public sealed class SuperuserWarningDelivery
 	{
 		var inbox = Inbox( state, host );
 		if ( inbox is null ) return;
+		var expired = inbox.Expire( SuperuserHostState.Now() );
 		var waiting = inbox.For( steamId );
-		if ( waiting.Count == 0 ) return;
+		if ( waiting.Count == 0 )
+		{
+			if ( expired ) Save( state, host );
+			return;
+		}
+
 		var found = new Dictionary<string, SuperuserModerationRecord>();
 		foreach ( var record in state.Data.Ledger.All() )
 			if ( record.Target == steamId && waiting.Contains( record.Id ) ) found[record.Id] = record;
@@ -51,7 +59,7 @@ public sealed class SuperuserWarningDelivery
 			else if ( records.Count < SentAtOnce ) records.Add( record );
 		}
 
-		if ( gone.Count > 0 && inbox.Remove( steamId, gone ) ) Save( state, host );
+		if ( (gone.Count > 0 && inbox.Remove( steamId, gone )) || expired ) Save( state, host );
 		if ( records.Count > 0 ) Send( state, host, connection, records );
 	}
 
@@ -60,7 +68,8 @@ public sealed class SuperuserWarningDelivery
 	{
 		var steamId = SuperuserHostState.PlayerId( caller );
 		if ( steamId is null || ids is null || ids.Length > SuperuserWarningInbox.MaximumPerPlayer * (SuperuserModerationRecord.MaximumIdLength + 1) ) return;
-		if ( !state.SpendRequest( caller ) ) return;
+		_seenLimiter ??= new SuperuserRateLimiter( SuperuserWarningInbox.MaximumPerPlayer, 0.5 );
+		if ( !_seenLimiter.Allow( steamId, RealTime.Now, 1 ) ) return;
 		var inbox = Inbox( state, host );
 		if ( inbox is null ) return;
 		var list = ids.Split( ',' ).Take( SuperuserWarningInbox.MaximumPerPlayer ).ToList();
@@ -104,7 +113,8 @@ public sealed class SuperuserWarningDelivery
 			return true;
 		}
 
-		if ( failed != _saveError ) state.NotifyStaff( host, "The warnings players haven't seen yet weren't saved: " + failed );
+		// Once per failing streak: the reason's text can change with every try (it names the length)
+		if ( _saveError == "" ) state.NotifyStaff( host, "The warnings players haven't seen yet weren't saved: " + failed );
 		_saveError = failed;
 		return false;
 	}
