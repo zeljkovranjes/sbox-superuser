@@ -31,6 +31,7 @@ public sealed class CAnticheatSettings
 	public bool Alerts { get; private set; }
 	public double AlertSeconds { get; private set; }
 	public double Cooldown { get; private set; }
+	public bool HeldFloor { get; private set; }
 	public HashSet<string> ExemptGroups { get; private set; } = new HashSet<string>();
 	public HashSet<string> ExemptPlayers { get; private set; } = new HashSet<string>();
 	public HashSet<string> ExemptWeapons { get; private set; } = new HashSet<string>();
@@ -62,6 +63,7 @@ public sealed class CAnticheatSettings
 		Overall( "exempt.players", "list", "", 0, 0, "", "Exempt players", "Steam IDs no check looks at (comma separated).", false );
 		Overall( "weapons.exempt", "list", "", 0, 0, "", "Exempt weapons", "Weapons no shot check looks at: the name of the weapon's prefab file (mp5 for weapons/mp5/mp5.prefab) or of its object.", false );
 		Overall( "weapons.judged", "list", StockWeapons, 0, 0, "", "Weapons statistics judge", "Statistical shot checks (spread, aim) judge only these weapons; any other gun may aim, home or skip spread by design.", true );
+		Overall( "heldfloor", "bool", "true", 0, 0, "", "Held props aren't floors", "A prop a player holds with the physgun is let go while it is under their own feet, so nobody climbs on what they hold.", false );
 	}
 
 	void Overall( string name, string kind, string value, double min, double max, string choices, string title, string description, bool advanced )
@@ -119,6 +121,7 @@ public sealed class CAnticheatSettings
 		Alerts = Superuser.SettingBool( "canticheat.alerts" );
 		AlertSeconds = Superuser.SettingNumber( "canticheat.alerts.seconds" );
 		Cooldown = Superuser.SettingNumber( "canticheat.cooldown" );
+		HeldFloor = Superuser.SettingBool( "canticheat.heldfloor" );
 		ExemptGroups = Words( Superuser.SettingValue( "canticheat.exempt.groups" ) );
 		ExemptPlayers = Words( Superuser.SettingValue( "canticheat.exempt.players" ) );
 		ExemptWeapons = Words( Superuser.SettingValue( "canticheat.weapons.exempt" ).ToLowerInvariant() );

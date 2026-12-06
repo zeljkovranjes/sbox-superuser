@@ -10,11 +10,15 @@ public sealed class CAnticheatPlayers
 	const double TickGap = 0.01;
 	const float FootRadius = 12f;
 	const float GroundReach = 6f;
+	// Held props aren't floors: a prop this far under the feet counts as under them (a jump lifts the feet ~45 units,
+	// so a prop pulled in below an airborne player is let go before it reaches them)
+	const float FloorDepth = 32f;
 	const int MostPlayers = 256;
 
 	string _ranksText;
 	Dictionary<string, string> _ranks = new Dictionary<string, string>();
 	Dictionary<string, long> _immunity = new Dictionary<string, long>();
+	Dictionary<string, string> _floors = new Dictionary<string, string>();
 	double _hookedAt = -100;
 
 	/// <summary>The player's rank id ("" when unknown).</summary>
@@ -73,9 +77,10 @@ public sealed class CAnticheatPlayers
 
 	/// <summary>
 	/// Records every player's position, aim and footing into their history, once a host frame, and hooks new players'
-	/// weapons (about once a second).
+	/// weapons (about once a second). With <paramref name="floors"/>, a moving prop just under a player's feet is
+	/// watched, so a physgun grab of it reaches <see cref="StandsOver"/> (held props aren't floors).
 	/// </summary>
-	public void Sample( Scene scene, CAnticheatEvidence evidence, CAnticheatModule module )
+	public void Sample( Scene scene, CAnticheatEvidence evidence, CAnticheatModule module, bool floors )
 	{
 		var now = RealTime.Now;
 		var hook = now - _hookedAt >= HookSeconds;
@@ -92,19 +97,48 @@ public sealed class CAnticheatPlayers
 			var at = controller.WorldPosition;
 			var aim = controller.EyeAngles;
 			if ( now - history.TickedAt < TickGap ) continue;
-			history.Tick( now, at.x, at.y, at.z, aim.pitch, aim.yaw, Grounded( scene, controller, at ) );
+			var under = Under( scene, controller, at );
+			// Standing: something within a few units of the feet (the world, a prop or another player)
+			var grounded = under.Hit && under.EndPosition.z >= at.z - GroundReach;
+			history.Tick( now, at.x, at.y, at.z, aim.pitch, aim.yaw, grounded );
+			if ( floors && under.Hit && under.Component is Rigidbody && under.GameObject is not null ) Floor( owner, under.GameObject.Root );
 		}
 	}
 
-	// Something under the feet within a few units: the world, a prop or another player (never the player's own body)
-	static bool Grounded( Scene scene, PlayerController controller, Vector3 at )
+	// Hooks a prop someone stands over (once per change of what is under them: hooking finds the host each time)
+	void Floor( Connection owner, GameObject root )
+	{
+		var id = owner.Id.ToString();
+		var rootId = root.Id.ToString();
+		if ( _floors.ContainsKey( id ) && _floors[id] == rootId ) return;
+		if ( _floors.Count >= MostPlayers ) _floors.Clear();
+		_floors[id] = rootId;
+		Superuser.Watch( root );
+	}
+
+	/// <summary>Whether <paramref name="player"/> stands on or just over <paramref name="root"/> (a physgun grab of it is refused: held props aren't floors).</summary>
+	public bool StandsOver( Scene scene, Connection player, GameObject root )
+	{
+		var seen = 0;
+		foreach ( var controller in scene.GetAllComponents<PlayerController>() )
+		{
+			if ( ++seen > MostPlayers ) return false;
+			if ( controller.GameObject.Network.Owner != player ) continue;
+			var under = Under( scene, controller, controller.WorldPosition );
+			return under.Hit && under.GameObject is not null && under.GameObject.Root == root;
+		}
+
+		return false;
+	}
+
+	// The first thing under the feet within FloorDepth (never the player's own body, triggers or ragdolls)
+	static SceneTraceResult Under( Scene scene, PlayerController controller, Vector3 at )
 	{
 		var feet = new BBox( new Vector3( -FootRadius, -FootRadius, 0f ), new Vector3( FootRadius, FootRadius, 2f ) );
-		var trace = scene.Trace.Box( feet, at + Vector3.Up * 4f, at + Vector3.Down * GroundReach )
+		return scene.Trace.Box( feet, at + Vector3.Up * 4f, at + Vector3.Down * FloorDepth )
 			.IgnoreGameObjectHierarchy( controller.GameObject.Root )
 			.WithoutTags( "trigger", "ragdoll" )
 			.Run();
-		return trace.Hit;
 	}
 
 	/// <summary>A hit claimed for the attacking player (from the damage the host is about to apply).</summary>
