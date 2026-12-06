@@ -144,11 +144,13 @@ public sealed class SuperuserHostState
 		}
 
 		if ( !_journal.Replay( _store, _data, Now() ) ) return;
-		_ready = true;
-		Rebuild( host );
+		// Superuser's own commands and settings first: they touch no game code, so whatever the game or a module does
+		// next, the host never runs "ready" without them
 		SuperuserCommands.Register( this );
 		SuperuserCoreSettings.Declare( this );
 		Claim.Begin( this );
+		_ready = true;
+		Rebuild( host );
 		Track( host );
 		Modules.Scan( this, host );
 		Log.Info( $"Superuser: ready ({_data.Ranks.Users().Count} ranked players, {_data.Ledger.Count} moderation records, {_data.Owners.Count} saved owners)." );
