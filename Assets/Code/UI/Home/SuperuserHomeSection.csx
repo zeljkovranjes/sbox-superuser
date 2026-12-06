@@ -64,7 +64,8 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 	{
 		var row = parent.AddChild<Sandbox.UI.Panel>( "home-fact" );
 		row.AddChild( new Sandbox.UI.Label( name ) ).AddClass( "home-fact-name" );
-		var value = SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( "" ) ) );
+		// Values wrap: a long server name or several staff names are read whole, never cut
+		var value = row.AddChild( new Sandbox.UI.Label( "" ) );
 		value.AddClass( "home-fact-value" );
 		return value;
 	}
@@ -125,7 +126,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		title.AddClass( "home-problem-title" );
 		title.AddClass( problem.Severity == "red" ? "red" : "amber" );
 		if ( (problem.Detail ?? "") != "" )
-			SuperuserText.Clamp( words.AddChild( new Sandbox.UI.Label( problem.Detail ) ), 2, 18f ).AddClass( "home-problem-detail" );
+			words.AddChild( new Sandbox.UI.Label( problem.Detail ) ).AddClass( "home-problem-detail" );
 		if ( (problem.Section ?? "") == "" ) return;
 		var section = problem.Section;
 		var key = problem.Key ?? "";
@@ -171,11 +172,20 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 	{
 		var server = data.Server();
 		_server.Text = server.Name != "" ? server.Name : "Unnamed server";
-		_map.Text = server.Map != "" ? server.Map : "Unknown";
+		_map.Text = MapName( server.Map );
 		_players.Text = server.MaxPlayers > 0 ? server.Players + " / " + server.MaxPlayers : server.Players.ToString();
 		_staff.Text = StaffOnline( data );
 		_uptime.Text = SuperuserMenuTime.Since( server.StartedTicks );
 		_version.Text = server.Version != "" ? server.Version : "Unknown";
+	}
+
+	// A map loaded by its Workshop number reads as one ("Workshop map 3819030036"), as the Maps page names it
+	static string MapName( string map )
+	{
+		if ( string.IsNullOrEmpty( map ) ) return "Unknown";
+		if ( map.Length > 20 ) return map;
+		for ( int i = 0; i < map.Length; i++ ) if ( map[i] < '0' || map[i] > '9' ) return map;
+		return "Workshop map " + map;
 	}
 
 	static string StaffOnline( SuperuserMenuData data )
@@ -183,7 +193,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		var players = data.Players();
 		var names = "";
 		var count = 0;
-		for ( int i = 0; i < players.Count; i++ )
+		for ( int i = 0; i < players.Count && i < SuperuserArgumentParser.MaximumOnlinePlayers; i++ )
 		{
 			if ( !players[i].IsStaff ) continue;
 			count++;
