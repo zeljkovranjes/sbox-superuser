@@ -16,6 +16,9 @@ public sealed class CAnticheatNoRecoilCheck : CAnticheatCheck
 	const int Shifts = 4;
 	const double Settle = 0.4;
 	const int MostFiresATick = 64;
+	// Below a degree a shot the kick drowns in the aim's own wobble at 30 view updates a second (measured on a host:
+	// honest and recoil-free sprays of the stock 0.1-0.5° guns overlap), so those guns are never judged
+	const double LeastKick = 1;
 
 	CAnticheatAimCursor _cursor = new CAnticheatAimCursor();
 	CAnticheatAimPath _path = new CAnticheatAimPath();
@@ -31,7 +34,7 @@ public sealed class CAnticheatNoRecoilCheck : CAnticheatCheck
 	public override string Id() => "norecoil";
 	public override string Title() => "No recoil";
 	public override string Description() => "Sprays where the view never kicks up at the shots as the gun makes it: recoil removed or undone by a cheat. For review: it never acts alone.";
-	public override string Blind() => "Single shots and short bursts, guns with no kick of their own, players in a seat or vehicle, and a cheat that only reduces the kick a little.";
+	public override string Blind() => "Guns kicking under 1° a shot (every stock Sandbox gun that sprays, the automatics included: their kick is lost in the aim's own wobble at 30 view updates a second), single shots and short bursts, players in a seat or vehicle, and a cheat that only reduces the kick a little.";
 	public override string Actions() => "log";
 	public override bool StartsOn() => false;
 	public override string DefaultAction() => "log";
@@ -95,7 +98,7 @@ public sealed class CAnticheatNoRecoilCheck : CAnticheatCheck
 		_sprayCount[id] = 0;
 		var kick = _sight.Kick( weapon );
 		var gun = _sight.Weapon( weapon );
-		if ( count < LeastSpray || kick <= 0 || gun is null || !WeaponJudged( gun ) ) return;
+		if ( count < LeastSpray || kick < LeastKick || gun is null || !WeaponJudged( gun ) ) return;
 		var times = _spray[id];
 		var h = CAnticheatAimSight.Step;
 		if ( !_path.Fill( history, times[0] - 3 * h, times[count - 1] + CAnticheatAimSight.Lag + (Shifts + 2) * h, h ) ) return;

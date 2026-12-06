@@ -19,6 +19,8 @@ public sealed class CAnticheatAimbotCheck : CAnticheatCheck
 	// A turn faster than this (degrees a second) is part of a flick; slower steps up to Settle seconds end it
 	const double Moving = 60;
 	const double Settle = 0.12;
+	// A gap-closing aimbot's tail (each step a share of the last) stays under Moving for longer than Settle
+	const double ClosingSettle = 0.3;
 	// Shots this soon after another are a burst's later shots: their flick is the burst's
 	const double Burst = 0.25;
 	const double SteadyDegrees = 15;
@@ -151,18 +153,30 @@ public sealed class CAnticheatAimbotCheck : CAnticheatCheck
 		var at = history.FireTime( back ) + CAnticheatAimSight.Lag;
 		if ( !_path.Fill( history, at - Before, at + After, CAnticheatAimSight.Step ) ) return "";
 		var end = _path.Nearest( CAnticheatAim.PitchOf( dx, dy, dz ), CAnticheatAim.YawOf( dx, dy ), _path.Count - 1 - (int)Math.Round( (Landing + After) / _path.Step ) );
-		_flick.Measure( _path, end, Moving, Settle );
-		if ( !_flick.Found ) return "";
 		var since = now - Number( "minutes" ) * 60;
 		var minutes = Number( "minutes" );
-		if ( _flick.Degrees >= Number( "snap" ) && _flick.Seconds * 1000 <= Number( "snap.ms" ) + 1 )
+		_flick.Measure( _path, end, Moving, Settle );
+		if ( !_flick.Found || !Shaped() )
+		{
+			_flick.Measure( _path, end, Moving, ClosingSettle );
+			if ( _flick.Found && Closing() ) return ClosingCounted( id, now, since, minutes );
+			return "";
+		}
+
+		if ( Snap() )
 			return Counted( _snaps, id, now, since, "snaps", $"snaps onto hits in {minutes} min: {Math.Round( _flick.Degrees )}° in {Math.Round( _flick.Seconds * 1000 )} ms, no hand turns that far that fast" );
-		if ( _flick.Steps >= ShapeSteps && _flick.Degrees >= SteadyDegrees && _flick.SpeedSpread <= SteadySpread )
+		if ( Steady() )
 			return Counted( _steady, id, now, since, "steady", $"flicks onto hits in {minutes} min at one unchanging speed (spread {Math.Round( _flick.SpeedSpread, 3 )}); a hand speeds up and slows down" );
-		if ( _flick.Steps >= ShapeSteps && _flick.Degrees >= ClosingDegrees && _flick.FastestFirst && _flick.RatioSpread <= ClosingSpread && _flick.Ratio >= 0.3 && _flick.Ratio <= 0.92 )
-			return Counted( _closing, id, now, since, "closing", $"flicks onto hits in {minutes} min closing {Math.Round( (1 - _flick.Ratio) * 100 )}% of the gap every update, fastest first" );
-		return "";
+		return Closing() ? ClosingCounted( id, now, since, minutes ) : "";
 	}
+
+	bool Snap() => _flick.Degrees >= Number( "snap" ) && _flick.Seconds * 1000 <= Number( "snap.ms" ) + 1;
+	bool Steady() => _flick.Steps >= ShapeSteps && _flick.Degrees >= SteadyDegrees && _flick.SpeedSpread <= SteadySpread;
+	bool Closing() => _flick.Steps >= ShapeSteps && _flick.Degrees >= ClosingDegrees && _flick.FastestFirst && _flick.RatioSpread <= ClosingSpread && _flick.Ratio >= 0.3 && _flick.Ratio <= 0.92;
+	bool Shaped() => Snap() || Steady() || Closing();
+
+	string ClosingCounted( string id, double now, double since, double minutes ) =>
+		Counted( _closing, id, now, since, "closing", $"flicks onto hits in {minutes} min closing {Math.Round( (1 - _flick.Ratio) * 100 )}% of the gap every update, fastest first" );
 
 	string Counted( Dictionary<string, CAnticheatAimTally> kind, string id, double now, double since, string setting, string words )
 	{
