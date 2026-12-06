@@ -1,0 +1,66 @@
+/// <summary>
+/// The key that opens the admin menu: Insert until the admin changes it (F1-F12 never reach scripts). Tap toggles the
+/// menu, hold peeks (it closes on release). Kept per admin in <c>superuser/ui.json</c> as "menu/key" (the engine's
+/// button name in lower case, "ins"), written at once when changed. Keys typed into a text field never reach it.
+/// </summary>
+public static class SuperuserMenuKey
+{
+	public const string Default = "ins";
+	const string MemoryKey = "menu/key";
+
+	/// <summary>The key's button name ("ins", "home").</summary>
+	public static string Key()
+	{
+		var key = Normalize( SuperuserUiMemory.Get( MemoryKey, Default ) );
+		return key == "" ? Default : key;
+	}
+
+	/// <summary>Makes <paramref name="button"/> the menu key, written at once; a key that can't open the menu is refused (false).</summary>
+	public static bool Set( string button )
+	{
+		var name = Normalize( button );
+		if ( !Usable( name ) ) return false;
+		SuperuserUiMemory.Set( MemoryKey, name );
+		SuperuserUiMemory.Flush( true );
+		return true;
+	}
+
+	/// <summary>Whether the key can open the menu: not Escape, not a function key (the engine keeps F1-F12), not a mouse button.</summary>
+	public static bool Usable( string name )
+	{
+		if ( name == "" || name == "escape" || name.StartsWith( "mouse" ) ) return false;
+		return !(name.Length >= 2 && name[0] == 'f' && char.IsDigit( name[1] ));
+	}
+
+	/// <summary>A button name as kept: trimmed, lower case.</summary>
+	public static string Normalize( string button ) => button is null ? "" : button.Trim().ToLowerInvariant();
+
+	/// <summary>What the key is called on screen: "Insert", "Page Up", "G".</summary>
+	public static string Label( string key )
+	{
+		var name = Normalize( key );
+		if ( name == "" ) return "None";
+		if ( name.Length == 1 ) return name.ToUpperInvariant();
+		switch ( name )
+		{
+			case "ins": return "Insert";
+			case "del": return "Delete";
+			case "pgup": return "Page Up";
+			case "pgdn": return "Page Down";
+			case "scrolllock": return "Scroll Lock";
+			case "capslock": return "Caps Lock";
+			case "numlock": return "Num Lock";
+			case "backquote": return "`";
+			case "semicolon": return ";";
+			case "apostrophe": return "'";
+			case "comma": return ",";
+			case "period": return ".";
+			case "slash": return "/";
+			case "backslash": return "\\";
+			case "lbracket": return "[";
+			case "rbracket": return "]";
+		}
+		if ( name.StartsWith( "kp_" ) ) return "Pad " + name.Substring( 3 ).ToUpperInvariant();
+		return name.Substring( 0, 1 ).ToUpperInvariant() + name.Substring( 1 ).Replace( '_', ' ' );
+	}
+}
