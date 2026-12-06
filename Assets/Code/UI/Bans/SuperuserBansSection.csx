@@ -60,6 +60,8 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 	public override string Title() => "Bans";
 	public override string Icon() => "ban";
 	public override int Order() => 20;
+	public override string Permission() => SuperuserPermissions.Ban + "|" + SuperuserPermissions.Unban + "|" + SuperuserPermissions.Gag + "|"
+		+ SuperuserPermissions.Ungag + "|" + SuperuserPermissions.History;
 	public override float PopWidth() => 880f;
 	public override float PopHeight() => 560f;
 
