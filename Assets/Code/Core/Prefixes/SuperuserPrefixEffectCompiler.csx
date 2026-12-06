@@ -1,4 +1,7 @@
-/// <summary>Compiles effect scripts: tokens, then instructions, then checks. Never throws, whatever the input.</summary>
+/// <summary>
+/// Compiles effect scripts: tokens, then instructions, then checks. Never throws, whatever the input. An effect that
+/// couldn't draw a 32-letter name within one render's work is refused here, so the editor says so on save.
+/// </summary>
 public static class SuperuserPrefixEffectCompiler
 {
 	public static SuperuserPrefixEffectCompilation Compile( string source )
@@ -19,6 +22,12 @@ public static class SuperuserPrefixEffectCompiler
 			diagnostics.Add( new SuperuserPrefixEffectDiagnostic( "this effect does too much work for one letter; simplify it", 0, Math.Max( 1, source.Length ) ) );
 		Sort( diagnostics );
 		var program = diagnostics.Count == 0 ? new SuperuserPrefixEffectProgram( source, code, checker ) : null;
+		if ( program is not null && program.LetterCost * SuperuserPrefixEffectProgram.PlannedLetters > SuperuserPrefixEffectProgram.MaximumWork )
+		{
+			diagnostics.Add( new SuperuserPrefixEffectDiagnostic( SuperuserPrefixEffectProgram.TooCostly, 0, Math.Max( 1, source.Length ) ) );
+			program = null;
+		}
+
 		return new SuperuserPrefixEffectCompilation( source, tokens, diagnostics, program );
 	}
 

@@ -1,11 +1,11 @@
 /// <summary>
 /// Work units prefix drawing may spend this frame, shared by preparing keyframes and by parts that run live. A work
-/// unit is at most about 150 instructions (see <see cref="SuperuserPrefixEffectProgram"/>). Give a frame at least
-/// <see cref="SuperuserPrefixEffectProgram.MaximumWork"/>, or a costly effect never finishes a sample.
+/// unit is at most about 150 instructions (see <see cref="SuperuserPrefixEffectProgram"/>). One part's render may need a
+/// whole <see cref="Frame"/>, so give each frame that much (<see cref="SuperuserPrefixFrame"/> does).
 /// </summary>
 public sealed class SuperuserPrefixBudget
 {
-	/// <summary>A sensible budget for one frame: at most about 1M instructions.</summary>
+	/// <summary>The budget for one frame: at most about 1.1M instructions.</summary>
 	public const int Frame = 8192;
 
 	public int Remaining { get; private set; }

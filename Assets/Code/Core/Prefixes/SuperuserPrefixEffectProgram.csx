@@ -18,8 +18,13 @@ public sealed class SuperuserPrefixEffectProgram
 	public const int MaximumCharLength = 8;
 	public const int MaximumInstructions = 512;
 
-	/// <summary>Work units one render of a part may use.</summary>
-	public const int MaximumWork = 1024;
+	/// <summary>Work units one render of a part may use: a whole frame's prefix budget (<see cref="SuperuserPrefixBudget.Frame"/>).</summary>
+	public const int MaximumWork = 8192;
+
+	/// <summary>Letters every compiled effect can draw within <see cref="MaximumWork"/>: the longest tag and Steam name.</summary>
+	public const int PlannedLetters = 32;
+
+	public const string TooCostly = "this effect does too much work to draw a 32-letter name; simplify it";
 
 	/// <summary>Work units each letter costs before its instructions: setting it up and adding its glyph.</summary>
 	public const int LetterWork = 4;

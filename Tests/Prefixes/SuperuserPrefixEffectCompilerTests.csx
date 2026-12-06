@@ -19,6 +19,20 @@ public static class SuperuserPrefixEffectCompilerTests
 
 		Check( failures, "comments are skipped", First( "/* a\n b */ red // c" ) == "compiled" && First( "/* open" ) == "0: this comment is never closed; end it with */" );
 
+		var custom = SuperuserPrefixEffectCompiler.Compile( """
+			eye = floor((cos(t * 0.004) + 1) * 0.5 * L)
+			shine = hsv(t / 10 + i * 20, 0.4, 1)
+			color = mix(mix(palette[0], palette[1], i / max(1, L - 1)), shine, i == eye ? 0.8 : 0.1)
+			bold = i == eye or i == eye + 1
+			alpha = 0.6 + 0.4 * wave(t + i * 80, 1200)
+			hidden = ch == " "
+			offset = i == eye ? 0.2 : 0
+			""" );
+		Check( failures, "a realistic custom effect draws a 32-letter name", custom.Succeeded && custom.Program.Render( new SuperuserPrefixLetters( new string( 'n', 32 ) ),
+			"name", 5000, 1, new SuperuserPrefixPalette( null ), "n", "t", new SuperuserPrefixGlyphs(), SuperuserPrefixEffectProgram.MaximumWork ) );
+		Check( failures, "an effect too costly for a 32-letter name is refused on save",
+			First( "a = t" + string.Concat( Enumerable.Repeat( "+i", 200 ) ) ) == "0: " + SuperuserPrefixEffectProgram.TooCostly );
+
 		var all = SuperuserPrefixEffectCompiler.Compile( "rde\ncolor = \nx = flor(t)\ncolor = blue" );
 		Check( failures, "every mistake is reported with its line", all.Diagnostics.Count == 3 && all.Diagnostics[0].Describe( all.Source ) == "line 1: \"rde\" isn't defined; did you mean red?"
 			&& all.Diagnostics[1].Describe( all.Source ) == "line 2: a value is missing after color =" && all.Diagnostics[2].Line( all.Source ) == 3 && !all.Succeeded );
