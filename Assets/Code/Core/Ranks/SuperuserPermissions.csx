@@ -10,8 +10,6 @@ public static class SuperuserPermissions
 	public const string Kick = "admin.players.kick";
 	public const string Warn = "admin.players.warn";
 	public const string Note = "admin.players.note";
-	public const string Mute = "admin.players.mute";
-	public const string Unmute = "admin.players.unmute";
 	public const string Gag = "admin.players.gag";
 	public const string Ungag = "admin.players.ungag";
 	public const string Ban = "admin.players.ban";
@@ -36,11 +34,17 @@ public static class SuperuserPermissions
 	public const string SettingsReset = "admin.settings.reset";
 	public const string PrefixesManage = "admin.prefixes.manage";
 
+	/// <summary>Set a player's rank (groups); admins by default.</summary>
+	public const string RanksManage = "admin.ranks.manage";
+
+	/// <summary>Turn modules on and off; owners only (no group has it by default).</summary>
+	public const string ModulesManage = "admin.modules.manage";
+
 	/// <summary>All of the above, for registering them with the resolver.</summary>
 	public static List<string> All() => new List<string>
 	{
-		Help, ResultsOwn, Kick, Warn, Note, Mute, Unmute, Gag, Ungag, Ban, Unban, History, Report, ReportsRead, ReportsHandle,
+		Help, ResultsOwn, Kick, Warn, Note, Gag, Ungag, Ban, Unban, History, Report, ReportsRead, ReportsHandle,
 		LimitsBypass, EvasionReview, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsGet, SettingsSet,
-		SettingsReset, PrefixesManage,
+		SettingsReset, PrefixesManage, RanksManage, ModulesManage,
 	};
 }

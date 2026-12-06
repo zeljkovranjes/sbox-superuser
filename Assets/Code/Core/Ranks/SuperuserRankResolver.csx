@@ -109,7 +109,7 @@ public sealed class SuperuserRankResolver
 		return decision;
 	}
 
-	/// <summary>May the actor use this permission against the target player (kick, ban, mute, ...)?</summary>
+	/// <summary>May the actor use this permission against the target player (kick, ban, gag, ...)?</summary>
 	public SuperuserRankDecision MayAct( string actor, string permission, string target )
 	{
 		var decision = Explain( actor, permission );
