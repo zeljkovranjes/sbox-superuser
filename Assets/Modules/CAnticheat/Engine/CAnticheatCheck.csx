@@ -90,12 +90,11 @@ public class CAnticheatCheck
 	public virtual bool ComponentAllowed( Component component )
 	{
 		var module = Runtime as CAnticheatModule;
-		if ( module is null || component is null || !component.IsValid() ) return false;
-		var types = module.Config.AllowedTypes;
-		for ( int i = 0; i < types.Count; i++ )
-			foreach ( var same in component.GameObject.Components.GetAll( types[i], FindMode.EverythingInSelf ) )
-				if ( same == component ) return true;
-		return false;
+		if ( module is null || component is null || module.Config.AllowedComponents.Count == 0 ) return false;
+		// A component prints as its type's full name (scripts can't ask for its type): the class name is the last part
+		var name = component.ToString() ?? "";
+		var cut = Math.Max( name.LastIndexOf( '.' ), name.LastIndexOf( '+' ) );
+		return module.Config.AllowedComponents.Contains( name.Substring( cut + 1 ).ToLowerInvariant() );
 	}
 
 	/// <summary>Declares its settings with <see cref="Setting"/>; called once when CAnticheat starts.</summary>
