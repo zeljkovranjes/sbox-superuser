@@ -7,12 +7,14 @@ public sealed class SuperuserMenuDeparted
 	/// <summary>When they joined and left (UTC Unix seconds).</summary>
 	public long Joined { get; private set; }
 	public long Left { get; private set; }
+	public bool Vanished { get; private set; }
 
-	public SuperuserMenuDeparted( string steamId, string name, long joined, long left )
+	public SuperuserMenuDeparted( string steamId, string name, long joined, long left, bool vanished )
 	{
 		SteamId = steamId;
 		Name = name ?? "";
 		Joined = joined;
 		Left = left;
+		Vanished = vanished;
 	}
 }

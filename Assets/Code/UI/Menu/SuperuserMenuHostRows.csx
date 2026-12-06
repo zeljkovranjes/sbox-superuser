@@ -165,7 +165,6 @@ public static class SuperuserMenuHostRows
 		profile.HistoryCount = Int( json, "historyCount" );
 		profile.NotesCount = Int( json, "notesCount" );
 		profile.LinkedCount = Int( json, "linkedCount" );
-		profile.FlagsCount = Int( json, "flagsCount" );
 		profile.AddressCount = Int( json, "addressCount" );
 		profile.EvasionScore = Int( json, "evasionScore" );
 		profile.Actions = Texts( json, "actions" );

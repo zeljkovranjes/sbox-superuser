@@ -122,16 +122,18 @@ public sealed class SuperuserMenuAudit
 	static List<string> Parts( SuperuserStore store )
 	{
 		var bases = new List<string>();
+		var seen = new HashSet<string>();
 		var files = store.Files( Folder );
 		for ( var i = 0; i < files.Count && i < SuperuserDayParts.MaximumListed; i++ )
 		{
 			var name = files[i];
 			if ( !name.EndsWith( ".a.json" ) && !name.EndsWith( ".b.json" ) ) continue;
 			var path = Folder + "/" + name.Substring( 0, name.Length - ".a.json".Length );
-			if ( !bases.Contains( path ) && bases.Count < MaximumParts ) bases.Add( path );
+			if ( seen.Add( path ) ) bases.Add( path );
 		}
 
 		bases.Sort( ( a, b ) => Compare( b, a ) );
+		if ( bases.Count > MaximumParts ) bases.RemoveRange( MaximumParts, bases.Count - MaximumParts );
 		return bases;
 	}
 

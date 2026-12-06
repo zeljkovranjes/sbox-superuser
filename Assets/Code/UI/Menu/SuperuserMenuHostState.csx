@@ -129,7 +129,7 @@ public static class SuperuserMenuHostState
 			if ( array[i] is JsonObject json ) modules.Add( SuperuserMenuHostRows.Module( json ) );
 	}
 
-	// The settings this admin may change, with their values ("integer" shows as a number, a "list" as its text)
+	// The settings this admin may change, with their values
 	static void Settings( SuperuserMenuData menu, JsonArray array )
 	{
 		var settings = menu.Settings();
@@ -143,8 +143,7 @@ public static class SuperuserMenuHostState
 			setting.Description = SuperuserMenuHostRows.Text( json, "description" );
 			setting.Group = SuperuserMenuHostRows.Text( json, "group" );
 			setting.Section = SuperuserMenuHostRows.Text( json, "section" );
-			string kind = SuperuserMenuHostRows.Text( json, "kind" );
-			setting.Kind = kind == "integer" ? "number" : kind == "list" ? "text" : kind;
+			setting.Kind = SuperuserMenuHostRows.Text( json, "kind" );
 			setting.Min = SuperuserMenuHostRows.Float( json, "min" );
 			setting.Max = SuperuserMenuHostRows.Float( json, "max" );
 			setting.Choices = SuperuserMenuHostRows.Texts( json, "choices" );

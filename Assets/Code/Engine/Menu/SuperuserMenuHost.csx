@@ -39,6 +39,7 @@ public sealed class SuperuserMenuHost
 	float _pushedAt = -100f;
 	float _pingedAt = -100f;
 	int _settingsVersion = -1;
+	int _alertsVersion = -1;
 	string _pushError = "";
 	string _tooLarge = "";
 
@@ -110,7 +111,7 @@ public sealed class SuperuserMenuHost
 		_changed = true;
 	}
 
-	public void Left( Connection connection, string steamId )
+	public void Left( Connection connection, string steamId, bool vanished )
 	{
 		_subscribers.Remove( connection.Id.ToString() );
 		_limiter.Forget( connection.Id.ToString() );
@@ -120,7 +121,7 @@ public sealed class SuperuserMenuHost
 		_joined.Remove( steamId );
 		_pings.Remove( steamId );
 		_seen.Leave( steamId );
-		_departed.Insert( 0, new SuperuserMenuDeparted( steamId, connection.DisplayName, joined, now ) );
+		_departed.Insert( 0, new SuperuserMenuDeparted( steamId, connection.DisplayName, joined, now, vanished ) );
 		if ( _departed.Count > KeptDeparted ) _departed.RemoveAt( _departed.Count - 1 );
 		Bump( "players" );
 		Bump( "recent" );
@@ -266,6 +267,12 @@ public sealed class SuperuserMenuHost
 			_settingsVersion = state.Settings.Version;
 			_changed = true;
 		}
+		if ( state.JoinWatch.Version != _alertsVersion )
+		{
+			_alertsVersion = state.JoinWatch.Version;
+			_changed = true;
+		}
+
 
 		// A hello inside the few seconds after the last reset was kept for when they have passed
 		foreach ( var subscriber in _subscribers.Values )

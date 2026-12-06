@@ -69,7 +69,8 @@ public static class SuperuserMenuPlayerLists
 	{
 		var matches = new List<SuperuserMenuDeparted>();
 		foreach ( var departed in menu.Departed() )
-			if ( SuperuserMenuJson.Matches( request.Search, departed.Name, departed.SteamId ) ) matches.Add( departed );
+			if ( (!departed.Vanished || state.Vanish.MayFind( state, actor ))
+				&& SuperuserMenuJson.Matches( request.Search, departed.Name, departed.SteamId ) ) matches.Add( departed );
 
 		var now = SuperuserHostState.Now();
 		var items = new JsonArray();
@@ -211,7 +212,6 @@ public static class SuperuserMenuPlayerLists
 		json["warningPoints"] = JsonValue.Create( history ? state.Data.Ledger.WarningPoints( steamId, 0 ) : -1 );
 		json["addressCount"] = JsonValue.Create( !state.Has( actor, SuperuserPermissions.Ip ) ? -1 : seen is null ? 0 : seen.Addresses().Count );
 		json["linkedCount"] = JsonValue.Create( -1 );
-		json["flagsCount"] = JsonValue.Create( -1 );
 		json["evasionScore"] = JsonValue.Create( -1 );
 	}
 }

@@ -100,6 +100,13 @@ public static class SuperuserMenuParts
 				problems.Add( Problem( problem.Id, problem.Severity, problem.Title, problem.Detail, problem.Section, problem.Key ) );
 		}
 
+		foreach ( var alert in state.JoinWatch.Visible( state, id ) )
+		{
+			if ( problems.Count >= MostProblems ) break;
+			var who = alert.Name == "" ? alert.SteamId : $"{alert.Name} ({alert.SteamId})";
+			problems.Add( Problem( "join." + alert.SteamId, "amber", $"Join alert: {who}", string.Join( " ", alert.Lines() ), "players", alert.SteamId ) );
+		}
+
 		if ( !state.Has( id, SuperuserPermissions.ModulesManage ) ) return problems;
 		foreach ( var entry in state.Modules.Entries() )
 		{

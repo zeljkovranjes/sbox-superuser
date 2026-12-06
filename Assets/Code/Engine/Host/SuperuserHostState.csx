@@ -309,14 +309,14 @@ public sealed class SuperuserHostState
 		_slowNoticed.Remove( key );
 		Screenshots.Left( this, host, connection );
 		// Whether they leave vanished: then the recent list shows them only to those who may find vanished players
-		var leftVanished = Vanish.IsVanished( Departures.Connected( key ) );
+		var steamId = Departures.Connected( key ) ?? PlayerId( connection );
+		var leftVanished = Vanish.IsVanished( steamId );
 		Vanish.Left( this, host, connection );
 		_catalogsDirty = true;
-		Menu.Left( connection, PlayerId( connection ) );
+		Menu.Left( connection, steamId, leftVanished );
 		Settings.Left( connection );
 		Evasion.Left( connection );
 		// A departure found by polling has lost its Steam ID: the one it arrived with is kept
-		var steamId = Departures.Connected( key );
 		if ( steamId is not null ) JoinWatch.Left( steamId );
 		Departures.Left( key, Now(), leftVanished );
 		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
