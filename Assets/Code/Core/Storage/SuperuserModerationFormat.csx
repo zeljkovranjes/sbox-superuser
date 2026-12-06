@@ -1,9 +1,10 @@
 /// <summary>
 /// The moderation data (kind "moderation", schema 4): a manifest whose "records" and "tallies" lists are sharded
 /// (<see cref="SuperuserShardedFile"/>). A record: {"id","kind","target","actor","reason","template","points",
-/// "created","expires","revoked","revokedBy","revokeReason","ip","edits"}, where "ip" is an IP ban's address hash ("" for
-/// none) and "edits" its changes, oldest first ({"id","time","actor","field","from","to"}); a tally:
-/// {"id","target","template","points","created"}; both oldest first. Schema 3 records had neither "ip" nor "edits" and
+/// "created","expires","revoked","revokedBy","revokeReason","ip","ipRank","policy","edits"}, where "ip" is an IP ban's
+/// address hash ("" for none), "ipRank" its author's immunity then (0 without an address), "policy" 1 for a ban or gag
+/// the warning policy made, and "edits" its changes, oldest first ({"id","time","actor","field","from","to"}); a tally:
+/// {"id","target","template","points","created"}; both oldest first. Schema 3 records had none of the last four and
 /// still read. Schemas 1 and 2 were one file, {"records":[…],"tallies":[…]} (schema 1 without tallies, tallies without
 /// ids), read by <see cref="SuperuserModerationReader"/> and saved sharded. An archive file holds {"records":[…]}. Times
 /// are UTC Unix seconds, so an expiry reads back exactly as it was made. Reading throws an Exception naming the bad record.
@@ -20,7 +21,7 @@ public static class SuperuserModerationFormat
 	public const string Lists = "records,tallies";
 
 	const string OldFields = "id,kind,target,actor,reason,template,points,created,expires,revoked,revokedBy,revokeReason";
-	const string Fields = "id,kind,target,actor,reason,template,points,created,expires,revoked,revokedBy,revokeReason,ip,edits";
+	const string Fields = "id,kind,target,actor,reason,template,points,created,expires,revoked,revokedBy,revokeReason,ip,ipRank,policy,edits";
 	const int OldFieldCount = 12;
 	const string EditFields = "id,time,actor,field,from,to";
 	const string TallyFields = "id,target,template,points,created";
@@ -79,6 +80,8 @@ public static class SuperuserModerationFormat
 		json["revokedBy"] = JsonValue.Create( record.RevokedBy );
 		json["revokeReason"] = JsonValue.Create( record.RevokeReason );
 		json["ip"] = JsonValue.Create( record.Ip );
+		json["ipRank"] = JsonValue.Create( record.IpRank );
+		json["policy"] = JsonValue.Create( record.Policy ? 1 : 0 );
 		var edits = new JsonArray();
 		foreach ( var edit in record.Edits() ) edits.Add( WriteEdit( edit ) );
 		json["edits"] = edits;
@@ -155,11 +158,16 @@ public static class SuperuserModerationFormat
 		return record;
 	}
 
-	// Schema 4: the IP ban's address hash and the record's changes
+	// Schema 4: the IP ban's address hash and its author's rank, the policy mark, and the record's changes
 	static void ReadAdditions( SuperuserModerationRecord record, JsonObject json, string where )
 	{
 		var ip = SuperuserJson.Text( json, "ip", SuperuserNetworkHash.HexLength, where );
-		if ( ip != "" ) record.BanAddress( ip );
+		var rank = SuperuserJson.Long( json, "ipRank", where );
+		if ( rank < 0 || rank > SuperuserRankResolver.ConsoleImmunity || (ip == "" && rank != 0) ) throw new Exception( $"{where}: 'ipRank' is out of range." );
+		if ( ip != "" ) record.BanAddress( ip, (int)rank );
+		var policy = SuperuserJson.Long( json, "policy", where );
+		if ( policy != 0 && policy != 1 ) throw new Exception( $"{where}: 'policy' must be 0 or 1." );
+		if ( policy == 1 ) record.MarkPolicy();
 		var edits = SuperuserJson.Array( json, "edits", SuperuserModerationRecord.MaximumEdits, where );
 		for ( var i = 0; i < edits.Count; i++ )
 		{

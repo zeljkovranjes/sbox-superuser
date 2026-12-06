@@ -660,11 +660,11 @@ public sealed class SuperuserHostState
 		return null;
 	}
 
-	/// <summary>
-	/// Whether an IP ban keeps this account out: only players its author could ban themselves, by rank (never the author,
-	/// an owner, a higher rank, or an equal one unless the setting allows).
-	/// </summary>
-	public bool HoldsBack( SuperuserModerationRecord ban, string id ) => _resolver is not null && _resolver.Outranks( ban.Actor, id );
+	/// <summary>Whether an IP ban keeps this account out, by its author's rank when it was made (see <see cref="Keeps"/>).</summary>
+	public bool HoldsBack( SuperuserModerationRecord ban, string id ) => Keeps( ban.Actor, ban.IpRank, id );
+
+	/// <summary>Whether an address ban by <c>author</c> at immunity <c>rank</c> keeps this account out (<see cref="SuperuserRankResolver.KeptByAddressBan"/>).</summary>
+	public bool Keeps( string author, int rank, string id ) => _resolver is not null && _resolver.KeptByAddressBan( author, rank, id );
 
 	/// <summary>The ban screen's text: length, reason, punishment ID and the server's appeal text (<see cref="SuperuserCoreSettings.Appeal"/>).</summary>
 	public string BanText( SuperuserModerationRecord ban, bool byAddress )

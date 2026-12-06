@@ -89,7 +89,7 @@ public static class SuperuserModerationSchema3Tests
 		{
 			var text = store.Read( path );
 			if ( text is null ) continue;
-			var old = text.Replace( "\"schema\":4", "\"schema\":3" ).Replace( ",\"ip\":\"\",\"edits\":[]", "" );
+			var old = text.Replace( "\"schema\":4", "\"schema\":3" ).Replace( ",\"ip\":\"\",\"ipRank\":0,\"policy\":0,\"edits\":[]", "" );
 			var check = old.IndexOf( ",\"saltCheck\":" );
 			if ( check >= 0 ) old = old.Remove( check, ",\"saltCheck\":\"00000000\"".Length );
 			if ( old.Length < text.Length && path.Contains( "/records-" ) ) records++;

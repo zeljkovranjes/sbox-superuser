@@ -18,7 +18,8 @@ public static class SuperuserPunishmentEditActions
 			$"{Title( record )} {record.ShortId} on {state.Who( record.Target )} by {Who( state, record.Actor )}, {SuperuserUtc.Text( record.Created )}: {record.Reason}",
 			Status( state, record, now ),
 		};
-		if ( record.Ip != "" ) lines.Add( "Bans the network address the player joined from too." );
+		if ( record.Ip != "" ) lines.Add( $"Bans the network address the player joined from too: it keeps out players below immunity {record.IpRank} (its author's rank then), never owners." );
+		if ( record.Policy ) lines.Add( $"Made by the warning policy, triggered by {Who( state, record.Actor )}'s warning." );
 		if ( record.Template != "" ) lines.Add( $"Template: {record.Template}" );
 		if ( record.Points > 0 ) lines.Add( $"Warning points: {record.Points}" );
 		foreach ( var edit in record.Edits() ) lines.Add( Change( state, edit ) );
@@ -68,8 +69,10 @@ public static class SuperuserPunishmentEditActions
 	static SuperuserCommandResult MayAmend( SuperuserHostState state, string actor, SuperuserModerationRecord record )
 	{
 		var any = state.Has( actor, SuperuserPermissions.Amend );
-		if ( !any && record.Actor != actor )
-			return SuperuserCommandResult.Refused( "denied", $"You can only change punishments you made; {record.ShortId} is by {Who( state, record.Actor )} ({SuperuserPermissions.Amend} changes any)." );
+		if ( !any && (record.Actor != actor || record.Policy) )
+			return SuperuserCommandResult.Refused( "denied", record.Policy
+				? $"{record.ShortId} was made by the warning policy, not by you ({SuperuserPermissions.Amend} changes it)."
+				: $"You can only change punishments you made; {record.ShortId} is by {Who( state, record.Actor )} ({SuperuserPermissions.Amend} changes any)." );
 		var permission = KindPermission( record.Kind );
 		if ( !state.Has( actor, permission ) ) return SuperuserCommandResult.Refused( "denied", $"Changing a {Title( record ).ToLowerInvariant()} needs {permission} too." );
 		var decision = state.Resolver.MayAct( actor, any ? SuperuserPermissions.Amend : SuperuserPermissions.AmendOwn, record.Target );
@@ -97,8 +100,11 @@ public static class SuperuserPunishmentEditActions
 			return SuperuserCommandResult.Refused( "unsupported", $"No public network address is known for {state.Who( target )}: IP bans work on dedicated servers, for players who joined it. Use /ban." );
 
 		var now = SuperuserHostState.Now();
+		var stale = state.Data.UseCurrentSalt( now );
+		if ( stale is not null ) return SuperuserCommandResult.Refused( "conflict", stale );
+		var rank = state.Resolver.Immunity( actor );
 		var sharers = Sharers( state, target, ip );
-		var staff = Staff( state, actor, sharers );
+		var staff = Staff( state, actor, rank, sharers );
 		var key = $"{target}|{ip}|{step.Duration.Text()}";
 		if ( staff.Count > 0 && !state.Confirmations.Take( actor, key, now ) )
 		{
@@ -112,7 +118,7 @@ public static class SuperuserPunishmentEditActions
 		try
 		{
 			drafted = state.Data.Ledger.DraftRestriction( Guid.NewGuid().ToString(), SuperuserModerationKind.Ban, target, actor, reason, "", step.Duration, now );
-			drafted.BanAddress( ip );
+			drafted.BanAddress( ip, rank );
 		}
 		catch ( Exception e )
 		{
@@ -139,11 +145,11 @@ public static class SuperuserPunishmentEditActions
 	}
 
 	// The sharers the ban would keep out who hold a staff rank (above the player rank)
-	static List<string> Staff( SuperuserHostState state, string actor, List<string> sharers )
+	static List<string> Staff( SuperuserHostState state, string actor, int rank, List<string> sharers )
 	{
 		var staff = new List<string>();
 		foreach ( var id in sharers )
-			if ( state.Resolver.Outranks( actor, id ) && state.Resolver.Immunity( id ) > 0 ) staff.Add( id );
+			if ( state.Keeps( actor, rank, id ) && state.Resolver.Immunity( id ) > 0 ) staff.Add( id );
 		return staff;
 	}
 

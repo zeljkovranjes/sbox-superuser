@@ -119,7 +119,9 @@ public sealed class SuperuserRollbackPlan
 
 		var copy = new SuperuserModerationRecord( Guid.NewGuid().ToString(), record.Kind, record.Target, Actor, record.Reason, _now, record.Expires );
 		copy.Classify( record.Template, record.Points );
-		if ( record.Ip != "" ) copy.BanAddress( record.Ip );
+		// The address part reaches as far as the original did, not as far as the owner confirming the rollback
+		if ( record.Ip != "" ) copy.BanAddress( record.Ip, record.IpRank );
+		if ( record.Policy ) copy.MarkPolicy();
 		if ( copy.Problem() is not null || !Add( "reinstate:" + record.Id, SuperuserModerationChanges.Reinstate( copy ),
 			$"Put back {Noun( record )} {record.ShortId} on {record.Target} as {copy.ShortId}: {record.Reason}" ) ) return;
 		if ( record.IsRestriction ) _restored.Add( slot );

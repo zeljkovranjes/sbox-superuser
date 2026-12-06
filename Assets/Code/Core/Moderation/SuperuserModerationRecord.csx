@@ -44,6 +44,15 @@ public sealed class SuperuserModerationRecord
 	/// <summary>An IP ban: the salted hash of the address it also bans (see <see cref="SuperuserNetworkHash"/>); "" for none.</summary>
 	public string Ip { get; private set; }
 
+	/// <summary>
+	/// An IP ban: its author's immunity when it was made (the console's for the console). The address part keeps out
+	/// only players below it, so a later rank change of the author doesn't widen or narrow it. 0 without an address.
+	/// </summary>
+	public int IpRank { get; private set; }
+
+	/// <summary>Made by the server's warning policy (an escalation), triggered by <see cref="Actor"/>'s warning: not theirs to lift or change alone.</summary>
+	public bool Policy { get; private set; }
+
 	/// <summary>Goes up whenever the record changes in place (lift, edit), so a save writes it again.</summary>
 	public long Changes { get; private set; }
 
@@ -119,6 +128,8 @@ public sealed class SuperuserModerationRecord
 		if ( Expires != 0 && (!IsRestriction || Expires <= Created || Expires > SuperuserUtc.MaximumSeconds) )
 			return "Only bans and gags expire, after they are made and before the year 10000.";
 		if ( Ip != "" && (Kind != SuperuserModerationKind.Ban || !SuperuserNetworkHash.IsHex( Ip )) ) return "Only a ban bans an address, by its 32-digit hash.";
+		if ( IpRank < 0 || IpRank > SuperuserRankResolver.ConsoleImmunity || (Ip == "" && IpRank != 0) ) return "An address ban's rank is out of range.";
+		if ( Policy && !IsRestriction ) return "Only bans and gags are made by the warning policy.";
 		var edits = EditsProblem();
 		if ( edits is not null ) return edits;
 		if ( !IsRevoked ) return null;
@@ -176,13 +187,26 @@ public sealed class SuperuserModerationRecord
 		Changes++;
 	}
 
-	/// <summary>Makes a ban an IP ban too, once, before it is added or right after it is read. Throws when it doesn't fit.</summary>
-	public void BanAddress( string ipHash )
+	/// <summary>
+	/// Makes a ban an IP ban too, with its author's immunity (<see cref="IpRank"/>), once, before it is added or right
+	/// after it is read. Throws when it doesn't fit.
+	/// </summary>
+	public void BanAddress( string ipHash, int rank )
 	{
 		if ( Ip != "" ) throw new Exception( $"Record {Id} already bans an address." );
 		if ( Kind != SuperuserModerationKind.Ban ) throw new Exception( "Only a ban bans an address." );
 		if ( !SuperuserNetworkHash.IsHex( ipHash ) ) throw new Exception( "The address hash must be 32 lowercase hex digits." );
+		if ( rank < 0 || rank > SuperuserRankResolver.ConsoleImmunity ) throw new Exception( "The author's rank is out of range." );
 		Ip = ipHash;
+		IpRank = rank;
+		Changes++;
+	}
+
+	/// <summary>Marks a ban or gag as the warning policy's, once, before it is added or right after it is read.</summary>
+	public void MarkPolicy()
+	{
+		if ( !IsRestriction ) throw new Exception( "Only bans and gags are made by the warning policy." );
+		Policy = true;
 		Changes++;
 	}
 

@@ -19,7 +19,7 @@ public static class SuperuserLedgerEditTests
 		var data = new SuperuserData();
 		var ledger = data.Ledger;
 		var drafted = ledger.DraftRestriction( "3f2a9c1d-0001", SuperuserModerationKind.Ban, Bob, Admin, "Cheating", "", SuperuserDuration.Parse( "1d" ), Now );
-		drafted.BanAddress( Ip );
+		drafted.BanAddress( Ip, 50 );
 		ledger.Admit( drafted, Now );
 		var edit = ledger.DraftAmend( "3f2a9c1d-0001", "e1", Admin, SuperuserModerationEdit.ExpiresField, "7d", Now + 3600 );
 		var change = SuperuserJournalChange.Read( SuperuserJournalChange.Moderation( SuperuserModerationChanges.Amend( "3f2a9c1d-0001", edit ) ).Write(), "test" );
@@ -33,12 +33,16 @@ public static class SuperuserLedgerEditTests
 
 		ledger.Amend( ban.Id, ledger.DraftAmend( ban.Id, "e4", Admin, SuperuserModerationEdit.ReasonField, "Aimbot", Now + 7200 ) );
 		var copy = SuperuserModerationFormat.ReadRecord( SuperuserJson.Parse( SuperuserModerationFormat.RecordText( ban ) ), "test" );
-		Check( failures, "reason, address and changes read back from the file", copy.Reason == "Aimbot" && copy.Ip == Ip && copy.EditCount == 2
+		Check( failures, "reason, address, its rank and changes read back from the file", copy.Reason == "Aimbot" && copy.Ip == Ip && copy.IpRank == 50 && copy.EditCount == 2
 			&& copy.Edits()[1].From == "Cheating" && copy.Problem() is null );
 		var old = SuperuserJson.Parse( SuperuserModerationFormat.RecordText( ledger.Find( "3f2a9c" ) ) );
-		old.Remove( "ip" );
-		old.Remove( "edits" );
+		foreach ( var field in new[] { "ip", "ipRank", "policy", "edits" } ) old.Remove( field );
 		Check( failures, "a schema 3 record (no address, no changes) still reads", SuperuserModerationFormat.ReadRecord( old, "test" ).EditCount == 0 );
+		var policy = new SuperuserModerationRecord( "aa02", SuperuserModerationKind.VoiceGag, Carol, Admin, "Policy escalation", Now, Now + Day );
+		policy.Classify( "", 0 );
+		policy.MarkPolicy();
+		Check( failures, "a warning-policy gag keeps its mark through the file",
+			SuperuserModerationFormat.ReadRecord( SuperuserJson.Parse( SuperuserModerationFormat.RecordText( policy ) ), "test" ).Policy );
 
 		Check( failures, "an IP ban is found by its address until lifted", ledger.ActiveIpBans( Ip, Now + Day ).Count == 1
 			&& ledger.Lift( Bob, SuperuserModerationKind.Ban, Admin, "Appeal", Now + Day ) is null && ledger.ActiveIpBans( Ip, Now + Day ).Count == 0 );
