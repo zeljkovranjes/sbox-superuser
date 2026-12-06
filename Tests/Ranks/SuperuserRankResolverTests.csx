@@ -11,22 +11,22 @@ public static class SuperuserRankResolverTests
 	{
 		var failures = new List<string>();
 		var ranks = SuperuserDefaultRanks.Create();
-		ranks.Group( "moderator" ).Deny( "admin.chat.read" );
-		ranks.AddGroup( new SuperuserGroup( "reader", 0 ).Allow( "admin.chat.read" ) );
+		ranks.Group( "moderator" ).Deny( "admin.reports.read" );
+		ranks.AddGroup( new SuperuserGroup( "reader", 0 ).Allow( "admin.reports.read" ) );
 		ranks.AddUser( new SuperuserRankUser( AdminA ).Join( "admin" ) );
 		ranks.AddUser( new SuperuserRankUser( AdminB ).Join( "admin" ) );
 		var mod = new SuperuserRankUser( Mod ).Join( "moderator" ).Join( "reader" );
 		mod.Permissions.Set( "admin.players.ban", SuperuserPermissionEffect.Allow );
 		ranks.AddUser( mod );
-		ranks.Group( "admin" ).Allow( "admin.chat.read" );
+		ranks.Group( "admin" ).Allow( "admin.reports.read" );
 		var noclip = SuperuserPermissions.Setting( "sbox.noclip" );
 		ranks.Group( "moderator" ).Allow( noclip );
 		ranks.AddGroup( new SuperuserGroup( "high", 80 ) );
 		ranks.AddGroup( new SuperuserGroup( "trial-owner", 5 ).Inherit( "high" ) );
-		ranks.AddGroup( new SuperuserGroup( "helper", 5 ).Allow( SuperuserPermissions.RanksManage ).Allow( "admin.chat.read" ) );
+		ranks.AddGroup( new SuperuserGroup( "helper", 5 ).Allow( SuperuserPermissions.RanksManage ).Allow( "admin.reports.read" ) );
 		var owners = new SuperuserOwners();
 		owners.Add( Owner );
-		var known = new List<string> { "admin.players.kick", "admin.players.ban", "admin.chat.read", SuperuserPermissions.RanksManage };
+		var known = new List<string> { "admin.players.kick", "admin.players.ban", "admin.reports.read", SuperuserPermissions.RanksManage };
 		known.Add( SuperuserPermissions.SettingsEdit );
 		known.AddRange( SuperuserPermissions.Settings( new List<string> { "sbox.noclip", "edit", "Bad Name" } ) );
 		var strict = new SuperuserRankResolver( ranks, owners, known, false );
@@ -35,8 +35,8 @@ public static class SuperuserRankResolverTests
 			&& strict.MayChangeSetting( AdminA, "sbox.gravity" ).IsAllowed );
 
 		Check( failures, "inherited allow", strict.Explain( AdminA, "admin.players.kick" ).IsAllowed );
-		Check( failures, "a group deny beats another group's allow", !strict.Explain( Mod, "admin.chat.read" ).IsAllowed );
-		Check( failures, "an ancestor's deny beats the child group's allow", !strict.Explain( AdminA, "admin.chat.read" ).IsAllowed );
+		Check( failures, "a group deny beats another group's allow", !strict.Explain( Mod, "admin.reports.read" ).IsAllowed );
+		Check( failures, "an ancestor's deny beats the child group's allow", !strict.Explain( AdminA, "admin.reports.read" ).IsAllowed );
 		Check( failures, "a direct allow beats the groups", strict.Explain( Mod, "admin.players.ban" ).IsAllowed );
 		Check( failures, "denied until granted", !strict.Explain( Player, "admin.players.kick" ).IsAllowed );
 		Check( failures, "owners hold every known permission, never an unknown one",
