@@ -56,6 +56,7 @@ public sealed class SuperuserHostState
 	bool _backingUp;
 	string _saveError = "";
 	string _backupError = "";
+	string _pruneError = "";
 	Dictionary<string, float> _refusedAt = new Dictionary<string, float>();
 	Dictionary<string, int> _refusedSince = new Dictionary<string, int>();
 	List<Connection> _awaiting = new List<Connection>();
@@ -688,6 +689,8 @@ public sealed class SuperuserHostState
 
 	void Backup( SuperuserHost host )
 	{
+		// Old audit days go a batch a check, never while a backup writes a file a frame
+		if ( !_backingUp ) PruneAudit( host );
 		var day = SuperuserUtc.Day( Now() );
 		if ( day == _backupDay ) return;
 		_backingUp = !_data.BackupStep( _store, day );
@@ -705,5 +708,12 @@ public sealed class SuperuserHostState
 		if ( problem == _backupError ) return;
 		_backupError = problem;
 		NotifyStaff( host, problem );
+	}
+
+	void PruneAudit( SuperuserHost host )
+	{
+		var problem = _data.PruneAudit( _store, Now() ) ?? "";
+		if ( problem != "" && problem != _pruneError ) NotifyStaff( host, problem );
+		_pruneError = problem;
 	}
 }

@@ -16,6 +16,9 @@ public static class SuperuserAuditFormat
 	/// </summary>
 	public const int MaximumPartsPerDay = 1000;
 
+	/// <summary>Days of audit log kept: older days' files are deleted (see <see cref="SuperuserDayParts.Prune"/>).</summary>
+	public const int KeptDays = 180;
+
 	const string Fields = "id,stage,time,actor,actorName,command,arguments,targets,outcome,message";
 
 	/// <summary>

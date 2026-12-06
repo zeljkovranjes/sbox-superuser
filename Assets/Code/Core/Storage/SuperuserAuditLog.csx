@@ -256,21 +256,30 @@ public sealed class SuperuserAuditLog
 		else if ( !_file.CanWrite ) NextPart( store, now, $"{_file.Error} The log goes on in the next part." );
 	}
 
-	// Saves the current part, then starts the part after _part with no entries; the time is any second of the day
+	// Saves the current part, then starts the next part that has no file yet with no entries (one the folder listing
+	// missed is skipped, never started empty over what it holds); the time is any second of the day
 	string NextPart( SuperuserStore store, long time, string warning )
 	{
 		if ( warning is not null ) _warnings.Add( warning );
 		var failed = Flush( store );
 		if ( failed is not null ) return failed;
-		if ( _part + 1 >= SuperuserAuditFormat.MaximumPartsPerDay ) return $"The audit log for {_day} is full ({SuperuserAuditFormat.MaximumPartsPerDay} parts).";
-		_part++;
-		_file = new SuperuserDocumentFile( SuperuserAuditFormat.Kind, SuperuserAuditFormat.Schema, SuperuserDayParts.Base( SuperuserStoragePaths.AuditDay( time, _part ) ) );
-		_file.Open( store, time );
-		_entries = new List<SuperuserAuditEntry>();
-		_chars = 0;
-		_texts = new List<string>();
-		_dirty = false;
-		_verifying = false;
-		return null;
+		var from = _part + 1;
+		for ( var part = from; part < SuperuserAuditFormat.MaximumPartsPerDay; part++ )
+		{
+			var basePath = SuperuserDayParts.Base( SuperuserStoragePaths.AuditDay( time, part ) );
+			if ( store.Read( basePath + ".a.json" ) is not null || store.Read( basePath + ".b.json" ) is not null ) continue;
+			if ( part > from ) _warnings.Add( $"Parts {from}-{part - 1} of the {_day} audit log already existed; the log goes on in part {part}." );
+			_part = part;
+			_file = new SuperuserDocumentFile( SuperuserAuditFormat.Kind, SuperuserAuditFormat.Schema, basePath );
+			_file.Open( store, time );
+			_entries = new List<SuperuserAuditEntry>();
+			_chars = 0;
+			_texts = new List<string>();
+			_dirty = false;
+			_verifying = false;
+			return null;
+		}
+
+		return $"The audit log for {_day} is full ({SuperuserAuditFormat.MaximumPartsPerDay} parts).";
 	}
 }

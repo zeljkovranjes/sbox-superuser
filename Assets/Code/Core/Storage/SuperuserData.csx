@@ -274,6 +274,16 @@ public sealed class SuperuserData
 	/// <summary>The first problem of the backup <see cref="BackupStep"/> last finished or is writing; null when none.</summary>
 	public string BackupProblem { get; private set; }
 
+	/// <summary>
+	/// Deletes audit log days older than <see cref="SuperuserAuditFormat.KeptDays"/>, a bounded number of files a call
+	/// (call it now and then; a backlog goes over several calls). Null when nothing failed, else what couldn't be removed.
+	/// </summary>
+	public string PruneAudit( SuperuserStore store, long now )
+	{
+		var folder = SuperuserDayParts.Folder( SuperuserStoragePaths.AuditDay( now, 0 ) );
+		return SuperuserDayParts.Prune( store, folder, SuperuserUtc.Day( now - SuperuserAuditFormat.KeptDays * 86400L ) );
+	}
+
 	/// <summary>A sharded kind waits for a save before its backup can match its manifest: the day isn't complete yet, try again later.</summary>
 	public bool BackupWaiting { get; private set; }
 

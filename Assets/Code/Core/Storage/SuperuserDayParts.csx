@@ -4,8 +4,11 @@
 /// </summary>
 public static class SuperuserDayParts
 {
-	/// <summary>Folder entries looked at when finding a day's last part (a year of audit is about 800 files).</summary>
+	/// <summary>Folder entries looked at when finding a day's last part (old days are pruned, see <see cref="Prune"/>).</summary>
 	public const int MaximumListed = 20000;
+
+	/// <summary>Files <see cref="Prune"/> deletes per call, so a backlog of old days goes over several calls.</summary>
+	public const int MaximumPrunedPerCall = 200;
 
 	/// <summary>A day file's A/B base path from its plain path: superuser/audit/2026-12-05.1.json → superuser/audit/2026-12-05.1.</summary>
 	public static string Base( string path ) => path.Substring( 0, path.Length - ".json".Length );
@@ -21,6 +24,25 @@ public static class SuperuserDayParts
 		for ( var i = 0; i < files.Count && i < MaximumListed; i++ )
 			last = Math.Max( last, PartOf( files[i], day ) );
 		return last;
+	}
+
+	/// <summary>
+	/// Deletes the files in <c>folder</c> of days before <c>oldestKept</c> (yyyy-MM-dd), at most
+	/// <see cref="MaximumPrunedPerCall"/> a call. Null when done or nothing failed, else what couldn't be removed.
+	/// </summary>
+	public static string Prune( SuperuserStore store, string folder, string oldestKept )
+	{
+		var files = store.Files( folder );
+		var deleted = 0;
+		for ( var i = 0; i < files.Count && i < MaximumListed && deleted < MaximumPrunedPerCall; i++ )
+		{
+			var name = files[i];
+			if ( name.Length < 10 || !SuperuserBackups.IsDay( name.Substring( 0, 10 ) ) || string.CompareOrdinal( name.Substring( 0, 10 ), oldestKept ) >= 0 ) continue;
+			if ( !store.Delete( $"{folder}/{name}" ) ) return $"Couldn't remove the old {folder}/{name}.";
+			deleted++;
+		}
+
+		return null;
 	}
 
 	// 2026-12-05.a.json → 0, 2026-12-05.12.b.json → 12, anything else → -1
