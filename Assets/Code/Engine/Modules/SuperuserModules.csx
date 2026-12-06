@@ -1,0 +1,371 @@
+/// <summary>
+/// The modules on the host: found in the loaded scripts (and again whenever scripts publish a different set), started
+/// in dependency order with all-or-nothing starts, switched on and off by owners, and handed Sandbox's events, which
+/// any of them may cancel. A module that throws in an event is logged and the others still run.
+/// </summary>
+public sealed class SuperuserModules
+{
+	const float ScanSeconds = 2f;
+	const float WatchSeconds = 1f;
+	const float FaultLogSeconds = 10f;
+	const string BaseType = "SuperuserModule";
+
+	List<SuperuserModuleEntry> _entries = new List<SuperuserModuleEntry>();
+	List<SuperuserModule> _instances = new List<SuperuserModule>();
+	List<float> _faultedAt = new List<float>();
+	string _signature;
+	float _scannedAt = -100f;
+	float _watchedAt = -100f;
+
+	/// <summary>The id of the module whose Start is running (the owner of what it registers); "" otherwise.</summary>
+	public string Registering { get; private set; } = "";
+
+	/// <summary>Finds the modules again when the scripts changed; restarts them all when the set did.</summary>
+	public void Scan( SuperuserHostState state, SuperuserHost host )
+	{
+		if ( RealTime.Now - _scannedAt < ScanSeconds ) return;
+		_scannedAt = RealTime.Now;
+		var names = new List<string>();
+		foreach ( var type in TypeLibrary.GetTypes<SuperuserModule>() )
+		{
+			var name = type.ToString();
+			if ( name != BaseType && names.Count < SuperuserModulePlan.MaximumModules ) names.Add( name );
+		}
+
+		names.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
+		var signature = string.Join( ",", names );
+		if ( signature == _signature ) return;
+		_signature = signature;
+		Restart( state, host, names );
+	}
+
+	void Restart( SuperuserHostState state, SuperuserHost host, List<string> names )
+	{
+		StopAll( state );
+		_entries = new List<SuperuserModuleEntry>();
+		_instances = new List<SuperuserModule>();
+		_faultedAt = new List<float>();
+		foreach ( var name in names ) Create( name );
+		Introduce( state, host );
+
+		foreach ( var entry in SuperuserModulePlan.Order( _entries, state.Data.Modules ) )
+		{
+			var missing = NotRunning( entry.Requires );
+			if ( missing is not null ) entry.Mark( "skipped", $"It requires '{missing}', which didn't start." );
+			else Start( state, entry );
+		}
+
+		state.Rebuild( host );
+		state.CatalogsChanged();
+		foreach ( var entry in _entries )
+			if ( entry.State == "skipped" || entry.State == "failed" ) state.NotifyStaff( host, $"The module {Label( entry )} isn't running: {entry.Reason}" );
+		Log.Info( $"Superuser: modules: {Summary()}" );
+	}
+
+	void Create( string name )
+	{
+		SuperuserModule module = null;
+		SuperuserModuleEntry entry;
+		try
+		{
+			module = TypeLibrary.Create<SuperuserModule>( name );
+			entry = new SuperuserModuleEntry( name, module.Id(), module.Title(), module.Version(), module.Author(), module.ApiVersion(), module.Requires() );
+		}
+		catch ( Exception e )
+		{
+			entry = new SuperuserModuleEntry( name, "", name, "", "", 0, "" );
+			entry.Mark( "skipped", "It couldn't be created: " + e.Message );
+			module = null;
+		}
+
+		_entries.Add( entry );
+		_instances.Add( module );
+		_faultedAt.Add( -100f );
+	}
+
+	// Modules seen for the first time follow the new-module setting, and owners hear about them
+	void Introduce( SuperuserHostState state, SuperuserHost host )
+	{
+		var switches = state.Data.Modules;
+		foreach ( var entry in _entries )
+		{
+			if ( entry.State == "skipped" || !SuperuserKey.IsValid( entry.Id ) || switches.IsKnown( entry.Id ) ) continue;
+			try
+			{
+				switches.Set( entry.Id, switches.EnableNewModules );
+			}
+			catch ( Exception e )
+			{
+				entry.Mark( "skipped", e.Message );
+				continue;
+			}
+
+			state.Data.MarkModules();
+			var now = switches.EnableNewModules ? "it is on" : "turn it on with /module " + entry.Id + " on";
+			state.NotifyStaff( host, $"New module found: {Label( entry )}; {now}." );
+		}
+	}
+
+	void Start( SuperuserHostState state, SuperuserModuleEntry entry )
+	{
+		var module = _instances[Index( entry.Id )];
+		Registering = entry.Id;
+		try
+		{
+			module.Start();
+			entry.Mark( "running", "" );
+		}
+		catch ( Exception e )
+		{
+			Undo( state, entry.Id );
+			try
+			{
+				module.Stop();
+			}
+			catch ( Exception )
+			{
+			}
+
+			entry.Mark( "failed", "Its start threw: " + e.Message );
+		}
+
+		Registering = "";
+	}
+
+	void StopAll( SuperuserHostState state )
+	{
+		for ( var i = _entries.Count - 1; i >= 0; i-- )
+		{
+			if ( !_entries[i].IsRunning ) continue;
+			try
+			{
+				_instances[i].Stop();
+			}
+			catch ( Exception e )
+			{
+				Log.Warning( $"Superuser: the module {_entries[i].Id} threw while stopping: {e.Message}" );
+			}
+
+			Undo( state, _entries[i].Id );
+			_entries[i].Mark( "stopped", "" );
+		}
+	}
+
+	static void Undo( SuperuserHostState state, string id )
+	{
+		state.Dispatcher.Unregister( id );
+		state.UnregisterPermissions( id );
+	}
+
+	/// <summary>An owner switched a module: saved, and the modules restart on the next scan.</summary>
+	public SuperuserCommandResult Toggle( SuperuserHostState state, SuperuserHost host, string id, bool enabled )
+	{
+		var index = Index( id );
+		if ( index < 0 ) return SuperuserCommandResult.Refused( "notfound", $"There is no module '{id}'. Type /modules for the list." );
+		if ( state.Data.Modules.IsEnabled( id ) == enabled ) return SuperuserCommandResult.Refused( "nochange", $"{Label( _entries[index] )} is already {(enabled ? "on" : "off")}." );
+		state.Data.Modules.Set( id, enabled );
+		state.Data.MarkModules();
+		_signature = null;
+		_scannedAt = -100f;
+		return SuperuserCommandResult.Success( $"Turned {Label( _entries[index] )} {(enabled ? "on" : "off")}." );
+	}
+
+	public SuperuserCommandResult List()
+	{
+		if ( _entries.Count == 0 ) return SuperuserCommandResult.Success( "No modules are installed." );
+		var lines = new List<string>();
+		foreach ( var entry in _entries )
+			lines.Add( $"{Label( entry )} {entry.Version} by {entry.Author}: {entry.State}{(entry.Reason == "" ? "" : " (" + entry.Reason + ")")}" );
+		return SuperuserCommandResult.Success( string.Join( "\n", lines ) );
+	}
+
+	/// <summary>Runs a module's command; its replies are the answer.</summary>
+	public SuperuserCommandResult Command( SuperuserHostState state, Connection caller, SuperuserDispatch dispatch )
+	{
+		var index = Index( dispatch.Owner );
+		if ( index < 0 || !_entries[index].IsRunning ) return SuperuserCommandResult.Refused( "unsupported", $"The module behind /{dispatch.Command.Name} isn't running." );
+		var invocation = new SuperuserInvocation( caller, dispatch.Arguments );
+		state.BeginInvocation( invocation );
+		try
+		{
+			_instances[index].OnCommand( dispatch.Command.Name, caller );
+		}
+		finally
+		{
+			state.EndInvocation();
+		}
+
+		var replies = invocation.Replies();
+		return SuperuserCommandResult.Success( replies == "" ? "Done." : replies );
+	}
+
+	// ---- Events (on the host). Each module's call is guarded; a cancel counts even when the module throws after it.
+
+	public void Damaging( SuperuserHostState state, Component.IDamageable.DamageEvent e )
+	{
+		for ( var i = 0; i < _entries.Count && !e.Cancelled; i++ )
+		{
+			if ( !_entries[i].IsRunning ) continue;
+			state.BeginEvent();
+			try
+			{
+				_instances[i].OnDamage( e.Victim, e.Instigator );
+			}
+			catch ( Exception ex )
+			{
+				Fault( i, "OnDamage", ex );
+			}
+
+			if ( state.Cancelled ) e.Cancelled = true;
+		}
+	}
+
+	public void Spawning( SuperuserHostState state, Global.ISpawnEvents.SpawnData e )
+	{
+		for ( var i = 0; i < _entries.Count && !e.Cancelled; i++ )
+		{
+			if ( !_entries[i].IsRunning ) continue;
+			state.BeginEvent();
+			try
+			{
+				_instances[i].OnSpawn( e.Player );
+			}
+			catch ( Exception ex )
+			{
+				Fault( i, "OnSpawn", ex );
+			}
+
+			if ( state.Cancelled ) e.Cancelled = true;
+		}
+	}
+
+	public void Tooling( SuperuserHostState state, IToolActionEvents.ActionData e )
+	{
+		var tool = e.Tool is null ? null : e.Tool.GameObject;
+		for ( var i = 0; i < _entries.Count && !e.Cancelled; i++ )
+		{
+			if ( !_entries[i].IsRunning ) continue;
+			state.BeginEvent();
+			try
+			{
+				_instances[i].OnTool( e.Player, tool );
+			}
+			catch ( Exception ex )
+			{
+				Fault( i, "OnTool", ex );
+			}
+
+			if ( state.Cancelled ) e.Cancelled = true;
+		}
+	}
+
+	/// <summary>A physgun grab (<c>carry</c> false) or a hand pickup of a watched object; true when a module cancelled it.</summary>
+	public bool Grabbing( SuperuserHostState state, Connection player, GameObject target, bool carry )
+	{
+		for ( var i = 0; i < _entries.Count; i++ )
+		{
+			if ( !_entries[i].IsRunning ) continue;
+			state.BeginEvent();
+			try
+			{
+				if ( carry ) _instances[i].OnCarry( player, target );
+				else _instances[i].OnPhysgunGrab( player, target );
+			}
+			catch ( Exception ex )
+			{
+				Fault( i, carry ? "OnCarry" : "OnPhysgunGrab", ex );
+			}
+
+			if ( state.Cancelled ) return true;
+		}
+
+		return false;
+	}
+
+	public void Join( SuperuserHostState state, Connection player )
+	{
+		for ( var i = 0; i < _entries.Count; i++ )
+		{
+			if ( !_entries[i].IsRunning ) continue;
+			try
+			{
+				_instances[i].OnJoin( player );
+			}
+			catch ( Exception ex )
+			{
+				Fault( i, "OnJoin", ex );
+			}
+		}
+	}
+
+	public void Leave( SuperuserHostState state, Connection player )
+	{
+		for ( var i = 0; i < _entries.Count; i++ )
+		{
+			if ( !_entries[i].IsRunning ) continue;
+			try
+			{
+				_instances[i].OnLeave( player );
+			}
+			catch ( Exception ex )
+			{
+				Fault( i, "OnLeave", ex );
+			}
+		}
+	}
+
+	/// <summary>Every player's body gets the grab hook, so physgun and carry events on players reach the modules.</summary>
+	public void WatchPlayers( SuperuserHost host )
+	{
+		if ( RealTime.Now - _watchedAt < WatchSeconds ) return;
+		_watchedAt = RealTime.Now;
+		foreach ( var player in host.Scene.GetAllComponents<Player>() ) Watch( player.GameObject );
+	}
+
+	/// <summary>Physgun grabs and hand pickups of this object (and what hangs under it) reach the modules, on the host.</summary>
+	public static void Watch( GameObject target )
+	{
+		if ( target is null || !target.IsValid() ) return;
+		var root = target.Root;
+		if ( root.Components.Get<SuperuserGrabHook>() is not null ) return;
+		var hook = root.Components.Create<SuperuserGrabHook>();
+		hook.Flags = hook.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
+	}
+
+	void Fault( int index, string where, Exception e )
+	{
+		if ( RealTime.Now - _faultedAt[index] < FaultLogSeconds ) return;
+		_faultedAt[index] = RealTime.Now;
+		Log.Warning( $"Superuser: the module {_entries[index].Id} threw in {where}: {e.Message}" );
+	}
+
+	string NotRunning( List<string> ids )
+	{
+		foreach ( var id in ids )
+			if ( !IsRunning( id ) ) return id;
+		return null;
+	}
+
+	bool IsRunning( string id )
+	{
+		var index = Index( id );
+		return index >= 0 && _entries[index].IsRunning;
+	}
+
+	int Index( string id )
+	{
+		for ( var i = 0; i < _entries.Count; i++ )
+			if ( _entries[i].Id == id ) return i;
+		return -1;
+	}
+
+	string Summary()
+	{
+		if ( _entries.Count == 0 ) return "none";
+		var parts = new List<string>();
+		foreach ( var entry in _entries ) parts.Add( $"{(entry.Id == "" ? entry.TypeName : entry.Id)} {entry.State}" );
+		return string.Join( ", ", parts );
+	}
+
+	static string Label( SuperuserModuleEntry entry ) => entry.Title == "" || entry.Title == entry.Id ? entry.Id : $"{entry.Title} ({entry.Id})";
+}
