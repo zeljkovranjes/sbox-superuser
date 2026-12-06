@@ -79,7 +79,7 @@
 
 	&.mono .text { font-family: $font-ui; font-size: $fs-label; letter-spacing: 0.04em; }
 
-	.chevron { width: 12px; height: 12px; opacity: 0.6; }
+	.chevron { width: 12px; height: 12px; font-size: 12px; opacity: 0.6; }
 
 	&:hover .field, &.open .field { background-color: $bg-well-hover; }
 	&.open .chevron { transform: rotate( 180deg ); opacity: 1; }
