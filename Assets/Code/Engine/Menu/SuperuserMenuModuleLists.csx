@@ -9,6 +9,9 @@ public static class SuperuserMenuModuleLists
 
 	public static JsonObject Answer( SuperuserHostState state, string actor, SuperuserMenuRequest request )
 	{
+		var owner = state.Resolver.RankGroup( actor ) == SuperuserGroup.OwnerId;
+		if ( !owner && !state.Has( actor, SuperuserPermissions.ModulesManage ) && !state.Has( actor, SuperuserPermissions.ModulesView ) )
+			return SuperuserMenuJson.Failed( "You can't see the modules." );
 		var entries = state.Modules.Entries();
 		if ( request.List == "module" )
 		{
@@ -70,7 +73,8 @@ public static class SuperuserMenuModuleLists
 		var owner = state.Menu.ListOwner( request.List );
 		if ( owner is null ) return SuperuserMenuJson.Failed( $"There is no list '{request.List}'." );
 		var permission = state.Menu.ListPermission( request.List );
-		if ( permission != "" && !state.Has( actor, permission ) ) return SuperuserMenuJson.Failed( "You can't see that list." );
+		// "" is anyone who may see the players lists, never any staff member at all
+		if ( permission == "" ? !state.SeesPlayers( actor ) : !state.Has( actor, permission ) ) return SuperuserMenuJson.Failed( "You can't see that list." );
 		var text = state.Modules.MenuPage( owner, caller, request.List, request.Key, request.Search, request.Page );
 		if ( text is null ) return SuperuserMenuJson.Failed( $"The module {owner} didn't answer '{request.List}'." );
 		if ( text.Length > MaximumModuleAnswer ) return SuperuserMenuJson.Failed( $"The module {owner} answered '{request.List}' with too much." );

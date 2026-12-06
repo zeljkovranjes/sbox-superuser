@@ -36,7 +36,8 @@ public sealed class SuperuserMenuSeen
 			if ( player is not null ) player.Touch( now );
 		}
 
-		if ( Book.Version != _savedVersion ) Save( state, now );
+		// Someone playing moves last seen and playtime: saved each minute, so a crash loses at most that
+		if ( Book.Version != _savedVersion || state.Players().Count > 0 ) Save( state, now );
 	}
 
 	public void Join( Connection connection, string steamId )
@@ -117,6 +118,7 @@ public sealed class SuperuserMenuSeen
 	{
 		var address = connection.Address ?? "";
 		if ( address == "local" ) return "";
+		if ( address.StartsWith( "[" ) && address.IndexOf( "]" ) > 0 ) return address.Substring( 1, address.IndexOf( "]" ) - 1 );
 		var colon = address.LastIndexOf( ':' );
 		return colon > 0 && address.IndexOf( ':' ) == colon ? address.Substring( 0, colon ) : address;
 	}

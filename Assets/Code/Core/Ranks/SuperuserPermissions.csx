@@ -25,6 +25,9 @@ public static class SuperuserPermissions
 	/// <summary>See players' IP addresses (dedicated servers) in their profile.</summary>
 	public const string Ip = "admin.players.ip";
 
+	/// <summary>See the players lists and profiles (who is online, recently left, a player's profile); moderators by default.</summary>
+	public const string PlayersView = "admin.players.view";
+
 	/// <summary>A player files a report about another player.</summary>
 	public const string Report = "admin.players.report";
 	public const string ReportsRead = "admin.reports.read";
@@ -56,6 +59,9 @@ public static class SuperuserPermissions
 	/// <summary>Turn modules on and off; owners only (no group has it by default).</summary>
 	public const string ModulesManage = "admin.modules.manage";
 
+	/// <summary>See the installed modules and why any isn't running; admins by default.</summary>
+	public const string ModulesView = "admin.modules.view";
+
 	/// <summary>Create, change and delete ranks and direct entries; owners only (no group has it by default).</summary>
 	public const string RanksDefine = "admin.ranks.define";
 
@@ -65,10 +71,25 @@ public static class SuperuserPermissions
 	/// <summary>All of the above, for registering them with the resolver.</summary>
 	public static List<string> All() => new List<string>
 	{
-		Help, ResultsOwn, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, History, Screenshot, Ip, Report, ReportsRead,
-		ReportsHandle, LimitsBypass, EvasionReview, EvasionBypass, AuditRead, PermissionsExplain, SecurityManage,
-		SettingsEdit, SettingsPresets, PrefixesManage, RanksManage, ModulesManage, RanksDefine, AuditManage,
+		Help, ResultsOwn, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, History, Screenshot, Ip, PlayersView, Report,
+		ReportsRead, ReportsHandle, LimitsBypass, EvasionReview, EvasionBypass, AuditRead, PermissionsExplain, SecurityManage,
+		SettingsEdit, SettingsPresets, PrefixesManage, RanksManage, ModulesManage, ModulesView, RanksDefine, AuditManage,
 	};
+
+	/// <summary>
+	/// The keys that make a player staff (the admin menu is built and fed for them): every key above except what every
+	/// player may hold (help, their own results, reporting, the evasion bypass). Module keys count only when a module
+	/// uses one for a menu list.
+	/// </summary>
+	public static List<string> Staff() => new List<string>
+	{
+		Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, History, Screenshot, Ip, PlayersView, ReportsRead, ReportsHandle,
+		LimitsBypass, EvasionReview, AuditRead, PermissionsExplain, SecurityManage, SettingsEdit, SettingsPresets,
+		PrefixesManage, RanksManage, ModulesManage, ModulesView, RanksDefine, AuditManage,
+	};
+
+	/// <summary>The keys that open the players lists and profiles: viewing, or any player action.</summary>
+	public static List<string> PlayerViewers() => new List<string> { PlayersView, Kick, Warn, Unwarn, Note, Gag, Ungag, Ban, Unban, History };
 
 	/// <summary>
 	/// The key to change one setting: admin.settings.&lt;setting key&gt; (e.g. admin.settings.sbox.noclip,
