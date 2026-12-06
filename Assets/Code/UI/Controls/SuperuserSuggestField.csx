@@ -68,6 +68,7 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 		set
 		{
 			_field.Text = value ?? "";
+			_field.CaretPosition = _field.Text.Length;
 			_typed = _field.Text;
 			_typedAt = -1f;
 		}
