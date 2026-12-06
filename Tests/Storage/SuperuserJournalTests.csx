@@ -14,7 +14,7 @@ public static class SuperuserJournalTests
 		var store = new SuperuserMemoryStore();
 		var data = Load( store );
 		var journal = new SuperuserJournal();
-		journal.Open( store );
+		journal.Open( store, Noon );
 		journal.Begin( SuperuserAuditEntry.Create( "00000001", SuperuserAuditStage.Intent, Noon, Admin, "Hoar", "ban", "Ralph 1d", new List<string> { Player }, "", "" ) );
 		var ban = SuperuserJournalChange.Record( data.Ledger.DraftRestriction( "000000b1", SuperuserModerationKind.Ban, Player, Admin, "cheating", "",
 			SuperuserDuration.Parse( "1d" ), Noon ) );
@@ -45,7 +45,7 @@ public static class SuperuserJournalTests
 	{
 		var data = Load( store );
 		var journal = new SuperuserJournal();
-		journal.Open( store );
+		journal.Open( store, Noon );
 		for ( var call = 0; call < 20 && !journal.Replay( store, data, Noon ); call++ ) { }
 		return data;
 	}
