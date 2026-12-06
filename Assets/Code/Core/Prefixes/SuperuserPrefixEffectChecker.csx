@@ -10,6 +10,10 @@ public sealed class SuperuserPrefixEffectChecker
 	/// <summary>The checker stops reporting after this many problems.</summary>
 	public const int MaximumDiagnostics = 64;
 
+	/// <summary>"Did you mean" stops for names longer than this, and after this much edit-distance work per compile.</summary>
+	public const int MaximumSuggestedName = 32;
+	public const int MaximumSuggestionCells = 20000;
+
 	SuperuserPrefixEffectCode _code;
 	List<SuperuserPrefixEffectDiagnostic> _diagnostics;
 	List<string> _slotNames = new List<string>();
@@ -18,6 +22,8 @@ public sealed class SuperuserPrefixEffectChecker
 	List<int> _kinds = new List<int>();
 	List<int> _items = new List<int>();
 	List<int> _joins = new List<int>();
+	int _furthestJump;
+	int _cells = MaximumSuggestionCells;
 
 	public int SlotCount => _slotNames.Count;
 
@@ -44,6 +50,7 @@ public sealed class SuperuserPrefixEffectChecker
 		for ( var index = 0; index < code.Count; index++ )
 		{
 			checker.Joins( index );
+			if ( SuperuserPrefixEffectOps.IsJump( code.Ops[index] ) ) checker._furthestJump = Math.Max( checker._furthestJump, code.A[index] );
 			checker.Instruction( index );
 			checker.MaximumStack = Math.Max( checker.MaximumStack, checker._kinds.Count );
 		}
@@ -106,9 +113,14 @@ public sealed class SuperuserPrefixEffectChecker
 			return;
 		}
 
-		var candidates = new List<string>( _slotNames );
-		for ( var color = 0; color < SuperuserPrefixEffectSymbols.ColorCount; color++ ) candidates.Add( SuperuserPrefixEffectSymbols.ColorName( color ) );
-		var suggestion = SuperuserPrefixEffectSymbols.Suggest( name, candidates );
+		string suggestion = null;
+		if ( Suggesting( name ) )
+		{
+			var candidates = new List<string>( _slotNames );
+			for ( var color = 0; color < SuperuserPrefixEffectSymbols.ColorCount; color++ ) candidates.Add( SuperuserPrefixEffectSymbols.ColorName( color ) );
+			suggestion = Suggestion( name, candidates );
+		}
+
 		Error( _code.Starts[index], _code.Lengths[index], suggestion is null
 			? $"\"{name}\" isn't defined yet; set it first, like  {name} = 0"
 			: $"\"{name}\" isn't defined; did you mean {suggestion}?" );
@@ -127,7 +139,7 @@ public sealed class SuperuserPrefixEffectChecker
 		else
 		{
 			var slot = _slotNames.IndexOf( name );
-			if ( slot < 0 ) NewVariable( name, kind, item );
+			if ( slot < 0 ) NewVariable( name, kind, item, _furthestJump > index );
 			else if ( SuperuserPrefixEffectSlots.IsReadOnly( slot ) )
 				Error( start, length, $"{name} is an input and can't be changed; store the value under a new name instead" );
 			else if ( SuperuserPrefixEffectSlots.IsOutput( slot ) )
@@ -146,11 +158,28 @@ public sealed class SuperuserPrefixEffectChecker
 		}
 	}
 
-	void NewVariable( string name, int kind, int item )
+	// A variable first set inside an if may still hold its starting 0 on other letters, so it is only known as a
+	// number when the value is one; otherwise its kind is checked while running
+	void NewVariable( string name, int kind, int item, bool conditional )
 	{
 		_slotNames.Add( name );
-		_slotKinds.Add( kind );
-		_slotItems.Add( item );
+		if ( conditional ) PushMerged( kind, item, SuperuserPrefixEffectKind.Number, SuperuserPrefixEffectKind.Unknown );
+		else Push( kind, item );
+		_slotItems.Add( _items[_items.Count - 1] );
+		_slotKinds.Add( Pop() );
+	}
+
+	bool Suggesting( string name ) => _diagnostics.Count < MaximumDiagnostics && name.Length <= MaximumSuggestedName && _cells > 0;
+
+	// A "did you mean" within this compile's remaining edit-distance work, or null
+	string Suggestion( string name, List<string> candidates )
+	{
+		var cells = 0;
+		foreach ( var candidate in candidates )
+			if ( Math.Abs( candidate.Length - name.Length ) < 3 ) cells += (name.Length + 1) * (candidate.Length + 1);
+		if ( cells > _cells ) return null;
+		_cells -= cells;
+		return SuperuserPrefixEffectSymbols.Suggest( name, candidates );
 	}
 
 	void Merge( int slot, int kind, int item )
@@ -281,9 +310,14 @@ public sealed class SuperuserPrefixEffectChecker
 
 	void CallUnknown( string name, int start, int length )
 	{
-		var names = new List<string>();
-		for ( var id = 0; id < SuperuserPrefixEffectFunctions.Count; id++ ) names.Add( SuperuserPrefixEffectFunctions.Name( id ) );
-		var suggestion = SuperuserPrefixEffectSymbols.Suggest( name, names );
+		string suggestion = null;
+		if ( Suggesting( name ) )
+		{
+			var names = new List<string>();
+			for ( var id = 0; id < SuperuserPrefixEffectFunctions.Count; id++ ) names.Add( SuperuserPrefixEffectFunctions.Name( id ) );
+			suggestion = Suggestion( name, names );
+		}
+
 		Error( start, length, $"there is no function called {name}" + (suggestion is null ? "" : $"; did you mean {suggestion}?") );
 	}
 
