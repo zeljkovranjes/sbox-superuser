@@ -3,18 +3,39 @@
 /// network calls are named like what a cheat menu looks for (god mode, noclip, give, console commands, convars,
 /// becoming admin). Nothing in the game, Superuser or its modules ever calls them; a player's machine that does was
 /// made to by something that searched the game's network calls for them. Each call is kept on the host for the check
-/// (<see cref="Trips"/>), with the caller and what was asked. (Scripts can't declare real console commands or convars:
-/// the engine refuses them, so the traps are network calls named like them.)
+/// (<see cref="Trips"/>), rate-limited and capped per caller so one spammer cannot drop another player's trip, with
+/// control characters stripped from client arguments. Self-destructs if the check stops ticking.
 /// </summary>
 public sealed class CAnticheatHoneypot : Component
 {
 	public const int MostQueued = 256;
+	public const int MostPerCaller = 2;
+	public const int MostCallsPerSecond = 4;
 	const int MostArgument = 64;
+	const int MostScanned = 256;
+	const double AcceptIdle = 0.35;
+	const double IdleSeconds = 1.0;
 
+	CAnticheatInbox _inbox = new CAnticheatInbox( MostQueued, MostPerCaller, MostCallsPerSecond, 1.0 );
 	List<Connection> _callers = new List<Connection>();
+	List<Guid> _callerIds = new List<Guid>();
 	List<string> _calls = new List<string>();
+	double _idle;
 
-	public int Dropped { get; private set; }
+	public int Dropped => _inbox.Dropped;
+
+	/// <summary>Tells the object the honeypot check is active on this tick.</summary>
+	public void Keep()
+	{
+		_idle = 0;
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( !Networking.IsHost || !IsHostObject( GameObject ) ) return;
+		_idle += Math.Min( (double)Time.Delta, 0.1 );
+		if ( _idle >= IdleSeconds ) GameObject.Destroy();
+	}
 
 	[Rpc.Host]
 	public void SetGodMode( bool enabled )
@@ -73,17 +94,37 @@ public sealed class CAnticheatHoneypot : Component
 	void Trip( string call, string argument )
 	{
 		var caller = Rpc.Caller;
-		if ( !Networking.IsHost || caller is null || caller.IsHost ) return;
-		if ( _calls.Count >= MostQueued )
+		if ( !Networking.IsHost || !IsHostObject( GameObject ) || caller is null || caller.IsHost || _idle >= AcceptIdle ) return;
+		if ( !_inbox.Admit( caller.Id, (double)RealTime.Now ) ) return;
+		_callers.Add( caller );
+		_callerIds.Add( caller.Id );
+		_calls.Add( call + "(" + Clean( argument ) + ")" );
+	}
+
+	static string Clean( string text )
+	{
+		text = text ?? "";
+		if ( text.Length > MostArgument ) text = text.Substring( 0, MostArgument );
+		var dirty = false;
+		for ( int i = 0; i < text.Length; i++ )
 		{
-			Dropped++;
-			return;
+			var c = text[i];
+			if ( c < ' ' || c == 127 )
+			{
+				dirty = true;
+				break;
+			}
 		}
 
-		argument = argument ?? "";
-		if ( argument.Length > MostArgument ) argument = argument.Substring( 0, MostArgument );
-		_callers.Add( caller );
-		_calls.Add( call + "(" + argument + ")" );
+		if ( !dirty ) return text;
+		var chars = new char[text.Length];
+		for ( int i = 0; i < text.Length; i++ )
+		{
+			var c = text[i];
+			chars[i] = c < ' ' || c == 127 ? ' ' : c;
+		}
+
+		return new string( chars );
 	}
 
 	/// <summary>Calls not yet judged.</summary>
@@ -99,15 +140,34 @@ public sealed class CAnticheatHoneypot : Component
 	{
 		count = Math.Min( count, _calls.Count );
 		if ( count <= 0 ) return;
+		for ( int i = 0; i < count; i++ ) _inbox.Release( _callerIds[i] );
 		_callers.RemoveRange( 0, count );
+		_callerIds.RemoveRange( 0, count );
 		_calls.RemoveRange( 0, count );
+	}
+
+	public void Forget( Connection player )
+	{
+		if ( player is not null ) _inbox.Forget( player.Id );
+	}
+
+	static bool IsHostObject( GameObject go )
+	{
+		if ( go is null || go.IsDestroyed || go.Network.Owner is not null ) return false;
+		var creator = Connection.Find( go.Network.CreatorId );
+		return creator is null || creator.IsHost;
 	}
 
 	public static CAnticheatHoneypot Find( Scene scene )
 	{
 		if ( scene is null ) return null;
+		var scanned = 0;
 		foreach ( var trap in scene.GetAllComponents<CAnticheatHoneypot>() )
-			if ( !trap.GameObject.IsDestroyed ) return trap;
+		{
+			if ( ++scanned > MostScanned ) break;
+			if ( IsHostObject( trap.GameObject ) ) return trap;
+		}
+
 		return null;
 	}
 
@@ -127,7 +187,12 @@ public sealed class CAnticheatHoneypot : Component
 
 	public static void Remove( Scene scene )
 	{
-		var existing = Find( scene );
-		if ( existing is not null ) existing.GameObject.Destroy();
+		if ( scene is null ) return;
+		var scanned = 0;
+		foreach ( var trap in scene.GetAllComponents<CAnticheatHoneypot>() )
+		{
+			if ( ++scanned > MostScanned ) break;
+			if ( IsHostObject( trap.GameObject ) ) trap.GameObject.Destroy();
+		}
 	}
 }

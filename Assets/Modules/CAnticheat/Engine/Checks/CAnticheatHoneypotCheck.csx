@@ -17,6 +17,7 @@ public sealed class CAnticheatHoneypotCheck : CAnticheatCheck
 	{
 		var trap = CAnticheatHoneypot.Ensure( Game.ActiveScene );
 		if ( trap is null ) return;
+		trap.Keep();
 		var count = Math.Min( trap.Trips, MostJudged );
 		for ( int i = 0; i < count; i++ )
 		{
@@ -28,6 +29,12 @@ public sealed class CAnticheatHoneypotCheck : CAnticheatCheck
 		}
 
 		trap.Take( count );
+	}
+
+	public override void OnLeave( Connection player )
+	{
+		var trap = CAnticheatHoneypot.Find( Game.ActiveScene );
+		if ( trap is not null ) trap.Forget( player );
 	}
 
 	public override void OnStop()
