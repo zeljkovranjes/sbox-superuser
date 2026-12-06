@@ -13,6 +13,9 @@ public sealed class SuperuserMenuAudit
 	const int MaximumParts = 2000;
 	const int DeletesPerSweep = 200;
 	const float SweepSeconds = 600f;
+
+	/// <summary>How long after fewer days are chosen nothing is deleted (an Undo still finds every file).</summary>
+	public const long GraceSeconds = 86400;
 	const string Folder = "superuser/audit";
 	const string ExportFolder = "superuser/exports";
 
@@ -30,6 +33,7 @@ public sealed class SuperuserMenuAudit
 	string _exportFolder = "";
 	Connection _exportFor;
 	float _sweptAt = -1000f;
+	long _sweepAfter;
 	long _bytes;
 
 	public int RetentionDays { get; private set; } = DefaultDays;
@@ -235,11 +239,26 @@ public sealed class SuperuserMenuAudit
 		return json;
 	}
 
+	// The start of a day file's UTC day; 0 for a name that isn't a date
 	static long DaySeconds( string day )
 	{
 		var parts = day.Split( '-' );
-		if ( parts.Length != 3 ) return 0;
-		return SuperuserUtc.Seconds( new DateTime( int.Parse( parts[0] ), int.Parse( parts[1] ), int.Parse( parts[2] ), 0, 0, 0, DateTimeKind.Utc ) );
+		if ( parts.Length != 3 || parts[0].Length != 4 || parts[1].Length != 2 || parts[2].Length != 2 ) return 0;
+		var numbers = new List<int>();
+		foreach ( var part in parts )
+		{
+			var number = 0;
+			foreach ( var character in part )
+			{
+				if ( character < '0' || character > '9' ) return 0;
+				number = number * 10 + (character - '0');
+			}
+
+			numbers.Add( number );
+		}
+
+		if ( numbers[1] < 1 || numbers[1] > 12 || numbers[2] < 1 || numbers[2] > DateTime.DaysInMonth( numbers[0], numbers[1] ) ) return 0;
+		return SuperuserUtc.Seconds( new DateTime( numbers[0], numbers[1], numbers[2], 0, 0, 0, DateTimeKind.Utc ) );
 	}
 
 	// ---- Retention and export (owners; the commands check that)
@@ -252,11 +271,12 @@ public sealed class SuperuserMenuAudit
 		if ( document is null ) return;
 		try
 		{
-			SuperuserJson.Fields( document.Data, "retentionDays,lastExport", "logs" );
+			SuperuserJson.Fields( document.Data, "retentionDays,lastExport,sweepAfter", "logs" );
 			var days = SuperuserJson.Long( document.Data, "retentionDays", "logs" );
 			if ( days < MinimumDays || days > MaximumDays ) throw new Exception( "logs: 'retentionDays' is out of range." );
 			RetentionDays = (int)days;
 			LastExport = SuperuserJson.Text( document.Data, "lastExport", 256, "logs" );
+			_sweepAfter = SuperuserJson.Long( document.Data, "sweepAfter", "logs" );
 		}
 		catch ( Exception e )
 		{
@@ -264,39 +284,50 @@ public sealed class SuperuserMenuAudit
 		}
 	}
 
-	string SaveSettings( SuperuserHostState state, int days, string lastExport )
+	string SaveSettings( SuperuserHostState state, int days, string lastExport, long sweepAfter )
 	{
 		var data = new JsonObject();
 		data["retentionDays"] = JsonValue.Create( days );
 		data["lastExport"] = JsonValue.Create( lastExport );
+		data["sweepAfter"] = JsonValue.Create( sweepAfter );
 		return _settingsFile.Save( state.Store, data );
 	}
 
-	/// <summary>Keeps <paramref name="days"/> days of audit: written and read back before it is answered; older days go at the next cleanup.</summary>
+	/// <summary>
+	/// Keeps <paramref name="days"/> days of audit: written and read back before it is answered. Fewer days delete
+	/// nothing for a day (<see cref="GraceSeconds"/>), so an Undo still finds every file.
+	/// </summary>
 	public SuperuserCommandResult Retain( SuperuserHostState state, SuperuserHost host, int days )
 	{
 		if ( days < MinimumDays || days > MaximumDays ) return SuperuserCommandResult.Refused( "invalid", $"Keep between {MinimumDays} and {MaximumDays} days." );
 		if ( days == RetentionDays ) return SuperuserCommandResult.Refused( "nochange", $"The audit log already keeps {days} days." );
-		var unsaved = SaveSettings( state, days, LastExport );
+		var fewer = days < RetentionDays;
+		var sweepAfter = fewer ? SuperuserHostState.Now() + GraceSeconds : _sweepAfter;
+		var unsaved = SaveSettings( state, days, LastExport, sweepAfter );
 		if ( unsaved is not null ) return SuperuserCommandResult.Refused( "storage", "Not saved: " + unsaved );
 		var before = RetentionDays;
 		RetentionDays = days;
-		_sweptAt = -1000f;
+		_sweepAfter = sweepAfter;
 		state.Menu.Changed();
-		return SuperuserCommandResult.Success( $"The audit log keeps {days} days now (was {before}); older days are deleted at the next cleanup." );
+		var when = fewer ? "; older days are deleted after " + SuperuserUtc.Text( sweepAfter ) + ", so this can still be undone until then" : "";
+		return SuperuserCommandResult.Undoable( $"The audit log keeps {days} days now (was {before}){when}.", "audit retention " + before );
 	}
 
 	// Deletes whole day files older than the retention, a bounded number per sweep
 	void Sweep( SuperuserHostState state, SuperuserMenuHost menu )
 	{
-		var cutoff = SuperuserUtc.Day( SuperuserHostState.Now() - (long)RetentionDays * 86400 );
+		var now = SuperuserHostState.Now();
+		if ( now < _sweepAfter ) return;
+		var cutoffSeconds = now - (long)RetentionDays * 86400;
+		var cutoff = SuperuserUtc.Day( cutoffSeconds );
+		Forget( cutoffSeconds );
 		var deleted = 0;
 		var parts = Parts( state.Store );
 		for ( var i = parts.Count - 1; i >= 0 && deleted < DeletesPerSweep; i-- )
 		{
 			if ( string.CompareOrdinal( Day( parts[i] ), cutoff ) >= 0 ) break;
-			state.Store.Delete( parts[i] + ".a.json" );
-			state.Store.Delete( parts[i] + ".b.json" );
+			if ( !state.Store.Delete( parts[i] + ".a.json" ) || !state.Store.Delete( parts[i] + ".b.json" ) )
+				Log.Warning( $"Superuser: the audit file {parts[i]} couldn't be deleted; the next cleanup tries again." );
 			deleted++;
 		}
 
@@ -305,6 +336,20 @@ public sealed class SuperuserMenuAudit
 		_parts = null;
 		_next = 0;
 		menu.Changed();
+	}
+
+	// Kept entries older than the retention go too, so Logs never shows what the files no longer hold
+	void Forget( long cutoff )
+	{
+		for ( var i = _entries.Count - 1; i >= 0; i-- )
+		{
+			var entry = _entries[i];
+			if ( entry.Time >= cutoff ) continue;
+			_entries.RemoveAt( i );
+			var outcome = entry.Stage == SuperuserAuditStage.Outcome;
+			_keys.Remove( entry.Id + (outcome ? "|o" : "|i") );
+			if ( outcome ) _outcomes.Remove( entry.Id );
+		}
 	}
 
 	/// <summary>Starts writing the audit of <paramref name="range"/> (24h, 7d, 30d, all) to a new folder under superuser/exports/, a part a frame.</summary>
@@ -340,7 +385,7 @@ public sealed class SuperuserMenuAudit
 			return;
 		}
 
-		var unsaved = SaveSettings( state, RetentionDays, _exportFolder );
+		var unsaved = SaveSettings( state, RetentionDays, _exportFolder, _sweepAfter );
 		if ( unsaved is null ) LastExport = _exportFolder;
 		Finish( state, host, menu, $"Exported {_exportParts.Count} audit file(s) to {_exportFolder}." );
 	}

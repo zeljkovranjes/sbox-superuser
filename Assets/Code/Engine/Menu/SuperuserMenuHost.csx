@@ -9,8 +9,8 @@ public sealed class SuperuserMenuHost
 {
 	public const int PageSize = 20;
 
-	/// <summary>The largest message sent to a client, in characters.</summary>
-	public const int MaximumMessage = 65536;
+	/// <summary>The largest message sent to a client, in characters (RPC strings of 256 KB went through, probe 9).</summary>
+	public const int MaximumMessage = 196608;
 
 	const float PushSeconds = 0.25f;
 	const float PingSeconds = 2f;
@@ -38,6 +38,7 @@ public sealed class SuperuserMenuHost
 	bool _changed = true;
 	float _pushedAt = -100f;
 	float _pingedAt = -100f;
+	string _pushError = "";
 
 	/// <summary>When the host started (UTC Unix seconds).</summary>
 	public long Started { get; private set; } = SuperuserHostState.Now();
@@ -85,6 +86,8 @@ public sealed class SuperuserMenuHost
 		Bump( "modules" );
 		Bump( "module" );
 		Bump( "commands" );
+		Bump( "addresses" );
+		foreach ( var list in _lists ) Bump( list );
 	}
 
 	// ---- Players coming and going
@@ -98,6 +101,7 @@ public sealed class SuperuserMenuHost
 		Bump( "players" );
 		Bump( "recent" );
 		Bump( "profile" );
+		Bump( "addresses" );
 		_changed = true;
 	}
 
@@ -235,6 +239,9 @@ public sealed class SuperuserMenuHost
 		return index < 0 ? "" : _listPermissions[index];
 	}
 
+	/// <summary>The permissions modules gave their menu lists (they make their holders staff).</summary>
+	public List<string> ListPermissions() => _listPermissions.ToList();
+
 	// ---- Each frame
 
 	public void Update( SuperuserHostState state, SuperuserHost host )
@@ -251,7 +258,31 @@ public sealed class SuperuserMenuHost
 		if ( !_changed || now - _pushedAt < PushSeconds ) return;
 		_pushedAt = now;
 		_changed = false;
-		foreach ( var subscriber in _subscribers.Values.ToList() ) Push( state, host, subscriber );
+		Enlist( state );
+		foreach ( var subscriber in _subscribers.Values.ToList() )
+		{
+			try
+			{
+				Push( state, host, subscriber );
+			}
+			catch ( Exception e )
+			{
+				if ( e.Message != _pushError ) Log.Warning( "Superuser: the menu's data couldn't be sent: " + e.Message );
+				_pushError = e.Message;
+			}
+		}
+	}
+
+	// Staff online whose menu hasn't said hello yet (made staff by a key, not a rank change) are fed all the same
+	void Enlist( SuperuserHostState state )
+	{
+		foreach ( var connection in state.Players() )
+		{
+			var key = connection.Id.ToString();
+			if ( _subscribers.ContainsKey( key ) || _subscribers.Count >= MaximumSubscribers ) continue;
+			var id = SuperuserHostState.PlayerId( connection );
+			if ( state.IsStaff( id ) ) _subscribers[key] = new SuperuserMenuSubscriber( connection, id );
+		}
 	}
 
 	/// <summary>Saves the seen players now (the host is going away).</summary>
@@ -289,7 +320,17 @@ public sealed class SuperuserMenuHost
 		}
 
 		var message = SuperuserMenuParts.Changes( state, host, this, subscriber );
-		if ( message is not null ) Send( host, subscriber.Connection, message );
+		if ( message is null ) return;
+		if ( message.Length > MaximumMessage )
+		{
+			// Nothing is marked sent: the parts go again with the next change, once a part shrinks or is split
+			subscriber.Discard();
+			Log.Warning( $"Superuser: the menu's data for {subscriber.SteamId} is {message.Length} characters, over {MaximumMessage}; not sent." );
+			return;
+		}
+
+		Send( host, subscriber.Connection, message );
+		subscriber.Commit();
 	}
 
 	// ---- Requests
@@ -307,6 +348,7 @@ public sealed class SuperuserMenuHost
 		else if ( _subscribers.ContainsKey( key ) ) Page( state, host, caller, id, request );
 	}
 
+	// The client's menu was made again: everything goes again with the next push (at most every few seconds)
 	void Hello( SuperuserHostState state, SuperuserHost host, Connection caller, string id )
 	{
 		var key = caller.Id.ToString();
@@ -316,9 +358,8 @@ public sealed class SuperuserMenuHost
 			_subscribers[key] = new SuperuserMenuSubscriber( caller, id );
 		}
 
-		var subscriber = _subscribers[key];
-		subscriber.Reset();
-		Push( state, host, subscriber );
+		_subscribers[key].Reset( RealTime.Now );
+		_changed = true;
 	}
 
 	void Page( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, SuperuserMenuRequest request )

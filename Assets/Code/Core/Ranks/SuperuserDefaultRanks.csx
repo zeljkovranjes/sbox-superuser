@@ -15,12 +15,12 @@ public static class SuperuserDefaultRanks
 			.Allow( SuperuserPermissions.Gag ).Allow( SuperuserPermissions.Punish ).Allow( SuperuserPermissions.EvasionBypass )
 			.Allow( SuperuserPermissions.Ungag ).Allow( SuperuserPermissions.ChatRead ).Allow( SuperuserPermissions.ReportsRead )
 			.Allow( SuperuserPermissions.ReportsHandle ).Allow( SuperuserPermissions.Screenshot ).Allow( SuperuserPermissions.AmendOwn )
-			.Allow( SuperuserPermissions.UnbanOwn ).Allow( SuperuserPermissions.Vanish ) );
+			.Allow( SuperuserPermissions.UnbanOwn ).Allow( SuperuserPermissions.Vanish ).Allow( SuperuserPermissions.PlayersView ) );
 		ranks.AddGroup( new SuperuserGroup( "admin", 50 ).Inherit( "moderator" )
 			.Allow( SuperuserPermissions.Ban ).Allow( SuperuserPermissions.Unban ).Allow( SuperuserPermissions.History )
 			.Allow( SuperuserPermissions.Amend ).Allow( SuperuserPermissions.BanIp )
 			.Allow( SuperuserPermissions.EvasionReview ).Allow( SuperuserPermissions.SettingsEdit )
-			.Allow( SuperuserPermissions.RanksManage ) );
+			.Allow( SuperuserPermissions.RanksManage ).Allow( SuperuserPermissions.ModulesView ) );
 		return ranks;
 	}
 }

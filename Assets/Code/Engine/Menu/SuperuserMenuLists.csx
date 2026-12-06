@@ -13,10 +13,10 @@ public static class SuperuserMenuLists
 		string list = request.List;
 		switch ( list )
 		{
-			case "players": return SuperuserMenuPlayerLists.Online( state, actor, request );
-			case "recent": return SuperuserMenuPlayerLists.Recent( state, menu, actor, request );
+			case "players": return !state.SeesPlayers( actor ) ? Failed( "You can't see the players." ) : SuperuserMenuPlayerLists.Online( state, actor, request );
+			case "recent": return !state.SeesPlayers( actor ) ? Failed( "You can't see the players." ) : SuperuserMenuPlayerLists.Recent( state, menu, actor, request );
 			case "restrictions": return Restrictions( state, actor, request );
-			case "profile": return SuperuserMenuPlayerLists.Profile( state, actor, request.Key );
+			case "profile": return !state.SeesPlayers( actor ) ? Failed( "You can't see players' profiles." ) : SuperuserMenuPlayerLists.Profile( state, actor, request.Key );
 			case "history": return Records( state, actor, request, false );
 			case "notes": return Records( state, actor, request, true );
 			case "addresses": return Addresses( state, actor, request );
@@ -35,12 +35,19 @@ public static class SuperuserMenuLists
 		return SuperuserMenuModuleLists.Owned( state, caller, actor, request );
 	}
 
+	/// <summary>Whether the actor may see bans in force, with their reason, actor and end: ban, unban or history.</summary>
+	public static bool SeesBans( SuperuserHostState state, string actor )
+		=> state.Has( actor, SuperuserPermissions.History ) || state.Has( actor, SuperuserPermissions.Ban ) || state.Has( actor, SuperuserPermissions.Unban );
+
+	/// <summary>Whether the actor may see gags' reason, actor and end (that a player is gagged, every machine knows): gag, ungag or history.</summary>
+	public static bool SeesGags( SuperuserHostState state, string actor )
+		=> state.Has( actor, SuperuserPermissions.History ) || state.Has( actor, SuperuserPermissions.Gag ) || state.Has( actor, SuperuserPermissions.Ungag );
+
 	// Bans need ban, unban or history; gags need gag, ungag or history. Newest first.
 	static JsonObject Restrictions( SuperuserHostState state, string actor, SuperuserMenuRequest request )
 	{
-		var history = state.Has( actor, SuperuserPermissions.History );
-		var bans = history || state.Has( actor, SuperuserPermissions.Ban ) || state.Has( actor, SuperuserPermissions.Unban );
-		var gags = history || state.Has( actor, SuperuserPermissions.Gag ) || state.Has( actor, SuperuserPermissions.Ungag );
+		var bans = SeesBans( state, actor );
+		var gags = SeesGags( state, actor );
 		if ( request.Key == "ban" ) gags = false;
 		else if ( request.Key == "gag" ) bans = false;
 		else if ( request.Key != "" ) return Failed( "Restrictions are \"ban\", \"gag\" or both." );
@@ -54,7 +61,7 @@ public static class SuperuserMenuLists
 			var record = records[i];
 			if ( !record.IsActive( now ) ) continue;
 			if ( record.Kind == SuperuserModerationKind.Ban ? !bans : !gags ) continue;
-			if ( !SuperuserMenuJson.Matches( request.Search, SuperuserMenuJson.Name( state, record.Target ), record.Target ) ) continue;
+			if ( request.Search != "" && !SuperuserMenuJson.Matches( request.Search, SuperuserMenuJson.Name( state, record.Target ), record.Target ) ) continue;
 			matches.Add( record );
 		}
 
