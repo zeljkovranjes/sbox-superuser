@@ -1,6 +1,6 @@
 /// <summary>
 /// One pooled row panel of a <see cref="SuperuserTable"/>: made once with a label per column (a player column: an
-/// avatar and a label) and handed a new row's cells as pages turn and data changes. Each label's text and each avatar
+/// avatar and a label; an icon column: a <see cref="SuperuserTableIconCell"/>) and handed a new row's cells as pages turn and data changes. Each label's text and each avatar
 /// is set only when it differs (no rebuild, no reload, nothing made per refresh). A click selects its row, a
 /// right-click asks the table for the row's menu, a double-click activates it.
 /// </summary>
@@ -12,6 +12,8 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 	List<SuperuserAvatar> _avatars = new List<SuperuserAvatar>();
 	// Per column, the tone class its label has now ("" for none)
 	List<string> _tones = new List<string>();
+	// Per column, the icons of an icon column (null for the others, whose label is in _cells)
+	List<SuperuserTableIconCell> _iconCells = new List<SuperuserTableIconCell>();
 
 	/// <summary>The key of the row it shows ("" while it shows none).</summary>
 	public string Key { get; private set; } = "";
@@ -36,6 +38,7 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 			_cells.Add( cell );
 			_avatars.Add( null );
 			_tones.Add( "" );
+			_iconCells.Add( null );
 			return;
 		}
 		var holder = AddChild<Sandbox.UI.Panel>( "table-cell" );
@@ -46,6 +49,18 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		name.AddClass( "player-name" );
 		_cells.Add( name );
 		_tones.Add( "" );
+		_iconCells.Add( null );
+	}
+
+	/// <summary>Adds a cell of state icons for an icon column, <paramref name="width"/> UI pixels wide.</summary>
+	public void AddIconCell( float width )
+	{
+		var cell = AddChild( new SuperuserTableIconCell() );
+		SuperuserTable.SizeCell( cell, width, false );
+		_cells.Add( null );
+		_avatars.Add( null );
+		_tones.Add( "" );
+		_iconCells.Add( cell );
 	}
 
 	/// <summary>Shows <paramref name="row"/> (null: none, the panel hides), on the alternate tone when <paramref name="alternate"/>.</summary>
@@ -63,6 +78,12 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 	// One cell: its text, avatar, tone and hover words, each set only when it differs
 	void ShowCell( int c, SuperuserTableRow row )
 	{
+		var icons = _iconCells[c];
+		if ( icons is not null )
+		{
+			icons.Set( row.CellAt( c ), row.ToneAt( c ), row.TipAt( c ) );
+			return;
+		}
 		var label = _cells[c];
 		var text = row.CellAt( c );
 		if ( label.Text != text ) label.Text = text;
