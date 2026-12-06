@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- Compiles every Superuser .csx the way the s&box editor does, against the installed engine and Sandbox game -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>disable</Nullable>
+		<SandboxManaged>$(SUPERUSER_SANDBOX_MANAGED)</SandboxManaged>
+		<SandboxManaged Condition="'$(SandboxManaged)' == ''">$(HOME)/.local/share/Steam/steamapps/common/sbox/bin/managed</SandboxManaged>
+	</PropertyGroup>
+
+	<!-- Compiled against the installed s&box, never copied: every run loads the engine as it is now (Program.cs) -->
+	<ItemGroup>
+		<Reference Include="Breen" Private="false"><HintPath>$(SandboxManaged)/Breen.dll</HintPath></Reference>
+		<Reference Include="Sandbox.Compiling" Private="false"><HintPath>$(SandboxManaged)/Sandbox.Compiling.dll</HintPath></Reference>
+		<Reference Include="Microsoft.CodeAnalysis" Private="false"><HintPath>$(SandboxManaged)/Microsoft.CodeAnalysis.dll</HintPath></Reference>
+		<Reference Include="Microsoft.CodeAnalysis.CSharp" Private="false"><HintPath>$(SandboxManaged)/Microsoft.CodeAnalysis.CSharp.dll</HintPath></Reference>
+	</ItemGroup>
+
+	<Target Name="RequireSandbox" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(SandboxManaged)/Breen.dll')">
+		<Error Text="Breen.dll not found in '$(SandboxManaged)': set SUPERUSER_SANDBOX_MANAGED to s&amp;box's bin/managed folder." />
+	</Target>
+
+</Project>
