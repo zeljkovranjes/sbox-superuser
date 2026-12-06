@@ -19,6 +19,14 @@ public static class SuperuserCommands
 			case "help": return Help( state, actor, arguments );
 			case "claim": return state.Claim.Run( state, host, actor, arguments.Text( "code" ) );
 			case "rank": return SuperuserRankActions.Rank( state, host, actor, arguments );
+			case "kick": return SuperuserModerationActions.Kick( state, actor, arguments );
+			case "ban": return SuperuserModerationActions.Restrict( state, host, actor, arguments, SuperuserModerationKind.Ban );
+			case "gag": return SuperuserModerationActions.Restrict( state, host, actor, arguments, SuperuserModerationKind.VoiceGag );
+			case "unban": return SuperuserModerationActions.Lift( state, host, actor, arguments, SuperuserModerationKind.Ban );
+			case "ungag": return SuperuserModerationActions.Lift( state, host, actor, arguments, SuperuserModerationKind.VoiceGag );
+			case "warn": return SuperuserModerationActions.Warn( state, host, actor, arguments );
+			case "note": return SuperuserModerationActions.Note( state, actor, arguments );
+			case "history": return SuperuserModerationActions.History( state, arguments );
 		}
 
 		return SuperuserCommandResult.Refused( "unsupported", $"/{name} has no handler." );
@@ -26,11 +34,23 @@ public static class SuperuserCommands
 
 	static List<SuperuserCommandDescriptor> Descriptors()
 	{
+		var players = SuperuserTargetPolicy.PunitiveOnlinePlayer;
 		var anyone = SuperuserTargetPolicy.PunitiveAnyPlayer;
 		return new List<SuperuserCommandDescriptor>
 		{
 			Read( "help", SuperuserPermissions.Help, "List your commands, or explain one." ).Argument( SuperuserArgumentDescriptor.Text( "command", "The command to explain." ).Optional() ),
 			Change( "rank", SuperuserPermissions.RanksManage, "Set a player's rank (player, a group, or owner).", anyone ).Argument( SuperuserArgumentDescriptor.Text( "rank", "The rank to give." ) ),
+			Change( "kick", SuperuserPermissions.Kick, "Remove a player from the server.", players ).Argument( Reason() ),
+			Change( "ban", SuperuserPermissions.Ban, "Ban a player, online or not, for a length of time or for good.", anyone ).Argument( Length() ).Argument( Reason() ),
+			Change( "unban", SuperuserPermissions.Unban, "Lift a player's ban.", SuperuserTargetPolicy.AnyPlayer ).Argument( Reason() ),
+			Change( "gag", SuperuserPermissions.Gag, "Stop everyone hearing a player's voice for a length of time.", anyone ).Argument( Length() ).Argument( Reason() ),
+			Change( "ungag", SuperuserPermissions.Ungag, "Lift a player's gag.", SuperuserTargetPolicy.AnyPlayer ).Argument( Reason() ),
+			Change( "warn", SuperuserPermissions.Warn, "Warn a player; enough warnings punish on their own.", anyone ).Argument( Reason() ),
+			Change( "note", SuperuserPermissions.Note, "Leave a note on a player for staff; they never see it.", anyone )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "text", "The note." ) ),
+			Read( "history", SuperuserPermissions.History, "A player's bans, gags, warnings, notes and kicks, newest first." )
+				.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose history.", SuperuserTargetPolicy.AnyPlayer ) )
+				.Argument( SuperuserArgumentDescriptor.Integer( "page", "The page, from 1." ).Between( 1, 1000 ).Optional() ),
 		};
 	}
 
@@ -40,6 +60,10 @@ public static class SuperuserCommands
 	static SuperuserCommandDescriptor Change( string name, string permission, string description, SuperuserTargetPolicy policy )
 		=> new SuperuserCommandDescriptor( name, permission, description, SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", policy ) );
+
+	static SuperuserArgumentDescriptor Reason() => SuperuserArgumentDescriptor.Remainder( "reason", "Why, for the record and the player." ).Optional();
+
+	static SuperuserArgumentDescriptor Length() => SuperuserArgumentDescriptor.Duration( "length", "How long: 30m, 2h, 7d or perm." );
 
 	static SuperuserCommandResult Help( SuperuserHostState state, string actor, SuperuserArguments arguments )
 	{
