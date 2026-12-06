@@ -12,6 +12,7 @@ public sealed class CAnticheatSpawnCheck : CAnticheatSandboxSpawnCheck
 
 	const int MostGroups = 256;
 	const int MostPending = 4096;
+	const string CloudKinds = "outline,sky,fog,postprocess";
 
 	CAnticheatRate _dupes = new CAnticheatRate();
 	List<Component> _found = new List<Component>();
@@ -30,7 +31,9 @@ public sealed class CAnticheatSpawnCheck : CAnticheatSandboxSpawnCheck
 
 	public override void Define()
 	{
-		Setting( "kinds", "list", "Blocked in dupes and packages", "Kinds of components a dupe or cloud package may not bring: outline, lights, sky, fog, postprocess, cameras.", 0, 0, "", CAnticheatVisuals.Kinds, "", false );
+		Setting( "kinds", "list", "Blocked in dupes", "Kinds of components a dupe may not bring: outline, lights, sky, fog, postprocess, cameras.", 0, 0, "", CAnticheatVisuals.Kinds, "", false );
+		// Cloud lamps and signs carry lights on purpose: packages are held only to what sees through walls or blinds
+		Setting( "kinds.cloud", "list", "Blocked in cloud packages", "Kinds of components a cloud package may not bring: outline, lights, sky, fog, postprocess, cameras.", 0, 0, "", CloudKinds, "", false );
 		Setting( "packages", "list", "Allowed cloud packages", "Cloud packages players may spawn (org.name, or org.* for a whole organisation); empty allows every package.", 0, 0, "", "", "", false );
 		Setting( "dupe.size", "integer", "Largest dupe (KB)", "A dupe whose saved form is bigger than this is refused.", 16, 8192, "2048", "1024", "512", false );
 		Setting( "dupes", "integer", "Dupes per minute", "Dupes one player may spawn in a minute.", 1, 120, "20", "10", "5", false );
@@ -122,7 +125,7 @@ public sealed class CAnticheatSpawnCheck : CAnticheatSandboxSpawnCheck
 	void Visuals( Connection player, GameObject root, ISpawner spawner, string source )
 	{
 		if ( _groups.Count >= MostGroups ) return;
-		Kinds();
+		Kinds( source == "dupe" ? "kinds" : "kinds.cloud" );
 		CAnticheatVisuals.Find( root, _kinds, source == "dupe", MostLooked, _found );
 		if ( _found.Count == 0 ) return;
 		var group = _groups.Count;
@@ -166,10 +169,10 @@ public sealed class CAnticheatSpawnCheck : CAnticheatSandboxSpawnCheck
 			if ( _found[i].IsValid() ) _found[i].Destroy();
 	}
 
-	void Kinds()
+	void Kinds( string setting )
 	{
 		_kinds.Clear();
-		var parts = Text( "kinds" ).Split( ',' );
+		var parts = Text( setting ).Split( ',' );
 		for ( int i = 0; i < parts.Length && i < 16; i++ )
 		{
 			var kind = parts[i].Trim().ToLowerInvariant();
