@@ -31,18 +31,21 @@ public sealed class SuperuserMenuFakePlayers
 	int _seed = 12345;
 	bool _made;
 
-	// Made-up players with a ban or gag (Steam IDs 76561198000001000 + i), shared with the logs
-	static readonly string[] MadeUpNames = new string[] { "Otto", "Cletus", "Gil", "Hans", "Disco Stu", "Sideshow Mel", "Duffman", "Lenny", "Carl", "Wiggum", "Lou", "Troy", "Lionel", "Patty", "Selma", "Dolph", "Kirk", "Luann" };
-	static readonly string[] Reasons = new string[] { "ban evasion", "cheating: aimbot", "prop spam", "mic spam", "racism in voice", "griefing builds", "exploiting the physgun", "harassing players" };
+	// Made-up players with a ban or gag (Steam IDs 76561198000001000 + i), shared with the logs (consts: a static array
+	// in a script class throws in its type initializer on hotload)
+	const string MadeUpNames = "Otto,Cletus,Gil,Hans,Disco Stu,Sideshow Mel,Duffman,Lenny,Carl,Wiggum,Lou,Troy,Lionel,Patty,Selma,Dolph,Kirk,Luann";
+	const int MadeUpPlayers = 18;
+	const string Reasons = "ban evasion,cheating: aimbot,prop spam,mic spam,racism in voice,griefing builds,exploiting the physgun,harassing players";
+	const int ReasonCount = 8;
 
 	/// <summary>The name of made-up player <paramref name="i"/> (any number; they repeat).</summary>
-	public static string MadeUpName( int i ) => MadeUpNames[i % MadeUpNames.Length];
+	public static string MadeUpName( int i ) => MadeUpNames.Split( ',' )[i % MadeUpPlayers];
 
-	/// <summary>The Steam ID of made-up player <paramref name="i"/> (0 to the number of names).</summary>
-	public static string MadeUpId( int i ) => (76561198000001000L + i % MadeUpNames.Length).ToString();
+	/// <summary>The Steam ID of made-up player <paramref name="i"/> (any number; they repeat).</summary>
+	public static string MadeUpId( int i ) => (76561198000001000L + i % MadeUpPlayers).ToString();
 
 	/// <summary>How many made-up players there are.</summary>
-	public static int MadeUpCount() => MadeUpNames.Length;
+	public static int MadeUpCount() => MadeUpPlayers;
 
 	/// <summary>Whether the last <see cref="Apply"/> was refused.</summary>
 	public bool Failed { get; private set; }
@@ -236,7 +239,7 @@ public sealed class SuperuserMenuFakePlayers
 				Refresh( record, now );
 				if ( record.State != "active" || (query.Key != "" && record.Kind != query.Key) ) continue;
 				var restriction = Restriction( _people[pair.Key], record );
-				if ( Matches( restriction, query.Search ) ) found.Add( restriction );
+				if ( Shows( restriction, query.Search ) ) found.Add( restriction );
 			}
 		}
 		// Newest first (a short insertion sort: a list of script objects can't take a lambda sort)
@@ -270,7 +273,7 @@ public sealed class SuperuserMenuFakePlayers
 		return restriction;
 	}
 
-	static bool Matches( SuperuserMenuRestriction restriction, string search )
+	static bool Shows( SuperuserMenuRestriction restriction, string search )
 	{
 		if ( string.IsNullOrEmpty( search ) ) return true;
 		var ignore = System.StringComparison.OrdinalIgnoreCase;
@@ -638,7 +641,7 @@ public sealed class SuperuserMenuFakePlayers
 			var expires = days == 0 ? 0 : now + (days * 24 * 60 - i * 17) * TicksPerMinute;
 			var person = Person( MadeUpId( i ), MadeUpName( i ) );
 			person.LastSeenTicks = created;
-			Past( person.SteamId, Next( 5 ) == 0 ? "gag" : "ban", Reasons[Next( Reasons.Length )], Next( 2 ) == 0 ? "Lisa" : "Edna", created, expires );
+			Past( person.SteamId, Next( 5 ) == 0 ? "gag" : "ban", Reasons.Split( ',' )[Next( ReasonCount )], Next( 2 ) == 0 ? "Lisa" : "Edna", created, expires );
 		}
 	}
 
