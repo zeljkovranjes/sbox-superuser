@@ -28,6 +28,8 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 	// The bar's last change while the host hasn't answered: once it has, the bar shows the host's values again (a
 	// refused change puts the control back)
 	int _waiting;
+	// The newest flag the bar has seen (null before the first answer: nothing is new then)
+	string _lastFlag;
 
 	public override string Id() => "canticheat";
 	public override string Title() => "CAnticheat";
@@ -159,6 +161,17 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 		var flags = (int)CAnticheatUi.Number( item, "flags24h" );
 		_flags.Text = flags == 1 ? "1 flag in 24 h" : flags + " flags in 24 h";
 		_flags.SetClass( "warn", flags > 0 );
+		Notice( CAnticheatUi.Text( item, "lastId" ), CAnticheatUi.Text( item, "lastText" ) );
+	}
+
+	// A flag newer than the last one seen while CAnticheat is on screen: a toast with a way to its evidence
+	void Notice( string id, string text )
+	{
+		var seen = _lastFlag;
+		_lastFlag = id;
+		if ( seen is null || id == "" || id == seen ) return;
+		System.Action open = () => { CAnticheatEvidencePanel.Show( _body, id ); };
+		SuperuserToasts.Show( _body, "CAnticheat: " + text, "warn", "Evidence", open );
 	}
 
 	void ShowChecks( SuperuserMenuPage page )
@@ -202,10 +215,16 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 		Open( key );
 	}
 
-	/// <summary>Opens the window of check <paramref name="key"/> ("" just shows the section).</summary>
+	/// <summary>Opens the window of check <paramref name="key"/>, or with "flag:&lt;id&gt;" that flag's evidence ("" just shows the section).</summary>
 	public override void Open( string key )
 	{
 		if ( _body is null || (key ?? "") == "" ) return;
+		if ( key.StartsWith( "flag:" ) )
+		{
+			CAnticheatEvidencePanel.Show( _body, key.Substring( 5 ) );
+			return;
+		}
+
 		for ( int i = 0; i < _windows.Count; i++ )
 		{
 			if ( !_windows[i].IsValid() || _windows[i].Check != key ) continue;
