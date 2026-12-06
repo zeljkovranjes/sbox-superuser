@@ -202,6 +202,13 @@ public sealed class SuperuserHostState
 		Modules.Join( this, connection );
 	}
 
+	/// <summary>After the modules (re)started: the new instances hear OnJoin for every player already online.</summary>
+	public void RejoinModules()
+	{
+		foreach ( var connection in Connection.All )
+			if ( _joined.Contains( connection.Id.ToString() ) ) Modules.Join( this, connection );
+	}
+
 	/// <summary>
 	/// The engine says a connection went away (left, kicked or timed out). It tells the host while the connection still
 	/// knows its Steam ID; polling only finds a departure after the engine forgot it, when its Steam ID reads 0.

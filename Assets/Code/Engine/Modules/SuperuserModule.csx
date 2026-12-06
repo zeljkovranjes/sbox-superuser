@@ -63,7 +63,7 @@ public class SuperuserModule
 	{
 	}
 
-	/// <summary>On the host: a player finished joining (banned players never get here).</summary>
+	/// <summary>On the host: a player finished joining (banned players never get here). A module that starts while players are online gets this for each of them first.</summary>
 	public virtual void OnJoin( Connection player )
 	{
 	}
