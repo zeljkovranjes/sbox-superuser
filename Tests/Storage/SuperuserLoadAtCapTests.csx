@@ -4,6 +4,7 @@ public sealed class SuperuserLoadAtCapState
 	public SuperuserModerationLedger Ledger;
 	public SuperuserReportBook Book;
 	public SuperuserRanks Ranks;
+	public List<SuperuserAuditEntry> Audit;
 	public int Stage;
 	public string Text = "";
 	public SuperuserStepReader Reader;
@@ -17,7 +18,8 @@ public sealed class SuperuserLoadAtCapState
 public static class SuperuserLoadAtCapTests
 {
 	public const int StepBudget = 4000000;
-	const int Kinds = 3;
+	const int Kinds = 4;
+	const long Noon = 1796472000;
 
 	public static SuperuserLoadAtCapState Prepare()
 	{
@@ -46,6 +48,12 @@ public static class SuperuserLoadAtCapTests
 			cap.Ranks.AddUser( user );
 		}
 
+		cap.Audit = new List<SuperuserAuditEntry>();
+		var arguments = new string( 'Ж', SuperuserAuditEntry.MaximumArgumentsLength );
+		var name = new string( 'Ж', SuperuserAuditEntry.MaximumNameLength );
+		for ( var i = 0; i < SuperuserAuditFormat.MaximumEntriesPerFile; i++ )
+			cap.Audit.Add( SuperuserAuditEntry.Create( i.ToString( "x8" ), SuperuserAuditStage.Outcome, Noon + i, Player( 0 ), name, "admin.players.ban",
+				arguments, new List<string> { Player( i ), Player( i + 1 ) }, "success", reason ) );
 		return cap;
 	}
 
@@ -66,7 +74,7 @@ public static class SuperuserLoadAtCapTests
 	public static List<string> Run( SuperuserLoadAtCapState cap )
 	{
 		var failures = new List<string>();
-		var expected = new List<string> { "moderation 5000", "reports 1000", "ranks 4000 players" };
+		var expected = new List<string> { "moderation 5000", "reports 1000", "ranks 4000 players", "audit 1000" };
 		for ( var i = 0; i < Kinds; i++ )
 			if ( i >= cap.Results.Count || cap.Results[i] != expected[i] ) failures.Add( $"LoadAtCap: expected {expected[i]}, got {(i < cap.Results.Count ? cap.Results[i] : "nothing")}" );
 		return failures;
@@ -76,21 +84,25 @@ public static class SuperuserLoadAtCapTests
 	{
 		if ( kind == 0 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserModerationFormat.Kind, 1, 1, SuperuserModerationFormat.Write( cap.Ledger ) ) );
 		if ( kind == 1 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserReportsFormat.Kind, 1, 1, SuperuserReportsFormat.Write( cap.Book ) ) );
-		return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserRanksFormat.Kind, 1, 1, SuperuserRanksFormat.Write( cap.Ranks ) ) );
+		if ( kind == 2 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserRanksFormat.Kind, 1, 1, SuperuserRanksFormat.Write( cap.Ranks ) ) );
+		return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserAuditFormat.Kind, 1, 1, SuperuserAuditFormat.Write( "2026-12-05", cap.Audit ) ) );
 	}
 
 	static SuperuserStepReader Reader( SuperuserLoadAtCapState cap, int kind )
 	{
 		if ( kind == 0 ) return new SuperuserModerationReader( SuperuserDocumentFormat.Read( cap.Text, SuperuserModerationFormat.Kind, 1 ).Document.Data );
 		if ( kind == 1 ) return new SuperuserReportsReader( SuperuserDocumentFormat.Read( cap.Text, SuperuserReportsFormat.Kind, 1 ).Document.Data );
-		return new SuperuserRanksReader( SuperuserDocumentFormat.Read( cap.Text, SuperuserRanksFormat.Kind, 1 ).Document.Data );
+		if ( kind == 2 ) return new SuperuserRanksReader( SuperuserDocumentFormat.Read( cap.Text, SuperuserRanksFormat.Kind, 1 ).Document.Data );
+		return new SuperuserAuditReader( SuperuserDocumentFormat.Read( cap.Text, SuperuserAuditFormat.Kind, 1 ).Document.Data, "2026-12-05" );
 	}
 
 	static string Count( SuperuserLoadAtCapState cap, int kind )
 	{
 		if ( kind == 0 ) return "moderation " + (cap.Reader as SuperuserModerationReader).Ledger.Count;
 		if ( kind == 1 ) return "reports " + (cap.Reader as SuperuserReportsReader).Book.Count;
-		return "ranks " + (cap.Reader as SuperuserRanksReader).Ranks.Users().Count + " players";
+		if ( kind == 2 ) return "ranks " + (cap.Reader as SuperuserRanksReader).Ranks.Users().Count + " players";
+		var audit = cap.Reader as SuperuserAuditReader;
+		return audit.Skipped == 0 ? "audit " + audit.Entries.Count : audit.Problems[0];
 	}
 
 	static string Player( int index ) => "765611990" + (10000000 + index);
