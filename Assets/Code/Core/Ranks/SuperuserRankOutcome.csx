@@ -7,7 +7,7 @@ public enum SuperuserRankOutcome
 	Denied,
 	/// <summary>The target's rank is higher, or equal while equal ranks may not act on each other.</summary>
 	Immune,
-	/// <summary>The target is an owner and the actor isn't.</summary>
+	/// <summary>The target is an owner: only the server console acts on owners.</summary>
 	OwnerProtected,
 	/// <summary>The actor targeted themself with an action against a player.</summary>
 	SelfTarget,

@@ -73,7 +73,7 @@ public static class SuperuserArgumentParser
 			case SuperuserArgumentKind.Integer:
 				if ( !IsInteger( text ) ) break;
 				var integer = ReadInteger( text );
-				if ( !InBounds( argument, integer ) ) break;
+				if ( !InIntegerBounds( argument, integer ) ) break;
 				values.PutInteger( name, integer );
 				return null;
 
@@ -211,6 +211,19 @@ public static class SuperuserArgumentParser
 
 	static bool InBounds( SuperuserArgumentDescriptor argument, double value )
 		=> !argument.HasBounds || (value >= argument.Minimum && value <= argument.Maximum);
+
+	// Exact for whole numbers: a long past 2^53 rounds when made a double, so a tie is settled on the long itself
+	static bool InIntegerBounds( SuperuserArgumentDescriptor argument, long value )
+		=> !argument.HasBounds || (Compare( value, argument.Minimum ) >= 0 && Compare( value, argument.Maximum ) <= 0);
+
+	// The parser reads at most 18 digits, so a tie leaves the bound whole and inside a long's range
+	static int Compare( long value, double bound )
+	{
+		var rounded = (double)value;
+		if ( rounded != bound ) return rounded < bound ? -1 : 1;
+		var whole = (long)bound;
+		return value < whole ? -1 : (value > whole ? 1 : 0);
+	}
 
 	static string Bounds( SuperuserArgumentDescriptor argument )
 	{
