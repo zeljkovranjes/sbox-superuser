@@ -1,9 +1,10 @@
 /// <summary>
 /// Bait player: a citizen model the host keeps under the floor a few steps in front of one watched player at a time,
-/// sliding from side to side. It is under the world and see-through, with no collision, shadow or player component,
-/// so nothing in Sandbox treats it as a player and an honest player never sees it; an ESP or aimbot reading the
-/// scene's models does. Following it with the view while it slides (the eyes on its head and turning with it), or
-/// firing at it, is what only those tools do. Off by default.
+/// sliding from side to side. It is under solid world geometry (never hanging in open air under a bridge, balcony or
+/// upper floor) and see-through, with no collision, shadow or player component, so nothing in Sandbox treats it as a
+/// player and an honest player never sees it; an ESP or aimbot reading the scene's models does. Following it with the
+/// view while it slides (the eyes on its head and turning in the same direction), or firing at it, is what only those
+/// tools do. Off by default.
 /// </summary>
 public sealed class CAnticheatBaitCheck : CAnticheatCheck
 {
@@ -14,8 +15,10 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 	const double SweepSeconds = 8;
 	const float HeadHeight = 64f;
 	const float FloorReach = 400f;
+	const float VoidReach = 2048f;
 	const double Window = 10;
 	const double TurnStep = 0.3;
+	const int MostPlayers = 256;
 
 	GameObject _bait;
 	Connection _target;
@@ -25,6 +28,7 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 	bool _hasAnchor;
 	float _lastPitch;
 	float _lastYaw;
+	double _lastBaitYaw;
 	bool _hasLast;
 	CAnticheatRate _rate = new CAnticheatRate();
 	List<Connection> _online = new List<Connection>();
@@ -53,7 +57,7 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 		var now = (double)RealTime.Now;
 		if ( _target is null || !Watching( _target ) || now - _targetSince >= Number( "rotate" ) ) Pick( now );
 		var controller = Controller( scene, _target );
-		if ( controller is null || controller.Mode is Sandbox.Movement.SitMoveMode )
+		if ( controller is null || controller.GameObject.Root != controller.GameObject || controller.Mode is Sandbox.Movement.SitMoveMode )
 		{
 			Hide();
 			return;
@@ -69,7 +73,11 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 	{
 		_online.Clear();
 		foreach ( var connection in Connection.All )
+		{
+			if ( _online.Count >= MostPlayers ) break;
 			if ( Watching( connection ) ) _online.Add( connection );
+		}
+
 		_targetSince = now;
 		_hasAnchor = false;
 		_hasLast = false;
@@ -77,7 +85,7 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 		_target = _online.Count == 0 ? null : _online[_next++ % _online.Count];
 	}
 
-	// Under the floor in front of the player, sliding along a fixed line so tracking it doesn't spin it away
+	// Under solid world floor in front of the player, sliding at constant speed along an anchored line
 	bool Place( Scene scene, PlayerController controller, double now )
 	{
 		var facing = controller.EyeAngles.WithPitch( 0 ).ToRotation().Forward;
@@ -90,10 +98,13 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 		}
 
 		var side = new Vector3( -_anchorForward.y, _anchorForward.x, 0 );
-		var slide = (float)Math.Sin( (now - _sweepAt) * 2 * Math.PI / SweepSeconds ) * Sweep;
-		var spot = controller.WorldPosition + _anchorForward * Ahead + side * slide + Vector3.Up * 32f;
-		var floor = scene.Trace.Ray( spot, spot + Vector3.Down * FloorReach ).WithoutTags( "player", "trigger" ).Run();
-		if ( !floor.Hit )
+		var phase = ((now - _sweepAt) % SweepSeconds) / SweepSeconds;
+		if ( phase < 0 ) phase += 1.0;
+		var wave = phase < 0.5 ? phase * 4.0 - 1.0 : 3.0 - phase * 4.0;
+		var spot = controller.WorldPosition + _anchorForward * Ahead + side * ((float)wave * Sweep) + Vector3.Up * 32f;
+		var floor = scene.Trace.Ray( spot, spot + Vector3.Down * FloorReach ).IgnoreDynamic().WithoutTags( "player", "trigger", "playerclip", "ragdoll" ).Run();
+		var pos = floor.EndPosition + Vector3.Down * Below;
+		if ( !floor.Hit || !Occluded( scene, controller.EyePosition, pos + Vector3.Up * HeadHeight ) )
 		{
 			Hide();
 			return false;
@@ -101,23 +112,39 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 
 		var bait = Bait( scene );
 		if ( bait is null ) return false;
-		bait.WorldPosition = floor.EndPosition + Vector3.Down * Below;
+		bait.WorldPosition = pos;
 		bait.WorldRotation = Rotation.LookAt( -_anchorForward );
 		var keeper = bait.Components.Get<CAnticheatBaitKeeper>();
-		if ( keeper is not null ) keeper.MovedAt = now;
+		if ( keeper is not null ) keeper.Keep();
 		return true;
 	}
 
-	// The view on the bait's head while turning with it: a tracking sample
+	// Solid world between eyes and bait head, and not hanging in open air above a lower room, bridge or ground
+	static bool Occluded( Scene scene, Vector3 eyes, Vector3 head )
+	{
+		var sight = scene.Trace.Ray( eyes, head ).IgnoreDynamic().WithoutTags( "player", "trigger", "playerclip", "ragdoll" ).Run();
+		if ( !sight.Hit || sight.Fraction >= 0.95f ) return false;
+		var under = scene.Trace.Ray( head, head + Vector3.Down * VoidReach ).IgnoreDynamic().WithoutTags( "player", "trigger", "playerclip", "ragdoll" ).Run();
+		return under.StartedSolid || !under.Hit;
+	}
+
+	// The view on the bait's head while turning in the same horizontal direction as the bait's sweep
 	void Sample( PlayerController controller, double now )
 	{
 		var eyes = controller.EyePosition;
 		var angles = controller.EyeAngles;
-		var turned = _hasLast ? Math.Abs( Delta( angles.yaw, _lastYaw ) ) + Math.Abs( Delta( angles.pitch, _lastPitch ) ) : 0;
+		var baitYaw = BaitYaw( eyes );
+		var hadLast = _hasLast;
+		var dYaw = hadLast ? SignedDelta( _lastYaw, angles.yaw ) : 0;
+		var dPitch = hadLast ? Math.Abs( SignedDelta( _lastPitch, angles.pitch ) ) : 0;
+		var dBait = hadLast ? SignedDelta( _lastBaitYaw, baitYaw ) : 0;
 		_lastPitch = angles.pitch;
 		_lastYaw = angles.yaw;
+		_lastBaitYaw = baitYaw;
 		_hasLast = true;
-		if ( turned < TurnStep || Off( eyes, angles.ToRotation().Forward ) > Number( "lock" ) ) return;
+		if ( !hadLast || Math.Abs( dYaw ) + dPitch < TurnStep ) return;
+		if ( Math.Abs( dBait ) >= 0.1 && dYaw * dBait <= 0 ) return;
+		if ( Off( eyes, angles.ToRotation().Forward ) > Number( "lock" ) ) return;
 		var tracked = _rate.Hit( _target.Id.ToString() + "|track", now, Window );
 		if ( tracked < (int)Number( "tracked" ) ) return;
 		var facts = new CAnticheatFacts()
@@ -154,21 +181,34 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 		return Math.Acos( cos ) * 180.0 / Math.PI;
 	}
 
-	static double Delta( float a, float b )
+	double BaitYaw( Vector3 from )
 	{
-		var step = Math.Abs( (double)a - b ) % 360.0;
-		return step > 180 ? 360 - step : step;
+		var to = _bait.WorldPosition + Vector3.Up * HeadHeight - from;
+		return Math.Atan2( to.y, to.x ) * 180.0 / Math.PI;
+	}
+
+	static double SignedDelta( double from, double to )
+	{
+		var d = (to - from) % 360.0;
+		if ( d > 180.0 ) d -= 360.0;
+		if ( d < -180.0 ) d += 360.0;
+		return d;
 	}
 
 	static PlayerController Controller( Scene scene, Connection player )
 	{
 		if ( player is null ) return null;
+		var seen = 0;
 		foreach ( var controller in scene.GetAllComponents<PlayerController>() )
+		{
+			if ( ++seen > MostPlayers ) break;
 			if ( controller.GameObject.Network.Owner == player ) return controller;
+		}
+
 		return null;
 	}
 
-	// The bait: made and networked when missing (a cleanup took it, or the first tick)
+	// Ephemeral and host-owned: host departure destroys it cleanly (no orphan after migration); the successor makes a fresh one if enabled
 	GameObject Bait( Scene scene )
 	{
 		if ( _bait is not null && _bait.IsValid() && !_bait.IsDestroyed ) return _bait;
@@ -182,8 +222,8 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 		body.RenderType = ModelRenderer.ShadowRenderType.Off;
 		var keeper = bait.Components.Create<CAnticheatBaitKeeper>();
 		keeper.Flags = keeper.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
-		keeper.MovedAt = RealTime.Now;
-		bait.NetworkSpawn( true, null );
+		keeper.Keep();
+		bait.NetworkSpawn();
 		_bait = bait;
 		return bait;
 	}

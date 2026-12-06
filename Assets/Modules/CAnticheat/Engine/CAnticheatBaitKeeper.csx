@@ -4,14 +4,20 @@
 /// </summary>
 public sealed class CAnticheatBaitKeeper : Component
 {
-	const double IdleSeconds = 2;
+	const double IdleSeconds = 1.5;
 
-	/// <summary>When the bait check last moved it (RealTime).</summary>
-	public double MovedAt { get; set; }
+	double _idle;
+
+	/// <summary>Tells the keeper the bait check moved it on this tick.</summary>
+	public void Keep()
+	{
+		_idle = 0;
+	}
 
 	protected override void OnUpdate()
 	{
-		if ( IsProxy || RealTime.Now - MovedAt <= IdleSeconds ) return;
-		GameObject.Destroy();
+		if ( IsProxy ) return;
+		_idle += Math.Min( (double)Time.Delta, 0.1 );
+		if ( _idle >= IdleSeconds ) GameObject.Destroy();
 	}
 }
