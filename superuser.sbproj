@@ -1,0 +1,21 @@
+{
+  "Title": "Superuser",
+  "Type": "addon",
+  "Org": "local",
+  "Ident": "superuser",
+  "Schema": 1,
+  "IncludeSourceFiles": false,
+  "Resources": null,
+  "PackageReferences": [],
+  "EditorReferences": null,
+  "Mounts": null,
+  "IsStandaloneOnly": false,
+  "AI": {
+    "EnableMcpCommunication": true
+  },
+  "Metadata": {
+    "StartupScene": "scenes/testing_scene.scene",
+    "ParentPackage": "facepunch.sandbox",
+    "Summary": "Server administration for Sandbox: ranks, moderation, gameplay settings and add-ons such as CAnticheat."
+  }
+}
