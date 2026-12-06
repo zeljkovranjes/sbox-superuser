@@ -101,7 +101,8 @@ public static class SuperuserSettingActions
 		return null;
 	}
 
-	// The game's own settings, through its adapter: no rank overrides, and the game keeps the value
+	// The game's own settings, through its adapter: no rank overrides, and the game keeps the value. A setting the
+	// adapter lists without a value (it can't read it) changes without an Undo line.
 	static SuperuserCommandResult Game( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string key, string value, string rank )
 	{
 		var item = state.Settings.GameSetting( host, key );
@@ -109,6 +110,7 @@ public static class SuperuserSettingActions
 		var decision = state.Resolver.MayChangeSetting( actor, key );
 		if ( !decision.IsAllowed ) return Refused( "denied", decision.Reason );
 		if ( rank != "" ) return Refused( "invalid", $"{key} is the game's own setting: it has one value for everyone, so ranks can't have their own." );
+		var known = item["value"] is not null;
 		var old = SuperuserSettings.Text( item, "value" );
 		if ( item["default"] is null && value is null ) return Refused( "invalid", $"The game gives no default for {key}; set a value instead." );
 		var described = SuperuserSettings.GameDefinition( item );
@@ -117,12 +119,13 @@ public static class SuperuserSettingActions
 		var problem = described.Refusal( typed );
 		if ( problem is not null ) return Refused( "invalid", problem );
 		var wanted = described.Canonical( typed );
-		if ( wanted == old ) return Refused( "nochange", $"{key} is already {Show( old )}." );
+		if ( known && wanted == old ) return Refused( "nochange", $"{key} is already {Show( old )}." );
 		var unsaved = state.Journal.WriteIntent( state.Store );
 		if ( unsaved is not null ) return Refused( "failed", "Not saved: " + unsaved );
 		problem = host.Adapter.ChangeGameSetting( caller, key, wanted );
 		if ( problem is not null ) return Refused( "invalid", problem );
 		state.Settings.Changed();
+		if ( !known ) return SuperuserCommandResult.Success( $"{key} is now {Show( wanted )}. The game doesn't say what it was before, so there's no Undo." );
 		return SuperuserCommandResult.Undoable( $"{key} is now {Show( wanted )} (was {Show( old )}).", $"set {key} {Quote( old )}" );
 	}
 
