@@ -320,6 +320,22 @@ public static class Superuser
 		return State().Data.Ranks.Group( id ) is not null;
 	}
 
+	/// <summary>
+	/// Whether <paramref name="actor"/> may decide things for a whole rank: true for the console (null) and owners;
+	/// otherwise the rank must be a group below the actor's level ("owner" never is). The rule per-rank settings use.
+	/// </summary>
+	public static bool RankBelow( Connection actor, string rank )
+	{
+		if ( actor is null ) return true;
+		var id = SuperuserHostState.PlayerId( actor );
+		var state = State();
+		if ( id is null || state.Resolver is null ) return false;
+		var mine = state.Resolver.RankGroup( id );
+		if ( mine == SuperuserGroup.OwnerId || mine == SuperuserRankResolver.Console ) return true;
+		if ( rank == SuperuserGroup.OwnerId || state.Data.Ranks.Group( rank ) is null ) return false;
+		return state.Resolver.GroupLevel( rank ) < state.Resolver.Immunity( id );
+	}
+
 	/// <summary>A line in the player's chat box.</summary>
 	public static void Notify( Connection player, string text )
 	{
