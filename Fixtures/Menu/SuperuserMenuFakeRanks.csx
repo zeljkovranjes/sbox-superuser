@@ -33,7 +33,7 @@ public sealed class SuperuserMenuFakeRanks
 		ranks[2].BanLimit = "1d";
 		ranks[2].GagLimit = "1d";
 		Keys( _keys );
-		Members();
+		MakeMembers();
 		Commands( menu.Commands() );
 	}
 
@@ -53,7 +53,7 @@ public sealed class SuperuserMenuFakeRanks
 		for ( int i = 0; i < split.Length; i++ ) rank.Allowed.Add( split[i] );
 	}
 
-	void Members()
+	void MakeMembers()
 	{
 		var now = System.DateTime.UtcNow.Ticks;
 		foreach ( var connection in Connection.All )
