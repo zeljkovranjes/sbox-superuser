@@ -99,7 +99,6 @@ public sealed class SuperuserMenu : PanelComponent
 			return;
 		}
 		root.Frame();
-		if ( root.IsOpen ) Steer();
 	}
 
 	// The best loaded feed fills the data (found once; a script reload makes this component's fields fresh anyway)
@@ -173,9 +172,13 @@ public sealed class SuperuserMenu : PanelComponent
 		if ( peeked && _peek && root.IsOpen ) root.SetOpen( false );
 	}
 
-	// While open: no mouse look (the cursor is the menu's), and no movement when the admin froze it
-	void Steer()
+	/// <summary>
+	/// While open: no mouse look (the cursor is the menu's), and no movement when the admin froze it. Called at the start
+	/// of each scene tick (<see cref="SuperuserMenuBoot"/>), before the player's controller reads the input.
+	/// </summary>
+	public void Steer()
 	{
+		if ( !IsOpen ) return;
 		Input.AnalogLook = Angles.Zero;
 		if ( !_freeze ) return;
 		Input.AnalogMove = Vector3.Zero;
