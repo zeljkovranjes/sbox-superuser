@@ -8,6 +8,9 @@ public sealed class SuperuserMenuPlayer
 	public string Rank { get; set; } = "";
 	public string RankTitle { get; set; } = "";
 
+	/// <summary>When a temporary rank ends (UTC ticks); 0 for a rank held for good.</summary>
+	public long RankEndsTicks { get; set; }
+
 	/// <summary>Whether the rank holds any admin permission.</summary>
 	public bool IsStaff { get; set; }
 

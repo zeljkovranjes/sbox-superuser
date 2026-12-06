@@ -20,6 +20,19 @@ public static class SuperuserPlayersText
 		return "in " + minutes / (24 * 60) + "d " + minutes / 60 % 24 + "h";
 	}
 
+	/// <summary>A rank as shown beside a player: its prefix and title, and for a temporary one the time left ("Admin, 1h 20m left").</summary>
+	public static string Rank( string prefix, string title, long endsTicks, long now )
+	{
+		var rank = prefix != "" ? prefix + " " + title : title;
+		if ( endsTicks <= 0 ) return rank;
+		var left = Left( endsTicks, now );
+		return rank + ", " + (left.StartsWith( "in " ) ? left.Substring( 3 ) + " left" : left);
+	}
+
+	/// <summary>The hover words of a temporary rank: when it ends; "" for a rank held for good.</summary>
+	public static string RankTip( long endsTicks )
+		=> endsTicks <= 0 ? "" : "Temporary: ends " + Utc( endsTicks ) + ", then their earlier rank comes back.";
+
 	/// <summary>A length of time in words: "45 min", "3 h 20 min", "12 h".</summary>
 	public static string Span( long minutes )
 	{

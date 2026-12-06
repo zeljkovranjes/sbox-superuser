@@ -264,7 +264,8 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		row.Key = player.SteamId;
 		row.Cells[0] = player.Name;
 		row.SteamIds[0] = player.SteamId;
-		row.Cells[1] = player.Prefix != "" ? player.Prefix + " " + player.RankTitle : player.RankTitle;
+		row.Cells[1] = SuperuserPlayersText.Rank( player.Prefix, player.RankTitle, player.RankEndsTicks, now );
+		row.Tips[1] = SuperuserPlayersText.RankTip( player.RankEndsTicks );
 		row.Cells[2] = player.SteamId;
 		SuperuserPlayersText.States( _states, player, false, now );
 		row.Cells[3] = _states[0];

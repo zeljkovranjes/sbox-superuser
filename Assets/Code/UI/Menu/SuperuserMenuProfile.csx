@@ -20,6 +20,9 @@ public sealed class SuperuserMenuProfile
 	public string Rank { get; set; } = "";
 	public string RankTitle { get; set; } = "";
 
+	/// <summary>When a temporary rank ends (UTC ticks); 0 for a rank held for good.</summary>
+	public long RankEndsTicks { get; set; }
+
 	/// <summary>The prefix shown before their name ("[MOD]"); "" for none.</summary>
 	public string Prefix { get; set; } = "";
 

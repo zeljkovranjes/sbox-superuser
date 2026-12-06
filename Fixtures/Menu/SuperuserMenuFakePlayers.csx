@@ -80,6 +80,7 @@ public sealed class SuperuserMenuFakePlayers
 	void Decorate( SuperuserMenuData menu, SuperuserMenuPlayer row, bool online, string self )
 	{
 		var person = Person( row.SteamId, row.Name );
+		row.RankEndsTicks = person.RankEndsTicks;
 		if ( online && person.Rank == "" )
 		{
 			person.Rank = row.Rank;
@@ -328,6 +329,7 @@ public sealed class SuperuserMenuFakePlayers
 		head.Names.AddRange( person.Names );
 		head.Rank = person.Rank == "" ? "user" : person.Rank;
 		head.RankTitle = person.RankTitle == "" ? "User" : person.RankTitle;
+		head.RankEndsTicks = person.RankEndsTicks;
 		head.Prefix = Prefix( head.Rank );
 		head.Online = person.Online && !_left.Contains( person.SteamId );
 		head.Ping = person.Ping;
@@ -564,7 +566,8 @@ public sealed class SuperuserMenuFakePlayers
 	{
 		_made = true;
 		var day = 1440 * TicksPerMinute;
-		Known( "76561198000000101", "Lisa", "moderator", "Moderator", now - 400 * day, 212, 9400 );
+		// Lisa's rank is temporary: 80 minutes left
+		Known( "76561198000000101", "Lisa", "moderator", "Moderator", now - 400 * day, 212, 9400 ).RankEndsTicks = now + 80 * TicksPerMinute;
 		Known( "76561198000000102", "Milhouse", "user", "User", now - 30 * day, 18, 1260 );
 		Known( "76561198000000103", "Edna", "admin", "Admin", now - 700 * day, 530, 22100 );
 		Known( "76561198000000104", "Moe", "user", "User", now - 90 * day, 64, 3900 );

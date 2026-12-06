@@ -236,7 +236,9 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_loading.SetClass( "hidden", true );
 		_sections.SetClass( "hidden", false );
 		_name.Text = head.Known ? head.Name : "Unknown player";
-		_rank.Text = head.Prefix != "" ? head.Prefix + " " + head.RankTitle : head.RankTitle;
+		_rank.Text = SuperuserPlayersText.Rank( head.Prefix, head.RankTitle, head.RankEndsTicks, System.DateTime.UtcNow.Ticks );
+		_rank.Tooltip = SuperuserPlayersText.RankTip( head.RankEndsTicks );
+		_rank.TooltipClass = "superuser-tooltip";
 		State();
 		Family( head );
 		_actions.Set( head.SteamId, head.Name, head.Actions, head.Refused, head.Restrictions );
