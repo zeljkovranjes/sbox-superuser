@@ -6,7 +6,7 @@
 /// </summary>
 public sealed class SuperuserMenuBoot : GameObjectSystem, Component.ISceneStage
 {
-	const float SettleSeconds = 3f;
+	public const float SettleSeconds = 3f;
 
 	GameObject _holder;
 	SuperuserMenu _menu;
