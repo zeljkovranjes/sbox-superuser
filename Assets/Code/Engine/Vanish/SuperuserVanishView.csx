@@ -14,6 +14,7 @@ public sealed class SuperuserVanishView
 	HashSet<string> _vanished = new HashSet<string>();
 	List<GameObject> _hidden = new List<GameObject>();
 	bool _listed;
+	bool _hasPlayer;
 	Guid _local;
 	string _adapterError = "";
 	SuperuserVanishHud _hud;
@@ -63,6 +64,7 @@ public sealed class SuperuserVanishView
 		_vanished = SuperuserVanishList.Read( _vanishedText );
 		var seers = SuperuserVanishList.Read( _seersText );
 		var id = SuperuserHostState.PlayerId( Connection.Local );
+		_hasPlayer = id is not null;
 		IsLocalVanished = id is not null && _vanished.Contains( id );
 		CanSee = SuperuserHost.IsHostMachine() || (id is not null && seers.Contains( id ));
 	}
@@ -113,7 +115,8 @@ public sealed class SuperuserVanishView
 	// The marks: the vanished player's own reminder, and staff's markers over vanished players
 	void Marks( SuperuserHost host )
 	{
-		var wanted = _vanished.Count > 0 && (IsLocalVanished || CanSee) && !host.Scene.IsEditor;
+		// Only a machine with a player of its own has a screen to mark (not a dedicated server)
+		var wanted = _vanished.Count > 0 && (IsLocalVanished || CanSee) && !host.Scene.IsEditor && _hasPlayer;
 		if ( wanted && (_hud is null || !_hud.IsValid()) ) _hud = SuperuserVanishHud.Create( host.Scene );
 		if ( wanted || _hud is null ) return;
 		if ( _hud.IsValid() ) _hud.GameObject.Destroy();
