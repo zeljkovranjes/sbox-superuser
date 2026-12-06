@@ -1,0 +1,134 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// Prefixes: tabs, then a list of 20 prefixes (each drawn live with its effects) beside the editor, whose stage shows
+// the line large on a well. Separated by space and tone; problems in red words, nothing beside them.
+
+.prefixes
+{
+	flex-direction: column;
+	gap: $s-3;
+	min-height: 0;
+
+	.hidden { display: none; }
+}
+
+.prefixes-tabs { flex-shrink: 0; width: auto; .cell { flex-grow: 0; flex-basis: auto; padding: 0 12px; } }
+
+.prefixes-quiet { font-family: $font-body; font-size: $fs-body; color: $text-2; &.red { color: $red-text; } }
+
+.prefixes-state { flex-shrink: 0; }
+
+.prefixes-columns
+{
+	flex-direction: row;
+	gap: $s-4;
+	flex-grow: 1;
+	min-height: 0;
+}
+
+.prefixes-main
+{
+	flex-direction: column;
+	gap: $s-2;
+	width: 320px;
+	flex-shrink: 0;
+	min-height: 0;
+
+	.prefixes-new { align-self: flex-start; }
+}
+
+.prefixes-list { flex-direction: column; flex-grow: 1; min-height: 0; overflow-y: scroll; }
+
+.prefixes-row
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: $row;
+	padding: 0 $s-2;
+	gap: $s-2;
+	cursor: pointer;
+	transition: background-color 80ms ease-out;
+
+	&.alt { background-color: $tone-alt; }
+	&:hover { background-color: $tone-hover; }
+	&.picked { background-color: $tone-active; .prefixes-row-id { color: $text; } }
+
+	.prefixes-row-line { flex-grow: 1; min-width: 0; font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; white-space: nowrap; overflow: hidden; }
+	.prefixes-row-id { flex-shrink: 0; max-width: 110px; font-family: $font-ui; font-size: $fs-kbd; letter-spacing: $track; color: $text-2; }
+}
+
+.prefixes-editor
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-width: 0;
+	gap: $s-3;
+	overflow-y: scroll;
+}
+
+.prefixes-heading
+{
+	flex-shrink: 0;
+	font-family: $font-ui;
+	font-size: $fs-label;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+}
+
+.prefixes-stage
+{
+	flex-shrink: 0;
+	justify-content: center;
+	align-items: center;
+	min-height: 72px;
+	padding: $s-3 $s-4;
+	background-color: $bg-well;
+
+	.prefixes-stage-line { font-family: $font-body; font-size: 22px; font-weight: 600; color: $text; white-space: nowrap; }
+}
+
+.prefixes-problem { flex-shrink: 0; font-family: $font-body; font-size: $fs-body; color: $red-text; }
+
+.prefixes-buttons { flex-direction: row; flex-shrink: 0; gap: $s-2; }
+
+.prefixes-assignments
+{
+	flex-direction: column;
+	gap: $s-3;
+	flex-grow: 1;
+	min-height: 0;
+}
+
+.prefixes-assign-list { flex-direction: column; flex-grow: 1; min-height: 0; overflow-y: scroll; }
+
+.prefixes-assign-row
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: $row;
+	padding: 0 $s-2;
+	gap: $s-3;
+
+	&.alt { background-color: $tone-alt; }
+	&:hover { background-color: $tone-hover; }
+
+	.prefixes-assign-rank { width: 160px; flex-shrink: 0; font-family: $font-ui; font-size: $fs-label; letter-spacing: $track; text-transform: uppercase; color: $text; }
+	.prefixes-assign-name { width: 200px; flex-shrink: 0; font-family: $font-body; font-size: $fs-body; color: $text; }
+	.prefixes-quiet { flex-grow: 1; min-width: 0; }
+	.prefixes-assign-picker { width: 200px; flex-shrink: 0; &.disabled { opacity: 0.45; } }
+}
+
+.prefixes-assign-add
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: $s-2;
+
+	.superuser-field { width: 180px; }
+}
+
+.prefixes-code-start { width: 200px; }
