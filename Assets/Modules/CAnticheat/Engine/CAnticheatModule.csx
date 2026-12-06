@@ -53,7 +53,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		Superuser.Command( new SuperuserCommandDescriptor( "acforgive", "canticheat.manage", "Clear a player's CAnticheat strikes.", SuperuserExecutionPolicy.ChangesState )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "The player: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) ) );
 		foreach ( var list in new List<string> { "summary", "checks", "flags", "evidence" } ) Superuser.MenuList( "canticheat." + list, "canticheat.view" );
-		_settings.DeclareGlobal();
+		_settings.DeclareOverall();
 		Find();
 		foreach ( var check in _checks )
 		{
