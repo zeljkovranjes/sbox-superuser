@@ -1,70 +1,31 @@
 /// <summary>
-/// A stand-in for the host's data while the host side is being built: the players actually connected plus a few made
-/// up, a fixed set of problems, activity, commands, settings and modules, and requests that answer after a moment
-/// (an unknown command fails, as the host would refuse it). The listen host is an admin, everyone else isn't (as on a
-/// fresh server). The host-backed provider outranks it (<see cref="Priority"/>).
+/// A stand-in for the host while the host side is being built: fills the menu's data with the players actually
+/// connected plus a few made up, a fixed set of problems, activity, commands, settings and modules, and answers
+/// requests after a moment (an unknown command fails, as the host would refuse it). The listen host is an admin with
+/// every permission, everyone else isn't (as on a fresh server). The host-backed feed outranks it (<see cref="Priority"/>).
 /// </summary>
-public sealed class SuperuserMenuFakeData : SuperuserMenuData
+public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 {
 	const float AnswerSeconds = 0.35f;
 	const float PlayersSeconds = 1f;
-	const int MostResults = 64;
 	const long TicksPerMinute = 600000000L;
 
-	List<SuperuserMenuPlayer> _players = new List<SuperuserMenuPlayer>();
 	List<SuperuserMenuPlayer> _madeUp = new List<SuperuserMenuPlayer>();
-	List<SuperuserMenuProblem> _problems = new List<SuperuserMenuProblem>();
-	List<SuperuserMenuActivity> _activity = new List<SuperuserMenuActivity>();
-	List<SuperuserCommandDescriptor> _commands = new List<SuperuserCommandDescriptor>();
-	List<SuperuserMenuSetting> _settings = new List<SuperuserMenuSetting>();
-	List<SuperuserMenuModule> _modules = new List<SuperuserMenuModule>();
-	List<SuperuserMenuResult> _results = new List<SuperuserMenuResult>();
-	List<float> _askedAt = new List<float>();
-	SuperuserMenuServer _server = new SuperuserMenuServer();
-	int _version = 1;
-	int _nextRequest = 1;
+	bool _filled;
 	int _connections = -1;
 	float _playersAt = -100f;
 
-	public SuperuserMenuFakeData()
-	{
-		var now = System.DateTime.UtcNow.Ticks;
-		_server.Name = "Superuser test server";
-		_server.MaxPlayers = 32;
-		_server.StartedTicks = now - 154 * TicksPerMinute;
-		_server.Version = "0.1.0";
-		MakePlayers( now );
-		MakeProblems();
-		MakeActivity( now );
-		MakeCommands();
-		MakeSettings();
-		MakeModules();
-	}
-
 	public override int Priority() => 1;
 
-	public override int Version() => _version;
-
-	public override bool IsAdmin() => !Networking.IsActive || Networking.IsHost;
-
-	public override bool Has( string permission ) => IsAdmin();
-
-	public override SuperuserMenuServer Server() => _server;
-
-	public override List<SuperuserMenuPlayer> Players() => _players;
-
-	public override List<SuperuserMenuProblem> Problems() => _problems;
-
-	public override List<SuperuserMenuActivity> Activity() => _activity;
-
-	public override List<SuperuserCommandDescriptor> Commands() => _commands;
-
-	public override List<SuperuserMenuSetting> Settings() => _settings;
-
-	public override List<SuperuserMenuModule> Modules() => _modules;
-
-	public override void Update()
+	public override void Update( object data )
 	{
+		var menu = data as SuperuserMenuData;
+		if ( menu is null ) return;
+		if ( !_filled )
+		{
+			_filled = true;
+			Fill( menu );
+		}
 		if ( RealTime.Now - _playersAt >= PlayersSeconds )
 		{
 			_playersAt = RealTime.Now;
@@ -72,83 +33,84 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuData
 			if ( count != _connections )
 			{
 				_connections = count;
-				FillPlayers();
-				_version++;
+				FillPlayers( menu );
+				menu.Changed();
 			}
 		}
-		Answer();
+		Answer( menu );
 	}
 
-	public override int Run( string commandLine )
+	void Fill( SuperuserMenuData menu )
 	{
-		var line = (commandLine ?? "").Trim();
-		if ( line == "" || line.Length > 512 ) return 0;
-		var result = new SuperuserMenuResult();
-		result.Request = _nextRequest++;
-		result.Command = line;
-		_results.Add( result );
-		_askedAt.Add( RealTime.Now );
-		if ( _results.Count > MostResults )
+		var now = System.DateTime.UtcNow.Ticks;
+		menu.SetAccess( !Networking.IsActive || Networking.IsHost, true, null );
+		var server = menu.Server();
+		server.Name = "Superuser test server";
+		server.Map = Game.ActiveScene is null ? "" : Game.ActiveScene.Name;
+		server.MaxPlayers = 32;
+		server.StartedTicks = now - 154 * TicksPerMinute;
+		server.Version = "0.1.0";
+		MakePlayers( now );
+		MakeProblems( menu.Problems() );
+		MakeActivity( menu.Activity(), now );
+		MakeCommands( menu.Commands() );
+		MakeSettings( menu.Settings() );
+		MakeModules( menu.Modules() );
+		menu.Changed();
+	}
+
+	// Requests a moment old get their answer: a known command works, anything else is refused
+	void Answer( SuperuserMenuData menu )
+	{
+		var requests = menu.Requests();
+		for ( int i = 0; i < requests.Count; i++ )
 		{
-			_results.RemoveAt( 0 );
-			_askedAt.RemoveAt( 0 );
-		}
-		_version++;
-		return result.Request;
-	}
-
-	public override SuperuserMenuResult Result( int request )
-	{
-		for ( int i = 0; i < _results.Count; i++ )
-			if ( _results[i].Request == request ) return _results[i];
-		return null;
-	}
-
-	// Pending requests a moment old get their answer: a known command works, anything else is refused
-	void Answer()
-	{
-		for ( int i = 0; i < _results.Count; i++ )
-		{
-			var result = _results[i];
-			if ( result.State != "pending" || RealTime.Now - _askedAt[i] < AnswerSeconds ) continue;
-			var line = result.Command.StartsWith( "/" ) ? result.Command.Substring( 1 ) : result.Command;
+			var request = requests[i];
+			request.Sent = true;
+			if ( request.State != "pending" || RealTime.Now - request.AskedAt < AnswerSeconds ) continue;
+			var line = request.Command;
 			var space = line.IndexOf( ' ' );
 			var name = (space < 0 ? line : line.Substring( 0, space )).ToLowerInvariant();
-			var known = Known( name );
-			result.State = known ? "ok" : "failed";
-			result.Text = known ? "Done: /" + line : "Unknown command: " + name;
-			Record( "You", known ? line : "tried /" + line, "/" + line, result.State );
-			_version++;
+			var known = Known( menu, name ) && (name != "set" || Set( menu, line ));
+			AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", known ? "ran /" + line : "tried /" + line, "/" + line, known ? "ok" : "failed", true );
+			menu.Answer( request.Request, known, known ? "Done: /" + line : "Unknown command: " + name );
 		}
 	}
 
-	bool Known( string name )
+	// "set <key> <value>": the setting takes the value (any value, as text)
+	static bool Set( SuperuserMenuData menu, string line )
 	{
-		for ( int i = 0; i < _commands.Count; i++ )
-			if ( _commands[i].Answers( name ) ) return true;
+		var first = line.IndexOf( ' ' );
+		var second = first < 0 ? -1 : line.IndexOf( ' ', first + 1 );
+		if ( second < 0 ) return false;
+		var key = line.Substring( first + 1, second - first - 1 );
+		var settings = menu.Settings();
+		for ( int i = 0; i < settings.Count; i++ )
+		{
+			if ( settings[i].Key != key ) continue;
+			settings[i].Value = line.Substring( second + 1 ).Trim();
+			return true;
+		}
 		return false;
 	}
 
-	void Record( string actor, string text, string command, string outcome )
+	static bool Known( SuperuserMenuData menu, string name )
 	{
-		var entry = new SuperuserMenuActivity();
-		entry.AtTicks = System.DateTime.UtcNow.Ticks;
-		entry.Actor = actor;
-		entry.Text = text;
-		entry.Command = command;
-		entry.Outcome = outcome;
-		_activity.Insert( 0, entry );
-		if ( _activity.Count > 50 ) _activity.RemoveAt( _activity.Count - 1 );
+		var commands = menu.Commands();
+		for ( int i = 0; i < commands.Count; i++ )
+			if ( commands[i].Answers( name ) ) return true;
+		return false;
 	}
 
 	// The connected players first (the local one an owner when hosting), then the made-up ones
-	void FillPlayers()
+	void FillPlayers( SuperuserMenuData menu )
 	{
-		_players.Clear();
+		var players = menu.Players();
+		players.Clear();
 		var now = System.DateTime.UtcNow.Ticks;
 		foreach ( var connection in Connection.All )
 		{
-			if ( _players.Count >= 64 ) break;
+			if ( players.Count >= 64 ) break;
 			var player = new SuperuserMenuPlayer();
 			player.SteamId = connection.SteamId.ToString();
 			player.Name = connection.DisplayName;
@@ -157,10 +119,10 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuData
 			player.RankTitle = connection.IsHost ? "Owner" : "User";
 			player.Ping = (int)connection.Ping;
 			player.JoinedTicks = now;
-			_players.Add( player );
+			players.Add( player );
 		}
-		for ( int i = 0; i < _madeUp.Count; i++ ) _players.Add( _madeUp[i] );
-		_server.Players = _players.Count;
+		for ( int i = 0; i < _madeUp.Count; i++ ) players.Add( _madeUp[i] );
+		menu.Server().Players = players.Count;
 	}
 
 	void MakePlayers( long now )
@@ -171,7 +133,6 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuData
 		AddMadeUp( "76561198000000104", "Moe", "user", "User", false, 132, now - 9 * TicksPerMinute );
 		AddMadeUp( "76561198000000105", "Apu Nahasapeemapetilon", "user", "User", false, 57, now - 3 * TicksPerMinute );
 		_madeUp[3].Gagged = true;
-		FillPlayers();
 	}
 
 	void AddMadeUp( string steamId, string name, string rank, string rankTitle, bool staff, int ping, long joined )
@@ -187,7 +148,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuData
 		_madeUp.Add( player );
 	}
 
-	void MakeProblems()
+	static void MakeProblems( List<SuperuserMenuProblem> problems )
 	{
 		var damaged = new SuperuserMenuProblem();
 		damaged.Id = "storage.bans.backup";
@@ -195,7 +156,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuData
 		damaged.Title = "Bans were read from the backup copy";
 		damaged.Detail = "The newest copy was damaged. The last ban change before 14:02 may be missing.";
 		damaged.Section = "bans";
-		_problems.Add( damaged );
+		problems.Add( damaged );
 		var reports = new SuperuserMenuProblem();
 		reports.Id = "reports.waiting";
 		reports.Severity = "amber";
@@ -203,19 +164,19 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuData
 		reports.Detail = "Oldest: Moe reported by Milhouse 6 min ago.";
 		reports.Section = "players";
 		reports.Key = "76561198000000104";
-		_problems.Add( reports );
+		problems.Add( reports );
 	}
 
-	void MakeActivity( long now )
+	static void MakeActivity( List<SuperuserMenuActivity> activity, long now )
 	{
-		AddActivity( now - 2 * TicksPerMinute, "Lisa", "gagged Moe for 30 min: mic spam", "/gag Moe 30m mic spam", "ok" );
-		AddActivity( now - 11 * TicksPerMinute, "Edna", "warned Milhouse: prop spam", "/warn Milhouse prop spam", "ok" );
-		AddActivity( now - 26 * TicksPerMinute, "Server", "Apu joined for the first time", "", "" );
-		AddActivity( now - 41 * TicksPerMinute, "Edna", "couldn't kick Lisa: equal rank", "/kick Lisa", "failed" );
-		AddActivity( now - 63 * TicksPerMinute, "Lisa", "banned 76561198000000777 for 1 day: ban evasion", "/ban 76561198000000777 1d ban evasion", "ok" );
+		AddActivity( activity, now - 2 * TicksPerMinute, "Lisa", "gagged Moe for 30 min: mic spam", "/gag Moe 30m mic spam", "ok", false );
+		AddActivity( activity, now - 11 * TicksPerMinute, "Edna", "warned Milhouse: prop spam", "/warn Milhouse prop spam", "ok", false );
+		AddActivity( activity, now - 26 * TicksPerMinute, "Server", "Apu joined for the first time", "", "", false );
+		AddActivity( activity, now - 41 * TicksPerMinute, "Edna", "couldn't kick Lisa: equal rank", "/kick Lisa", "failed", false );
+		AddActivity( activity, now - 63 * TicksPerMinute, "Lisa", "banned 76561198000000777 for 1 day: ban evasion", "/ban 76561198000000777 1d ban evasion", "ok", false );
 	}
 
-	void AddActivity( long at, string actor, string text, string command, string outcome )
+	static void AddActivity( List<SuperuserMenuActivity> activity, long at, string actor, string text, string command, string outcome, bool newest )
 	{
 		var entry = new SuperuserMenuActivity();
 		entry.AtTicks = at;
@@ -223,78 +184,86 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuData
 		entry.Text = text;
 		entry.Command = command;
 		entry.Outcome = outcome;
-		_activity.Add( entry );
+		if ( newest ) activity.Insert( 0, entry );
+		else activity.Add( entry );
+		if ( activity.Count > 50 ) activity.RemoveAt( activity.Count - 1 );
 	}
 
-	void MakeCommands()
+	static void MakeCommands( List<SuperuserCommandDescriptor> commands )
 	{
 		var change = SuperuserExecutionPolicy.ChangesState;
 		var online = SuperuserTargetPolicy.PunitiveOnlinePlayer;
 		var anyone = SuperuserTargetPolicy.PunitiveAnyPlayer;
-		_commands.Add( new SuperuserCommandDescriptor( "kick", "admin.kick", "Disconnects a player with a reason.", change )
+		commands.Add( new SuperuserCommandDescriptor( "kick", "admin.kick", "Disconnects a player with a reason.", change )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Who to kick.", online ) )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "reason", "Why (they see it)." ).Optional() ) );
-		_commands.Add( new SuperuserCommandDescriptor( "ban", "admin.ban", "Bans a player, online or not, for a time or for good.", change )
+		commands.Add( new SuperuserCommandDescriptor( "ban", "admin.ban", "Bans a player, online or not, for a time or for good.", change )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Who to ban.", anyone ) )
 			.Argument( SuperuserArgumentDescriptor.Duration( "length", "How long (30m, 2h, 7d, perm)." ) )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "reason", "Why (they see it)." ).Optional() ) );
-		_commands.Add( new SuperuserCommandDescriptor( "unban", "admin.unban", "Lifts a ban.", change )
+		commands.Add( new SuperuserCommandDescriptor( "unban", "admin.unban", "Lifts a ban.", change )
 			.Argument( SuperuserArgumentDescriptor.Text( "steamid", "The banned SteamID." ) ) );
-		_commands.Add( new SuperuserCommandDescriptor( "warn", "admin.warn", "Warns a player; warnings add up to the escalation rules.", change )
+		commands.Add( new SuperuserCommandDescriptor( "warn", "admin.warn", "Warns a player; warnings add up to the escalation rules.", change )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Who to warn.", anyone ) )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "reason", "Why (they see it)." ) ) );
-		_commands.Add( new SuperuserCommandDescriptor( "gag", "admin.gag", "Stops a player's voice reaching anyone.", change )
+		commands.Add( new SuperuserCommandDescriptor( "gag", "admin.gag", "Stops a player's voice reaching anyone.", change )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Who to gag.", online ) )
 			.Argument( SuperuserArgumentDescriptor.Duration( "length", "How long." ).Optional() )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "reason", "Why." ).Optional() ) );
-		_commands.Add( new SuperuserCommandDescriptor( "ungag", "admin.gag", "Lets a gagged player speak again.", change )
+		commands.Add( new SuperuserCommandDescriptor( "ungag", "admin.gag", "Lets a gagged player speak again.", change )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Who to ungag.", SuperuserTargetPolicy.OnlinePlayer ) ) );
-		_commands.Add( new SuperuserCommandDescriptor( "announce", "admin.announce", "Shows a message to everyone, in chat and centre screen.", change )
+		commands.Add( new SuperuserCommandDescriptor( "announce", "admin.announce", "Shows a message to everyone, in chat and centre screen.", change )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "message", "What to say." ) ) );
-		_commands.Add( new SuperuserCommandDescriptor( "rank", "admin.ranks.manage", "Gives a player a rank, optionally for a time.", change )
+		commands.Add( new SuperuserCommandDescriptor( "rank", "admin.ranks.manage", "Gives a player a rank, optionally for a time.", change )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose rank.", SuperuserTargetPolicy.AnyPlayer ) )
 			.Argument( SuperuserArgumentDescriptor.Choice( "rank", "The rank.", new List<string> { "user", "moderator", "admin" } ) )
 			.Argument( SuperuserArgumentDescriptor.Duration( "length", "For how long (temporary ranks)." ).Optional() ) );
-		_commands.Add( new SuperuserCommandDescriptor( "who", "admin.players.view", "Lists the players online with their ranks.", SuperuserExecutionPolicy.ReadOnly ) );
+		commands.Add( new SuperuserCommandDescriptor( "set", "admin.settings.edit", "Changes a setting.", change )
+			.Argument( SuperuserArgumentDescriptor.Text( "key", "The setting's key." ) )
+			.Argument( SuperuserArgumentDescriptor.Remainder( "value", "Its new value." ) ) );
+		commands.Add( new SuperuserCommandDescriptor( "who", "admin.players.view", "Lists the players online with their ranks.", SuperuserExecutionPolicy.ReadOnly ) );
 	}
 
-	void MakeSettings()
+	static void MakeSettings( List<SuperuserMenuSetting> settings )
 	{
-		AddSetting( "moderation.equal_rank", "Staff can act on equal rank", "Moderation", "Off" );
-		AddSetting( "moderation.warn_mute_at", "Warnings before a gag", "Moderation", "3" );
-		AddSetting( "moderation.warn_ban_at", "Warnings before a temporary ban", "Moderation", "5" );
-		AddSetting( "audit.retention_days", "Keep audit days", "Audit", "90" );
-		AddSetting( "evasion.alert_score", "Ban evasion alert score", "Ban evasion", "40" );
+		AddSetting( settings, "moderation.equal_rank", "Staff can act on equal rank", "Moderation", "bool", "false" );
+		AddSetting( settings, "moderation.warn_gag_at", "Warnings before a gag", "Moderation", "number", "3" );
+		AddSetting( settings, "moderation.warn_ban_at", "Warnings before a temporary ban", "Moderation", "number", "5" );
+		AddSetting( settings, "audit.retention_days", "Keep audit days", "Audit", "number", "90" );
+		AddSetting( settings, "evasion.alert_score", "Ban evasion alert score", "Ban evasion", "number", "40" );
 	}
 
-	void AddSetting( string key, string title, string group, string value )
+	static void AddSetting( List<SuperuserMenuSetting> settings, string key, string title, string group, string kind, string value )
 	{
 		var setting = new SuperuserMenuSetting();
 		setting.Key = key;
 		setting.Title = title;
 		setting.Group = group;
+		setting.Kind = kind;
 		setting.Value = value;
-		_settings.Add( setting );
+		setting.Default = value;
+		setting.Min = 0f;
+		setting.Max = 365f;
+		settings.Add( setting );
 	}
 
-	void MakeModules()
+	static void MakeModules( List<SuperuserMenuModule> modules )
 	{
-		AddModule( "canticheat", "CAnticheat", "1.0", true, "" );
-		AddModule( "gameplay", "Gameplay settings", "1.0", true, "" );
-		AddModule( "playercommands", "Player commands", "1.0", true, "" );
-		AddModule( "propprotection", "Prop protection", "1.0", false, "" );
-		AddModule( "prefixes", "Prefixes", "1.0", true, "" );
+		AddModule( modules, "canticheat", "CAnticheat", true );
+		AddModule( modules, "gameplay", "Gameplay settings", true );
+		AddModule( modules, "playercommands", "Player commands", true );
+		AddModule( modules, "propprotection", "Prop protection", false );
+		AddModule( modules, "prefixes", "Prefixes", true );
 	}
 
-	void AddModule( string id, string title, string version, bool running, string problem )
+	static void AddModule( List<SuperuserMenuModule> modules, string id, string title, bool running )
 	{
 		var module = new SuperuserMenuModule();
 		module.Id = id;
 		module.Title = title;
-		module.Version = version;
+		module.Version = "1.0";
 		module.Author = "chomnr";
 		module.Running = running;
-		module.Problem = problem;
-		_modules.Add( module );
+		modules.Add( module );
 	}
 }
