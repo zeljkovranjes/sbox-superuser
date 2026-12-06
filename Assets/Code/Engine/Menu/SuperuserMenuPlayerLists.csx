@@ -87,13 +87,15 @@ public static class SuperuserMenuPlayerLists
 	{
 		var actions = new List<string>();
 		var refused = "";
-		var names = new List<string> { "kick", "gag", "ungag", "warn", "ban", "unban", "note" };
+		var names = new List<string> { "kick", "gag", "ungag", "warn", "ban", "unban", "screenshot", "screenshots", "note" };
 		var keys = new List<string> { SuperuserPermissions.Kick, SuperuserPermissions.Gag, SuperuserPermissions.Ungag, SuperuserPermissions.Warn,
-			SuperuserPermissions.Ban, SuperuserPermissions.Unban, SuperuserPermissions.Note };
+			SuperuserPermissions.Ban, SuperuserPermissions.Unban, SuperuserPermissions.Screenshot, SuperuserPermissions.Screenshot,
+			SuperuserPermissions.Note };
 		for ( var i = 0; i < names.Count; i++ )
 		{
 			string name = names[i];
-			if ( (name == "kick" && !online) || (name == "ungag" && !gagged) || (name == "gag" && gagged) || (name == "unban" && !banned) || (name == "ban" && banned) ) continue;
+			if ( (name == "kick" && !online) || (name == "screenshot" && !online) || (name == "ungag" && !gagged) || (name == "gag" && gagged)
+				|| (name == "unban" && !banned) || (name == "ban" && banned) ) continue;
 			if ( !state.Has( actor, keys[i] ) ) continue;
 			var decision = state.Resolver.MayAct( actor, keys[i], target );
 			if ( decision.IsAllowed ) actions.Add( name );
