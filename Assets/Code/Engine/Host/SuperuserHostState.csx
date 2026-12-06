@@ -75,6 +75,7 @@ public sealed class SuperuserHostState
 	List<long> _awaitingSince = new List<long>();
 	List<bool> _awaitingTold = new List<bool>();
 	SuperuserScreenshots _screenshots;
+	SuperuserRankExpiry _rankExpiry;
 
 	public SuperuserModules Modules { get; private set; } = new SuperuserModules();
 	public SuperuserClaim Claim { get; private set; } = new SuperuserClaim();
@@ -85,6 +86,9 @@ public sealed class SuperuserHostState
 	public SuperuserDispatcher Dispatcher => _dispatcher;
 	public SuperuserRankResolver Resolver => _resolver;
 	public bool IsReady => _ready;
+
+	// Made on first use, so a host already running when this field arrived (a hotload) gets one too
+	SuperuserRankExpiry RankExpiry => _rankExpiry ??= new SuperuserRankExpiry();
 
 	/// <summary>Screenshots asked of players' machines, kept and sent to staff.</summary>
 	public SuperuserScreenshots Screenshots => _screenshots ??= new SuperuserScreenshots();
@@ -110,6 +114,7 @@ public sealed class SuperuserHostState
 		if ( now - _syncedAt >= SyncSeconds )
 		{
 			_syncedAt = now;
+			RankExpiry.Check( this, host );
 			Sync( host );
 			Modules.Scan( this, host );
 		}
@@ -159,6 +164,8 @@ public sealed class SuperuserHostState
 		Claim.Begin( this );
 		_ready = true;
 		Rebuild( host );
+		// Temporary ranks that ran out while the server was down end before anyone can use them
+		RankExpiry.Check( this, host );
 		Track( host );
 		Modules.Scan( this, host );
 		Log.Info( $"Superuser: ready ({_data.Ranks.Users().Count} ranked players, {_data.Ledger.Count} moderation records, {_data.Owners.Count} saved owners)." );
@@ -529,6 +536,8 @@ public sealed class SuperuserHostState
 			json["steamId"] = JsonValue.Create( id );
 			json["rank"] = JsonValue.Create( _resolver.RankGroup( id ) );
 			json["immunity"] = JsonValue.Create( _resolver.Immunity( id ) );
+			var user = _data.Owners.Contains( id ) ? null : _data.Ranks.User( id );
+			if ( user is not null && user.IsTemporary ) json["until"] = JsonValue.Create( user.Until );
 			players.Add( json );
 		}
 
