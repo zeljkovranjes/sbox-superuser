@@ -56,10 +56,10 @@ public sealed class CAnticheatFlagStore
 		Sweep( log, files );
 		if ( problems.Count == 0 ) return log;
 		var moved = MoveDamaged( log, parts, numbers );
-		var where = moved == 0 ? "the files are kept." : $"{moved} of them were moved to superuser/damaged/, the rest are kept.";
+		var where = moved == 0 ? "the files are kept" : moved == problems.Count ? "moved to superuser/damaged/" : $"{moved} moved to superuser/damaged/, the others kept";
 		Log.Warning( $"CAnticheat: {problems.Count} part(s) of the flag log couldn't be read and were left out ({where}): {problems[0]}" );
 		Superuser.MenuProblem( "canticheat.flaglog", "canticheat.view", "amber", $"CAnticheat: {problems.Count} part(s) of the flag log couldn't be read",
-			$"Older flags in them aren't shown; {where} " + problems[0], CAnticheatSettings.Module, "" );
+			$"Older flags in them aren't shown; {where}. " + problems[0], CAnticheatSettings.Module, "" );
 		return log;
 	}
 
