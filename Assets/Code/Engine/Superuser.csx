@@ -301,6 +301,25 @@ public static class Superuser
 		host.State.Modules.Moved( player );
 	}
 
+	/// <summary>
+	/// The ranks whose per-rank values apply to the player, the one that wins first: "owner" for owners, then the groups
+	/// they are in themself at their highest level (inheritance counted for the level, not for the list), "player" for
+	/// those in none. The same ranks <see cref="SettingFor"/> reads. Null when they aren't a player. The list is shared:
+	/// don't change it, and read it again after ranks change (a rank edit gives a new list) instead of keeping it.
+	/// </summary>
+	public static List<string> RanksOf( Connection player )
+	{
+		var state = State();
+		return state.Settings.Ranks( state, player );
+	}
+
+	/// <summary>Whether a rank exists on this server: one of its groups (player included), or "owner".</summary>
+	public static bool IsRank( string id )
+	{
+		if ( id == SuperuserGroup.OwnerId ) return true;
+		return State().Data.Ranks.Group( id ) is not null;
+	}
+
 	/// <summary>A line in the player's chat box.</summary>
 	public static void Notify( Connection player, string text )
 	{
