@@ -1,18 +1,40 @@
 /// <summary>
-/// The moderation file's data (kind "moderation", schema 1): {"records":[{"id","kind","target","actor","reason",
-/// "template","points","created","expires","revoked","revokedBy","revokeReason"}]}, oldest first. Times are UTC Unix
-/// seconds, so an expiry reads back exactly as it was made. Reading throws an Exception naming the bad record.
+/// The moderation file's data (kind "moderation", schema 2): {"records":[{"id","kind","target","actor","reason",
+/// "template","points","created","expires","revoked","revokedBy","revokeReason"}],"tallies":[{"target","template",
+/// "points","created"}]}, oldest first. Schema 1 had no tallies. An archive file holds {"records":[…]} only. Times are
+/// UTC Unix seconds, so an expiry reads back exactly as it was made. Reading throws an Exception naming the bad record.
 /// </summary>
 public static class SuperuserModerationFormat
 {
 	public const string Kind = "moderation";
-	public const int Schema = 1;
+	public const int Schema = 2;
 	const string Fields = "id,kind,target,actor,reason,template,points,created,expires,revoked,revokedBy,revokeReason";
+	const string TallyFields = "target,template,points,created";
 
+	/// <summary>The ledger's file: its records and the tallies of pruned records that still count.</summary>
 	public static JsonObject Write( SuperuserModerationLedger ledger )
 	{
+		var data = WriteRecords( ledger.All() );
+		var tallies = new JsonArray();
+		foreach ( var tally in ledger.Tallies() )
+		{
+			var json = new JsonObject();
+			json["target"] = JsonValue.Create( tally.Target );
+			json["template"] = JsonValue.Create( tally.Template );
+			json["points"] = JsonValue.Create( tally.Points );
+			json["created"] = JsonValue.Create( tally.Created );
+			tallies.Add( json );
+		}
+
+		data["tallies"] = tallies;
+		return data;
+	}
+
+	/// <summary>An archive file: just these records (<see cref="SuperuserModerationLedger.PendingPruned"/>).</summary>
+	public static JsonObject WriteRecords( List<SuperuserModerationRecord> list )
+	{
 		var records = new JsonArray();
-		foreach ( var record in ledger.All() )
+		foreach ( var record in list )
 		{
 			var json = new JsonObject();
 			json["id"] = JsonValue.Create( record.Id );
@@ -54,6 +76,16 @@ public static class SuperuserModerationFormat
 		if ( revoked != 0 )
 			record.Revoke( SuperuserJson.Text( json, "revokedBy", textLength, where ), SuperuserJson.Text( json, "revokeReason", textLength, where ), revoked );
 		return record;
+	}
+
+	/// <summary>Reads one tally of the ledger file; throws naming the bad field.</summary>
+	public static SuperuserModerationTally ReadTally( JsonObject json, string where )
+	{
+		SuperuserJson.Fields( json, TallyFields, where );
+		var points = SuperuserJson.Long( json, "points", where );
+		if ( points < 0 || points > SuperuserModerationRecord.MaximumPoints ) throw new Exception( $"{where}: points must be 0-{SuperuserModerationRecord.MaximumPoints}." );
+		return new SuperuserModerationTally( SuperuserJson.Text( json, "target", SuperuserKey.MaximumLength, where ),
+			SuperuserJson.Text( json, "template", SuperuserKey.MaximumLength, where ), (int)points, SuperuserJson.Long( json, "created", where ) );
 	}
 
 	public static string KindName( SuperuserModerationKind kind )

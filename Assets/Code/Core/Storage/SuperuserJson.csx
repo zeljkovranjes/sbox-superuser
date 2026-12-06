@@ -4,8 +4,11 @@
 /// </summary>
 public static class SuperuserJson
 {
-	/// <summary>The largest file Superuser reads, in characters.</summary>
-	public const int MaximumLength = 16000000;
+	/// <summary>
+	/// The largest file Superuser reads, in characters: the moderation file at its caps with the longest text (5000
+	/// lifted bans with 256-character non-Latin reasons, written as \uXXXX, and 5000 tallies) is about 18.1M.
+	/// </summary>
+	public const int MaximumLength = 20000000;
 
 	public static JsonObject Parse( string text )
 	{

@@ -1,9 +1,12 @@
 /// <summary>
 /// Every ban, gag, warning, note and kick on the server, oldest first. A player has at most one active
-/// restriction of each kind. When full, the oldest record that isn't an active restriction makes room and waits in
-/// <see cref="TakePruned"/> for the store to archive it, so no history is lost. Active restrictions may fill all but
-/// <see cref="Headroom"/> places, so warnings, notes and kicks always find room. Every method that changes it returns
-/// null on success or the reason it refused, in plain words.
+/// restriction of each kind. Active restrictions may fill all but <see cref="Headroom"/> places, so warnings, notes and
+/// kicks always find room. Every method that changes it returns null on success or the reason it refused, in plain words.
+/// When full, a record makes room: first the oldest that nothing counts any more (see <see cref="UseWindows"/>), else
+/// the oldest inactive one, whose part in ladders and warning points stays behind as a tally (<see cref="Tallies"/>,
+/// saved with the ledger). Either way the record waits in <see cref="PendingPruned"/> until the store confirms it is
+/// archived, so no history is lost: write the pending records to a new archive file
+/// (<see cref="SuperuserStoragePaths.ModerationArchive"/>), then save the ledger, then call <see cref="ConfirmArchived"/>.
 /// </summary>
 public sealed class SuperuserModerationLedger
 {
@@ -13,8 +16,11 @@ public sealed class SuperuserModerationLedger
 	/// <summary>Places kept free of active restrictions, for warnings, notes and kicks.</summary>
 	public const int Headroom = 500;
 
-	/// <summary>Pruned records waiting to be archived; past this, changes are refused until the store takes them.</summary>
+	/// <summary>Pruned records waiting to be archived; past this, changes are refused until the store confirms some.</summary>
 	public const int MaximumPruned = 1000;
+
+	/// <summary>Tallies of pruned records kept; past this, the oldest that no longer counts goes first, else the oldest.</summary>
+	public const int MaximumTallies = 5000;
 
 	List<SuperuserModerationRecord> _records = new List<SuperuserModerationRecord>();
 	HashSet<string> _ids = new HashSet<string>();
@@ -27,18 +33,53 @@ public sealed class SuperuserModerationLedger
 	};
 
 	List<SuperuserModerationRecord> _pruned = new List<SuperuserModerationRecord>();
+	List<SuperuserModerationTally> _tallies = new List<SuperuserModerationTally>();
+
+	// Count windows from the punishment settings: until set, warnings and every template count forever
+	int _warningDays;
+	Dictionary<string, int> _forgetDays = new Dictionary<string, int>();
 
 	public int Count => _records.Count;
 
 	/// <summary>
-	/// The records pruned to make room since the last call, oldest first; the store appends them to an archive day
-	/// file before saving the ledger.
+	/// Takes the count windows from the punishment settings (warning expiry, each template's forget window), so pruning
+	/// drops what nothing counts first. Call after loading and whenever the settings change. A template the settings
+	/// don't name counts forever.
 	/// </summary>
-	public List<SuperuserModerationRecord> TakePruned()
+	public void UseWindows( SuperuserPunishmentSettings settings )
 	{
-		var pruned = _pruned;
-		_pruned = new List<SuperuserModerationRecord>();
-		return pruned;
+		if ( settings is null ) throw new Exception( "The punishment settings are required." );
+		_warningDays = settings.Warnings.ExpireAfterDays;
+		_forgetDays.Clear();
+		foreach ( var template in settings.Templates() ) _forgetDays[template.Id] = template.ForgetAfterDays;
+	}
+
+	/// <summary>The records pruned to make room and not yet confirmed archived, oldest first (a copy).</summary>
+	public List<SuperuserModerationRecord> PendingPruned() => _pruned.ToList();
+
+	/// <summary>
+	/// The first <c>count</c> pending records are safely archived and the ledger that dropped them is saved: forget them.
+	/// Null when done, else why not.
+	/// </summary>
+	public string ConfirmArchived( int count )
+	{
+		if ( count < 0 || count > _pruned.Count ) return $"Only {_pruned.Count} pruned records are waiting.";
+		_pruned.RemoveRange( 0, count );
+		return null;
+	}
+
+	/// <summary>The tallies of pruned records that still count, oldest first (a copy, for saving).</summary>
+	public List<SuperuserModerationTally> Tallies() => _tallies.ToList();
+
+	/// <summary>Adds a tally read from storage. Null when added, else why not.</summary>
+	public string RestoreTally( SuperuserModerationTally tally )
+	{
+		if ( tally is null ) return "The tally is missing.";
+		var problem = tally.Problem();
+		if ( problem is not null ) return "Tally: " + problem;
+		if ( _tallies.Count >= MaximumTallies ) return $"More than {MaximumTallies} tallies.";
+		_tallies.Add( tally );
+		return null;
 	}
 
 	/// <summary>
@@ -79,6 +120,8 @@ public sealed class SuperuserModerationLedger
 		var count = 0;
 		foreach ( var record in _records )
 			if ( record.Target == target && record.Template == template && record.Created > since && !record.IsRevoked ) count++;
+		foreach ( var tally in _tallies )
+			if ( tally.Target == target && tally.Template == template && tally.Created > since ) count++;
 		return count;
 	}
 
@@ -88,6 +131,8 @@ public sealed class SuperuserModerationLedger
 		var points = 0;
 		foreach ( var record in _records )
 			if ( record.Target == target && record.Kind == SuperuserModerationKind.Warn && record.Created > since ) points += record.Points;
+		foreach ( var tally in _tallies )
+			if ( tally.Target == target && tally.Created > since ) points += tally.Points;
 		return points;
 	}
 
@@ -167,21 +212,60 @@ public sealed class SuperuserModerationLedger
 		if ( record.IsRestriction ) _latest[(int)record.Kind][record.Target] = record;
 	}
 
+	// The oldest record nothing counts any more goes first; else the oldest inactive one, leaving its tally behind
 	bool DropOldestInactive( long now )
 	{
+		var counted = -1;
 		for ( var i = 0; i < _records.Count; i++ )
 		{
 			var record = _records[i];
 			if ( record.IsActive( now ) ) continue;
-			_records.RemoveAt( i );
-			_ids.Remove( record.Id );
-			if ( record.IsRestriction && _latest[(int)record.Kind].ContainsKey( record.Target ) && _latest[(int)record.Kind][record.Target].Id == record.Id )
-				_latest[(int)record.Kind].Remove( record.Target );
-			_pruned.Add( record );
-			return true;
+			if ( !Counts( record.Template, record.IsRevoked, record.Points, record.Created, now ) )
+			{
+				Prune( i );
+				return true;
+			}
+
+			if ( counted < 0 ) counted = i;
 		}
 
-		return false;
+		if ( counted < 0 ) return false;
+		var kept = _records[counted];
+		AddTally( new SuperuserModerationTally( kept.Target, kept.Template, kept.Points, kept.Created ), now );
+		Prune( counted );
+		return true;
+	}
+
+	void Prune( int index )
+	{
+		var record = _records[index];
+		_records.RemoveAt( index );
+		_ids.Remove( record.Id );
+		if ( record.IsRestriction && _latest[(int)record.Kind].ContainsKey( record.Target ) && _latest[(int)record.Kind][record.Target].Id == record.Id )
+			_latest[(int)record.Kind].Remove( record.Target );
+		_pruned.Add( record );
+	}
+
+	void AddTally( SuperuserModerationTally tally, long now )
+	{
+		if ( _tallies.Count >= MaximumTallies )
+		{
+			var stale = 0;
+			while ( stale < _tallies.Count && Counts( _tallies[stale].Template, false, _tallies[stale].Points, _tallies[stale].Created, now ) ) stale++;
+			_tallies.RemoveAt( stale < _tallies.Count ? stale : 0 );
+		}
+
+		_tallies.Add( tally );
+	}
+
+	// Does a record still count toward warning points (points > 0, inside the expiry) or its template's ladder?
+	bool Counts( string template, bool revoked, int points, long created, long now )
+	{
+		if ( points > 0 && (_warningDays == 0 || created > now - _warningDays * SuperuserDuration.Day) ) return true;
+		if ( template == "" || revoked ) return false;
+		if ( !_forgetDays.ContainsKey( template ) ) return true;
+		var days = _forgetDays[template];
+		return days == 0 || created > now - days * SuperuserDuration.Day;
 	}
 
 	int ActiveCount( long now )
