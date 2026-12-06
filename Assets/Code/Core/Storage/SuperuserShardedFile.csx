@@ -210,11 +210,10 @@ public sealed class SuperuserShardedFile
 		var day = _manifest.LoadedFrom;
 		if ( day != SuperuserDocumentCopies.CopyA && day != SuperuserDocumentCopies.CopyB )
 		{
-			shard.MarkDirty();
 			NeedsSave = true;
 			var backup = ReadShard( _loadStore.Read( SuperuserBackups.Path( day, ShardName( list, shard.Id ) ) ), shard.Generation, expected, true );
 			if ( backup.Error is not null ) throw new Exception( $"The backup of {day} has no good {ShardName( list, shard.Id )}: {backup.Error}" );
-			return Counted( shard, backup );
+			return Recovered( shard, backup );
 		}
 
 		var namedPath = ShardPath( list, shard.Id, shard.Copy );
@@ -239,7 +238,13 @@ public sealed class SuperuserShardedFile
 		var saved = BackupShard( list, shard, expected );
 		if ( saved is null ) throw new Exception( $"{problem}, nor a backup of it at generation {shard.Generation}.{kept}" );
 		_warnings.Add( $"{problem}; loaded it from the backup of {_backupDay}, which holds it unchanged.{kept}" );
-		return Counted( shard, saved );
+		return Recovered( shard, saved );
+	}
+
+	static JsonArray Recovered( SuperuserShard shard, SuperuserShardRead read )
+	{
+		shard.Recovered( read.Text );
+		return read.Items;
 	}
 
 	// The newest daily backup holding the shard at the manifest's generation (an unchanged shard is the same file in every
@@ -346,7 +351,7 @@ public sealed class SuperuserShardedFile
 		return null;
 	}
 
-	// The shard over its other copy, read back; a new shard over both, so every shard a manifest names has a twin to fall back to
+	// The shard over its other copy, read back; a new or recovered shard over both, so every shard a manifest names has a twin to fall back to
 	string WriteShard( SuperuserStore store, SuperuserShardList list, SuperuserShard shard )
 	{
 		string text;
@@ -361,7 +366,8 @@ public sealed class SuperuserShardedFile
 		}
 
 		var failed = WriteChecked( store, ShardPath( list, shard.Id, shard.WriteCopy ), text );
-		if ( failed is null && shard.Copy == "" ) failed = WriteChecked( store, ShardPath( list, shard.Id, SuperuserDocumentCopies.CopyB ), text );
+		var twin = shard.Copy == "" ? SuperuserDocumentCopies.CopyB : shard.Copy;
+		if ( failed is null && shard.NeedsTwin ) failed = WriteChecked( store, ShardPath( list, shard.Id, twin ), text );
 		if ( failed is not null ) return failed;
 		shard.Stage( text );
 		return null;

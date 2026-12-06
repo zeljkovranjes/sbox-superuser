@@ -10,6 +10,8 @@ public sealed class SuperuserShard
 	string _stagedCopy;
 	long _stagedGeneration;
 	string _stagedText;
+	// Loaded from a daily backup: neither copy on disk holds it
+	bool _recovered;
 
 	public long Id { get; private set; }
 
@@ -31,6 +33,9 @@ public sealed class SuperuserShard
 
 	/// <summary>Written and read back by this save, waiting for the manifest that names it.</summary>
 	public bool IsStaged => _stagedText is not null;
+
+	/// <summary>The next write goes to both copies: a new shard, or one loaded from a backup.</summary>
+	public bool NeedsTwin => Copy == "" || _recovered;
 
 	public SuperuserShard( long id, string copy, long generation, bool dirty )
 	{
@@ -153,11 +158,20 @@ public sealed class SuperuserShard
 		Generation = _stagedGeneration;
 		Text = _stagedText;
 		_stagedText = null;
+		_recovered = false;
 		IsDirty = false;
 	}
 
 	/// <summary>The counted copy's text as read at load.</summary>
 	public void Counted( string text ) => Text = text;
+
+	/// <summary>Loaded from a daily backup: its text counts, and the next save writes both copies on disk.</summary>
+	public void Recovered( string text )
+	{
+		Text = text;
+		_recovered = true;
+		IsDirty = true;
+	}
 
 	/// <summary>The manifest's copy didn't read and the other one was loaded instead: that one counts (the next save writes over the damaged one).</summary>
 	public void CountedAs( string copy, long generation, string text )
