@@ -1,0 +1,38 @@
+# Action icon sources
+
+White 1.5-stroke line art on a 24 grid. `Tools/SuperuserIconFont` turns these and the branding mark into the icon
+font the UI draws with (`Assets/fonts/superuser-icons`); the SVGs are its source and don't ship. Most were drawn for
+Picasso (astra, same owner) and are reused here. These come from Lucide and were restyled (white stroke, 1.5 wide,
+24 grid):
+
+| File | Source | Licence |
+|---|---|---|
+| warning.svg | Lucide `triangle-alert` (lucide-static 1.82.0, https://lucide.dev) | ISC |
+| close.svg | Lucide `x` (lucide-static 1.82.0, https://lucide.dev) | ISC |
+| window-minimize.svg | Lucide `minus` (lucide-static 1.82.0, https://lucide.dev) | ISC |
+| window-maximize.svg | Lucide `square`, sharp corners (lucide-static 1.82.0, https://lucide.dev) | ISC |
+| window-restore.svg | Lucide `copy`, sharp corners (lucide-static 1.82.0, https://lucide.dev) | ISC |
+| window-pin.svg | Lucide `pin` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| arrow-left.svg | Lucide `arrow-left` (lucide-static 1.82.0, https://lucide.dev) | ISC |
+| eye.svg | Lucide `eye` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| eye-off.svg | Lucide `eye-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| home.svg | Lucide `house`, simplified, sharp corners (https://lucide.dev) | ISC |
+| pop-out.svg | Lucide `external-link`, sharp corners (https://lucide.dev) | ISC |
+| mic-off.svg | Lucide `mic-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| flag.svg | Lucide `flag` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| wifi-off.svg | Lucide `wifi-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| module.svg | Lucide `blocks`, sharp corners (lucide-static 0.468.0, https://lucide.dev) | ISC |
+
+## Lucide licence (ISC)
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright
+(c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby
+granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
+AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
