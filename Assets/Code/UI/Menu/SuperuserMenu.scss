@@ -268,20 +268,20 @@
 	margin-bottom: 2px;
 
 	.home-problem-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
-	.home-problem-title { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
+	.home-problem-title
+	{
+		font-family: $font-body;
+		font-size: $fs-body;
+		font-weight: 600;
+		color: $text;
+
+		&.red { color: $red-text; }
+		&.amber { color: $amber; }
+	}
 	.home-problem-detail { font-family: $font-body; font-size: $fs-body; color: $text-2; }
 	.home-problem-open { flex-shrink: 0; }
 }
 
-.home-dot
-{
-	flex-shrink: 0;
-	width: 8px;
-	height: 8px;
-	border-radius: 4px;
-
-	&.red { background-color: $red; }
-	&.amber { background-color: $amber; }
 }
 
 // Nothing to deal with: the mark, large and quiet
@@ -310,7 +310,7 @@
 	flex-direction: row;
 	align-items: center;
 	gap: $s-3;
-	min-height: 44px;
+	min-height: $row;
 	padding: $s-1 $s-3;
 
 	&:nth-child( even ) { background-color: $tone-alt; }
@@ -331,7 +331,7 @@
 	.home-entry-line { flex-direction: row; min-width: 0; }
 	.home-entry-actor { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; flex-shrink: 0; margin-right: $s-1; }
 	.home-entry-text { font-family: $font-body; font-size: $fs-body; color: $text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
-	.home-entry-command { font-family: $font-ui; font-size: $fs-kbd; color: $text-2; }
+	.home-entry-avatar { flex-shrink: 0; }
 	.home-entry-chip { flex-shrink: 0; }
 }
 
