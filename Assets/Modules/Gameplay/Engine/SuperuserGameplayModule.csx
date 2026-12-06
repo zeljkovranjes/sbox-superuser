@@ -25,8 +25,10 @@ public sealed class SuperuserGameplayModule : SuperuserModule
 	public override void OnSettingChanged( string key )
 	{
 		var net = SuperuserGameplayNet.Find( Game.ActiveScene );
-		if ( net is not null ) net.Changed();
+		if ( net is null ) return;
+		net.Changed();
 		if ( key == SuperuserGameplaySettings.MaxHealth || key == SuperuserGameplaySettings.MaxArmour ) SuperuserGameplayHooks.Cap( Game.ActiveScene );
+		if ( key == SuperuserGameplaySettings.WeaponsAllowed || key == SuperuserGameplaySettings.WeaponsDenied ) SuperuserGameplayHooks.StripWeapons( Game.ActiveScene );
 	}
 
 	public override void OnPhysgunGrab( Connection grabber, GameObject target )

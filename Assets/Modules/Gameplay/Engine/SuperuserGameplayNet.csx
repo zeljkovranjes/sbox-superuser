@@ -25,9 +25,18 @@ public sealed class SuperuserGameplayNet : Component
 	float _publishedAt = -100f;
 	float _hookedAt = -100f;
 	bool _speedApplied;
+	string _protectedText;
+	Dictionary<Guid, string> _ids = new Dictionary<Guid, string>();
+	HashSet<string> _protected = new HashSet<string>();
 
 	/// <summary>The module's object in a scene, or null when the module isn't running.</summary>
-	public static SuperuserGameplayNet Find( Scene scene ) => scene is null ? null : scene.GetAllComponents<SuperuserGameplayNet>().FirstOrDefault();
+	public static SuperuserGameplayNet Find( Scene scene )
+	{
+		if ( scene is null ) return null;
+		foreach ( var net in scene.GetAllComponents<SuperuserGameplayNet>() )
+			if ( !net.GameObject.IsDestroyed ) return net;
+		return null;
+	}
 
 	/// <summary>The host, in the module's Start: makes the object (once).</summary>
 	public static void Create( Scene scene )
@@ -46,7 +55,11 @@ public sealed class SuperuserGameplayNet : Component
 	public static void Remove( Scene scene )
 	{
 		var net = Find( scene );
-		if ( net is not null ) net.GameObject.Destroy();
+		if ( net is null ) return;
+		var hooks = net.GameObject.Components.Get<SuperuserGameplayHooks>();
+		if ( hooks is not null ) hooks.Enabled = false;
+		SuperuserGameplayHooks.RestoreMaxima( scene );
+		net.GameObject.Destroy();
 	}
 
 	/// <summary>A setting changed: publish within the frame.</summary>
@@ -57,7 +70,10 @@ public sealed class SuperuserGameplayNet : Component
 
 	protected override void OnUpdate()
 	{
-		if ( SuperuserHost.IsHostMachine() && RealTime.Now - _publishedAt >= PublishSeconds )
+		if ( GameObject.IsDestroyed ) return;
+		var host = SuperuserHost.IsHostMachine();
+		if ( host && Networking.IsActive && !GameObject.Network.Active ) GameObject.NetworkSpawn();
+		if ( host && RealTime.Now - _publishedAt >= PublishSeconds )
 		{
 			_publishedAt = RealTime.Now;
 			Publish();
@@ -111,13 +127,20 @@ public sealed class SuperuserGameplayNet : Component
 		if ( EqualRankMayAct != equal ) EqualRankMayAct = equal;
 		var speed = (float)Math.Clamp( Superuser.SettingNumber( SuperuserGameplaySettings.GameSpeed ), 0.1, 4.0 );
 		if ( GameSpeed != speed ) GameSpeed = speed;
+		SuperuserGameplayHooks.Cap( Scene );
 	}
 
 	/// <summary>On the tool user's machine: whether their toolgun is refused on this player (by rank).</summary>
 	public bool RefusesTool( Connection user, GameObject target )
 	{
+		if ( ToolProtected != _protectedText )
+		{
+			_protectedText = ToolProtected;
+			_protected = new HashSet<string>( (ToolProtected ?? "").Split( ',' ) );
+		}
+
 		var targetId = TargetId( user, target );
-		if ( targetId is null || !("," + ToolProtected + ",").Contains( "," + targetId + "," ) ) return false;
+		if ( targetId is null || !_protected.Contains( targetId ) ) return false;
 		return RefusedByRank( user, targetId, EqualRankMayAct );
 	}
 
@@ -139,16 +162,27 @@ public sealed class SuperuserGameplayNet : Component
 		if ( host is null ) return false;
 		var problem = _ranks.Read( host.Ranks );
 		if ( problem is not null ) Log.Warning( "Superuser Gameplay: the ranks couldn't be read: " + problem );
-		var actorId = SuperuserHostState.PlayerId( actor );
+		var actorId = Id( actor );
 		return SuperuserGameplayImmunity.Refuses( _ranks.Immunity( actorId ), _ranks.Immunity( targetId ), equalRankMayAct );
 	}
 
 	// The Steam ID of the other player this object belongs to; null for objects and for the actor themself
-	static string TargetId( Connection actor, GameObject target )
+	string TargetId( Connection actor, GameObject target )
 	{
 		var owner = FindOwner( target );
 		if ( owner is null || actor is null || owner == actor ) return null;
-		return SuperuserHostState.PlayerId( owner );
+		return Id( owner );
+	}
+
+	// Steam IDs as text, kept per connection so the toolgun's per-frame selection checks don't allocate
+	string Id( Connection connection )
+	{
+		if ( connection is null ) return null;
+		if ( _ids.ContainsKey( connection.Id ) ) return _ids[connection.Id];
+		if ( _ids.Count >= MaximumPlayers ) _ids.Clear();
+		var id = SuperuserHostState.PlayerId( connection );
+		_ids[connection.Id] = id;
+		return id;
 	}
 
 	static Connection FindOwner( GameObject target )
