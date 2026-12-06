@@ -1,19 +1,25 @@
 /// <summary>
 /// The body tags of the other players on this machine's screen (never your own): a local screen panel, never networked,
-/// with a pooled <see cref="SuperuserPrefixesBodyTag"/> per player. The players are looked up twice a second; each tag
-/// traces for walls every third frame, spread so a few trace per frame.
+/// with a pooled <see cref="SuperuserPrefixesBodyTag"/> per player. The players are looked up twice a second; each tag's
+/// wall check runs every third frame, spread so a few run per frame, with one trace builder made once that skips
+/// triggers and players (players aren't walls; that skips the target and the viewer too). Nothing is allocated per
+/// frame.
 /// </summary>
 public sealed class SuperuserPrefixesBodyTags : PanelComponent
 {
 	const int MostTags = 64;
 	const float PlayersSeconds = 0.5f;
 	const int TraceEvery = 3;
+	// How far up the body the chest is, from the feet (0) to the eyes (1)
+	const float ChestHeight = 0.72f;
 
 	List<SuperuserPrefixesBodyTag> _pool = new List<SuperuserPrefixesBodyTag>();
 	List<Player> _players = new List<Player>();
 	float _playersAt = -100f;
 	int _frame;
 	bool _hidden = true;
+	SceneTrace _sight;
+	bool _sightMade;
 
 	public static SuperuserPrefixesBodyTags Create( Scene scene )
 	{
@@ -57,17 +63,31 @@ public sealed class SuperuserPrefixesBodyTags : PanelComponent
 			Gather();
 		}
 
-		var local = Player.FindLocalPlayer();
-		var localObject = local is null || !local.IsValid() ? null : local.GameObject;
+		if ( !_sightMade )
+		{
+			_sightMade = true;
+			_sight = Scene.Trace.WithoutTags( "trigger", "player" );
+		}
+
+		var from = camera.WorldPosition;
+		var forward = camera.WorldRotation.Forward;
 		var distance = (float)view.Settings.Distance;
 		var scale = root.ScaleFromScreen;
 		var shown = 0;
-		foreach ( var player in _players )
+		for ( var i = 0; i < _players.Count && shown < MostTags; i++ )
 		{
-			if ( shown >= MostTags ) break;
-			if ( !player.IsValid() || player.IsLocalPlayer ) continue;
+			var player = _players[i];
+			if ( !player.IsValid() || player.IsLocalPlayer || player.Controller is null ) continue;
 			if ( shown >= _pool.Count ) _pool.Add( root.AddChild( new SuperuserPrefixesBodyTag() ) );
-			_pool[shown].Follow( view, player, camera, localObject, distance, (_frame + shown) % TraceEvery == 0, scale );
+			var tag = _pool[shown];
+			var feet = player.WorldPosition;
+			var chest = feet + (player.Controller.EyePosition - feet) * ChestHeight;
+			var to = chest - from;
+			var far = to.Length;
+			var ahead = Vector3.Dot( forward, to ) > 0f;
+			var sight = -1;
+			if ( tag.Wants( player, far, ahead, distance, (_frame + shown) % TraceEvery == 0 ) ) sight = _sight.Ray( from, chest ).Run().Hit ? 1 : 0;
+			tag.Follow( view, player, camera.PointToScreenPixels( chest ) * scale, far, ahead, distance, sight );
 			shown++;
 		}
 

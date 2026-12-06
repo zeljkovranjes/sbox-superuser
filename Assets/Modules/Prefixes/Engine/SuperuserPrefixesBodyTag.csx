@@ -1,14 +1,12 @@
 /// <summary>
 /// One player's body tag, in Picasso's callout look: a small ring on their chest, a thin leader line up and out to a
 /// label with a monospace type line (the prefix's name, or PLAYER) over their prefixed name. Shown only within the
-/// distance and only when a trace from the camera reaches the chest (never through walls); it fades out towards the
-/// edge of the distance and when it is hidden. Built and styled in code once; each frame moves one holder and, only
-/// when they change, the opacity and the text.
+/// distance and only when a trace from the camera reaches the chest (never through walls, run by
+/// <see cref="SuperuserPrefixesBodyTags"/>); it fades out towards the edge of the distance. Built and styled in code
+/// once; each frame it moves one holder, and changes the opacity and the text, only when they changed.
 /// </summary>
 public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 {
-	// How far up the body the chest is, from the feet (0) to the eyes (1)
-	const float ChestHeight = 0.72f;
 	const float FadeSpeed = 6f;
 
 	Sandbox.UI.Panel _at;
@@ -19,6 +17,8 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	string _plainName = "";
 	float _alpha;
 	float _shownAlpha = -1f;
+	float _x = -10000f;
+	float _y = -10000f;
 	bool _clear;
 	bool _traced;
 	bool _displayed = true;
@@ -90,10 +90,11 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	}
 
 	/// <summary>
-	/// Places the tag on <paramref name="player"/>'s chest for this frame, as seen through <paramref name="camera"/>;
-	/// <paramref name="trace"/>: whether to trace for walls this frame (spread over frames by the caller).
+	/// Whether this tag wants the wall check this frame for <paramref name="player"/>, whose chest is
+	/// <paramref name="far"/> away (<paramref name="ahead"/>: in front of the camera); <paramref name="turn"/>: its turn
+	/// in the spread. Out of reach the last answer is forgotten, so turning back to someone never trusts an old one.
 	/// </summary>
-	public void Follow( SuperuserPrefixesView view, Player player, CameraComponent camera, GameObject local, float distance, bool trace, float scale )
+	public bool Wants( Player player, float far, bool ahead, float distance, bool turn )
 	{
 		if ( player.GameObject.Id != _who )
 		{
@@ -104,16 +105,25 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 			_serial = -2;
 		}
 
-		var feet = player.WorldPosition;
-		var chest = feet + (player.EyeTransform.Position - feet) * ChestHeight;
-		var from = camera.WorldPosition;
-		var to = chest - from;
-		var far = to.Length;
-		var ahead = Vector3.Dot( camera.WorldRotation.Forward, to ) > 0f;
-		if ( far <= distance && ahead && (trace || !_traced) )
+		if ( far > distance || !ahead )
+		{
+			_traced = false;
+			return false;
+		}
+
+		return turn || !_traced;
+	}
+
+	/// <summary>
+	/// Places the tag on <paramref name="player"/>'s chest (<paramref name="point"/> on screen, in panel pixels) for this
+	/// frame; <paramref name="sight"/>: the wall check run for it this frame (0 clear, 1 blocked) or -1 when none ran.
+	/// </summary>
+	public void Follow( SuperuserPrefixesView view, Player player, Vector2 point, float far, bool ahead, float distance, int sight )
+	{
+		if ( sight >= 0 )
 		{
 			_traced = true;
-			_clear = !Blocked( player, local, from, chest );
+			_clear = sight == 0;
 		}
 
 		var target = far > distance || !ahead || !_clear ? 0f : Math.Clamp( (distance - far) / (distance * 0.25f), 0f, 1f );
@@ -128,9 +138,7 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 		}
 
 		SetShown( true );
-		var point = camera.PointToScreenPixels( chest ) * scale;
-		_at.Style.Left = Sandbox.UI.Length.Pixels( point.x );
-		_at.Style.Top = Sandbox.UI.Length.Pixels( point.y );
+		Move( point );
 		if ( MathF.Abs( _alpha - _shownAlpha ) > 0.02f || (_alpha >= 1f && _shownAlpha < 1f) )
 		{
 			_shownAlpha = _alpha;
@@ -140,11 +148,14 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 		Words( view, player );
 	}
 
-	static bool Blocked( Player player, GameObject local, Vector3 from, Vector3 chest )
+	// The holder moves only when the point moved half a pixel or more
+	void Move( Vector2 point )
 	{
-		var trace = player.Scene.Trace.Ray( from, chest ).IgnoreGameObjectHierarchy( player.GameObject ).WithoutTags( "trigger" );
-		if ( local is not null ) trace = trace.IgnoreGameObjectHierarchy( local );
-		return trace.Run().Hit;
+		if ( MathF.Abs( point.x - _x ) < 0.5f && MathF.Abs( point.y - _y ) < 0.5f ) return;
+		_x = point.x;
+		_y = point.y;
+		_at.Style.Left = Sandbox.UI.Length.Pixels( _x );
+		_at.Style.Top = Sandbox.UI.Length.Pixels( _y );
 	}
 
 	// The type line and the name: the prefixed line when they wear one, else their name in plain words
