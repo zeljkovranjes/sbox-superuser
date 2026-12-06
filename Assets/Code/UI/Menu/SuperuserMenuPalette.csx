@@ -42,6 +42,10 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 	{
 		_root = root;
 		AddClass( "menu-palette" );
+		// The hint sits above the field: the suggestions open under it
+		_hint = AddChild( new Sandbox.UI.Label( "" ) );
+		_hint.AddClass( "palette-hint" );
+		ShowHint( "" );
 		_field = AddChild( new SuperuserSuggestField( "Go to a section, player, command or setting; /command runs it" ) );
 		_field.AddClass( "palette-field" );
 		_field.Limit( 256 );
@@ -52,9 +56,6 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		_field.Picked = picked;
 		System.Action<string> entered = Enter;
 		_field.Entered = entered;
-		_hint = AddChild( new Sandbox.UI.Label( "" ) );
-		_hint.AddClass( "palette-hint" );
-		ShowHint( "" );
 	}
 
 	public void FocusField() => _field.FocusField();
