@@ -236,6 +236,12 @@ public static class Superuser
 		Invocation().Undo( line );
 	}
 
+	/// <summary>Names a player the command acted on that no player argument names, for its audit entry (and the player's history).</summary>
+	public static void Target( string steamId )
+	{
+		Invocation().Target( steamId );
+	}
+
 	public static bool HasArg( string name ) => Invocation().Arguments.Has( name );
 	public static string ArgText( string name ) => Invocation().Arguments.Text( name );
 	public static long ArgInteger( string name ) => Invocation().Arguments.Integer( name );

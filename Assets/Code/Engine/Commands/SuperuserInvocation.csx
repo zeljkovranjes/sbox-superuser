@@ -7,6 +7,7 @@ public sealed class SuperuserInvocation
 	public const int MaximumReplies = 40;
 	public const int MaximumUndoLines = 8;
 	public const int MaximumUndoLength = 512;
+	public const int MaximumTargets = 8;
 
 	/// <summary>The player who ran it; null for the server console.</summary>
 	public Connection Caller { get; private set; }
@@ -21,11 +22,23 @@ public sealed class SuperuserInvocation
 
 	List<string> _replies = new List<string>();
 	List<string> _undo = new List<string>();
+	List<string> _targets;
 
-	public SuperuserInvocation( Connection caller, SuperuserArguments arguments )
+	public SuperuserInvocation( Connection caller, SuperuserArguments arguments, List<string> targets )
 	{
 		Caller = caller;
 		Arguments = arguments;
+		_targets = targets;
+	}
+
+	/// <summary>
+	/// A player the command acted on that no player argument names (e.g. a Steam ID read from a text argument): the
+	/// outcome's audit entry lists them, so the player's history shows it. Invalid Steam IDs and repeats are ignored.
+	/// </summary>
+	public void Target( string steamId )
+	{
+		if ( _targets is null || !SuperuserSteamId.IsValid( steamId ) || _targets.Contains( steamId ) || _targets.Count >= MaximumTargets ) return;
+		_targets.Add( steamId );
 	}
 
 	public void Reply( string text )

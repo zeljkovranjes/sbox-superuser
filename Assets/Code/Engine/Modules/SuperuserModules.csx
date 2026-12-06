@@ -187,7 +187,7 @@ public sealed class SuperuserModules
 	{
 		var index = Index( dispatch.Owner );
 		if ( index < 0 || !_entries[index].IsRunning ) return SuperuserCommandResult.Refused( "unsupported", $"The module behind /{dispatch.Command.Name} isn't running." );
-		var invocation = new SuperuserInvocation( caller, dispatch.Arguments );
+		var invocation = new SuperuserInvocation( caller, dispatch.Arguments, dispatch.Targets );
 		state.BeginInvocation( invocation );
 		try
 		{
