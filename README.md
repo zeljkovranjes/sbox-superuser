@@ -21,19 +21,22 @@ opens with **F6**.
 ## Screenshots
 
 Staff with `admin.players.screenshot` (moderators by default) see what a
-player's game shows: `/screenshot <player> [reason]`, or from the player's
-profile in the admin menu. The player's game captures its own rendered frame,
-scales it to fit 1280×1280 and sends it to the server as a JPEG; the viewer
-opens it for whoever asked. The viewer shows who was captured and when, who
-asked and why. **Save** writes a `.jpg` to your own data folder
-(`superuser/saved-screenshots/`). Whoever took a screenshot, and owners, can
-delete it.
+player's game shows: `/screenshot <player> [reason]`. The player's game
+captures its own rendered frame, scales it to fit 1280×1280 and sends it to the
+server as a JPEG; the viewer opens on the screen of whoever asked as soon as it
+arrives (or with the reason it didn't). `/screenshots <player>` opens the
+viewer on a player's kept screenshots, online or not, 20 to a page. The viewer
+shows who was captured and when, who asked and why. **Save** writes a `.jpg`
+to your own data folder (`superuser/saved-screenshots/`). Whoever took a
+screenshot, and owners, can delete it. Staff see screenshots of players they
+may act on and their own; owners see all.
 
-The server keeps the last 200 screenshots (at most about 48 MB) in
+The server keeps the last 200 screenshots (up to 64 MB on disk) in
 `superuser/screenshots/`, removing the oldest first; every request and result
 is in the audit log. Each staff member may ask for 4 in a row, then one every
 15 s; each player is asked at most twice in a row, then once every 30 s, and
-only once at a time.
+only once at a time. The server accepts only a whole baseline JPEG of the size
+the player's game announced.
 
 What a screenshot can't prove:
 

@@ -37,7 +37,7 @@ public static class SuperuserScreenshotLimits
 	/// <summary>The host keeps at most this many screenshots (answers and "no answer" records), oldest removed first.</summary>
 	public const int MaximumKept = 200;
 
-	/// <summary>And at most this many characters of images (64M: about 48 MB of JPEG), oldest removed first.</summary>
+	/// <summary>And at most this many characters of images (64M, about 64 MB on disk as base64), oldest removed first.</summary>
 	public const long MaximumKeptCharacters = 67108864;
 
 	/// <summary>Screenshots per page when staff list a player's.</summary>
@@ -46,9 +46,47 @@ public static class SuperuserScreenshotLimits
 	/// <summary>A request's reason, as long as a moderation reason may be.</summary>
 	public const int MaximumReason = 256;
 
+	/// <summary>The most characters a reason may take once JSON escapes it (every character past ASCII becomes \uXXXX).</summary>
+	public const int MaximumReasonEncoded = 1536;
+
+	/// <summary>The most characters a staff machine's request (take, list, fetch, delete) may have: a whole encoded reason fits.</summary>
+	public const int MaximumAsk = 4096;
+
 	/// <summary>The most characters of the capture details a player's machine sends with the first part.</summary>
 	public const int MaximumDetails = 512;
 
 	/// <summary>Seconds of grace for Undo after staff delete a screenshot, before the host is asked to delete it.</summary>
 	public const float DeleteUndoSeconds = 8f;
+
+	/// <summary>Seconds the viewer waits past <see cref="AnswerSeconds"/> for the host to say how a request ended.</summary>
+	public const float AnswerMarginSeconds = 10f;
+
+	/// <summary>
+	/// <c>reason</c> cut before it is sent: at most <see cref="MaximumReason"/> characters and at most
+	/// <see cref="MaximumReasonEncoded"/> once escaped, never between the halves of a character outside the BMP.
+	/// </summary>
+	public static string FitReason( string reason )
+	{
+		var text = reason ?? "";
+		var encoded = 0;
+		var end = 0;
+		while ( end < text.Length && end < MaximumReason )
+		{
+			var pair = char.IsHighSurrogate( text[end] ) && end + 1 < text.Length && char.IsLowSurrogate( text[end + 1] );
+			var units = pair ? 2 : 1;
+			var cost = pair ? 12 : Encoded( text[end] );
+			if ( end + units > MaximumReason || encoded + cost > MaximumReasonEncoded ) break;
+			encoded += cost;
+			end += units;
+		}
+
+		return end == text.Length ? text : text.Substring( 0, end );
+	}
+
+	/// <summary>Characters one UTF-16 unit takes in JSON at most (the engine's encoder escapes markup and everything past ASCII as \uXXXX).</summary>
+	public static int Encoded( char c )
+	{
+		if ( c < ' ' || c > '~' || c == '"' || c == '\\' || c == '<' || c == '>' || c == '&' || c == '\'' || c == '+' || c == '`' ) return 6;
+		return 1;
+	}
 }

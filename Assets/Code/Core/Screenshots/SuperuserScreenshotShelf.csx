@@ -60,27 +60,15 @@ public sealed class SuperuserScreenshotShelf
 		return null;
 	}
 
-	/// <summary>How many screenshots of <c>target</c> ("" for everyone's) are kept.</summary>
-	public int CountOf( string target )
-	{
-		var count = 0;
-		foreach ( var record in _records )
-			if ( target == "" || record.Target == target ) count++;
-		return count;
-	}
-
-	/// <summary>Page <c>page</c> (from 1) of <c>target</c>'s screenshots ("" for everyone's), newest first.</summary>
-	public List<SuperuserScreenshotRecord> Page( string target, int page )
+	/// <summary>
+	/// Every kept screenshot of <c>target</c> ("" for everyone's), newest first (at most <see cref="SuperuserScreenshotLimits.MaximumKept"/>):
+	/// the host filters it by who may see each, then counts and pages it.
+	/// </summary>
+	public List<SuperuserScreenshotRecord> Newest( string target )
 	{
 		var found = new List<SuperuserScreenshotRecord>();
-		var skip = (Math.Max( 1, page ) - 1) * SuperuserScreenshotLimits.PageSize;
-		for ( var i = _records.Count - 1; i >= 0 && found.Count < SuperuserScreenshotLimits.PageSize; i-- )
-		{
-			if ( target != "" && _records[i].Target != target ) continue;
-			if ( skip > 0 ) skip--;
-			else found.Add( _records[i] );
-		}
-
+		for ( var i = _records.Count - 1; i >= 0; i-- )
+			if ( target == "" || _records[i].Target == target ) found.Add( _records[i] );
 		return found;
 	}
 }

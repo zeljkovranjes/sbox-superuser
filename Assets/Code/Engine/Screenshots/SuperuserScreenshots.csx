@@ -47,15 +47,13 @@ public sealed class SuperuserScreenshots
 		Refusal = "";
 		var targetId = SuperuserHostState.PlayerId( target );
 		var takerId = taker is null ? SuperuserRankResolver.Console : SuperuserHostState.PlayerId( taker );
-		if ( targetId is null || takerId is null || state.FindPlayer( targetId ) is null ) return Refuse( "That player isn't online." );
-		foreach ( var waiting in _waiting )
-			if ( waiting.Target == targetId ) return Refuse( $"Already waiting for {target.DisplayName}'s screenshot; it arrives or times out within {SuperuserScreenshotLimits.AnswerSeconds:0} s." );
-		if ( _waiting.Count >= MaximumWaiting ) return Refuse( "Too many screenshots are on their way; try again in a moment." );
+		if ( takerId is null ) return Refuse( "Your Steam ID couldn't be read." );
 		var now = RealTime.Now;
 		var staffKey = taker is null ? takerName ?? "" : takerId;
-		// A refused request spends neither budget
-		if ( !_staff.Has( staffKey, now, 1 ) ) return Refuse( $"You're asking for screenshots too often; one more every {SuperuserScreenshotLimits.StaffRefillSeconds:0} s." );
-		if ( !_targets.Allow( targetId, now, 1 ) ) return Refuse( $"{target.DisplayName} was asked for a screenshot moments ago; wait a little." );
+		var blocked = Blocked( state, staffKey, target, now );
+		if ( blocked is not null ) return Refuse( blocked );
+		// Spent only once nothing refuses it
+		_targets.Allow( targetId, now, 1 );
 		_staff.Allow( staffKey, now, 1 );
 		var time = SuperuserHostState.Now();
 		var request = new SuperuserScreenshotRequest( SuperuserScreenshotRecord.NewId( time, Guid.NewGuid().ToString() ), Guid.NewGuid().ToString(), time, now,
@@ -70,6 +68,19 @@ public sealed class SuperuserScreenshots
 	SuperuserScreenshotRequest Refuse( string why )
 	{
 		Refusal = why;
+		return null;
+	}
+
+	/// <summary>Why a request for <c>target</c> by <c>staffKey</c> would be refused now, or null; spends nothing.</summary>
+	string Blocked( SuperuserHostState state, string staffKey, Connection target, double now )
+	{
+		var targetId = SuperuserHostState.PlayerId( target );
+		if ( targetId is null || state.FindPlayer( targetId ) is null ) return "That player isn't online.";
+		foreach ( var waiting in _waiting )
+			if ( waiting.Target == targetId ) return $"Already waiting for {target.DisplayName}'s screenshot; it arrives or times out within {SuperuserScreenshotLimits.AnswerSeconds:0} s.";
+		if ( _waiting.Count >= MaximumWaiting ) return "Too many screenshots are on their way; try again in a moment.";
+		if ( !_staff.Has( staffKey, now, 1 ) ) return $"You're asking for screenshots too often; one more every {SuperuserScreenshotLimits.StaffRefillSeconds:0} s.";
+		if ( !_targets.Has( targetId, now, 1 ) ) return $"{target.DisplayName} was asked for a screenshot moments ago; wait a little.";
 		return null;
 	}
 
@@ -157,7 +168,7 @@ public sealed class SuperuserScreenshots
 	/// <summary>Requests that ran out of time; images going out to staff, a few parts a frame.</summary>
 	public void Update( SuperuserHostState state, SuperuserHost host )
 	{
-		if ( !_loaded ) Load( state );
+		if ( !_loaded ) Load( state, host );
 		var now = RealTime.Now;
 		for ( var i = _waiting.Count - 1; i >= 0; i-- )
 			if ( i < _waiting.Count && _waiting[i].Parts.Expired( now, SuperuserScreenshotLimits.AnswerSeconds ) )
@@ -209,25 +220,34 @@ public sealed class SuperuserScreenshots
 			return failed;
 		}
 
-		foreach ( var old in _shelf.Add( record ) ) Remove( state, old );
+		foreach ( var old in _shelf.Add( record ) ) Prune( state, old );
 		return null;
 	}
 
-	void Remove( SuperuserHostState state, string id )
+	// An old screenshot past the caps; one whose record can't be removed comes back at the next start, and goes then
+	void Prune( SuperuserHostState state, string id )
 	{
-		_shelf.Remove( id );
-		// The record first: an image left without one is cleared at the next start
-		var gone = state.Store.Delete( RecordPath( id ) );
-		state.Store.Delete( ImagePath( id ) );
-		if ( !gone ) Log.Warning( $"Superuser: the screenshot {id} couldn't be removed from {Folder}/." );
+		if ( !Remove( state, id ) ) Log.Warning( $"Superuser: the old screenshot {id} couldn't be removed from {Folder}/." );
 	}
 
-	// The kept records, read once at start; images without a record (a write cut short) are removed
-	void Load( SuperuserHostState state )
+	// The record first, then the image (an image left without a record is cleared at the next start). False when the
+	// record is still on disk: the screenshot stays kept
+	bool Remove( SuperuserHostState state, string id )
+	{
+		if ( !state.Store.Delete( RecordPath( id ) ) ) return false;
+		_shelf.Remove( id );
+		state.Store.Delete( ImagePath( id ) );
+		return true;
+	}
+
+	// The kept records, read once at start. A record that can't be read (damaged, an unknown schema from a later
+	// Superuser) is left on disk with its image and skipped, and staff hear once; only an image without any record
+	// (a write cut short: the image is written first) is removed
+	void Load( SuperuserHostState state, SuperuserHost host )
 	{
 		_loaded = true;
 		var files = state.Store.Files( Folder );
-		var records = new HashSet<string>();
+		var unreadable = 0;
 		for ( var i = 0; i < files.Count && i < MaximumFiles; i++ )
 		{
 			if ( !files[i].EndsWith( ".json" ) ) continue;
@@ -237,26 +257,37 @@ public sealed class SuperuserScreenshots
 				var record = SuperuserScreenshotRecord.Read( SuperuserJson.Parse( state.Store.Read( RecordPath( id ) ) ) );
 				if ( record.Id != id ) throw new Exception( "its id doesn't match its file name" );
 				if ( record.HasImage && !files.Contains( id + ".image" ) ) throw new Exception( "its image is missing" );
-				records.Add( id );
-				foreach ( var old in _shelf.Add( record ) ) Remove( state, old );
+				foreach ( var old in _shelf.Add( record ) ) Prune( state, old );
 			}
 			catch ( Exception e )
 			{
-				Log.Warning( $"Superuser: the screenshot record {files[i]} was skipped: {e.Message}" );
+				unreadable++;
+				Log.Warning( $"Superuser: the screenshot record {Folder}/{files[i]} was left on disk and skipped: {e.Message}" );
 			}
 		}
 
 		for ( var i = 0; i < files.Count && i < MaximumFiles; i++ )
-			if ( files[i].EndsWith( ".image" ) && !records.Contains( files[i].Substring( 0, files[i].Length - 6 ) ) ) state.Store.Delete( Folder + "/" + files[i] );
+			if ( files[i].EndsWith( ".image" ) && !files.Contains( files[i].Substring( 0, files[i].Length - 6 ) + ".json" ) ) state.Store.Delete( Folder + "/" + files[i] );
+		if ( unreadable > 0 )
+			state.NotifyStaff( host, $"{unreadable} screenshot record{(unreadable == 1 ? "" : "s")} in {Folder}/ couldn't be read and {(unreadable == 1 ? "was" : "were")} left on disk (see the server log)." );
 	}
 
 	// ---- Staff machines: list, fetch, delete, take
 
-	/// <summary>A staff machine's request ({"do":"list|fetch|delete|take", ...}): checked, rate limited, answered with news.</summary>
+	/// <summary>
+	/// A staff machine's request ({"do":"list|fetch|delete|take", ...}): checked, rate limited, answered with news. Every
+	/// refusal is answered, so the viewer never waits for nothing.
+	/// </summary>
 	public void Ask( SuperuserHostState state, SuperuserHost host, Connection caller, string json )
 	{
 		var actor = SuperuserHostState.PlayerId( caller );
-		if ( actor is null || !state.IsReady || json is null || json.Length > 1024 || !_asks.Allow( caller.Id.ToString(), RealTime.Now, 1 ) ) return;
+		if ( actor is null || !state.IsReady || json is null ) return;
+		if ( json.Length > SuperuserScreenshotLimits.MaximumAsk )
+		{
+			host.SendScreenshotNews( caller, Problem( "", "That request is too long." ) );
+			return;
+		}
+
 		string what;
 		JsonObject request;
 		try
@@ -264,14 +295,21 @@ public sealed class SuperuserScreenshots
 			request = SuperuserJson.Parse( json );
 			what = SuperuserJson.Text( request, "do", 16, "request" );
 		}
-		catch ( Exception )
+		catch ( Exception e )
 		{
+			host.SendScreenshotNews( caller, Problem( "", "That request couldn't be read: " + e.Message ) );
+			return;
+		}
+
+		if ( !_asks.Allow( caller.Id.ToString(), RealTime.Now, 1 ) )
+		{
+			Refused( host, caller, what, request, "Too many requests; wait a moment." );
 			return;
 		}
 
 		if ( what == "take" )
 		{
-			Take( state, host, caller, request );
+			Take( state, host, caller, actor, request );
 			return;
 		}
 
@@ -287,52 +325,86 @@ public sealed class SuperuserScreenshots
 			if ( what == "list" ) Browse( state, host, caller, actor, request );
 			else if ( what == "fetch" ) Fetch( state, host, caller, actor, SuperuserJson.Text( request, "id", SuperuserScreenshotRecord.MaximumIdLength, "request" ) );
 			else if ( what == "delete" ) Delete( state, host, caller, actor, SuperuserJson.Text( request, "id", SuperuserScreenshotRecord.MaximumIdLength, "request" ) );
+			else host.SendScreenshotNews( caller, Problem( "", $"'{what}' isn't a screenshot request." ) );
 		}
 		catch ( Exception e )
 		{
-			host.SendScreenshotNews( caller, Problem( "", "That request couldn't be read: " + e.Message ) );
+			Refused( host, caller, what, request, "That request couldn't be read: " + e.Message );
 		}
 	}
 
-	// Taking goes through the /screenshot command, so the dispatcher checks rank and immunity and the audit has it
-	void Take( SuperuserHostState state, SuperuserHost host, Connection caller, JsonObject request )
+	// A refusal reaches the request it answers: a take's player, a fetch's or delete's screenshot, else the viewer at large
+	static void Refused( SuperuserHost host, Connection caller, string what, JsonObject request, string text )
 	{
-		string target;
-		string reason;
+		if ( what == "take" ) host.SendScreenshotNews( caller, TakeRefused( Field( request, "target", 20 ), text ) );
+		else host.SendScreenshotNews( caller, Problem( what == "list" ? "" : Field( request, "id", SuperuserScreenshotRecord.MaximumIdLength ), text ) );
+	}
+
+	// A text field of a request, or "" when it is missing or invalid (only to address a refusal)
+	static string Field( JsonObject request, string name, int maximum )
+	{
 		try
 		{
-			target = SuperuserJson.Text( request, "target", 20, "request" );
-			reason = SuperuserJson.Text( request, "reason", SuperuserScreenshotLimits.MaximumReason, "request" );
+			return SuperuserJson.Text( request, name, maximum, "request" );
 		}
 		catch ( Exception )
 		{
-			return;
+			return "";
 		}
-
-		if ( !SuperuserSteamId.IsValid( target ) ) return;
-		var line = Command + " " + target + (reason.Trim() == "" ? "" : " " + reason.Replace( '\n', ' ' ).Replace( '\r', ' ' ));
-		var result = SuperuserCommandRunner.Run( state, host, caller, line );
-		if ( result.Outcome == "success" ) return;
-		var news = new JsonObject();
-		news["kind"] = JsonValue.Create( "refused" );
-		news["target"] = JsonValue.Create( target );
-		news["text"] = JsonValue.Create( result.Message ?? "" );
-		host.SendScreenshotNews( caller, news.ToJsonString() );
 	}
 
+	// Taking goes through the /screenshot command, so the dispatcher checks rank and immunity and the audit has it. It
+	// spends the caller's command budget like a typed command, and a request the screenshot limits refuse anyway is
+	// answered before the command runs (nothing is audited or journaled for it)
+	void Take( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, JsonObject request )
+	{
+		var target = Field( request, "target", 20 );
+		var reason = Field( request, "reason", SuperuserScreenshotLimits.MaximumReason );
+		string refusal = null;
+		if ( !SuperuserSteamId.IsValid( target ) ) refusal = "That isn't a player's Steam ID.";
+		else if ( !state.SpendRequest( caller ) ) refusal = "You're sending commands too fast; wait a moment.";
+		else if ( state.Has( actor, SuperuserPermissions.Screenshot ) ) refusal = Blocked( state, actor, state.FindPlayer( target ), RealTime.Now );
+		if ( refusal is null )
+		{
+			var line = Command + " " + target + (reason.Trim() == "" ? "" : " " + reason.Replace( '\n', ' ' ).Replace( '\r', ' ' ));
+			var result = SuperuserCommandRunner.Run( state, host, caller, line );
+			if ( result.Outcome == "success" ) return;
+			refusal = result.Message ?? "";
+		}
+
+		host.SendScreenshotNews( caller, TakeRefused( target, refusal ) );
+	}
+
+	static string TakeRefused( string target, string text )
+	{
+		var news = new JsonObject();
+		news["kind"] = JsonValue.Create( "refused" );
+		news["target"] = JsonValue.Create( target ?? "" );
+		news["text"] = JsonValue.Create( text ?? "" );
+		return news.ToJsonString();
+	}
+
+	// A page of the screenshots the asker may see; the total counts only those
 	void Browse( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, JsonObject request )
 	{
 		var target = SuperuserJson.Text( request, "target", 20, "request" );
 		var page = (int)Math.Clamp( SuperuserJson.Long( request, "page", "request" ), 1L, 1000L );
-		if ( target != "" && !SuperuserSteamId.IsValid( target ) ) return;
+		if ( target != "" && !SuperuserSteamId.IsValid( target ) ) throw new Exception( "that isn't a player's Steam ID" );
 		var shots = new JsonArray();
-		foreach ( var record in _shelf.Page( target, page ) )
-			if ( MaySee( state, actor, record ) ) shots.Add( RecordItem( state, actor, record ) );
+		var visible = 0;
+		var skip = (page - 1) * SuperuserScreenshotLimits.PageSize;
+		foreach ( var record in _shelf.Newest( target ) )
+		{
+			if ( !MaySee( state, actor, record ) ) continue;
+			if ( visible >= skip && shots.Count < SuperuserScreenshotLimits.PageSize ) shots.Add( RecordItem( state, actor, record ) );
+			visible++;
+		}
+
 		var news = new JsonObject();
 		news["kind"] = JsonValue.Create( "list" );
 		news["target"] = JsonValue.Create( target );
 		news["page"] = JsonValue.Create( page );
-		news["total"] = JsonValue.Create( _shelf.CountOf( target ) );
+		news["total"] = JsonValue.Create( visible );
 		news["shots"] = shots;
 		host.SendScreenshotNews( caller, news.ToJsonString() );
 	}
@@ -367,7 +439,14 @@ public sealed class SuperuserScreenshots
 			return;
 		}
 
-		Remove( state, id );
+		if ( !Remove( state, id ) )
+		{
+			state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, caller.DisplayName, Command, "delete " + id, new List<string> { record.Target },
+				"failed", $"The screenshot {id} of {record.TargetName} couldn't be removed from {Folder}/; it is still kept." );
+			host.SendScreenshotNews( caller, Problem( id, $"Couldn't remove it from {Folder}/ on the server; it is still kept." ) );
+			return;
+		}
+
 		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, actor, caller.DisplayName, Command, "delete " + id, new List<string> { record.Target },
 			"success", $"Deleted the screenshot {id} of {record.TargetName} taken by {record.TakerName}." );
 		var news = new JsonObject();
@@ -388,6 +467,15 @@ public sealed class SuperuserScreenshots
 	static bool IsOwner( SuperuserHostState state, string actor ) => state.Resolver is not null && state.Resolver.RankGroup( actor ) == SuperuserGroup.OwnerId;
 
 	// ---- News for staff machines (JSON with a "kind")
+
+	/// <summary>/screenshots: the staff member's machine opens the viewer on <c>target</c>'s kept screenshots (it lists them itself).</summary>
+	public void Open( SuperuserHost host, Connection caller, string target )
+	{
+		var news = new JsonObject();
+		news["kind"] = JsonValue.Create( "open" );
+		news["target"] = JsonValue.Create( target ?? "" );
+		host.SendScreenshotNews( caller, news.ToJsonString() );
+	}
 
 	static string Pending( SuperuserScreenshotRequest request )
 	{

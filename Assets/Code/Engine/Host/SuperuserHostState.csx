@@ -562,6 +562,9 @@ public sealed class SuperuserHostState
 
 	// ---- Requests
 
+	/// <summary>Spends one request of <c>caller</c>'s command budget (the one typed commands spend); false when it is used up.</summary>
+	public bool SpendRequest( Connection caller ) => caller is not null && _limiter.Allow( caller.Id.ToString(), RealTime.Now, 1 );
+
 	/// <summary>A player's request from the network: rate limited, validated, run, answered privately.</summary>
 	public void Ask( SuperuserHost host, Connection caller, string json )
 	{
