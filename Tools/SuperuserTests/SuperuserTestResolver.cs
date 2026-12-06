@@ -69,6 +69,13 @@ sealed class SuperuserTestResolver : IResolver
 
 		foreach ( var type in _catalog ) _names.TryAdd( type.Name, type );
 
+		// Callback types: their names resolve (GetMembers gives them only a closed Invoke)
+		foreach ( var callback in new[] { typeof( Action ), typeof( Action<> ), typeof( Func<> ), typeof( Func<,> ) } )
+		{
+			_names.TryAdd( callback.FullName, callback );
+			_names.TryAdd( callback.Name, callback );
+		}
+
 		// s&box redirects StringBuilder to its safe builder while that is registered
 		var safeBuilder = sandboxSystem.GetType( "Sandbox.Internal.SafeStringBuilder" );
 		if ( safeBuilder is not null )
