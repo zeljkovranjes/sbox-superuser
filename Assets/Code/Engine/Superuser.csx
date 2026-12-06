@@ -22,6 +22,19 @@ public static class Superuser
 		else host.SendAnswer( caller, SuperuserCommandRunner.ResultJson( "", result ) );
 	}
 
+	/// <summary>
+	/// Runs a command line as <paramref name="caller"/> on the host, as <see cref="Run"/> does, and returns its answer
+	/// as JSON: {"id","outcome","text"} plus "undo" (lines, '\n' between them) when it can be undone. For a module page
+	/// that answers its own staff with the real reason, also when the command was refused before the module ran.
+	/// </summary>
+	public static string RunAnswer( Connection caller, string line )
+	{
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		if ( host is null || host.State is null ) throw new Exception( "Superuser isn't running on this machine." );
+		var result = SuperuserCommandRunner.Run( host.State, host, caller, line );
+		return SuperuserCommandRunner.ResultJson( "", result );
+	}
+
 	const int MostReason = 256;
 	const int MostLabel = 32;
 
