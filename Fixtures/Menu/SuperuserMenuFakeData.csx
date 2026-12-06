@@ -128,6 +128,7 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 				error = said ?? answer;
 				request.Undo = "";
 			}
+			if ( known && peopleDid && _people.Warned != "" ) request.Undo = "unwarn " + parsed.Arguments.Player( "target" ) + " " + _people.Warned;
 			if ( known ) Effect( menu, request, name, parsed.Arguments );
 			AddActivity( menu.Activity(), System.DateTime.UtcNow.Ticks, "You", known ? "ran /" + line : "tried /" + line, "/" + line, known ? "ok" : "failed", true );
 			menu.Answer( request.Request, known, known ? (peopleDid ? said : listDid ? answer : "Done: /" + line) : error );
@@ -371,6 +372,10 @@ public sealed class SuperuserMenuFakeData : SuperuserMenuFeed
 			.Argument( SuperuserArgumentDescriptor.Remainder( "reason", "Why." ).Optional() ) );
 		commands.Add( new SuperuserCommandDescriptor( "ungag", "admin.gag", "Lets a gagged player speak again.", change )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Who to ungag.", SuperuserTargetPolicy.OnlinePlayer ) ) );
+		commands.Add( new SuperuserCommandDescriptor( "unwarn", "admin.players.unwarn", "Removes one of a player's warnings; it stays in their history.", change )
+			.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose warning.", SuperuserTargetPolicy.AnyPlayer ) )
+			.Argument( SuperuserArgumentDescriptor.Text( "warning", "The warning's id, from their history." ) )
+			.Argument( SuperuserArgumentDescriptor.Remainder( "reason", "Why." ).Optional() ) );
 		commands.Add( new SuperuserCommandDescriptor( "note", "admin.players.note", "Adds a private staff note to a player's history; they aren't told.", change )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Whose history.", SuperuserTargetPolicy.AnyPlayer ) )
 			.Argument( SuperuserArgumentDescriptor.Remainder( "text", "The note." ) ) );
