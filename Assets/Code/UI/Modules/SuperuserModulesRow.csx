@@ -70,7 +70,10 @@ public sealed class SuperuserModulesRow : Sandbox.UI.Panel
 	}
 
 	/// <summary>The switch back to <paramref name="on"/> (the admin kept it on).</summary>
-	public void ShowSwitch( bool on ) => _toggle.Set( on, false );
+	public void ShowSwitch( bool on )
+	{
+		_toggle.Set( on, false );
+	}
 
 	static void Text( Sandbox.UI.Label label, string text )
 	{
