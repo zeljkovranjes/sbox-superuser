@@ -41,7 +41,7 @@ public static class SuperuserLogsStore
 		if ( !choices.Contains( store.RetentionDays ) ) days.Add( current, Days( store.RetentionDays ) );
 		for ( int i = 0; i < choices.Count; i++ )
 			if ( choices[i] >= store.MinimumDays && choices[i] <= store.MaximumDays ) days.Add( choices[i].ToString(), Days( choices[i] ) );
-		days.Default = "90";
+		days.Default = SuperuserAuditFormat.KeptDays.ToString();
 		days.Set( current, false );
 		section.Content.AddChild( new SuperuserLogsRetention( days, current ) );
 		var facts = section.Content.AddChild( new Sandbox.UI.Label( Facts( store ) ) );

@@ -26,8 +26,8 @@ public sealed class SuperuserLogsRetention : Sandbox.UI.Panel
 			if ( _request != 0 ) _days.Set( _asked, false );
 			return;
 		}
-		var request = SuperuserMenuSections.Change( this, "set " + SuperuserLogsStore.RetentionKey + " " + value,
-			"The audit log keeps " + SuperuserLogsStore.Days( int.Parse( value ) ), "set " + SuperuserLogsStore.RetentionKey + " " + _applied );
+		// The host's own answer: an Undo when raising, the "can't be brought back" warning and no Undo when lowering
+		var request = SuperuserMenuSections.Change( this, "set " + SuperuserLogsStore.RetentionKey + " " + value, "", "" );
 		if ( request == 0 )
 		{
 			_days.Set( _applied, false );

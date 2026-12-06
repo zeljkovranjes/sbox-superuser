@@ -144,9 +144,9 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		var value = _waiting;
 		if ( value == _sent ) return;
 		var old = _sent;
-		var title = _setting.Title != "" ? _setting.Title : _setting.Key;
 		var key = SuperuserMenuLines.Clean( _setting.Key );
-		_request = SuperuserMenuSections.Change( this, "set " + key + " " + SuperuserMenuLines.Clean( value ), title + " set to " + Label( value ), "set " + key + " " + SuperuserMenuLines.Clean( old ) );
+		// The host's answer and Undo as they are: it offers none where the change can't be undone (lower audit retention)
+		_request = SuperuserMenuSections.Change( this, "set " + key + " " + SuperuserMenuLines.Clean( value ), "", "" );
 		if ( _request != 0 ) _sent = value;
 		else Show( old );
 	}
