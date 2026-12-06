@@ -285,7 +285,8 @@ public sealed class CAnticheatModule : SuperuserModule
 	CAnticheatFlag Record( CAnticheatCheck check, Connection player, string reason, double strikes, CAnticheatDecision decision )
 	{
 		var flag = new CAnticheatFlag();
-		flag.Id = Guid.NewGuid().ToString().Replace( "-", "" ).Substring( 0, 16 );
+		// A letter first: the id is part of the evidence file's name, a lowercase key
+		flag.Id = "f" + Guid.NewGuid().ToString().Replace( "-", "" ).Substring( 0, 15 );
 		flag.Check = check.Id();
 		flag.SteamId = player.SteamId.ToString();
 		flag.Name = Cut( player.DisplayName ?? "", CAnticheatFlag.MostName );

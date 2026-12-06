@@ -39,7 +39,8 @@ public sealed class CAnticheatFlagStore
 		var files = Superuser.ModuleFiles( CAnticheatSettings.Module );
 		for ( int i = 0; i < files.Count && i < MostSweep; i++ )
 		{
-			var name = files[i];
+			// The names come without the module id ("evidence.f3a…")
+			var name = "canticheat." + files[i];
 			if ( name.StartsWith( EvidencePrefix ) && !keep.Contains( name.Substring( EvidencePrefix.Length ) ) ) Superuser.ModuleDelete( name );
 		}
 	}
