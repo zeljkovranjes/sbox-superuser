@@ -57,6 +57,20 @@ public sealed class SuperuserCommandBar : PanelComponent
 		return false;
 	}
 
+	/// <summary>Closes the bar on <paramref name="scene"/> if it is open, its line not run (the menu opening under it).</summary>
+	public static void CloseIn( Scene scene )
+	{
+		if ( scene is null ) return;
+		foreach ( var bar in scene.GetAllComponents<SuperuserCommandBar>() )
+			if ( bar.IsValid() ) bar.CloseBar();
+	}
+
+	/// <summary>Closes the bar if it is open, its line not run.</summary>
+	public void CloseBar()
+	{
+		if ( _open && _bar is not null ) _bar.Close();
+	}
+
 	/// <summary>Whether the bar is open.</summary>
 	public bool IsOpen => _open;
 

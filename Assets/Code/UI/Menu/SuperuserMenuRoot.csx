@@ -273,6 +273,8 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		// A field that has the keyboard lets go before its window leaves the tree: the engine keeps a detached focus, and
 		// the game would get no keys (a peek released with the cursor in a field)
 		if ( !open ) BlurFocused();
+		// The menu opening takes the screen: a command bar left open would cover its window
+		else SuperuserCommandBar.CloseIn( Game.ActiveScene );
 		// Open, the root takes the mouse (the cursor shows, a click beside the windows doesn't reach the game); set here
 		// rather than in the stylesheet so the cursor never depends on a stylesheet having loaded
 		Style.PointerEvents = open ? Sandbox.UI.PointerEvents.All : Sandbox.UI.PointerEvents.None;
