@@ -267,8 +267,25 @@ public static class Superuser
 	/// <summary>The Steam ID a player argument named.</summary>
 	public static string ArgPlayer( string name ) => Invocation().Arguments.Player( name );
 
-	/// <summary>The online player a player argument named, or null when they aren't online.</summary>
-	public static Connection ArgConnection( string name ) => State().FindPlayer( ArgPlayer( name ) );
+	/// <summary>The online player a player argument named, or null when they aren't online or are hidden from the caller (<see cref="IsHidden"/>).</summary>
+	public static Connection ArgConnection( string name )
+	{
+		var steamId = ArgPlayer( name );
+		return IsHidden( steamId, Invocation().Caller ) ? null : State().FindPlayer( steamId );
+	}
+
+	/// <summary>
+	/// Whether the player with this Steam ID is hidden from <c>viewer</c> (host only): vanished, and the viewer doesn't
+	/// hold admin.vanish. The console (null) sees everyone. Treat a hidden player as offline in anything the viewer
+	/// reads: never resolve them to a live connection or name for such a viewer.
+	/// </summary>
+	public static bool IsHidden( string steamId, Connection viewer )
+	{
+		var state = State();
+		if ( viewer is null || !state.Vanish.IsVanished( steamId ) ) return false;
+		var id = SuperuserHostState.PlayerId( viewer );
+		return id is null || !state.Vanish.MayFind( state, id );
+	}
 
 	/// <summary>Cancels the event being handled (damage, spawn, tool, physgun, carry).</summary>
 	public static void Cancel() => State().Cancel();
