@@ -16,6 +16,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	const int MostSlots = 32;
 	const int MostPending = 16;
 	const int MostAdopted = 8;
+	const int MostLayers = 16;
 
 	List<SuperuserMenuSlot> _slots = new List<SuperuserMenuSlot>();
 	List<int> _pending = new List<int>();
@@ -27,6 +28,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	SuperuserMenuRail _rail;
 	Sandbox.UI.Panel _area;
 	Sandbox.UI.Panel _away;
+	Sandbox.UI.Panel _preparing;
 	SuperuserIconButton _popOut;
 	string _current = "";
 	int _dataVersion = -1;
@@ -55,8 +57,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		_tooltip = SuperuserUiRoot.Prepare( this );
 		StyleSheet.Load( StyleSheetPath );
 		AddClass( "superuser-menu" );
-		System.Action back = () => { Back(); };
-		AddEventListener( "onescape", back );
+		// Escape has one owner: SuperuserMenu reads the game's EscapePressed and calls Back
 		_canary = () => { };
 	}
 
@@ -90,18 +91,18 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		Step();
 		var ms = (System.DateTime.UtcNow.Ticks - started) / 10000.0;
 		_preparedMs += ms;
-		_stepTimes += (_stepTimes == "" ? "" : " ") + ms.ToString( "0" );
+		_stepTimes += (_stepTimes == "" ? "" : " ") + StepName( _step - 1 ) + "=" + ms.ToString( "0" );
 		if ( Built ) Log.Info( "Superuser menu: prepared in " + _preparedMs.ToString( "0" ) + " ms (steps " + _stepTimes + " ms)" );
 	}
 
-	/// <summary>Builds what is left of the frame at once (the menu opened before it was ready).</summary>
-	public void Build()
+	// Opened before it was ready: only the steps up to the main window run now (the rest go on one a frame)
+	void BuildWindow()
 	{
-		for ( int i = 0; i < MostSlots + 8 && !Built; i++ ) Prepare();
+		for ( int i = 0; i < 4 && _main is null; i++ ) Prepare();
 	}
 
-	// The frame in steps: the sections found; the main window; what it holds; the rail; each section's panel; then the remembered
-	// popped-out windows and section
+	// The frame in steps: the sections found; the main window; what it holds; the rail; the remembered section; then
+	// the remembered popped-out windows (one a step). Every other section is built on its first showing or by Prewarm
 	void Step()
 	{
 		var step = _step++;
@@ -129,18 +130,48 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			RefreshAllowed();
 			return;
 		}
-		var index = step - 4;
-		if ( index < _slots.Count )
+		if ( step == 4 )
 		{
-			if ( _slots[index].Allowed ) SuperuserMenuDiscovery.Ensure( _slots[index] );
+			var wanted = SuperuserUiMemory.Get( SectionKey, "home" );
+			Show( Allowed( wanted ) ? wanted : FirstInMain() );
+			return;
+		}
+		var popped = SuperuserUiMemory.Get( PoppedKey, "" ).Split( ',' );
+		var index = step - 5;
+		if ( index < popped.Length && index < MostSlots )
+		{
+			if ( popped[index] != "" ) PopOut( popped[index] );
 			return;
 		}
 		Built = true;
-		var popped = SuperuserUiMemory.Get( PoppedKey, "" ).Split( ',' );
-		for ( int i = 0; i < popped.Length && i < MostSlots; i++ )
-			if ( popped[i] != "" ) PopOut( popped[i] );
-		var wanted = SuperuserUiMemory.Get( SectionKey, "home" );
-		Show( Allowed( wanted ) ? wanted : FirstInMain() );
+	}
+
+	static string StepName( int step )
+	{
+		if ( step == 0 ) return "sections";
+		if ( step == 1 ) return "window";
+		if ( step == 2 ) return "frame";
+		if ( step == 3 ) return "rail";
+		if ( step == 4 ) return "section";
+		return "popped";
+	}
+
+	/// <summary>
+	/// Builds the next section nobody has opened yet (an idle moment with the menu closed), so its first showing is
+	/// quick; logs its name and time. False when every section the admin may see is built.
+	/// </summary>
+	public bool Prewarm()
+	{
+		for ( int i = 0; i < _slots.Count; i++ )
+		{
+			var slot = _slots[i];
+			if ( !slot.Allowed || slot.Body is not null || slot.Broken ) continue;
+			var started = System.DateTime.UtcNow.Ticks;
+			SuperuserMenuDiscovery.Ensure( slot );
+			Log.Info( "Superuser menu: prewarmed " + slot.Id + " in " + ((System.DateTime.UtcNow.Ticks - started) / 10000.0).ToString( "0" ) + " ms" );
+			return true;
+		}
+		return false;
 	}
 
 	// What the main window holds: the mark, the palette and pop-out icons, the rail and the section area
@@ -162,19 +193,25 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		System.Action<string> pick = id => { Go( id, "" ); };
 		_rail = row.AddChild( new SuperuserMenuRail( pick ) );
 		_area = row.AddChild<Sandbox.UI.Panel>( "menu-area" );
+		// Opened before the section was ready: said quietly until it shows
+		_preparing = _area.AddChild<Sandbox.UI.Panel>( "menu-state" );
+		_preparing.AddChild( new Sandbox.UI.Label( "Preparing" ) ).AddClass( "menu-state-text" );
 	}
 
 	/// <summary>Opens or closes the menu: every window hears it; closing writes what was remembered.</summary>
 	public void SetOpen( bool open )
 	{
-		if ( open && !Built ) Build();
+		if ( open && !Built ) BuildWindow();
 		if ( IsOpen == open ) return;
 		IsOpen = open;
 		SetClass( "open", open );
 		// Open, the root takes the mouse (the cursor shows, a click beside the windows doesn't reach the game); set here
 		// rather than in the stylesheet so the cursor never depends on a stylesheet having loaded
 		Style.PointerEvents = open ? Sandbox.UI.PointerEvents.All : Sandbox.UI.PointerEvents.None;
-		if ( !open ) SuperuserLayer.CloseTop( this );
+		// Every popup closes with the menu: a layer left behind would hold the mouse over the game
+		for ( int i = 0; !open && i < MostLayers && SuperuserLayer.CloseTop( this ); i++ )
+		{
+		}
 		if ( _main is not null ) _main.SetMenuOpen( open );
 		for ( int i = 0; i < _slots.Count; i++ )
 			if ( _slots[i].PoppedOut ) _slots[i].Window.SetMenuOpen( open );
@@ -251,7 +288,19 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	void Show( string id )
 	{
 		var slot = Find( id );
-		if ( slot is null ) return;
+		if ( slot is null )
+		{
+			// Nothing to show (nothing allowed any more): the current section leaves the window
+			var shown = Find( _current );
+			if ( shown is not null && !shown.PoppedOut && shown.Body is not null ) shown.Body.Parent = null;
+			_current = "";
+			return;
+		}
+		if ( _preparing is not null )
+		{
+			_preparing.Delete( true );
+			_preparing = null;
+		}
 		if ( slot.PoppedOut )
 		{
 			Front( slot.Window );
