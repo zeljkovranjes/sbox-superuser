@@ -50,21 +50,21 @@ public sealed class SuperuserModerationLedger
 		return Append( record, now );
 	}
 
-	/// <summary>How many times the player was punished from this template since <c>since</c>; lifted ones don't count.</summary>
+	/// <summary>How many times the player was punished from this template after <c>since</c>; lifted ones don't count.</summary>
 	public int Offences( string target, string template, long since )
 	{
 		var count = 0;
 		foreach ( var record in _records )
-			if ( record.Target == target && record.Template == template && record.Created >= since && !record.IsRevoked ) count++;
+			if ( record.Target == target && record.Template == template && record.Created > since && !record.IsRevoked ) count++;
 		return count;
 	}
 
-	/// <summary>The player's warning points from warnings made since <c>since</c>.</summary>
+	/// <summary>The player's warning points from warnings made after <c>since</c>.</summary>
 	public int WarningPoints( string target, long since )
 	{
 		var points = 0;
 		foreach ( var record in _records )
-			if ( record.Target == target && record.Kind == SuperuserModerationKind.Warn && record.Created >= since ) points += record.Points;
+			if ( record.Target == target && record.Kind == SuperuserModerationKind.Warn && record.Created > since ) points += record.Points;
 		return points;
 	}
 
