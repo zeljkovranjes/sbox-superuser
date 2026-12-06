@@ -28,6 +28,9 @@ public sealed class SuperuserMenuSlot
 	/// <summary>Its rail entry.</summary>
 	public Sandbox.UI.Panel RailEntry { get; set; }
 
+	/// <summary>Whether its window, popped out for the first time, still waits to be put beside the main window.</summary>
+	public bool PlaceWanted { get; set; }
+
 	/// <summary>Its own window while popped out; null while it lives in the main window.</summary>
 	public SuperuserWindow Window { get; set; }
 

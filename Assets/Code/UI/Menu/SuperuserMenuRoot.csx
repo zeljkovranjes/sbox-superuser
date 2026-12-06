@@ -227,6 +227,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	void FrameSlot( SuperuserMenuSlot slot )
 	{
 		var popped = slot.PoppedOut;
+		if ( popped && slot.PlaceWanted ) PlaceBeside( slot );
 		var onScreen = slot.Body is not null && (IsOpen ? popped || slot.Id == _current : popped && slot.Window.IsPinned);
 		if ( onScreen != slot.Showing )
 		{
@@ -274,7 +275,9 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		var slot = Find( id );
 		if ( slot is null || slot.PoppedOut || !slot.Allowed || !SuperuserMenuDiscovery.Ensure( slot ) ) return;
 		var section = slot.Section;
-		var window = new SuperuserWindow( slot.Section.Title(), "superuser/windows/" + id + ".json", 360f, 240f, section.PopWidth(), section.PopHeight(), true );
+		var place = "superuser/windows/" + id + ".json";
+		slot.PlaceWanted = !FileSystem.Data.FileExists( place );
+		var window = new SuperuserWindow( slot.Section.Title(), place, 360f, 240f, section.PopWidth(), section.PopHeight(), true );
 		window.AddClass( "menu-popped" );
 		window.AddClass( "menu-window-" + id );
 		window.Body.AddClass( "flush" );
@@ -288,6 +291,16 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		if ( id == _current ) ShowAway( slot );
 		_rail.Mark( _current, _slots );
 		RememberPopped();
+	}
+
+	// A window popped out for the first time opens offset from the main window (not hiding it), once it has a place
+	void PlaceBeside( SuperuserMenuSlot slot )
+	{
+		var window = slot.Window;
+		if ( window.HasClass( "placing" ) || _main is null || _main.HasClass( "placing" ) ) return;
+		slot.PlaceWanted = false;
+		var main = _main.Frame;
+		window.MoveTo( main.Left + main.Width * 0.5f, main.Top + 48f );
 	}
 
 	/// <summary>Closes section <paramref name="id"/>'s own window (it unpins) and shows the section in the main window again.</summary>

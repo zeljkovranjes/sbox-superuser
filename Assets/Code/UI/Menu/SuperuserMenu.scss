@@ -39,7 +39,7 @@
 	width: 20px;
 	height: 20px;
 	margin-right: -2px;
-	background-image: url( "/ui/branding/superuser-mark.svg" );
+	background-image: url( "/ui/branding/superuser-mark-white.svg" );
 	background-size: 100% 100%;
 	background-tint: $text;
 	pointer-events: none;
@@ -147,8 +147,8 @@
 // The palette: a field at the top third of the screen over the scrim, the usage of a command being typed under it
 .superuser-layer.palette-layer
 {
-	justify-content: flex-start;
-	padding-top: 18%;
+	align-items: flex-start;
+	padding-top: 16%;
 }
 
 .menu-palette
@@ -193,6 +193,13 @@
 }
 
 // Settings
+.settings-server
+{
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: $s-4;
+}
+
 .settings-scroll
 {
 	flex-direction: column;
@@ -290,7 +297,7 @@
 		width: 48px;
 		height: 48px;
 		flex-shrink: 0;
-		background-image: url( "/ui/branding/superuser-mark.svg" );
+		background-image: url( "/ui/branding/superuser-mark-white.svg" );
 		background-size: 100% 100%;
 		background-tint: rgba( #ffffff, 0.14 );
 	}
@@ -311,7 +318,8 @@
 	.home-entry-ago
 	{
 		flex-shrink: 0;
-		width: 72px;
+		width: 88px;
+		white-space: nowrap;
 		font-family: $font-ui;
 		font-size: $fs-kbd;
 		letter-spacing: $track;
@@ -321,7 +329,7 @@
 
 	.home-entry-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
 	.home-entry-line { flex-direction: row; min-width: 0; }
-	.home-entry-actor { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; flex-shrink: 0; }
+	.home-entry-actor { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; flex-shrink: 0; margin-right: $s-1; }
 	.home-entry-text { font-family: $font-body; font-size: $fs-body; color: $text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
 	.home-entry-command { font-family: $font-ui; font-size: $fs-kbd; color: $text-2; }
 	.home-entry-chip { flex-shrink: 0; }
