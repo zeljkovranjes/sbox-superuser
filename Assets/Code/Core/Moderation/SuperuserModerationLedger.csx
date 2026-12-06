@@ -375,6 +375,20 @@ public sealed class SuperuserModerationLedger
 	}
 
 	/// <summary>
+	/// The ban that keeps this player out at <c>now</c>: their own ban, else an IP ban in force on <c>ipHash</c> that
+	/// holds them back (<see cref="SuperuserRankResolver.KeptByAddressBan"/>). Game admins (recognised through the
+	/// game's admin list, not yet in the resolver before joining) skip the address check. Null when none.
+	/// </summary>
+	public SuperuserModerationRecord BanFor( SuperuserRankResolver resolver, string id, string ipHash, bool gameAdmin, long now )
+	{
+		var own = Active( id, SuperuserModerationKind.Ban, now );
+		if ( own is not null || !HasIpBans || gameAdmin ) return own;
+		foreach ( var ban in ActiveIpBans( ipHash, now ) )
+			if ( resolver is not null && resolver.KeptByAddressBan( ban.Actor, ban.IpRank, id ) ) return ban;
+		return null;
+	}
+
+	/// <summary>
 	/// The IP bans in force at <c>now</c> on this address hash, newest first (empty when none). Who each one keeps out
 	/// is the caller's decision (the author's rank decides, see the host's join check).
 	/// </summary>

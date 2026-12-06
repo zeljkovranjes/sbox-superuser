@@ -242,7 +242,7 @@ public sealed class SuperuserHostState
 		var id = PlayerId( connection );
 		if ( id is null ) return;
 		Settings.Joined( connection, id );
-		var ban = BanFor( connection, id );
+		var ban = BanFor( host.Adapter, connection, id );
 		if ( ban is not null && !connection.IsHost )
 		{
 			var text = BanText( ban, ban.Target != id );
@@ -321,7 +321,7 @@ public sealed class SuperuserHostState
 	// else; each new error is logged once
 	bool IsGameAdmin( SuperuserGameAdapter adapter, Connection connection )
 	{
-		if ( adapter is null ) return false;
+		if ( adapter is null || connection is null ) return false;
 		try
 		{
 			return adapter.IsGameAdmin( connection );
@@ -673,11 +673,11 @@ public sealed class SuperuserHostState
 	}
 
 	/// <summary>Someone is joining (the game's adapter asks before they load in): why they are turned away, or null.</summary>
-	public string Refusal( Connection client )
+	public string Refusal( SuperuserGameAdapter adapter, Connection client )
 	{
 		var id = _ready ? PlayerId( client ) : null;
 		if ( id is null ) return null;
-		var ban = BanFor( client, id );
+		var ban = BanFor( adapter, client, id );
 		if ( ban is null ) return null;
 		var reason = BanText( ban, ban.Target != id );
 		AuditRefusal( "join|" + id, id, client.DisplayName, "join", "", new List<string> { id }, reason );
@@ -687,16 +687,14 @@ public sealed class SuperuserHostState
 
 	/// <summary>
 	/// The ban that keeps this player out: their own, else an IP ban on the address they join from (dedicated servers)
-	/// whose author outranks them (<see cref="HoldsBack"/>). Null when none.
+	/// whose author outranks them (<see cref="HoldsBack"/>), skipping the address check for game admins. Null when none.
 	/// </summary>
-	public SuperuserModerationRecord BanFor( Connection connection, string id )
+	public SuperuserModerationRecord BanFor( SuperuserGameAdapter adapter, Connection connection, string id )
 	{
 		var now = Now();
-		var own = _data.Ledger.Active( id, SuperuserModerationKind.Ban, now );
-		if ( own is not null || !_data.Ledger.HasIpBans ) return own;
-		foreach ( var ban in _data.Ledger.ActiveIpBans( SuperuserEvasionHost.IpHash( this, connection ), now ) )
-			if ( HoldsBack( ban, id ) ) return ban;
-		return null;
+		var gameAdmin = _data.Ledger.HasIpBans && IsGameAdmin( adapter, connection );
+		var ipHash = _data.Ledger.HasIpBans && !gameAdmin ? SuperuserEvasionHost.IpHash( this, connection ) : "";
+		return _data.Ledger.BanFor( _resolver, id, ipHash, gameAdmin, now );
 	}
 
 	/// <summary>Whether an IP ban keeps this account out, by its author's rank when it was made (see <see cref="Keeps"/>).</summary>

@@ -159,7 +159,7 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 	{
 		var state = State();
 		if ( state is null || e.Cancelled ) return;
-		var reason = state.Refusal( e.Client );
+		var reason = state.Refusal( this, e.Client );
 		if ( reason is null ) return;
 		e.Cancelled = true;
 		e.Reason = reason;

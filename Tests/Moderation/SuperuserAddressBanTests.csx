@@ -10,6 +10,8 @@ public static class SuperuserAddressBanTests
 	const string OtherAdmin = "76561199000000003";
 	const string Moderator = "76561199000000004";
 	const string Player = "76561199000000005";
+	const string GameAdmin = "76561199000000006";
+	const string Regular = "76561199000000007";
 	const long Now = 1796000000;
 
 	public static List<string> Run()
@@ -32,9 +34,15 @@ public static class SuperuserAddressBanTests
 
 		var data = new SuperuserData();
 		data.Ledger.UseSaltCheck( "deadbeef" );
+		const string ip = "0123456789abcdef0123456789abcdef";
 		var ban = data.Ledger.DraftRestriction( "b1", SuperuserModerationKind.Ban, Player, Admin, "Alt farm", "", SuperuserDuration.Parse( "1d" ), Now );
-		ban.BanAddress( "0123456789abcdef0123456789abcdef", 50 );
+		ban.BanAddress( ip, 50 );
 		data.Ledger.Admit( ban, Now );
+		Check( failures, "a game-admin owner skips the address check at join, while a regular player on that address is still turned away",
+			data.Ledger.BanFor( resolver, GameAdmin, ip, true, Now + 30 ) is null
+			&& data.Ledger.BanFor( resolver, GameAdmin, ip, false, Now + 30 ) == ban
+			&& data.Ledger.BanFor( resolver, Regular, ip, false, Now + 30 ) == ban
+			&& data.Ledger.BanFor( resolver, Player, ip, true, Now + 30 ) == ban );
 		var stale = data.UseCurrentSalt( Now + 60 );
 		data.Ledger.Lift( Player, SuperuserModerationKind.Ban, Admin, "Salt lost", Now + 120 );
 		Check( failures, "a lost salt is reported while its IP bans are in force, then the current one is taken", stale is not null && stale.StartsWith( "1 IP ban" )

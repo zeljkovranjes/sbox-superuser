@@ -28,7 +28,7 @@ public static class SuperuserRollbackActions
 
 		var landed = SuperuserModerationChanges.Landed( change, state.Data.Ledger );
 		state.GagsChanged( host );
-		var kicked = SuperuserPunishmentEditActions.KickBanned( state );
+		var kicked = SuperuserPunishmentEditActions.KickBanned( state, host );
 		var lines = new List<string>
 		{
 			$"Rolled back {state.WhoFor( staff, actor )}'s moderation since {SuperuserUtc.Text( preview.Since )}: {landed} of {preview.Count} steps done ({preview.Summary()}).",
