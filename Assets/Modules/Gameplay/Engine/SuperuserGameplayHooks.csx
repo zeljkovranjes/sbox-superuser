@@ -230,11 +230,12 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		_fires.Clear();
 	}
 
-	// A save stores the engine's fires lit, so a burning barrel loaded from it burns down; they're taken back once it's
-	// written (or, if the save never reports back, a moment later)
+	// A save stores the engine's fires lit, so a burning barrel loaded from it burns down, and no flung tags, which only
+	// last a few seconds; both are put back once it's written (or, if the save never reports back, a moment later)
 	public void BeforeSave( string filename )
 	{
 		if ( !SuperuserHost.IsHostMachine() ) return;
+		TagFlung( false );
 		_savedFires ??= new List<FireDamage>();
 		_savedAttackers ??= new List<GameObject>();
 		SuperuserGameplayBurn.ReturnAll( Scene, _savedFires, _savedAttackers );
@@ -250,10 +251,18 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	{
 	}
 
-	// A save written while a burn had the engine's fire turned off: that fire is lit again, so the barrel burns down
+	// A save written while a burn had the engine's fire turned off: that fire is lit again, so the barrel burns down;
+	// a flung tag a save kept (older saves) comes off, as nothing would ever take it away
 	public void AfterLoad( string filename )
 	{
 		if ( !SuperuserHost.IsHostMachine() ) return;
+		var stale = 0;
+		foreach ( var go in Scene.FindAllWithTag( FlungTag ).ToList() )
+		{
+			if ( ++stale > MaximumFlungTracked ) break;
+			if ( _flung is null || !_flung.Contains( go ) ) go.Tags.Remove( FlungTag );
+		}
+
 		foreach ( var prop in Scene.GetAllComponents<Prop>() )
 		{
 			if ( !prop.IsOnFire ) continue;
@@ -265,11 +274,24 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 	void TakeBackSaved()
 	{
 		_savedAt = -1f;
+		TagFlung( true );
 		if ( _savedFires is null ) return;
 		for ( var i = 0; i < _savedFires.Count; i++ )
 			if ( _savedFires[i].IsValid() && _savedFires[i].Enabled ) SuperuserGameplayBurn.Take( _savedFires[i], _savedAttackers[i] );
 		_savedFires.Clear();
 		_savedAttackers.Clear();
+	}
+
+	// Puts the flung tag on (or takes it off) every body still counting as flung
+	void TagFlung( bool on )
+	{
+		if ( _flung is null ) return;
+		for ( var i = 0; i < _flung.Count; i++ )
+		{
+			if ( !_flung[i].IsValid() ) continue;
+			if ( on ) _flung[i].Tags.Add( FlungTag );
+			else _flung[i].Tags.Remove( FlungTag );
+		}
 	}
 
 	public void OnPlayerSpawned( Player player )
