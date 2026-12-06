@@ -25,6 +25,31 @@ public sealed class SuperuserEvasionProfile
 
 	List<string> _names = new List<string>();
 	HashSet<string> _friends = new HashSet<string>();
+	HashSet<string> _dismissed = new HashSet<string>();
+
+	/// <summary>
+	/// A player as stored (<c>identity</c>, may be null) joining with these identifiers: the current name first, then
+	/// the account's earlier names newest first (at most <see cref="MaximumNames"/> in all), and the banned accounts
+	/// staff dismissed for it.
+	/// </summary>
+	public static SuperuserEvasionProfile Of( SuperuserEvasionIdentity identity, string steamId, string name, string familyShareOwner, string clientToken,
+		string ipHash, string subnetHash )
+	{
+		var profile = new SuperuserEvasionProfile( steamId, name );
+		profile.Identify( familyShareOwner, clientToken, ipHash, subnetHash );
+		if ( identity is null ) return profile;
+		var names = identity.Names();
+		var kept = new List<string> { name };
+		for ( var i = names.Count - 1; i >= 0 && kept.Count < MaximumNames; i-- )
+		{
+			if ( kept.Contains( names[i] ) ) continue;
+			kept.Add( names[i] );
+			profile.AddName( names[i] );
+		}
+
+		foreach ( var id in identity.Dismissed() ) profile.Dismiss( id );
+		return profile;
+	}
 
 	public SuperuserEvasionProfile( string steamId, string name )
 	{
@@ -71,6 +96,16 @@ public sealed class SuperuserEvasionProfile
 		if ( _friends.Count >= MaximumFriends ) throw new Exception( $"At most {MaximumFriends} friends per player." );
 		_friends.Add( steamId );
 	}
+
+	/// <summary>A banned account staff ruled out for this player: never scored against.</summary>
+	public void Dismiss( string steamId )
+	{
+		if ( !SuperuserSteamId.IsValid( steamId ) ) return;
+		if ( _dismissed.Count >= SuperuserEvasionIdentity.MaximumLinks ) throw new Exception( $"At most {SuperuserEvasionIdentity.MaximumLinks} dismissed accounts per player." );
+		_dismissed.Add( steamId );
+	}
+
+	public bool IsDismissed( string steamId ) => _dismissed.Contains( steamId );
 
 	public List<string> Names() => _names.ToList();
 

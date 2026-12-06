@@ -108,7 +108,7 @@ public static class SuperuserLoadAtCapTests
 		if ( kind == 1 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserReportsFormat.Kind, 1, 1, SuperuserReportsFormat.Write( cap.Book ) ) );
 		if ( kind == 2 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserRanksFormat.Kind, 1, 1, SuperuserRanksFormat.WriteSingle( cap.Ranks ) ) );
 		if ( kind == 3 ) return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserAuditFormat.Kind, 1, 1, SuperuserAuditFormat.Write( "2026-12-05", cap.Audit ) ) );
-		return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserEvasionIdentitiesFormat.Kind, 1, 1, SuperuserEvasionIdentitiesFormat.Write( cap.Identities ) ) );
+		return SuperuserDocumentFormat.Write( new SuperuserDocument( SuperuserEvasionIdentitiesFormat.Kind, 1, 1, SuperuserEvasionIdentitiesFormat.WriteSingle( cap.Identities ) ) );
 	}
 
 	static SuperuserStepReader Reader( SuperuserLoadAtCapState cap, int kind )

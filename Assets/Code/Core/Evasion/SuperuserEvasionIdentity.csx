@@ -1,8 +1,9 @@
 /// <summary>
 /// What was seen of one account, for ban-evasion matching: names (normalized once, when added), client tokens, IP and
-/// subnet hashes (<see cref="SuperuserNetworkHash"/>), accounts that family-shared the game to it, and accounts staff
-/// or an earlier match linked to it. Each list keeps the newest few: adding past its cap drops the oldest. Tokens and
-/// hashes are 32 lowercase hex digits; anything else is ignored.
+/// subnet hashes (<see cref="SuperuserNetworkHash"/>), accounts that family-shared the game to it, accounts staff or an
+/// earlier match linked to it, and banned accounts staff ruled out for it (dismissed: never scored against again). Each
+/// list keeps the newest few: adding past its cap drops the oldest. Tokens and hashes are 32 lowercase hex digits;
+/// anything else is ignored. <see cref="Changes"/> goes up with every change, so a save writes only changed accounts.
 /// </summary>
 public sealed class SuperuserEvasionIdentity
 {
@@ -20,6 +21,9 @@ public sealed class SuperuserEvasionIdentity
 	/// <summary>Kept however long ago it was seen (while the account is banned).</summary>
 	public bool Pinned { get; private set; }
 
+	/// <summary>Goes up whenever anything here changes.</summary>
+	public long Changes { get; private set; }
+
 	List<string> _names = new List<string>();
 	List<string> _normalized = new List<string>();
 	SuperuserEvasionSeen _tokens = new SuperuserEvasionSeen( MaximumSeen );
@@ -27,6 +31,7 @@ public sealed class SuperuserEvasionIdentity
 	SuperuserEvasionSeen _subnets = new SuperuserEvasionSeen( MaximumSeen );
 	SuperuserEvasionSeen _familyOwners = new SuperuserEvasionSeen( MaximumFamilyOwners );
 	SuperuserEvasionSeen _links = new SuperuserEvasionSeen( MaximumLinks );
+	SuperuserEvasionSeen _dismissed = new SuperuserEvasionSeen( MaximumLinks );
 
 	public SuperuserEvasionIdentity( string steamId )
 	{
@@ -34,9 +39,20 @@ public sealed class SuperuserEvasionIdentity
 		SteamId = steamId;
 	}
 
-	public void Pin( bool pinned ) => Pinned = pinned;
+	public void Pin( bool pinned )
+	{
+		if ( Pinned == pinned ) return;
+		Pinned = pinned;
+		Changes++;
+	}
 
-	public void Seen( long now ) => LastSeen = Math.Max( LastSeen, Math.Clamp( now, 0L, SuperuserUtc.MaximumSeconds ) );
+	public void Seen( long now )
+	{
+		var seen = Math.Max( LastSeen, Math.Clamp( now, 0L, SuperuserUtc.MaximumSeconds ) );
+		if ( seen == LastSeen ) return;
+		LastSeen = seen;
+		Changes++;
+	}
 
 	/// <summary>A name the account used (its first 32 characters); one that normalizes to nothing is kept but never compared.</summary>
 	public void AddName( string name )
@@ -52,33 +68,57 @@ public sealed class SuperuserEvasionIdentity
 
 		_names.Add( cut );
 		_normalized.Add( SuperuserNameSimilarity.Normalize( cut ) );
+		Changes++;
 	}
 
 	public void AddToken( string token )
 	{
-		if ( SuperuserNetworkHash.IsHex( token ) ) _tokens.Add( token );
+		if ( SuperuserNetworkHash.IsHex( token ) ) Count( _tokens.Add( token ) );
 	}
 
 	public void AddIp( string ipHash )
 	{
-		if ( SuperuserNetworkHash.IsHex( ipHash ) ) _ips.Add( ipHash );
+		if ( SuperuserNetworkHash.IsHex( ipHash ) ) Count( _ips.Add( ipHash ) );
 	}
 
 	public void AddSubnet( string subnetHash )
 	{
-		if ( SuperuserNetworkHash.IsHex( subnetHash ) ) _subnets.Add( subnetHash );
+		if ( SuperuserNetworkHash.IsHex( subnetHash ) ) Count( _subnets.Add( subnetHash ) );
 	}
 
 	/// <summary>An account that family-shared its game to this one.</summary>
 	public void AddFamilyOwner( string steamId )
 	{
-		if ( SuperuserSteamId.IsValid( steamId ) && steamId != SteamId ) _familyOwners.Add( steamId );
+		if ( SuperuserSteamId.IsValid( steamId ) && steamId != SteamId ) Count( _familyOwners.Add( steamId ) );
 	}
 
-	/// <summary>Another account tied to this one (by staff or an earlier match).</summary>
+	/// <summary>Another account tied to this one (by staff or an earlier match); it is no longer dismissed.</summary>
 	public void AddLink( string steamId )
 	{
-		if ( SuperuserSteamId.IsValid( steamId ) && steamId != SteamId ) _links.Add( steamId );
+		if ( !SuperuserSteamId.IsValid( steamId ) || steamId == SteamId ) return;
+		Count( _dismissed.Remove( steamId ) );
+		Count( _links.Add( steamId ) );
+	}
+
+	/// <summary>Staff ruled the tie to this account out: the link goes, and scoring never weighs that account again.</summary>
+	public void Dismiss( string steamId )
+	{
+		if ( !SuperuserSteamId.IsValid( steamId ) || steamId == SteamId ) return;
+		Count( _links.Remove( steamId ) );
+		Count( _dismissed.Add( steamId ) );
+	}
+
+	/// <summary>Forgets any staff decision about this account: its link and its dismissal.</summary>
+	public void Forget( string steamId )
+	{
+		Count( _links.Remove( steamId ) );
+		Count( _dismissed.Remove( steamId ) );
+	}
+
+	/// <summary>Forgets a link without dismissing (the other side of a dismissal).</summary>
+	public void RemoveLink( string steamId )
+	{
+		Count( _links.Remove( steamId ) );
 	}
 
 	public List<string> Names() => _names.ToList();
@@ -87,12 +127,17 @@ public sealed class SuperuserEvasionIdentity
 	public List<string> Subnets() => _subnets.Values();
 	public List<string> FamilyOwners() => _familyOwners.Values();
 	public List<string> Links() => _links.Values();
+	public List<string> Dismissed() => _dismissed.Values();
 
 	public bool HasToken( string token ) => _tokens.Has( token );
 	public bool HasIp( string ipHash ) => _ips.Has( ipHash );
 	public bool HasSubnet( string subnetHash ) => _subnets.Has( subnetHash );
 	public bool HasFamilyOwner( string steamId ) => _familyOwners.Has( steamId );
 	public bool IsLinked( string steamId ) => _links.Has( steamId );
+	public bool IsDismissed( string steamId ) => _dismissed.Has( steamId );
+
+	/// <summary>Whether staff decided something about this account (a link or a dismissal), kept past retention.</summary>
+	public bool HasDecisions => _links.Count > 0 || _dismissed.Count > 0;
 
 	/// <summary>Name pairs a <see cref="SimilarName"/> call compares against this many player names.</summary>
 	public int NamePairs( int playerNames ) => _normalized.Count * playerNames;
@@ -114,5 +159,10 @@ public sealed class SuperuserEvasionIdentity
 		}
 
 		return null;
+	}
+
+	void Count( bool changed )
+	{
+		if ( changed ) Changes++;
 	}
 }

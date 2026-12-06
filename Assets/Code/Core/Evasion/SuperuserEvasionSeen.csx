@@ -16,9 +16,10 @@ public sealed class SuperuserEvasionSeen
 
 	public int Count => _order.Count;
 
-	public void Add( string value )
+	/// <summary>Adds a value (dropping the oldest past the cap); false when it was there already or isn't one.</summary>
+	public bool Add( string value )
 	{
-		if ( string.IsNullOrEmpty( value ) || value.Length > SuperuserEvasionProfile.MaximumIdentifierLength || _values.Contains( value ) ) return;
+		if ( string.IsNullOrEmpty( value ) || value.Length > SuperuserEvasionProfile.MaximumIdentifierLength || _values.Contains( value ) ) return false;
 		if ( _order.Count >= _capacity )
 		{
 			_values.Remove( _order[0] );
@@ -27,9 +28,19 @@ public sealed class SuperuserEvasionSeen
 
 		_order.Add( value );
 		_values.Add( value );
+		return true;
 	}
 
 	public bool Has( string value ) => !string.IsNullOrEmpty( value ) && _values.Contains( value );
+
+	/// <summary>Forgets a value; false when it wasn't there.</summary>
+	public bool Remove( string value )
+	{
+		if ( !Has( value ) ) return false;
+		_values.Remove( value );
+		_order.Remove( value );
+		return true;
+	}
 
 	/// <summary>Oldest first (a copy, for saving).</summary>
 	public List<string> Values() => _order.ToList();

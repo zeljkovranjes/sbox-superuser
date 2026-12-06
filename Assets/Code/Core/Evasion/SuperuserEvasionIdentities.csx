@@ -27,15 +27,22 @@ public sealed class SuperuserEvasionIdentities
 	/// </summary>
 	public SuperuserEvasionIdentity Seen( string steamId, long now )
 	{
-		var identity = Find( steamId );
-		if ( identity is null )
-		{
-			if ( _byId.Count >= MaximumAccounts && !DropLeastRecent() ) return null;
-			identity = new SuperuserEvasionIdentity( steamId );
-			_byId[steamId] = identity;
-		}
+		var identity = Known( steamId );
+		if ( identity is not null ) identity.Seen( now );
+		return identity;
+	}
 
-		identity.Seen( now );
+	/// <summary>
+	/// The account's identity, made (never seen) when new, e.g. for a link staff make to an account that never joined.
+	/// Null when every place holds a pinned identity.
+	/// </summary>
+	public SuperuserEvasionIdentity Known( string steamId )
+	{
+		var identity = Find( steamId );
+		if ( identity is not null ) return identity;
+		if ( _byId.Count >= MaximumAccounts && !DropLeastRecent() ) return null;
+		identity = new SuperuserEvasionIdentity( steamId );
+		_byId[steamId] = identity;
 		return identity;
 	}
 
@@ -47,6 +54,21 @@ public sealed class SuperuserEvasionIdentities
 		if ( _byId.Count >= MaximumAccounts ) return $"More than {MaximumAccounts} identities.";
 		_byId[identity.SteamId] = identity;
 		return null;
+	}
+
+	/// <summary>
+	/// Forgets accounts last seen more than <c>retentionDays</c> days before <c>now</c>; pinned (banned) ones and those
+	/// holding a staff decision (a link or a dismissal) stay. Returns how many went.
+	/// </summary>
+	public int Prune( long now, int retentionDays )
+	{
+		if ( retentionDays < 1 ) return 0;
+		var cutoff = now - retentionDays * SuperuserDuration.Day;
+		var gone = new List<string>();
+		foreach ( var identity in _byId.Values )
+			if ( !identity.Pinned && !identity.HasDecisions && identity.LastSeen < cutoff ) gone.Add( identity.SteamId );
+		foreach ( var id in gone ) _byId.Remove( id );
+		return gone.Count;
 	}
 
 	/// <summary>Every identity (a copy, for saving).</summary>

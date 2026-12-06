@@ -4,7 +4,7 @@
 /// banned account: the weights of the signals that link them, plus account signals (fresh, private, low level, joined
 /// soon after) only when a link exists. The account with the highest score is the result, with its evidence rows.
 /// Every account gets the exact and contained name tests; names a letter or two apart are compared for the newest bans
-/// first, up to <see cref="MaximumCloseComparisons"/> name pairs.
+/// first, up to <see cref="MaximumCloseComparisons"/> name pairs. Accounts staff dismissed for the player are skipped.
 /// </summary>
 public sealed class SuperuserEvasionCheck
 {
@@ -69,7 +69,7 @@ public sealed class SuperuserEvasionCheck
 
 	void Consider( SuperuserEvasionBannedAccount account )
 	{
-		if ( account.SteamId == _player.SteamId ) return;
+		if ( account.SteamId == _player.SteamId || _player.IsDismissed( account.SteamId ) ) return;
 		if ( _settings.IgnoreBansOlderThanDays > 0 && _now - account.BannedAt > _settings.IgnoreBansOlderThanDays * SuperuserDuration.Day ) return;
 		var close = _closeBudget > 0;
 		var similar = account.Identity.SimilarName( _normalized, _names, close );

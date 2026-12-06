@@ -1,7 +1,8 @@
 /// <summary>
 /// One change to Superuser's data as the journal holds it: a new moderation record (ban, gag, warning, note, kick), a
-/// lifted restriction, a player's rank (a group, "player", or "owner"), a module switch, or a change to a module's
-/// saved state (settings, presets, files: see <see cref="SuperuserModuleChanges"/>). The same <see cref="Apply"/>
+/// lifted restriction, a player's rank (a group, "player", or "owner"), a module switch, a change to a module's
+/// saved state (settings, presets, files: see <see cref="SuperuserModuleChanges"/>), or a ban-evasion identity, an
+/// evasion link or the punishment rules (see <see cref="SuperuserEvasionChanges"/>). The same <see cref="Apply"/>
 /// makes the change live, right after the journal has it, and again at startup from the journal (<see cref="Replay"/>),
 /// where a change already in the data changes nothing. <see cref="Check"/> refuses before anything is written.
 /// </summary>
@@ -24,6 +25,7 @@ public sealed class SuperuserJournalChange
 	string _value;
 	bool _enabled;
 	JsonObject _moduleChange;
+	JsonObject _evasionChange;
 
 	SuperuserJournalChange( string type, SuperuserModerationRecord record, string target, SuperuserModerationKind kind, string recordId, string actor,
 		string reason, long time, string value, bool enabled )
@@ -74,10 +76,20 @@ public sealed class SuperuserJournalChange
 		return made;
 	}
 
+	/// <summary>A ban-evasion identity seen, an evasion link, or new punishment rules, made by <see cref="SuperuserEvasionChanges"/>.</summary>
+	public static SuperuserJournalChange Evasion( JsonObject change )
+	{
+		var made = new SuperuserJournalChange( SuperuserEvasionChanges.IdentityType, null, "", SuperuserModerationKind.Note, "", "", "", 0, "", false );
+		made._type = SuperuserJson.Text( change, "type", SuperuserKey.MaximumLength, "change" );
+		made._evasionChange = change;
+		return made;
+	}
+
 	/// <summary>Why <see cref="Apply"/> would refuse in <c>data</c> now, or null; changes nothing.</summary>
 	public string Check( SuperuserData data, long now )
 	{
 		if ( _moduleChange is not null ) return _type == SuperuserModuleChanges.DataType ? null : SuperuserModuleChanges.Check( _moduleChange, data );
+		if ( _evasionChange is not null ) return SuperuserEvasionChanges.Check( _evasionChange, data );
 		switch ( _type )
 		{
 			case RecordType:
@@ -97,6 +109,7 @@ public sealed class SuperuserJournalChange
 	/// </summary>
 	public string WriteProblem( SuperuserData data )
 	{
+		if ( _evasionChange is not null ) return SuperuserEvasionChanges.WriteProblem( _evasionChange, data );
 		switch ( _type )
 		{
 			case RecordType:
@@ -132,6 +145,7 @@ public sealed class SuperuserJournalChange
 		{
 			if ( _moduleChange is not null )
 				return _type == SuperuserModuleChanges.DataType ? "A module file is written by its store (Replay)." : SuperuserModuleChanges.Apply( _moduleChange, data );
+			if ( _evasionChange is not null ) return SuperuserEvasionChanges.Apply( _evasionChange, data );
 			switch ( _type )
 			{
 				case RecordType: return ApplyRecord( data, now );
@@ -260,6 +274,7 @@ public sealed class SuperuserJournalChange
 	public JsonObject Write()
 	{
 		if ( _moduleChange is not null ) return (JsonObject)_moduleChange.DeepClone();
+		if ( _evasionChange is not null ) return (JsonObject)_evasionChange.DeepClone();
 		var json = new JsonObject();
 		json["type"] = JsonValue.Create( _type );
 		if ( _type == RecordType ) json["record"] = SuperuserJson.Parse( SuperuserModerationFormat.RecordText( _record ) );
@@ -298,6 +313,9 @@ public sealed class SuperuserJournalChange
 			case "setting":
 			case "preset":
 			case "data": return ModuleState( SuperuserModuleChanges.Read( json, where ) );
+			case "identity":
+			case "evasion-link":
+			case "punishment": return Evasion( SuperuserEvasionChanges.Read( json, where ) );
 		}
 
 		throw new Exception( $"{where}: unknown change '{type}'." );
