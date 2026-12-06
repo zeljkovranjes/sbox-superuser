@@ -23,6 +23,8 @@ public sealed class SuperuserGameplayRelay : Component
 			return $"walk={c.WalkSpeed} run={c.RunSpeed} crouch={c.DuckedSpeed} jump={c.JumpSpeed} accel={c.AccelerationTime} decel={c.DeaccelerationTime} timescale={Scene.TimeScale}";
 		}
 
+		if ( what == "pvp" ) return "AllowPvp=" + ServerSettings.AllowPvp + " SpawnProtection=" + Player.SpawnProtection;
+
 		if ( what.StartsWith( "spawn " ) )
 		{
 			GameManager.Spawn( what.Substring( 6 ) );
