@@ -1,7 +1,8 @@
 /// <summary>
 /// The player commands' state on the host: held (frozen and jailed) players, god mode, fires, return points, spawns,
 /// slays waiting for spawn protection to end, who may join and the schedule. Enforced ten times a second: held players
-/// who left their spot are put back, cages that were removed are built again.
+/// who left their spot are put back, cages that were removed are built again. Holds are saved in the module's files
+/// with every change and taken back when the module starts.
 /// </summary>
 public sealed class SuperuserPlayerCommandsWorld
 {
@@ -53,7 +54,7 @@ public sealed class SuperuserPlayerCommandsWorld
 		}
 	}
 
-	/// <summary>The object is going away: cages and fires go with it, nobody stays held.</summary>
+	/// <summary>The object is going away: cages and fires go with it (holds stay saved and come back with the module).</summary>
 	public void Release( SuperuserPlayerCommandsNet net )
 	{
 		foreach ( var held in _held.Values )
@@ -81,8 +82,8 @@ public sealed class SuperuserPlayerCommandsWorld
 		return held;
 	}
 
-	/// <summary>Call after changing a hold: shares it, and forgets holds that hold nothing any more.</summary>
-	public void HeldChanged( SuperuserPlayerCommandsHeld held )
+	// After a change to a hold: shares it, and forgets holds that hold nothing any more
+	void HeldChanged( SuperuserPlayerCommandsHeld held )
 	{
 		if ( !held.Frozen && !held.Jailed )
 		{
@@ -93,14 +94,79 @@ public sealed class SuperuserPlayerCommandsWorld
 		_heldChanged = true;
 	}
 
+	/// <summary>
+	/// Saves a changed hold and shares it; null when saved. When the save fails the hold goes back to <c>before</c>
+	/// (a copy taken before the change) and the reason is returned.
+	/// </summary>
+	public string Commit( SuperuserPlayerCommandsHeld held, SuperuserPlayerCommandsHeld before )
+	{
+		var unsaved = SuperuserPlayerCommandsHoldFile.Save( _held.Values );
+		if ( unsaved is not null ) held.Restore( before );
+		HeldChanged( held );
+		return unsaved;
+	}
+
+	/// <summary>
+	/// Takes back the saved holds (after a module restart, a script reload or a server restart); their cages are built
+	/// on the next enforcement. Holds saved on another map are placed where each player is next seen.
+	/// </summary>
+	public void LoadHeld( Scene scene )
+	{
+		RemoveStrayCages( scene );
+		var holds = SuperuserPlayerCommandsHoldFile.Load();
+		if ( holds is null || holds.Count == 0 ) return;
+		var sameMap = holds.Map == SuperuserPlayerCommandsServer.CurrentMap();
+		foreach ( var record in holds.All() )
+		{
+			var held = Hold( record.SteamId );
+			if ( held is null ) break;
+			held.Frozen = record.Frozen;
+			held.Jailed = record.Jailed;
+			held.Placed = sameMap && record.Placed;
+			if ( !held.Placed ) continue;
+			held.FreezeSpot = SuperuserPlayerCommandsHoldFile.At( record, 0 );
+			held.Cell = SuperuserPlayerCommandsHoldFile.At( record, 3 );
+			held.Before = SuperuserPlayerCommandsHoldFile.At( record, 6 );
+		}
+
+		_heldChanged = true;
+		Log.Info( $"Superuser player commands: {holds.Count} saved hold(s) taken back{(sameMap ? "" : "; they were saved on another map, so each player is held where they are next seen")}." );
+	}
+
+	// Cells left in the scene by an object that went away without cleaning up (they are rebuilt from the saved holds)
+	static void RemoveStrayCages( Scene scene )
+	{
+		if ( scene is null ) return;
+		foreach ( var part in scene.FindAllWithTag( SuperuserPlayerCommandsCage.Tag ).Take( MaximumHeld * 64 ).ToList() )
+			if ( part.IsValid() && part.Name.StartsWith( SuperuserPlayerCommandsCage.NamePrefix ) ) part.Destroy();
+	}
+
+	// A hold from another map: the player is held where they are first seen
+	void PlaceNow( SuperuserPlayerCommandsHeld held, Player body )
+	{
+		held.FreezeSpot = body.WorldPosition;
+		held.Cell = body.WorldPosition;
+		held.Before = body.WorldPosition;
+		held.Placed = true;
+		_heldChanged = true;
+		var unsaved = SuperuserPlayerCommandsHoldFile.Save( _held.Values );
+		if ( unsaved is not null ) Log.Warning( $"Superuser player commands: {held.SteamId}'s hold on this map couldn't be saved: {unsaved}" );
+	}
+
 	// Held players who left their spot (noclip, a push, a respawn, a modified client) are put back, at most twice a second each
 	void Enforce( SuperuserPlayerCommandsNet net )
 	{
 		foreach ( var held in _held.Values )
 		{
-			if ( held.Jailed && !held.Cage.IsValid() ) held.Cage = SuperuserPlayerCommandsCage.Build( net.Scene, held.Cell, held.SteamId );
 			var connection = SuperuserPlayerCommandsBodies.Find( held.SteamId );
 			var body = SuperuserPlayerCommandsBodies.Body( connection );
+			if ( !held.Placed )
+			{
+				if ( body is null ) continue;
+				PlaceNow( held, body );
+			}
+
+			if ( held.Jailed && !held.Cage.IsValid() ) held.Cage = SuperuserPlayerCommandsCage.Build( net.Scene, held.Cell, held.SteamId );
 			if ( body is null || RealTime.Now - held.CorrectedAt < CorrectSeconds ) continue;
 			var position = body.WorldPosition;
 			var away = held.Frozen ? position.Distance( held.FreezeSpot ) > FreezeSlack : !SuperuserPlayerCommandsCage.Contains( held.Cell, position );
@@ -116,6 +182,7 @@ public sealed class SuperuserPlayerCommandsWorld
 		var parts = new List<string>();
 		foreach ( var held in _held.Values )
 		{
+			if ( !held.Placed ) continue;
 			var mode = held.Frozen && held.Jailed ? "b" : held.Frozen ? "f" : "j";
 			var at = held.Anchor;
 			parts.Add( $"{held.SteamId} {mode} {Tenths( at.x )} {Tenths( at.y )} {Tenths( at.z )}" );
@@ -124,7 +191,7 @@ public sealed class SuperuserPlayerCommandsWorld
 		return string.Join( ";", parts );
 	}
 
-	static string Tenths( float value ) => ((long)MathF.Round( value * 10f )).ToString();
+	static string Tenths( float value ) => SuperuserPlayerCommandsHoldFile.Tenths( value ).ToString();
 
 	// ---- God mode, damage and slays
 

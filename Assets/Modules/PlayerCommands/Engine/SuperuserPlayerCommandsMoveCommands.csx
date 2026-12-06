@@ -52,9 +52,11 @@ public static class SuperuserPlayerCommandsMoveCommands
 			return;
 		}
 
+		var before = held.Copy();
+		PlaceAt( held, body );
 		held.Frozen = true;
 		held.FreezeSpot = held.Jailed ? held.Cell : body.WorldPosition;
-		world.HeldChanged( held );
+		if ( Unsaved( world, held, before ) ) return;
 		Superuser.Reply( $"Froze {target.DisplayName}: no moving, shooting or tools until /unfreeze." );
 		Superuser.Undo( "unfreeze " + id );
 	}
@@ -68,8 +70,9 @@ public static class SuperuserPlayerCommandsMoveCommands
 			return;
 		}
 
+		var before = held.Copy();
 		held.Frozen = false;
-		world.HeldChanged( held );
+		if ( Unsaved( world, held, before ) ) return;
 		Superuser.Reply( $"{target.DisplayName} can move again." );
 		Superuser.Undo( "freeze " + id );
 	}
@@ -83,12 +86,14 @@ public static class SuperuserPlayerCommandsMoveCommands
 			return;
 		}
 
+		var before = held.Copy();
 		held.Before = body.WorldPosition;
 		held.Cell = body.WorldPosition;
-		held.Cage = SuperuserPlayerCommandsCage.Build( net.Scene, held.Cell, target.DisplayName );
+		held.Placed = true;
 		held.Jailed = true;
 		if ( held.Frozen ) held.FreezeSpot = held.Cell;
-		world.HeldChanged( held );
+		if ( Unsaved( world, held, before ) ) return;
+		held.Cage = SuperuserPlayerCommandsCage.Build( net.Scene, held.Cell, target.DisplayName );
 		net.SendMove( target, held.Cell, 0f, false );
 		Superuser.Reply( $"Jailed {target.DisplayName}: they can't leave the cell, shoot, spawn or use tools until /unjail." );
 		Superuser.Undo( "unjail " + id );
@@ -103,13 +108,14 @@ public static class SuperuserPlayerCommandsMoveCommands
 			return;
 		}
 
-		if ( held.Cage.IsValid() ) held.Cage.Destroy();
-		held.Cage = null;
+		var saved = held.Copy();
 		held.Jailed = false;
 		if ( held.Frozen ) held.FreezeSpot = held.Before;
 		var before = held.Before;
-		world.HeldChanged( held );
-		if ( SuperuserPlayerCommandsBodies.Body( target ) is not null ) net.SendMove( target, before, 0f, false );
+		if ( Unsaved( world, held, saved ) ) return;
+		if ( held.Cage.IsValid() ) held.Cage.Destroy();
+		held.Cage = null;
+		if ( saved.Placed && SuperuserPlayerCommandsBodies.Body( target ) is not null ) net.SendMove( target, before, 0f, false );
 		Superuser.Reply( $"Freed {target.DisplayName} and put them back where they were." );
 		Superuser.Undo( "jail " + id );
 	}
@@ -119,7 +125,7 @@ public static class SuperuserPlayerCommandsMoveCommands
 		var admin = SuperuserPlayerCommandsAsk.CallerBody( caller );
 		if ( admin is null || Jailed( world, target, id ) ) return;
 		var spot = SuperuserPlayerCommandsBodies.ClearSpot( SuperuserPlayerCommandsBodies.InFront( admin ), body.GameObject );
-		Move( net, world, target, body, id, spot, SuperuserPlayerCommandsBodies.YawTowards( spot, admin.WorldPosition ) );
+		if ( !Move( net, world, target, body, id, spot, SuperuserPlayerCommandsBodies.YawTowards( spot, admin.WorldPosition ) ) ) return;
 		Superuser.Reply( $"Brought {target.DisplayName} to you." );
 		Superuser.Undo( "return " + id );
 	}
@@ -139,7 +145,7 @@ public static class SuperuserPlayerCommandsMoveCommands
 		var there = SuperuserPlayerCommandsAsk.Body( target );
 		if ( there is null || Jailed( world, caller, adminId ) ) return;
 		var spot = SuperuserPlayerCommandsBodies.ClearSpot( SuperuserPlayerCommandsBodies.InFront( there ), admin.GameObject );
-		Move( net, world, caller, admin, adminId, spot, SuperuserPlayerCommandsBodies.YawTowards( spot, there.WorldPosition ) );
+		if ( !Move( net, world, caller, admin, adminId, spot, SuperuserPlayerCommandsBodies.YawTowards( spot, there.WorldPosition ) ) ) return;
 		Superuser.Reply( $"Went to {target.DisplayName}." );
 		Superuser.Undo( "return" );
 	}
@@ -165,7 +171,7 @@ public static class SuperuserPlayerCommandsMoveCommands
 		var there = body is null ? null : SuperuserPlayerCommandsAsk.Body( to );
 		if ( there is null || Jailed( world, target, id ) ) return;
 		var spot = SuperuserPlayerCommandsBodies.ClearSpot( SuperuserPlayerCommandsBodies.InFront( there ), body.GameObject );
-		Move( net, world, target, body, id, spot, SuperuserPlayerCommandsBodies.YawTowards( spot, there.WorldPosition ) );
+		if ( !Move( net, world, target, body, id, spot, SuperuserPlayerCommandsBodies.YawTowards( spot, there.WorldPosition ) ) ) return;
 		Superuser.Reply( $"Sent {target.DisplayName} to {to.DisplayName}." );
 		Superuser.Undo( "return " + id );
 	}
@@ -182,7 +188,7 @@ public static class SuperuserPlayerCommandsMoveCommands
 		}
 
 		var spot = SuperuserPlayerCommandsBodies.ClearSpot( look, body.GameObject );
-		Move( net, world, target, body, id, spot, 0f );
+		if ( !Move( net, world, target, body, id, spot, 0f ) ) return;
 		Superuser.Reply( $"Moved {target.DisplayName} to where you are looking." );
 		Superuser.Undo( "return" + undoTarget );
 	}
@@ -198,7 +204,12 @@ public static class SuperuserPlayerCommandsMoveCommands
 		var body = SuperuserPlayerCommandsAsk.Body( target );
 		if ( body is null || Jailed( world, target, id ) ) return;
 		var spot = world.TakeReturn( id );
-		Place( net, world, target, id, spot, 0f, false );
+		if ( !Teleport( net, world, target, id, spot, 0f, false ) )
+		{
+			world.RememberReturn( id, spot );
+			return;
+		}
+
 		Superuser.Reply( $"Returned {target.DisplayName} to where they were." );
 	}
 
@@ -219,7 +230,7 @@ public static class SuperuserPlayerCommandsMoveCommands
 		}
 
 		var distance = (long)spot.Distance( body.WorldPosition );
-		Move( net, world, target, body, id, spot, 0f );
+		if ( !Move( net, world, target, body, id, spot, 0f ) ) return;
 		Superuser.Reply( $"Moved {target.DisplayName} {distance} units to a free spot." );
 		Superuser.Undo( "return" + undoTarget );
 	}
@@ -253,24 +264,47 @@ public static class SuperuserPlayerCommandsMoveCommands
 		Superuser.Reply( "Stopped spectating." );
 	}
 
-	// A teleport: remember where they were, then move them
-	static void Move( SuperuserPlayerCommandsNet net, SuperuserPlayerCommandsWorld world, Connection target, Player body, string id, Vector3 spot, float yaw )
+	// A teleport: move them, then remember where they were; false (refused) when it couldn't be saved
+	static bool Move( SuperuserPlayerCommandsNet net, SuperuserPlayerCommandsWorld world, Connection target, Player body, string id, Vector3 spot, float yaw )
 	{
-		world.RememberReturn( id, body.WorldPosition );
-		Place( net, world, target, id, spot, yaw, true );
+		var from = body.WorldPosition;
+		if ( !Teleport( net, world, target, id, spot, yaw, true ) ) return false;
+		world.RememberReturn( id, from );
+		return true;
 	}
 
-	// A frozen player is held at the new spot from now on
-	static void Place( SuperuserPlayerCommandsNet net, SuperuserPlayerCommandsWorld world, Connection target, string id, Vector3 spot, float yaw, bool turn )
+	// A frozen player is held at the new spot from now on; false (refused) when that couldn't be saved
+	static bool Teleport( SuperuserPlayerCommandsNet net, SuperuserPlayerCommandsWorld world, Connection target, string id, Vector3 spot, float yaw, bool turn )
 	{
 		var held = world.Held( id );
 		if ( held is not null && held.Frozen )
 		{
+			var before = held.Copy();
 			held.FreezeSpot = spot;
-			world.HeldChanged( held );
+			if ( Unsaved( world, held, before ) ) return false;
 		}
 
 		net.SendMove( target, spot, yaw, turn );
+		return true;
+	}
+
+	// A hold carried over from another map gets its positions from the body before a command changes it
+	static void PlaceAt( SuperuserPlayerCommandsHeld held, Player body )
+	{
+		if ( held.Placed ) return;
+		held.FreezeSpot = body.WorldPosition;
+		held.Cell = body.WorldPosition;
+		held.Before = body.WorldPosition;
+		held.Placed = true;
+	}
+
+	// Saves a changed hold; when that fails the hold goes back to before and the command is refused
+	static bool Unsaved( SuperuserPlayerCommandsWorld world, SuperuserPlayerCommandsHeld held, SuperuserPlayerCommandsHeld before )
+	{
+		var unsaved = world.Commit( held, before );
+		if ( unsaved is null ) return false;
+		Superuser.Refuse( "failed", "Not saved: " + unsaved );
+		return true;
 	}
 
 	static bool Jailed( SuperuserPlayerCommandsWorld world, Connection target, string id )

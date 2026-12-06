@@ -6,6 +6,7 @@
 public static class SuperuserPlayerCommandsCage
 {
 	public const string Tag = "superuser_jail";
+	public const string NamePrefix = "Jail: ";
 	public const float Inside = 48f;
 	public const float Height = 112f;
 	const float Bar = 4f;
@@ -16,7 +17,7 @@ public static class SuperuserPlayerCommandsCage
 	public static GameObject Build( Scene scene, Vector3 floor, string name )
 	{
 		var root = scene.CreateObject( true );
-		root.Name = "Jail: " + name;
+		root.Name = NamePrefix + name;
 		root.WorldPosition = floor;
 		root.Flags = root.Flags | GameObjectFlags.NotSaved;
 		root.Tags.Add( Tag );

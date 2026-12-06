@@ -2,8 +2,8 @@
 /// Player commands for Sandbox: slay, slap, ignite, freeze, jail, teleports, spectate, respawn, unstuck, strip, god,
 /// health and armour, cleanup, taking back spawns, map change and restart, server lock and whitelist, announcements and
 /// scheduled actions. Frozen and jailed players can't spawn, use tools or grab anything; nobody can grab a frozen or
-/// jailed player; god mode stops all damage. Turning the module off (or a script reload that restarts modules) frees
-/// every held player.
+/// jailed player; god mode stops all damage. Holds are saved: they come back after a module restart, a script reload or
+/// a server restart, and while the module is turned off nobody is held.
 /// </summary>
 public sealed class SuperuserPlayerCommandsModule : SuperuserModule
 {
@@ -18,6 +18,7 @@ public sealed class SuperuserPlayerCommandsModule : SuperuserModule
 		SuperuserPlayerCommandsCatalog.Register();
 		var net = SuperuserPlayerCommandsNet.Ensure( Game.ActiveScene );
 		net.World.Server.Load( SuperuserUtc.Seconds( DateTime.UtcNow ) );
+		net.World.LoadHeld( net.Scene );
 	}
 
 	public override void Stop()
