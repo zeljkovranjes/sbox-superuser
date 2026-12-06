@@ -23,6 +23,9 @@ public static class SuperuserModerationActions
 	/// <summary>Bans or gags, within the caller's rank limits; a banned player online is kicked with the ban's text.</summary>
 	public static SuperuserCommandResult Restrict( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments, SuperuserModerationKind kind )
 	{
+		var adapter = host.Adapter;
+		if ( kind == SuperuserModerationKind.VoiceGag && (adapter is null || !adapter.CanGag()) )
+			return SuperuserCommandResult.Refused( "unsupported", "This game has no voice gag Superuser can enforce." );
 		var step = SuperuserPunishmentStep.Restrict( kind, arguments.Duration( "length" ) );
 		var limit = state.Data.Punishment.Limits.Check( state.Resolver, actor, step );
 		if ( !limit.IsAllowed ) return SuperuserCommandResult.Refused( "denied", limit.Reason );
@@ -55,8 +58,12 @@ public static class SuperuserModerationActions
 		var escalation = SuperuserPunishmentRules.Escalation( state.Data.Punishment, state.Resolver, actor, state.Data.Ledger, target, 1, now );
 		if ( escalation is null ) return SuperuserCommandResult.Success( message );
 		if ( !escalation.IsAllowed ) return SuperuserCommandResult.Success( message + "\n" + escalation.Reason );
-		var applied = Apply( state, host, actor, target, escalation.Step, escalation.Reason );
-		return new SuperuserCommandResult( applied.Outcome == "success" ? "success" : "failed", message + "\n" + escalation.Reason + " " + applied.Message );
+
+		// The server's warning policy acts, not the warner: recorded and audited as such
+		var policy = $"Policy escalation triggered by {state.Who( actor )}: {escalation.Reason}";
+		var applied = Apply( state, host, actor, target, escalation.Step, Fit( policy ) );
+		state.Audit( Id(), SuperuserAuditStage.Outcome, actor, Name( state, actor ), "escalate", "", new List<string> { target }, applied.Outcome, policy + " " + applied.Message );
+		return new SuperuserCommandResult( applied.Outcome == "success" ? "success" : "failed", message + "\n" + policy + " " + applied.Message );
 	}
 
 	public static SuperuserCommandResult Note( SuperuserHostState state, string actor, SuperuserArguments arguments )
@@ -131,4 +138,12 @@ public static class SuperuserModerationActions
 	}
 
 	static string Id() => Guid.NewGuid().ToString();
+
+	static string Name( SuperuserHostState state, string actor )
+	{
+		var connection = state.FindPlayer( actor );
+		return connection is null ? "" : connection.DisplayName;
+	}
+
+	static string Fit( string text ) => text.Length > SuperuserModerationRecord.MaximumReasonLength ? text.Substring( 0, SuperuserModerationRecord.MaximumReasonLength ) : text;
 }
