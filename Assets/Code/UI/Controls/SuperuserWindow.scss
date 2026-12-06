@@ -1,0 +1,169 @@
+@import "/Code/UI/Controls/SuperuserPalette.scss";
+
+// SuperuserWindow: a calm neutral surface with the one outline line, a 32px title bar on a tone (no divider under
+// it), a body padded 12, an optional strip and footer told apart by tone. Opens with a 150ms fade and 6px rise.
+// Pinned while the menu is closed: it stays, ignores the mouse and its title bar's controls go.
+
+$window-grip: 6px;
+
+.superuser-window
+{
+	position: absolute;
+	z-index: 40;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	background-color: $bg-window;
+	border: 1px solid $line-outline;
+	color: $text;
+	pointer-events: all;
+	font-family: $font-body;
+	font-size: $fs-body;
+	animation: superuser-rise $t-open $ease-out 1;
+
+	&.maximised { border-width: 0; }
+	&.maximised .window-grip.title-grip { cursor: default; }
+	&.placing { opacity: 0; pointer-events: none; }
+	&.hidden, &.away { display: none; }
+
+	// Pinned while the menu is closed: on screen, out of the mouse's way
+	&.passive
+	{
+		pointer-events: none;
+		.window-controls, .window-tools, .window-grip { display: none; }
+	}
+
+	.window-title
+	{
+		position: relative;
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		height: $bar-h;
+		gap: $s-2;
+		padding: 0 2px 0 $s-3;
+		background-color: $tone-alt;
+	}
+
+	.window-name
+	{
+		flex-shrink: 1;
+		min-width: 0;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-family: $font-ui;
+		font-size: $fs-title;
+		font-weight: 500;
+		letter-spacing: $track-title;
+		text-transform: uppercase;
+		color: $text;
+		pointer-events: none;
+	}
+
+	.window-chip
+	{
+		display: none;
+		flex-shrink: 0;
+		height: 20px;
+		padding: 0 $s-2;
+		align-items: center;
+		background-color: $bg-well;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		letter-spacing: $track;
+		text-transform: uppercase;
+		max-width: 240px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		color: $text-2;
+		pointer-events: all;
+
+		&.shown { display: flex; }
+		&.warn { color: $amber; }
+	}
+
+	.window-spacer { flex-grow: 1; pointer-events: none; }
+	.window-tools { flex-direction: row; align-items: center; flex-shrink: 0; gap: 2px; }
+	.window-controls { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: $s-1; }
+
+	.window-strip
+	{
+		flex-direction: row;
+		align-items: center;
+		flex-shrink: 0;
+		gap: $s-2;
+		min-height: 36px;
+		padding: $s-1 $s-3;
+
+		&.empty { display: none; }
+
+		> .superuser-search-field:last-child { margin-left: auto; width: 240px; flex-shrink: 1; }
+	}
+
+	.window-body
+	{
+		flex-direction: column;
+		flex-grow: 1;
+		min-height: 0;
+		min-width: 0;
+		gap: $s-2;
+		padding: $s-3;
+
+		&.flush { padding: 0; gap: 0; }
+	}
+
+	.window-footer
+	{
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-end;
+		flex-shrink: 0;
+		gap: $s-2;
+		min-height: $footer-h;
+		padding: $s-2 $s-3;
+		background-color: $tone-alt;
+
+		&.empty { display: none; }
+	}
+
+	&.dragging .window-body { pointer-events: none; }
+
+	&.minimised
+	{
+		.window-strip, .window-body, .window-footer { display: none; }
+		.window-grip.title-grip { cursor: pointer; }
+	}
+
+	.window-grip { position: absolute; z-index: 40; }
+	.title-grip { left: 0; top: 0; right: 0; bottom: 0; z-index: 0; cursor: move; }
+	.edge-left { left: 0; top: 8px; bottom: 8px; width: $window-grip; cursor: ew-resize; }
+	.edge-right { right: 0; top: 8px; bottom: 8px; width: $window-grip; cursor: ew-resize; }
+	.edge-top { top: 0; left: 8px; right: 8px; height: 4px; cursor: ns-resize; }
+	.edge-bottom { bottom: 0; left: 8px; right: 8px; height: $window-grip; cursor: ns-resize; }
+	.corner-top-left { left: 0; top: 0; width: 8px; height: 8px; z-index: 41; cursor: nwse-resize; }
+	.corner-top-right { right: 0; top: 0; width: 8px; height: 8px; z-index: 41; cursor: nesw-resize; }
+	.corner-bottom-left { left: 0; bottom: 0; width: 12px; height: 12px; z-index: 41; cursor: nesw-resize; }
+	.corner-bottom-right { right: 0; bottom: 0; width: 16px; height: 16px; z-index: 41; cursor: nwse-resize; }
+
+	&.maximised, &.minimised
+	{
+		.edge-left, .edge-right, .edge-top, .edge-bottom, .corner-top-left, .corner-top-right, .corner-bottom-left,
+		.corner-bottom-right { display: none; }
+	}
+}
+
+.reduce-motion .superuser-window { animation: superuser-fade 80ms linear 1; }
+
+@keyframes superuser-rise
+{
+	0% { opacity: 0; transform: translateY( 6px ); }
+	100% { opacity: 1; transform: translateY( 0px ); }
+}
+
+@keyframes superuser-fade
+{
+	0% { opacity: 0; }
+	100% { opacity: 1; }
+}
