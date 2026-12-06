@@ -161,7 +161,7 @@ public sealed class CAnticheatFlagLog
 		if ( flag is null ) return false;
 		var text = why ?? "";
 		flag.Failed = text.Length > CAnticheatFlag.MostReason ? text.Substring( 0, CAnticheatFlag.MostReason ) : text;
-		Version++;
+		_dirty.Add( flag.Seq / PartSize );
 		return true;
 	}
 
