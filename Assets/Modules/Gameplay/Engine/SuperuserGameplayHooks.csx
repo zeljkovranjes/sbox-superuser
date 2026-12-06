@@ -50,6 +50,27 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		}
 	}
 
+	// A player set an unowned explosive prop alight (their dynamite, a shot, a blast they're credited with): its fire
+	// names them from here on, so its explosion is theirs too (see SuperuserGameplayBurn). Checked every tick: the
+	// engine's fire first hits 0.1 s after it starts, and that hit clears the prop's attacker
+	protected override void OnFixedUpdate()
+	{
+		if ( !SuperuserHost.IsHostMachine() ) return;
+		foreach ( var fire in Scene.GetAllComponents<FireDamage>() )
+		{
+			if ( !fire.Enabled ) continue;
+			var prop = fire.Components.Get<Prop>( FindMode.Enabled | FindMode.InSelf | FindMode.InAncestors );
+			if ( prop is null || !prop.IsExplosive || !prop.LastAttacker.IsValid() ) continue;
+			var ownable = prop.Components.Get<Ownable>( FindMode.Enabled | FindMode.Disabled | FindMode.InSelf | FindMode.InAncestors );
+			if ( ownable is not null && ownable.Owner is not null ) continue;
+			var blame = new DamageInfo();
+			blame.Attacker = prop.LastAttacker;
+			var player = DamageBlame.Find( blame );
+			if ( player is null || !player.IsValid() ) continue;
+			SuperuserGameplayBurn.Take( fire, player.GameObject );
+		}
+	}
+
 	public void OnPlayerSpawned( Player player )
 	{
 		if ( !SuperuserHost.IsHostMachine() || player is null || !player.IsValid() ) return;

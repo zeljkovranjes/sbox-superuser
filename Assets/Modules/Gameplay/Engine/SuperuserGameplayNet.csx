@@ -45,6 +45,8 @@ public sealed class SuperuserGameplayNet : Component
 		var holder = scene.CreateObject( true );
 		holder.Name = "Superuser Gameplay";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
+		// Superuser's own: Sandbox's map cleanup leaves it
+		Superuser.Own( holder );
 		holder.Components.Create<SuperuserGameplayNet>();
 		var hooks = holder.Components.Create<SuperuserGameplayHooks>();
 		hooks.Flags = hooks.Flags | ComponentFlags.NotNetworked;
@@ -59,6 +61,7 @@ public sealed class SuperuserGameplayNet : Component
 		var hooks = net.GameObject.Components.Get<SuperuserGameplayHooks>();
 		if ( hooks is not null ) hooks.Enabled = false;
 		SuperuserGameplayHooks.RestoreMaxima( scene );
+		SuperuserGameplayBurn.ReturnAll( scene );
 		net.GameObject.Destroy();
 	}
 
