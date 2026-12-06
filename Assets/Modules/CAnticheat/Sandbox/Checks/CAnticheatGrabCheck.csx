@@ -224,8 +224,8 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 	void Expire( Dictionary<Guid, double> seen, Dictionary<Guid, Guid> values, double now, double seconds )
 	{
 		_gone.Clear();
-		foreach ( var pair in seen )
-			if ( now - pair.Value > seconds ) _gone.Add( pair.Key );
+		foreach ( var key in seen.Keys )
+			if ( now - seen[key] > seconds ) _gone.Add( key );
 		for ( int i = 0; i < _gone.Count; i++ )
 		{
 			seen.Remove( _gone[i] );
