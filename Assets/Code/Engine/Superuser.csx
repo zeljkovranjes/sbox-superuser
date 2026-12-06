@@ -379,6 +379,22 @@ public static class Superuser
 		if ( host is not null && host.State is not null ) host.State.Notify( host, player, text );
 	}
 
+	/// <summary>
+	/// Adds a line about a player online now to their join alert ("CAnticheat: 3 flags in the last 24 h."), e.g. from
+	/// OnJoin, seen by staff holding <c>permission</c> (the module's own review key, e.g. CAnticheat's; or
+	/// admin.players.history): they hear it, and it shows in /alerts with what Superuser found (an ended ban, warning
+	/// points, a ban-evasion score) while the player is online. Lines of one frame go out as one notice. Null when kept
+	/// (or join alerts are off), else why not.
+	/// </summary>
+	public static string JoinAlert( Connection player, string text, string permission )
+	{
+		var state = State();
+		var id = SuperuserHostState.PlayerId( player );
+		if ( id is null ) return "That connection isn't a player.";
+		if ( !SuperuserKey.IsValid( permission ) ) return $"'{permission}' isn't a permission key.";
+		return state.JoinWatch.Flag( state, id, text, permission, true );
+	}
+
 	/// <summary>Physgun grabs and hand pickups of this object reach the modules, where the game has them (players are always watched).</summary>
 	public static void Watch( GameObject target )
 	{

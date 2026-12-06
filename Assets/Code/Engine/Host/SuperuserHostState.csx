@@ -90,6 +90,15 @@ public sealed class SuperuserHostState
 
 	/// <summary>Requests waiting for their caller's confirmation (an IP ban that would keep staff out).</summary>
 	public SuperuserConfirmations Confirmations { get; private set; } = new SuperuserConfirmations();
+	SuperuserDepartures _departures;
+	SuperuserJoinWatch _joinWatch;
+
+	/// <summary>Players who left this session, newest first (made on first use, also after a hotload).</summary>
+	public SuperuserDepartures Departures => _departures ??= new SuperuserDepartures();
+
+	/// <summary>Alerts about returning offenders and flagged accounts online now (made on first use).</summary>
+	public SuperuserJoinWatch JoinWatch => _joinWatch ??= new SuperuserJoinWatch();
+
 	public SuperuserData Data => _data;
 	public SuperuserStore Store => _store;
 	public SuperuserJournal Journal => _journal;
@@ -155,6 +164,7 @@ public sealed class SuperuserHostState
 
 		// After the drain and the backup: ban evasion never holds up durability
 		Evasion.Update( this, host );
+		JoinWatch.Update( this, host );
 		if ( _data.HasWarnings )
 			foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
 		if ( _journal.HasWarnings )
@@ -243,6 +253,8 @@ public sealed class SuperuserHostState
 		}
 
 		Evasion.Joined( this, connection, id );
+		Departures.Arrived( connection.Id.ToString(), id, connection.DisplayName );
+		JoinWatch.Joined( this, connection, id );
 		var gag = _data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, Now() );
 		if ( gag is not null ) Notify( host, connection, "You are gagged " + Until( gag ) + ": " + gag.Reason + ". Other players can't hear your voice." );
 		Warnings.Joined( this, host, connection, id );
@@ -278,10 +290,16 @@ public sealed class SuperuserHostState
 		ForgetCatalog( key );
 		_slowNoticed.Remove( key );
 		Screenshots.Left( this, host, connection );
+		// Whether they leave vanished: then the recent list shows them only to those who may find vanished players
+		var leftVanished = Vanish.IsVanished( Departures.Connected( key ) );
 		Vanish.Left( this, host, connection );
 		_catalogsDirty = true;
 		Settings.Left( connection );
 		Evasion.Left( connection );
+		// A departure found by polling has lost its Steam ID: the one it arrived with is kept
+		var steamId = Departures.Connected( key );
+		if ( steamId is not null ) JoinWatch.Left( steamId );
+		Departures.Left( key, Now(), leftVanished );
 		// Only players the modules were told joined, once: a departure found by polling has lost its Steam ID
 		if ( _joined.Remove( key ) ) Modules.Leave( this, connection );
 	}
@@ -342,8 +360,9 @@ public sealed class SuperuserHostState
 	}
 
 	/// <summary>
-	/// The online players, as <c>actor</c>'s player arguments can name them: vanished players are left out (they read
-	/// as offline) unless the actor may find them (the console, holders of admin.vanish).
+	/// The players <c>actor</c>'s player arguments can name: those online, then those who left this session (offline).
+	/// Vanished players, and players who left while vanished, are left out (they read as offline) unless the actor may
+	/// find them (the console, holders of admin.vanish).
 	/// </summary>
 	public List<SuperuserPlayerCandidate> Candidates( string actor )
 	{
@@ -355,6 +374,7 @@ public sealed class SuperuserHostState
 			if ( id is not null && (all || !Vanish.IsVanished( id )) ) players.Add( new SuperuserPlayerCandidate( id, connection.DisplayName ) );
 		}
 
+		players.AddRange( Departures.Candidates( Vanish.MayFind( this, actor ) ) );
 		return players;
 	}
 
@@ -854,6 +874,26 @@ public sealed class SuperuserHostState
 	}
 
 	/// <summary>A line for every online player holding <c>permission</c> (staff alerts), logged as information.</summary>
+	/// <summary>
+	/// <see cref="TellHolders"/> about player <c>subject</c>: while they are vanished, only to holders who may find
+	/// vanished players (to the rest they read as offline, so nothing is said).
+	/// </summary>
+	public void TellHoldersAbout( SuperuserHost host, string permission, string subject, string text )
+	{
+		if ( !Vanish.IsVanished( subject ) )
+		{
+			TellHolders( host, permission, text );
+			return;
+		}
+
+		Log.Info( "Superuser: " + text );
+		foreach ( var connection in _online.Values )
+		{
+			var id = PlayerId( connection );
+			if ( id is not null && Has( id, permission ) && Vanish.MayFind( this, id ) ) host.SendNotice( connection, "Superuser: " + text );
+		}
+	}
+
 	public void TellHolders( SuperuserHost host, string permission, string text )
 	{
 		Log.Info( "Superuser: " + text );
