@@ -15,13 +15,16 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 	// Host frames the shooter's own position may lag behind its claims, on top of the ping
 	const double OriginLag = 0.15;
 	const double MostPing = 1.0;
+	// Third-person cameras: the longest camera offset believed, and the step along the shot looked at
+	const float MostCameraReach = 512f;
+	const float CameraStep = 16f;
 
 	Dictionary<string, CAnticheatShotTrack> _tracks = new Dictionary<string, CAnticheatShotTrack>();
 
 	public override string Id() => "shots";
 	public override string Title() => "Shot validation";
 	public override string Description() => "Hits that can't have happened: fired from somewhere the shooter wasn't, beyond the gun's range, through walls, harder or faster than the gun shoots, or on a spot the victim had already left (backtrack).";
-	public override string Blind() => "Shots that miss (only hits are claimed), melee damage and swing speed, explosives and projectiles, shots through doors, props and glass (only the map's walls count), and a cheater who stays within the slack.";
+	public override string Blind() => "Shots that miss (only hits are claimed), hits on players in god mode (the game drops them before any check hears them), melee damage and swing speed, explosives and projectiles, shots through doors, props and glass (only the map's walls count), and a cheater who stays within the slack.";
 
 	public override void Define()
 	{
@@ -49,7 +52,7 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 		var rewind = Math.Clamp( (double)shooter.Ping / 1000.0, 0.0, MostPing ) + Number( "rewind" ) / 1000.0;
 		var melee = info.Tags is not null && info.Tags.Has( "melee" );
 		var facts = new CAnticheatFacts();
-		var reason = Origin( shooter, info, now, rewind, facts )
+		var reason = Origin( shooter, weapon, info, now, rewind, facts )
 			?? Range( weapon, info, melee, facts )
 			?? Walls( info, e.Victim, facts )
 			?? (melee ? null : Damage( weapon, info, facts ))
@@ -62,16 +65,29 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 	}
 
 	// The claimed origin within reach of the shooter's eyes somewhere in the last ping
-	string Origin( Connection shooter, DamageInfo info, double now, double rewind, CAnticheatFacts facts )
+	// A third-person camera fires from behind the eyes (Sandbox: the controller's CameraOffset, 96 units back), along
+	// the shot: the claimed origin is fine when some point of the shot's first CameraOffset units is where the
+	// shooter could have been
+	string Origin( Connection shooter, BaseCombatWeapon weapon, DamageInfo info, double now, double rewind, CAnticheatFacts facts )
 	{
 		var history = History( shooter ) as CAnticheatHistory;
 		if ( history is null || history.Ticks < 2 ) return null;
 		var slack = (float)Number( "origin" );
 		var o = info.Origin;
-		var gap = history.Gap( now - rewind - OriginLag, now, o.x, o.y, o.z, BodyRadius + slack, EyeReach + slack );
+		var along = (info.Position - o).Normal;
+		var controller = weapon.GameObject.Root.Components.Get<PlayerController>( FindMode.EverythingInSelfAndDescendants );
+		var reach = controller is null ? 0f : Math.Min( controller.CameraOffset.Length, MostCameraReach );
+		var gap = CAnticheatHistory.NoGap;
+		for ( float t = 0; t <= reach + CameraStep && gap > 0; t += CameraStep )
+		{
+			var p = o + along * Math.Min( t, reach );
+			gap = Math.Min( gap, history.Gap( now - rewind - OriginLag, now, p.x, p.y, p.z, BodyRadius + slack, EyeReach + slack ) );
+		}
+
 		if ( gap <= 0 || gap >= CAnticheatHistory.NoGap ) return null;
 		facts.Add( "origin off by (units)", Math.Round( gap + slack ) );
 		facts.Add( "allowed (units)", slack );
+		facts.Add( "camera reach (units)", Math.Round( reach ) );
 		return $"shot claimed from {Math.Round( gap + slack )} units away from where they were (allowed {slack})";
 	}
 
