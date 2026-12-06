@@ -120,15 +120,9 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 			_count.Text = Rows.Count > 0 ? Rows.Count.ToString() : "";
 		}
 
+		// An indexed loop: a foreach over a list boxes its enumerator in a script, every frame
 		var changed = false;
-		foreach ( var row in Rows )
-		{
-			if ( row.IsChanged )
-			{
-				changed = true;
-				break;
-			}
-		}
+		for ( int i = 0; i < Rows.Count && !changed; i++ ) changed = Rows[i].IsChanged;
 		_reset.SetClass( "shown", changed );
 	}
 }

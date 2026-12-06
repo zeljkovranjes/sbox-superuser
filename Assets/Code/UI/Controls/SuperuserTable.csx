@@ -155,6 +155,8 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 
 	void Forget()
 	{
+		// Every key that came is in _seen, so equal counts mean none went: an unchanged refresh walks nothing
+		if ( _seen.Count == _present.Count ) return;
 		_gone.Clear();
 		foreach ( var key in _seen.Keys ) if ( !_present.Contains( key ) ) _gone.Add( key );
 		for ( int i = 0; i < _gone.Count; i++ ) _seen.Remove( _gone[i] );
