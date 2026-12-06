@@ -200,6 +200,15 @@ public static class Superuser
 		return id is not null && State().Has( id, permission );
 	}
 
+	/// <summary>
+	/// Whether the player with this Steam ID holds a permission (exact key), online or not: from the saved ranks and
+	/// owners, plus the owners who are online now (a listen host, the game's admins). False for anything but a Steam ID.
+	/// </summary>
+	public static bool HasPlayer( string steamId, string permission )
+	{
+		return SuperuserSteamId.IsValid( steamId ) && State().Has( steamId, permission );
+	}
+
 	/// <summary>Whether the actor may use a permission against the player with this Steam ID (rank and immunity).</summary>
 	public static bool MayAct( Connection actor, string permission, string target )
 	{
