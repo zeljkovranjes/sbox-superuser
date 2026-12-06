@@ -25,6 +25,9 @@ public static class SuperuserPermissions
 	public const string LimitsBypass = "admin.limits.bypass";
 	public const string EvasionReview = "admin.evasion.review";
 
+	/// <summary>Never scored for ban evasion (shared households, staff test accounts); no group has it by default.</summary>
+	public const string EvasionBypass = "admin.evasion.bypass";
+
 	public const string ChatRead = "admin.chat.read";
 	public const string AuditRead = "admin.audit.read";
 	public const string PermissionsExplain = "admin.permissions.explain";
@@ -44,7 +47,7 @@ public static class SuperuserPermissions
 	public static List<string> All() => new List<string>
 	{
 		Help, ResultsOwn, Kick, Warn, Note, Gag, Ungag, Ban, Unban, History, Report, ReportsRead, ReportsHandle,
-		LimitsBypass, EvasionReview, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsGet, SettingsSet,
+		LimitsBypass, EvasionReview, EvasionBypass, ChatRead, AuditRead, PermissionsExplain, SecurityManage, SettingsGet, SettingsSet,
 		SettingsReset, PrefixesManage, RanksManage, ModulesManage,
 	};
 }
