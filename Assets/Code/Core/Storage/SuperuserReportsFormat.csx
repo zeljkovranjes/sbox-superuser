@@ -30,32 +30,21 @@ public static class SuperuserReportsFormat
 		return data;
 	}
 
-	public static SuperuserReportBook Read( JsonObject data )
+	/// <summary>Reads one report of the file (see <see cref="SuperuserReportsReader"/>); throws naming the bad field.</summary>
+	public static SuperuserReport ReadReport( JsonObject json, string where )
 	{
-		SuperuserJson.Fields( data, "reports", "reports" );
-		var reports = SuperuserJson.Array( data, "reports", SuperuserReportBook.MaximumReports, "reports" );
-		var book = new SuperuserReportBook();
 		var textLength = SuperuserModerationRecord.MaximumReasonLength;
-		for ( var i = 0; i < reports.Count; i++ )
-		{
-			var where = $"report {i + 1}";
-			var json = SuperuserJson.Item( reports, i, where );
-			SuperuserJson.Fields( json, Fields, where );
-			var report = new SuperuserReport( SuperuserJson.Text( json, "id", SuperuserModerationRecord.MaximumIdLength, where ),
-				SuperuserJson.Text( json, "reporter", textLength, where ), SuperuserJson.Text( json, "target", textLength, where ),
-				SuperuserJson.Text( json, "text", textLength, where ), SuperuserJson.Long( json, "created", where ) );
+		SuperuserJson.Fields( json, Fields, where );
+		var report = new SuperuserReport( SuperuserJson.Text( json, "id", SuperuserModerationRecord.MaximumIdLength, where ),
+			SuperuserJson.Text( json, "reporter", textLength, where ), SuperuserJson.Text( json, "target", textLength, where ),
+			SuperuserJson.Text( json, "text", textLength, where ), SuperuserJson.Long( json, "created", where ) );
 
-			var state = SuperuserJson.Text( json, "state", textLength, where );
-			if ( state == "handled" || state == "dismissed" )
-				report.Close( SuperuserJson.Text( json, "closedBy", textLength, where ),
-					state == "handled" ? SuperuserReportState.Handled : SuperuserReportState.Dismissed, SuperuserJson.Long( json, "closed", where ) );
-			else if ( state != "open" ) throw new Exception( $"{where}: unknown state '{state}'." );
-
-			var problem = book.Restore( report );
-			if ( problem is not null ) throw new Exception( problem );
-		}
-
-		return book;
+		var state = SuperuserJson.Text( json, "state", textLength, where );
+		if ( state == "handled" || state == "dismissed" )
+			report.Close( SuperuserJson.Text( json, "closedBy", textLength, where ),
+				state == "handled" ? SuperuserReportState.Handled : SuperuserReportState.Dismissed, SuperuserJson.Long( json, "closed", where ) );
+		else if ( state != "open" ) throw new Exception( $"{where}: unknown state '{state}'." );
+		return report;
 	}
 
 	static string StateName( SuperuserReportState state )

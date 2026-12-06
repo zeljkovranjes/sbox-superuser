@@ -5,8 +5,8 @@
 /// </summary>
 public sealed class SuperuserRanks
 {
-	public const int MaximumGroups = 256;
-	public const int MaximumUsers = 10000;
+	public const int MaximumGroups = 64;
+	public const int MaximumUsers = 4000;
 
 	/// <summary>The group every player is in, stored or not.</summary>
 	public const string PlayerGroup = "player";

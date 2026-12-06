@@ -13,8 +13,13 @@ using Breen;
 // Breen.dll and Sandbox.System.dll come from the installed s&box: SUPERUSER_SANDBOX_MANAGED (its bin/managed folder),
 // else the usual Steam install.
 
-// Instructions a test may run: tests drive whole interpreters, far past a game frame's budget
+// Instructions a test may run: s&box's limit per script entry, so a test that passes here also fits in the game.
+// A test class that really needs more declares `public const int Budget = …;` and says why.
+const int GameBudget = 10_000_000;
+
+// Only for a test's Prepare(): building large fixtures, which isn't game code
 const int Budget = 2_000_000_000;
+const int MaximumSteps = 10_000;
 
 var root = FindRoot( Directory.GetCurrentDirectory() );
 if ( root is null )
@@ -117,7 +122,36 @@ foreach ( var test in tests )
 	var started = System.Diagnostics.Stopwatch.StartNew();
 	try
 	{
-		var report = module.Run<string>( $"var f = {name}.Run();\nreturn f.Count + \"\\n\" + string.Join( \"\\n\", f );", null, Budget );
+		var source = File.ReadAllText( test );
+		var budget = source.Contains( "public const int Budget" ) ? module.Run<int>( $"return {name}.Budget;", null, GameBudget ) : GameBudget;
+
+		// A staged test: `State Prepare()` builds fixtures (not game code, so the large budget), then `bool Step( State s )`
+		// runs once per simulated frame within s&box's limit (or the test's tighter StepBudget) until it returns true, and
+		// `Run( State s )` checks the outcome. The state lives between frames as a script object, like a component's fields.
+		var staged = source.Contains( " Prepare()" ) && source.Contains( " Step( " );
+		Dictionary<string, object> inputs = null;
+		if ( staged )
+		{
+			inputs = new Dictionary<string, object> { ["State"] = module.Run<object>( $"return {name}.Prepare();", null, Budget ) };
+			var stepBudget = source.Contains( "public const int StepBudget" ) ? module.Run<int>( $"return {name}.StepBudget;", null, GameBudget ) : GameBudget;
+			var finished = false;
+			for ( var frame = 0; frame < MaximumSteps && !finished; frame++ )
+			{
+				try
+				{
+					finished = module.Run<bool>( $"return {name}.Step( State );", inputs, stepBudget );
+				}
+				catch ( Exception e )
+				{
+					throw new Exception( $"frame {frame + 1}: {e.Message}" );
+				}
+			}
+
+			if ( !finished ) throw new Exception( $"Step() didn't finish within {MaximumSteps} frames." );
+		}
+
+		var call = staged ? $"{name}.Run( State )" : $"{name}.Run()";
+		var report = module.Run<string>( $"var f = {call};\nreturn f.Count + \"\\n\" + string.Join( \"\\n\", f );", inputs, budget );
 		var lines = report.Split( '\n' );
 		var count = int.Parse( lines[0] );
 		if ( count == 0 )

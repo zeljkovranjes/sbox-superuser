@@ -1,7 +1,7 @@
 /// <summary>Exact permission keys set to allow or deny on one group or player. Keys are matched exactly: no wildcards.</summary>
 public sealed class SuperuserPermissionEntries
 {
-	public const int MaximumEntries = 1024;
+	public const int MaximumEntries = 256;
 
 	Dictionary<string, SuperuserPermissionEffect> _entries = new Dictionary<string, SuperuserPermissionEffect>();
 
@@ -25,11 +25,6 @@ public sealed class SuperuserPermissionEntries
 	public SuperuserPermissionEffect Effect( string permission )
 		=> _entries.ContainsKey( permission ) ? _entries[permission] : SuperuserPermissionEffect.Unset;
 
-	/// <summary>The keys with an entry, in ordinal order (a copy).</summary>
-	public List<string> Keys()
-	{
-		var keys = _entries.Keys.ToList();
-		keys.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
-		return keys;
-	}
+	/// <summary>The keys with an entry, in the order they were set (a copy; sorting is left to displays, it is costly in scripts).</summary>
+	public List<string> Keys() => _entries.Keys.ToList();
 }

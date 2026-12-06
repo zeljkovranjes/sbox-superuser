@@ -35,36 +35,25 @@ public static class SuperuserModerationFormat
 		return data;
 	}
 
-	public static SuperuserModerationLedger Read( JsonObject data )
+	/// <summary>Reads one record of the file (see <see cref="SuperuserModerationReader"/>); throws naming the bad field.</summary>
+	public static SuperuserModerationRecord ReadRecord( JsonObject json, string where )
 	{
-		SuperuserJson.Fields( data, "records", "moderation" );
-		var records = SuperuserJson.Array( data, "records", SuperuserModerationLedger.MaximumRecords, "moderation" );
-		var ledger = new SuperuserModerationLedger();
 		var textLength = SuperuserModerationRecord.MaximumReasonLength;
-		for ( var i = 0; i < records.Count; i++ )
-		{
-			var where = $"moderation record {i + 1}";
-			var json = SuperuserJson.Item( records, i, where );
-			SuperuserJson.Fields( json, Fields, where );
-			var record = new SuperuserModerationRecord( SuperuserJson.Text( json, "id", SuperuserModerationRecord.MaximumIdLength, where ),
-				KindOf( SuperuserJson.Text( json, "kind", textLength, where ), where ),
-				SuperuserJson.Text( json, "target", textLength, where ), SuperuserJson.Text( json, "actor", textLength, where ),
-				SuperuserJson.Text( json, "reason", textLength, where ),
-				SuperuserJson.Long( json, "created", where ), SuperuserJson.Long( json, "expires", where ) );
+		SuperuserJson.Fields( json, Fields, where );
+		var record = new SuperuserModerationRecord( SuperuserJson.Text( json, "id", SuperuserModerationRecord.MaximumIdLength, where ),
+			KindOf( SuperuserJson.Text( json, "kind", textLength, where ), where ),
+			SuperuserJson.Text( json, "target", textLength, where ), SuperuserJson.Text( json, "actor", textLength, where ),
+			SuperuserJson.Text( json, "reason", textLength, where ),
+			SuperuserJson.Long( json, "created", where ), SuperuserJson.Long( json, "expires", where ) );
 
-			var points = SuperuserJson.Long( json, "points", where );
-			if ( points < 0 || points > SuperuserModerationRecord.MaximumPoints ) throw new Exception( $"{where}: points must be 0-{SuperuserModerationRecord.MaximumPoints}." );
-			record.Classify( SuperuserJson.Text( json, "template", SuperuserKey.MaximumLength, where ), (int)points );
+		var points = SuperuserJson.Long( json, "points", where );
+		if ( points < 0 || points > SuperuserModerationRecord.MaximumPoints ) throw new Exception( $"{where}: points must be 0-{SuperuserModerationRecord.MaximumPoints}." );
+		record.Classify( SuperuserJson.Text( json, "template", SuperuserKey.MaximumLength, where ), (int)points );
 
-			var revoked = SuperuserJson.Long( json, "revoked", where );
-			if ( revoked != 0 )
-				record.Revoke( SuperuserJson.Text( json, "revokedBy", textLength, where ), SuperuserJson.Text( json, "revokeReason", textLength, where ), revoked );
-
-			var problem = ledger.Restore( record );
-			if ( problem is not null ) throw new Exception( problem );
-		}
-
-		return ledger;
+		var revoked = SuperuserJson.Long( json, "revoked", where );
+		if ( revoked != 0 )
+			record.Revoke( SuperuserJson.Text( json, "revokedBy", textLength, where ), SuperuserJson.Text( json, "revokeReason", textLength, where ), revoked );
+		return record;
 	}
 
 	public static string KindName( SuperuserModerationKind kind )
@@ -81,7 +70,7 @@ public static class SuperuserModerationFormat
 		return "kick";
 	}
 
-	static SuperuserModerationKind KindOf( string name, string where )
+	public static SuperuserModerationKind KindOf( string name, string where )
 	{
 		switch ( name )
 		{

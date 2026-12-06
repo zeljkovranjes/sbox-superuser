@@ -12,7 +12,9 @@ public static class SuperuserStorageRoundTripTests
 		ledger.Restrict( "a1", SuperuserModerationKind.Ban, Bob, Admin, "Cheating \"wallhack\"", "", SuperuserDuration.Parse( "2h" ), Now );
 		ledger.Restrict( "a2", SuperuserModerationKind.TextMute, Bob, Admin, "Spam", "", SuperuserDuration.Permanent(), Now );
 		ledger.Lift( Bob, SuperuserModerationKind.TextMute, SuperuserRankResolver.Console, "Appeal", Now + 5 );
-		var loaded = SuperuserModerationFormat.Read( Reload( SuperuserModerationFormat.Write( ledger ), "moderation" ) );
+		var moderationReader = new SuperuserModerationReader( Reload( SuperuserModerationFormat.Write( ledger ), "moderation" ) );
+		Drain( moderationReader );
+		var loaded = moderationReader.Ledger;
 		var ban = loaded.Active( Bob, SuperuserModerationKind.Ban, Now + 7199 );
 		Check( failures, "ban expiry and reason survive", ban is not null && ban.Reason == "Cheating \"wallhack\"" && loaded.Active( Bob, SuperuserModerationKind.Ban, Now + 7200 ) is null );
 		Check( failures, "lifted mute stays lifted, with who and why", loaded.Active( Bob, SuperuserModerationKind.TextMute, Now + 10 ) is null
@@ -21,7 +23,9 @@ public static class SuperuserStorageRoundTripTests
 		var ranks = SuperuserDefaultRanks.Create();
 		ranks.AddUser( new SuperuserRankUser( Bob ).Join( "admin" ) );
 		ranks.User( Bob ).Permissions.Set( "admin.players.ban", SuperuserPermissionEffect.Deny );
-		var reloaded = SuperuserRanksFormat.Read( Reload( SuperuserRanksFormat.Write( ranks ), "ranks" ) );
+		var ranksReader = new SuperuserRanksReader( Reload( SuperuserRanksFormat.Write( ranks ), "ranks" ) );
+		Drain( ranksReader );
+		var reloaded = ranksReader.Ranks;
 		var resolver = new SuperuserRankResolver( reloaded, new SuperuserOwners(), new List<string> { "admin.players.ban", "admin.players.kick" }, false );
 		Check( failures, "a player's deny survives", !resolver.Explain( Bob, "admin.players.ban" ).IsAllowed && resolver.Explain( Bob, "admin.players.kick" ).IsAllowed
 			&& resolver.Immunity( Bob ) == 50 );
@@ -36,6 +40,12 @@ public static class SuperuserStorageRoundTripTests
 	{
 		var text = SuperuserDocumentFormat.Write( new SuperuserDocument( kind, 1, 1, data ) );
 		return SuperuserDocumentFormat.Read( text, kind, 1 ).Document.Data;
+	}
+
+	static void Drain( SuperuserStepReader reader )
+	{
+		for ( var frame = 0; frame < 100 && !reader.Step(); frame++ ) { }
+		if ( reader.Error is not null ) throw new Exception( reader.Error );
 	}
 
 	static void Check( List<string> failures, string what, bool ok )

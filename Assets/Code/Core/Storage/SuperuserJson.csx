@@ -5,7 +5,7 @@
 public static class SuperuserJson
 {
 	/// <summary>The largest file Superuser reads, in characters.</summary>
-	public const int MaximumLength = 8000000;
+	public const int MaximumLength = 16000000;
 
 	public static JsonObject Parse( string text )
 	{
