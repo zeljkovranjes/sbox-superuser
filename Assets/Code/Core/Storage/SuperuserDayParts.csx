@@ -29,7 +29,7 @@ public static class SuperuserDayParts
 		if ( !name.StartsWith( day ) || !(name.EndsWith( ".a.json" ) || name.EndsWith( ".b.json" )) ) return -1;
 		var middle = name.Substring( day.Length, name.Length - day.Length - ".a.json".Length );
 		if ( middle == "" ) return 0;
-		if ( middle.Length < 2 || middle.Length > 3 || middle[0] != '.' || middle[1] == '0' ) return -1;
+		if ( middle.Length < 2 || middle.Length > 4 || middle[0] != '.' || middle[1] == '0' ) return -1;
 		var part = 0;
 		for ( var i = 1; i < middle.Length; i++ )
 		{
