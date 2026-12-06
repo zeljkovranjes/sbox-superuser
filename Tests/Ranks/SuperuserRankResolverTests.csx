@@ -18,6 +18,7 @@ public static class SuperuserRankResolverTests
 		var mod = new SuperuserRankUser( Mod ).Join( "moderator" ).Join( "reader" );
 		mod.Permissions.Set( "admin.players.ban", SuperuserPermissionEffect.Allow );
 		ranks.AddUser( mod );
+		ranks.Group( "admin" ).Allow( "admin.chat.read" );
 		var owners = new SuperuserOwners();
 		owners.Add( Owner );
 		var known = new List<string> { "admin.players.kick", "admin.players.ban", "admin.chat.read" };
@@ -25,6 +26,7 @@ public static class SuperuserRankResolverTests
 
 		Check( failures, "inherited allow", strict.Explain( AdminA, "admin.players.kick" ).IsAllowed );
 		Check( failures, "a group deny beats another group's allow", !strict.Explain( Mod, "admin.chat.read" ).IsAllowed );
+		Check( failures, "an ancestor's deny beats the child group's allow", !strict.Explain( AdminA, "admin.chat.read" ).IsAllowed );
 		Check( failures, "a direct allow beats the groups", strict.Explain( Mod, "admin.players.ban" ).IsAllowed );
 		Check( failures, "denied until granted", !strict.Explain( Player, "admin.players.kick" ).IsAllowed );
 		Check( failures, "owners hold every known permission, never an unknown one",
@@ -39,8 +41,12 @@ public static class SuperuserRankResolverTests
 		Check( failures, "no acting on yourself", strict.MayAct( Owner, "admin.players.kick", Owner ).Outcome == SuperuserRankOutcome.SelfTarget );
 		Check( failures, "console targets owners", strict.MayAct( SuperuserRankResolver.Console, "admin.players.kick", Owner ).IsAllowed );
 
+		const string Promoted = "76561199000000006";
+		ranks.AddUser( new SuperuserRankUser( Promoted ).Join( "admin" ) );
 		ranks.Group( SuperuserRanks.PlayerGroup ).Inherit( "admin" );
 		Check( failures, "inheritance cycles are refused", ( ranks.Validate() ?? "" ).EndsWith( "inherits itself through its parents." ) );
+		Check( failures, "edits after it was made don't reach a resolver", strict.Explain( AdminA, "admin.players.kick" ).IsAllowed
+			&& strict.Immunity( Promoted ) == 0 && !strict.Explain( Promoted, "admin.players.kick" ).IsAllowed );
 		return failures;
 	}
 

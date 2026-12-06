@@ -57,27 +57,35 @@ public static class SuperuserLoadAtCapTests
 		return cap;
 	}
 
-	/// <summary>Per kind: write (one frame), parse (one frame), then read step by step.</summary>
+	/// <summary>Per kind: write (one frame), parse (one frame), then read step by step; last, a resolver over the full ranks (one frame).</summary>
 	public static bool Step( SuperuserLoadAtCapState cap )
 	{
 		var kind = cap.Stage / 3;
 		var phase = cap.Stage % 3;
-		if ( kind >= Kinds ) return true;
-		if ( phase == 0 ) cap.Text = Write( cap, kind );
+		if ( kind > Kinds ) return true;
+		if ( kind == Kinds ) cap.Results.Add( Resolve( cap ) );
+		else if ( phase == 0 ) cap.Text = Write( cap, kind );
 		else if ( phase == 1 ) cap.Reader = Reader( cap, kind );
 		else if ( !cap.Reader.Step() ) return false;
 		else cap.Results.Add( cap.Reader.Error ?? Count( cap, kind ) );
-		cap.Stage++;
+		cap.Stage += kind == Kinds ? 3 : 1;
 		return false;
 	}
 
 	public static List<string> Run( SuperuserLoadAtCapState cap )
 	{
 		var failures = new List<string>();
-		var expected = new List<string> { "moderation 5000", "reports 1000", "ranks 4000 players", "audit 1000" };
-		for ( var i = 0; i < Kinds; i++ )
+		var expected = new List<string> { "moderation 5000", "reports 1000", "ranks 4000 players", "audit 1000", "resolver ready" };
+		for ( var i = 0; i < expected.Count; i++ )
 			if ( i >= cap.Results.Count || cap.Results[i] != expected[i] ) failures.Add( $"LoadAtCap: expected {expected[i]}, got {(i < cap.Results.Count ? cap.Results[i] : "nothing")}" );
 		return failures;
+	}
+
+	// The resolver copies the ranks when it is made: that copy at the cap must fit a frame too
+	static string Resolve( SuperuserLoadAtCapState cap )
+	{
+		var resolver = new SuperuserRankResolver( cap.Ranks, new SuperuserOwners(), SuperuserPermissions.All(), false );
+		return resolver.Explain( "76561199010000001", SuperuserPermissions.Kick ).IsAllowed ? "resolver ready" : "resolver denied an admin";
 	}
 
 	static string Write( SuperuserLoadAtCapState cap, int kind )
