@@ -8,5 +8,5 @@ public sealed class SuperuserRanksContext
 
 	public SuperuserMenuRank Find( string id ) => SuperuserRanksRules.Find( Ranks, id );
 
-	public string Title( string id ) => SuperuserRanksRules.Title( Ranks, id );
+	public string Title( string id ) => SuperuserRanksRules.TitleOf( Ranks, id );
 }
