@@ -5,6 +5,7 @@
 public static class SuperuserMenuDiscovery
 {
 	const int MostTypes = 128;
+	const int MostKeys = 8;
 
 	/// <summary>One of each loaded section (a duplicate id is skipped with a warning), in rail order.</summary>
 	public static List<SuperuserMenuSlot> Sections( int most )
@@ -95,8 +96,7 @@ public static class SuperuserMenuDiscovery
 	{
 		try
 		{
-			var permission = slot.Section.Permission() ?? "";
-			if ( permission == "" ? !data.IsAdmin() : !data.Has( permission ) ) return false;
+			if ( !HasAny( data, slot.Section.Permission() ?? "" ) ) return false;
 			var module = slot.Section.Module() ?? "";
 			if ( module == "" ) return true;
 			var modules = data.Modules();
@@ -109,6 +109,17 @@ public static class SuperuserMenuDiscovery
 			Cut( slot, e );
 			return false;
 		}
+	}
+
+	// "" is any admin; otherwise any one of the keys between '|' (at most 8)
+	static bool HasAny( SuperuserMenuData data, string permission )
+	{
+		if ( !data.IsAdmin() ) return false;
+		if ( permission == "" ) return true;
+		var keys = permission.Split( '|' );
+		for ( int i = 0; i < keys.Length && i < MostKeys; i++ )
+			if ( keys[i].Trim() != "" && data.Has( keys[i].Trim() ) ) return true;
+		return false;
 	}
 
 	/// <summary>Builds the section's panel the first time; false when it is broken.</summary>
