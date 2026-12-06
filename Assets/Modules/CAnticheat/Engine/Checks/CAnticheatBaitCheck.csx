@@ -20,6 +20,9 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 	GameObject _bait;
 	Connection _target;
 	double _targetSince = -100;
+	double _sweepAt = -100;
+	Vector3 _anchorForward;
+	bool _hasAnchor;
 	float _lastPitch;
 	float _lastYaw;
 	bool _hasLast;
@@ -56,8 +59,9 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 			return;
 		}
 
-		if ( !Place( scene, controller, now ) ) return;
-		Sample( controller, now );
+		// Judge against where the bait already sat (what the client actually saw), then slide it to its next spot
+		if ( _hasAnchor && _bait is not null && _bait.IsValid() && !_bait.IsDestroyed ) Sample( controller, now );
+		Place( scene, controller, now );
 	}
 
 	// The next watched player in turn (none: the bait goes away)
@@ -67,18 +71,27 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 		foreach ( var connection in Connection.All )
 			if ( Watching( connection ) ) _online.Add( connection );
 		_targetSince = now;
+		_hasAnchor = false;
 		_hasLast = false;
 		if ( _target is not null ) _rate.Forget( _target.Id.ToString() + "|track" );
 		_target = _online.Count == 0 ? null : _online[_next++ % _online.Count];
 	}
 
-	// Under the floor in front of the player, sliding across their view; false when there is no floor to hide under
+	// Under the floor in front of the player, sliding along a fixed line so tracking it doesn't spin it away
 	bool Place( Scene scene, PlayerController controller, double now )
 	{
-		var forward = controller.EyeAngles.WithPitch( 0 ).ToRotation().Forward;
-		var side = new Vector3( -forward.y, forward.x, 0 );
-		var slide = (float)Math.Sin( (now - _targetSince) * 2 * Math.PI / SweepSeconds ) * Sweep;
-		var spot = controller.WorldPosition + forward * Ahead + side * slide + Vector3.Up * 32f;
+		var facing = controller.EyeAngles.WithPitch( 0 ).ToRotation().Forward;
+		if ( !_hasAnchor || Vector3.Dot( facing, _anchorForward ) < 0 )
+		{
+			_anchorForward = facing;
+			_sweepAt = now;
+			_hasAnchor = true;
+			_hasLast = false;
+		}
+
+		var side = new Vector3( -_anchorForward.y, _anchorForward.x, 0 );
+		var slide = (float)Math.Sin( (now - _sweepAt) * 2 * Math.PI / SweepSeconds ) * Sweep;
+		var spot = controller.WorldPosition + _anchorForward * Ahead + side * slide + Vector3.Up * 32f;
 		var floor = scene.Trace.Ray( spot, spot + Vector3.Down * FloorReach ).WithoutTags( "player", "trigger" ).Run();
 		if ( !floor.Hit )
 		{
@@ -89,7 +102,7 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 		var bait = Bait( scene );
 		if ( bait is null ) return false;
 		bait.WorldPosition = floor.EndPosition + Vector3.Down * Below;
-		bait.WorldRotation = Rotation.LookAt( -forward );
+		bait.WorldRotation = Rotation.LookAt( -_anchorForward );
 		var keeper = bait.Components.Get<CAnticheatBaitKeeper>();
 		if ( keeper is not null ) keeper.MovedAt = now;
 		return true;
@@ -170,7 +183,7 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 		var keeper = bait.Components.Create<CAnticheatBaitKeeper>();
 		keeper.Flags = keeper.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
 		keeper.MovedAt = RealTime.Now;
-		bait.NetworkSpawn();
+		bait.NetworkSpawn( true, null );
 		_bait = bait;
 		return bait;
 	}
@@ -179,6 +192,7 @@ public sealed class CAnticheatBaitCheck : CAnticheatCheck
 	{
 		if ( _bait is not null && _bait.IsValid() ) _bait.Destroy();
 		_bait = null;
+		_hasAnchor = false;
 		_hasLast = false;
 	}
 
