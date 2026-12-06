@@ -177,6 +177,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	const int Damaging = 4;
 	const int Joining = 5;
 	const int Leaving = 6;
+	const int Moving = 7;
 
 	void Each( int what, Connection player, GameObject first, GameObject second )
 	{
@@ -192,6 +193,7 @@ public sealed class CAnticheatModule : SuperuserModule
 				else if ( what == Tooling ) check.OnTool( player, first );
 				else if ( what == Damaging ) check.OnDamage( first, second );
 				else if ( what == Joining ) check.OnJoin( player );
+				else if ( what == Moving ) check.OnMoved( player );
 				else check.OnLeave( player );
 			}
 			catch ( Exception e )
@@ -211,6 +213,11 @@ public sealed class CAnticheatModule : SuperuserModule
 	public override void OnRequest( Connection player )
 	{
 		if ( _settings.On ) Each( Requesting, player, null, null );
+	}
+
+	public override void OnMoved( Connection player )
+	{
+		if ( _settings.On ) Each( Moving, player, null, null );
 	}
 
 	public override void OnSpawn( Connection player )
