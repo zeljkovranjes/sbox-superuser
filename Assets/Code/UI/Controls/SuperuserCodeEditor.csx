@@ -299,7 +299,7 @@ public sealed class SuperuserCodeEditor : Sandbox.UI.Panel
 		for ( int i = 1; i <= count; i++ )
 		{
 			if ( i > 1 ) text.Append( '\n' );
-			text.Append( i );
+			text.Append( i.ToString() );
 		}
 		_numbers.Text = text.ToString();
 	}
