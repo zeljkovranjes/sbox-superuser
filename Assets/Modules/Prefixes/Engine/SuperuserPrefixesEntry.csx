@@ -1,11 +1,13 @@
 /// <summary>
 /// One online player's prefixed name on this machine: their prefix, the line that draws it frame by frame and its rich
-/// markup as of the last frame. A line whose keyframes loop or stand still is composed once per pair of keys and kept,
-/// so a looping effect stops allocating after its first loop. <see cref="Stamp"/> goes up when the markup changed.
+/// markup as of the last frame. A line whose keyframes loop or stand still with few frames (at most
+/// <see cref="MostComposed"/> pairs of tag and name frames) is composed once per pair and kept, so it stops allocating
+/// after its first loop; longer loops are composed on each change, which the frame budget bounds, and never kept (no
+/// memory per player, no cache refilled forever). <see cref="Stamp"/> goes up when the markup changed.
 /// </summary>
 public sealed class SuperuserPrefixesEntry
 {
-	const int MostComposed = 512;
+	public const int MostComposed = 64;
 
 	Dictionary<long, string> _composed = new Dictionary<long, string>();
 
@@ -45,7 +47,8 @@ public sealed class SuperuserPrefixesEntry
 	{
 		var tag = Line.TagKey;
 		var name = Line.NameKey;
-		var kept = tag >= 0 && name >= 0 && tag < 65536 && name < 65536;
+		var pairs = (long)Math.Max( 1, Line.TagFrames ) * Math.Max( 1, Line.NameFrames );
+		var kept = tag >= 0 && name >= 0 && tag < 65536 && name < 65536 && pairs <= MostComposed;
 		var key = tag * 65536 + name;
 		if ( kept && _composed.ContainsKey( key ) ) Markup = _composed[key];
 		else
@@ -53,6 +56,7 @@ public sealed class SuperuserPrefixesEntry
 			Markup = Inherit( Line.Markup() );
 			if ( kept )
 			{
+				// Frame keys are numbers below the frame count, so this holds at most MostComposed lines
 				if ( _composed.Count >= MostComposed ) _composed.Clear();
 				_composed[key] = Markup;
 			}

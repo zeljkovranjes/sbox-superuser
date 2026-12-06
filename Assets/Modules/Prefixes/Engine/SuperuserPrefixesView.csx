@@ -193,8 +193,9 @@ public sealed class SuperuserPrefixesView
 	{
 		if ( _lines.Count == 0 && _pending.Count == 0 ) return;
 		_frame.Draw( _lines, _pending, Now(), _changed );
-		foreach ( var line in _changed )
+		for ( var i = 0; i < _changed.Count; i++ )
 		{
+			var line = _changed[i];
 			if ( line < _drawn.Count ) _drawn[line].Compose();
 			else _previews[line - _drawn.Count].Compose();
 		}
