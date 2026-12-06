@@ -5,7 +5,7 @@
   "Ident": "superuser",
   "Schema": 1,
   "IncludeSourceFiles": false,
-  "Resources": null,
+  "Resources": "Code/*.scss\nfonts/gothic-a1/*.ttf\nfonts/gothic-a1/OFL.txt\nfonts/roboto-mono/*.ttf\nfonts/roboto-mono/OFL.txt\nfonts/superuser-icons/*.ttf\nfonts/superuser-icons/LICENSES.md",
   "PackageReferences": [],
   "EditorReferences": null,
   "Mounts": null,
