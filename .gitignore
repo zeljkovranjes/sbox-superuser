@@ -31,3 +31,4 @@ DEVLOG.md
 !Tools/**/*.csproj
 Tools/*/bin/
 Tools/*/obj/
+docs-dev/
