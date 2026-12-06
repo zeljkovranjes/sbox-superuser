@@ -219,6 +219,8 @@ public sealed class SuperuserEvasionHost
 
 		lines.Add( $"  /evasion {join.SteamId} shows it; /evasion link {join.SteamId} confirms, /evasion unlink {join.SteamId} dismisses." );
 		state.TellHolders( host, SuperuserPermissions.EvasionReview, string.Join( "\n", lines ) );
+		// On staff's Home with the player's other join alerts (staff with the review key heard it with its evidence just now)
+		state.JoinWatch.Flag( state, join.SteamId, $"Ban evasion: {result.Summary}", false );
 		state.Audit( Guid.NewGuid().ToString(), SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Superuser", "evasion", "",
 			new List<string> { join.SteamId, result.BannedSteamId }, "success", $"{who}: {result.Summary}{kicked} Evidence: {string.Join( "; ", rows )}" );
 	}

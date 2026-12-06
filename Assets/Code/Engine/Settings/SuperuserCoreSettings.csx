@@ -2,6 +2,8 @@
 /// Superuser's own settings, declared at start like a module's: the audit log's under superuser/modules/audit/settings,
 /// ban evasion's under superuser/modules/evasion/settings and moderation's under superuser/modules/moderation/settings.
 /// Only owners change them (set audit.retention_days 365, set evasion.action kick, set moderation.appeal "discord.gg/x").
+/// ban evasion's under superuser/modules/evasion/settings and join alerts' under superuser/modules/alerts/settings.
+/// Only owners change them (set audit.retention_days 365, set evasion.action kick).
 /// </summary>
 public static class SuperuserCoreSettings
 {
@@ -35,6 +37,15 @@ public static class SuperuserCoreSettings
 	public const string EvasionAlert = "alert";
 	public const string EvasionKick = "kick";
 
+	/// <summary>Join alerts' settings file id (reserved like <see cref="Module"/>).</summary>
+	public const string AlertsModule = "alerts";
+
+	/// <summary>Whether staff hear when a returning offender or a flagged account joins.</summary>
+	public const string AlertsJoin = "alerts.join";
+
+	/// <summary>How far back a join alert looks for an ended ban and kicks, in days.</summary>
+	public const string AlertsDays = "alerts.days";
+
 	public static void Declare( SuperuserHostState state )
 	{
 		var retention = new SuperuserSettingDefinition( Module, AuditRetention, "integer", SuperuserArgumentParser.Whole( SuperuserAuditFormat.KeptDays ),
@@ -45,6 +56,14 @@ public static class SuperuserCoreSettings
 		var appeal = new SuperuserSettingDefinition( ModerationModule, Appeal, "text", "", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
 			"How to appeal a ban", "Shown to banned players under their punishment ID: a link (a Discord invite, a forum) or a sentence. Empty: they are told to quote the ID if they contact staff.", false ).ForOwners();
 		state.Settings.Registry.Declare( appeal, state.Data.Settings );
+		var alerts = new List<SuperuserSettingDefinition>
+		{
+			new SuperuserSettingDefinition( AlertsModule, AlertsJoin, "bool", "true", 0, 0, "", "Join alerts", SuperuserSettingDefinition.SharedSection,
+				"Alert staff about returning offenders", "When a player joins whose ban ended lately, who has active warning points or recent kicks, whom staff linked to a banned account, or whom ban evasion or a module (such as CAnticheat) flags, staff who can read player history hear it and see it on Home.", false ),
+			new SuperuserSettingDefinition( AlertsModule, AlertsDays, "integer", "30", SuperuserReturningOffender.MinimumDays, SuperuserReturningOffender.MaximumDays, "",
+				"Join alerts", SuperuserSettingDefinition.SharedSection, "Look back days", "A ban that ended, or kicks, within this many days make a joining player a returning offender.", true ),
+		};
+		foreach ( var definition in alerts ) state.Settings.Registry.Declare( definition.ForOwners(), state.Data.Settings );
 	}
 
 	static void DeclareEvasion( SuperuserHostState state )

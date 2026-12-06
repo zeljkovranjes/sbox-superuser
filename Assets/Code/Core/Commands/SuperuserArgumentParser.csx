@@ -1,5 +1,6 @@
 /// <summary>
-/// Turns a command's argument tokens into typed values against its descriptor and the players online now.
+/// Turns a command's argument tokens into typed values against its descriptor and the players it can name: those
+/// online now and, for arguments that don't need the player online, those who left this session.
 /// Errors name the argument and what it expects, in plain words. Parsing grants no authority: permission, rank and
 /// immunity are checked when the command runs.
 /// </summary>
@@ -7,17 +8,22 @@ public static class SuperuserArgumentParser
 {
 	public const int MaximumPlayerChoices = 16;
 	public const int MaximumOnlinePlayers = 1024;
+	/// <summary>Online players plus the recently disconnected ones (see <see cref="SuperuserDepartures"/>).</summary>
+	public const int MaximumCandidates = MaximumOnlinePlayers + SuperuserDepartures.MaximumKept;
 	const int MaximumNumberLength = 32;
 	const int MaximumIntegerDigits = 18;
 	const int ShownChoices = 16;
 
-	/// <summary>Parses the tokens after the command name, from <see cref="SuperuserTokenizer"/> or a menu form (checked here either way).</summary>
-	public static SuperuserParseResult Parse( SuperuserCommandDescriptor command, List<string> tokens, List<SuperuserPlayerCandidate> onlinePlayers )
+	/// <summary>
+	/// Parses the tokens after the command name, from <see cref="SuperuserTokenizer"/> or a menu form (checked here
+	/// either way). <c>players</c>: the online players and the recently disconnected ones (<see cref="SuperuserPlayerCandidate.IsOnline"/> false).
+	/// </summary>
+	public static SuperuserParseResult Parse( SuperuserCommandDescriptor command, List<string> tokens, List<SuperuserPlayerCandidate> players )
 	{
 		var choices = new List<SuperuserPlayerCandidate>();
 		var invalid = SuperuserTokenizer.Validate( tokens );
 		if ( invalid is not null ) return Failed( invalid, choices );
-		if ( onlinePlayers is null || onlinePlayers.Count > MaximumOnlinePlayers )
+		if ( players is null || players.Count > MaximumCandidates )
 			return Failed( "The online player list is unavailable or too long.", choices );
 
 		var values = new SuperuserArguments();
@@ -33,7 +39,7 @@ public static class SuperuserArgumentParser
 			var text = argument.IsRemainder ? string.Join( " ", tokens.Skip( index ) ) : tokens[index];
 			index = argument.IsRemainder ? tokens.Count : index + 1;
 			var error = argument.Kind == SuperuserArgumentKind.Player
-				? PutPlayer( argument, text, onlinePlayers, values, choices )
+				? PutPlayer( argument, text, players, values, choices )
 				: PutValue( argument, text, values );
 			if ( error is not null ) return Failed( error, choices );
 		}
@@ -55,7 +61,7 @@ public static class SuperuserArgumentParser
 				var shown = string.Join( ", ", argument.Choices.Take( ShownChoices ) );
 				return "one of: " + shown + (argument.Choices.Count > ShownChoices ? ", …" : "");
 			case SuperuserArgumentKind.Player:
-				return RequiresOnline( argument ) ? "an online player's Steam ID or exact name" : "a Steam ID, or an online player's exact name";
+				return RequiresOnline( argument ) ? "an online player's Steam ID or exact name" : "a Steam ID, or the exact name of a player online or recently disconnected";
 		}
 
 		return argument.IsRemainder ? "text, the rest of the line" : "text";
@@ -111,33 +117,37 @@ public static class SuperuserArgumentParser
 		return $"'{name}' must be {Expected( argument )}.";
 	}
 
-	// A Steam ID (online or not, as the policy allows), else one online player's exact name, without case. A name made
-	// of digits that is also someone else's Steam ID is never guessed: both are offered.
+	// A Steam ID (online or not, as the policy allows), else the exact name, without case, of one player online (or,
+	// when the argument doesn't need them online, recently disconnected). A name made of digits that is also someone
+	// else's Steam ID is never guessed, nor a name both an online and a departed player have: all are offered.
 	static string PutPlayer( SuperuserArgumentDescriptor argument, string text, List<SuperuserPlayerCandidate> players,
 		SuperuserArguments values, List<SuperuserPlayerCandidate> choices )
 	{
 		var name = argument.Name;
+		var online = RequiresOnline( argument );
+		var eligible = online ? players.Where( player => player.IsOnline ).ToList() : players;
 		if ( SuperuserSteamId.IsDigits( text ) )
 		{
 			if ( !SuperuserSteamId.IsValid( text ) ) return $"'{name}': {text} isn't a valid Steam ID.";
-			var named = players.FirstOrDefault( player => player.DisplayName == text && player.SteamId != text );
+			var named = eligible.FirstOrDefault( player => player.DisplayName == text && player.SteamId != text );
 			if ( named is not null )
 			{
 				choices.Add( named );
-				choices.Add( players.FirstOrDefault( player => player.SteamId == text ) ?? new SuperuserPlayerCandidate( text, "(Steam ID, not online)" ) );
-				return $"'{name}': {text} is a Steam ID and also another online player's name. Pick one.";
+				choices.Add( eligible.FirstOrDefault( player => player.SteamId == text ) ?? new SuperuserPlayerCandidate( text, "(Steam ID, not online)" ) );
+				return $"'{name}': {text} is a Steam ID and also another player's name. Pick one.";
 			}
 
-			if ( RequiresOnline( argument ) && !players.Any( player => player.SteamId == text ) )
+			if ( online && !eligible.Any( player => player.SteamId == text ) )
 				return $"'{name}': no player with Steam ID {text} is online.";
 			values.PutPlayer( name, text );
 			return null;
 		}
 
 		var lower = text.ToLowerInvariant();
-		var matches = players.Where( player => player.DisplayName is not null && player.DisplayName.ToLowerInvariant() == lower ).ToList();
+		var matches = eligible.Where( player => player.DisplayName is not null && player.DisplayName.ToLowerInvariant() == lower ).ToList();
 		if ( matches.Count == 0 )
-			return $"'{name}': no online player is named '{text}'. Use a Steam ID for players who aren't online.";
+			return online ? $"'{name}': no online player is named '{text}'."
+				: $"'{name}': no player online or recently disconnected is named '{text}'. Use a Steam ID for others.";
 
 		if ( matches.Count > 1 )
 		{
