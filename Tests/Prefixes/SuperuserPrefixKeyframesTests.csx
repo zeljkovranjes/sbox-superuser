@@ -1,7 +1,7 @@
 /// <summary>
 /// Sampling finds each effect's loop: exact for stepped effects (rain), close for a cosine sweep whose period isn't a
-/// whole number of samples (cyln), one frame for a still colour, and live for an effect that never repeats. Played
-/// back, the frames match running the script.
+/// whole number of samples (cyln), one frame for a still colour, and live for an effect that never repeats or changes
+/// only rarely. Played back, the frames match running the script.
 /// </summary>
 public static class SuperuserPrefixKeyframesTests
 {
@@ -33,6 +33,11 @@ public static class SuperuserPrefixKeyframesTests
 		var still = Frames( "cyan", "[MOD]", palette );
 		still.Prepare( new SuperuserPrefixBudget( SuperuserPrefixBudget.Frame ) );
 		Check( failures, "a still effect needs one sample", still.Ready && still.Period == 1 && still.Key( Now ) == still.Key( Now + 12345 ) );
+
+		var blink = "color = floor(t / 1000) % 30 == 29 ? red : blue";
+		var rare = Prepared( blink, "[MOD]", palette );
+		var second29 = rare.Start + 29500;
+		Check( failures, "a 1 s blink every 30 s isn't frozen out", rare.Live && Agreement( rare, blink, "[MOD]", palette, second29 - 1850 ) == 100 );
 
 		var noise = "color = hash(floor(t / 50), i) < 0.5 ? red : blue";
 		var live = Prepared( noise, "[VIP]", palette );

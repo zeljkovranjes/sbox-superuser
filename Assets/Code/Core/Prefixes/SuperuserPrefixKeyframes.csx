@@ -6,15 +6,19 @@
 /// effect every <see cref="SampleMilliseconds"/> over a window of <see cref="Window"/> samples, keeps each distinct
 /// frame once and finds the shortest loop that reproduces the window: at most 5% of samples off, never more than
 /// <see cref="MaximumMissRun"/> in a row (so effects whose true period isn't a whole number of samples, like a cosine
-/// sweep, still loop). A loop is kept only if the effect, sampled at a few moments far beyond the window (up to six
-/// hours on), shows nothing the loop doesn't: an effect that changes slowly, or only later, isn't frozen. Effects
-/// that don't read <c>t</c> need one sample.
+/// sweep, still loop). A loop is kept only if the effect, probed after the window (every 980 ms for about a minute, so
+/// a short blink every 30 or 60 s is seen at any phase, then at moments up to six hours on), shows nothing the loop
+/// doesn't: an effect that changes slowly, rarely or only later isn't frozen. An effect that reads <c>t</c> but looked
+/// the same everywhere it was sampled isn't proven still, so it stays live. Effects that don't read <c>t</c> need one
+/// sample.
 /// </para>
 /// <para>
 /// Until it is ready a part draws as plain text. Without a loop it stays live: the script runs again at most every
 /// <see cref="LiveMilliseconds"/>, once for everyone sharing this object, and only when the frame's budget allows
 /// (otherwise the last drawing stays).
 /// </para>
+/// An effect that can't draw this text within one render's work (<see cref="SuperuserPrefixEffectProgram.MaximumWork"/>)
+/// settles as plain text for good, so it never costs a whole frame again.
 /// Callers compare <see cref="Key"/> between frames and redraw only when it changed.
 /// </summary>
 public sealed class SuperuserPrefixKeyframes
@@ -23,7 +27,10 @@ public sealed class SuperuserPrefixKeyframes
 	public const double LiveMilliseconds = 50;
 	public const int Window = 400;
 	public const int MaximumMissRun = 2;
-	public const int Probes = 8;
+	public const int DenseProbes = 64;
+	public const int DenseProbeSamples = 49;
+	public const int FarProbes = 8;
+	public const int Probes = DenseProbes + FarProbes;
 
 	/// <summary>The key of a part drawn as plain text (while it is prepared).</summary>
 	public const long PlainKey = -9000000000000000000L;
@@ -47,6 +54,7 @@ public sealed class SuperuserPrefixKeyframes
 	double _first;
 	int _samples;
 	int _candidate = 1;
+	bool _tooCostly;
 	SuperuserPrefixGlyphs _scratch = new SuperuserPrefixGlyphs();
 	SuperuserPrefixGlyphs _live = new SuperuserPrefixGlyphs();
 
@@ -110,6 +118,12 @@ public sealed class SuperuserPrefixKeyframes
 		while ( _samples < wanted && budget.Remaining > 0 )
 		{
 			if ( !Draw( SampleTime( _samples ), _scratch, budget ) ) return;
+			if ( _tooCostly )
+			{
+				Settle();
+				return;
+			}
+
 			if ( _samples < Window ) Record( _samples );
 			else _signature[_samples] = Signature( _scratch );
 			_samples++;
@@ -126,11 +140,14 @@ public sealed class SuperuserPrefixKeyframes
 		FindPeriod( budget );
 	}
 
-	// The window's samples, then the probes: about 9 s, 17 s, 31 s, 1 min, 2 min, 10 min, 1 h and 6 h on
+	// The window's samples, then a probe every 980 ms for about a minute, then about 9 s, 17 s, 31 s, 1 min, 2 min,
+	// 10 min, 1 h and 6 h on
 	double SampleTime( int sample )
 	{
 		if ( sample < Window ) return (_first + sample) * SampleMilliseconds;
-		var offset = sample - Window;
+		var dense = sample - Window;
+		if ( dense < DenseProbes ) return (_first + Window + dense * DenseProbeSamples) * SampleMilliseconds;
+		var offset = dense - DenseProbes;
 		var later = offset == 0 ? 451 : offset == 1 ? 852 : offset == 2 ? 1553 : offset == 3 ? 3057 : offset == 4 ? 6363
 			: offset == 5 ? 30065 : offset == 6 ? 180368 : 1080071;
 		return (_first + later) * SampleMilliseconds;
@@ -174,8 +191,28 @@ public sealed class SuperuserPrefixKeyframes
 		budget.Spend( _program.LastWork );
 		if ( drawn ) return true;
 		if ( _program.OutOfWork ) return false;
+		_tooCostly = _program.LastError.Message == SuperuserPrefixEffectProgram.TooMuchWork;
 		output.Plain( _letters );
 		return true;
+	}
+
+	// The effect is too costly for this text: one plain frame, still, for good
+	void Settle()
+	{
+		_frameOf.Clear();
+		_frameStart.Clear();
+		_frameCount.Clear();
+		_text.Clear();
+		_color.Clear();
+		_offset.Clear();
+		_style.Clear();
+		_markup.Clear();
+		_plain.Clear();
+		_scratch.Plain( _letters );
+		Record( 0 );
+		Period = 1;
+		Live = false;
+		Ready = true;
 	}
 
 	// Tries loop lengths from the shortest up (continuing where the last call stopped) until one matches the window
@@ -189,7 +226,7 @@ public sealed class SuperuserPrefixKeyframes
 			if ( tried > 0 )
 			{
 				Period = _candidate;
-				Live = !ProbesInLoop();
+				Live = FrameCount == 1 || !ProbesInLoop();
 				Ready = true;
 				return;
 			}
@@ -281,8 +318,9 @@ public sealed class SuperuserPrefixKeyframes
 	/// </summary>
 	public bool Ensure( long key, SuperuserPrefixBudget budget )
 	{
-		if ( key >= 0 || key == PlainKey || key == _liveKey ) return true;
+		if ( key >= 0 || key == PlainKey || key == _liveKey || !Live ) return true;
 		if ( !Draw( (-1 - key) * LiveMilliseconds, _live, budget ) ) return false;
+		if ( _tooCostly ) Settle();
 		_liveKey = key;
 		return true;
 	}
