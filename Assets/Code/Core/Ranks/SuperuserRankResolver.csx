@@ -33,6 +33,8 @@ public sealed class SuperuserRankResolver
 	Dictionary<string, List<string>> _applicable = new Dictionary<string, List<string>>();
 	Dictionary<string, int> _immunity = new Dictionary<string, int>();
 	Dictionary<string, string> _rank = new Dictionary<string, string>();
+	Dictionary<string, List<string>> _settingRanks = new Dictionary<string, List<string>>();
+	Dictionary<string, bool> _settingsAny = new Dictionary<string, bool>();
 	Dictionary<string, Dictionary<string, SuperuserRankDecision>> _decisions = new Dictionary<string, Dictionary<string, SuperuserRankDecision>>();
 
 	// Answers against a target, per actor and permission, keyed by the target's immunity (-1: the actor themself)
@@ -90,6 +92,39 @@ public sealed class SuperuserRankResolver
 		if ( _owners.Contains( actor ) ) return SuperuserGroup.OwnerId;
 		Profile( actor );
 		return _rank[actor];
+	}
+
+	/// <summary>
+	/// The ranks whose setting overrides apply to the player, the one that wins first: "owner" for owners, then those of
+	/// the groups the player is in themself (not the ones those inherit) at the player's highest level (inheritance
+	/// counted), by id; a player in no group (owners aside) has "player". So an override of a rank reaches players of
+	/// that rank only, never one who outranks it. Cached:
+	/// the same list comes back until the resolver is replaced, so per-player setting reads don't allocate. Don't change it.
+	/// </summary>
+	public List<string> SettingRanks( string actor )
+	{
+		if ( _settingRanks.ContainsKey( actor ) ) return _settingRanks[actor];
+		if ( _settingRanks.Count >= MaximumCached ) _settingRanks.Clear();
+		var ranks = new List<string>();
+		var owner = _owners.Contains( actor );
+		if ( owner ) ranks.Add( SuperuserGroup.OwnerId );
+		// Only the player's own groups at their highest level (inheritance counted), so a lower rank's value never reaches them
+		var groups = new List<string>();
+		var top = -1;
+		foreach ( var groupId in _userGroups.ContainsKey( actor ) ? _userGroups[actor] : new List<string>() )
+		{
+			var level = GroupLevel( groupId );
+			if ( level > top ) groups.Clear();
+			if ( level < top ) continue;
+			groups.Add( groupId );
+			top = level;
+		}
+
+		groups.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
+		ranks.AddRange( groups );
+		if ( !owner && groups.Count == 0 && actor != Console ) ranks.Add( SuperuserRanks.PlayerGroup );
+		_settingRanks[actor] = ranks;
+		return ranks;
 	}
 
 	/// <summary>
@@ -249,8 +284,42 @@ public sealed class SuperuserRankResolver
 		return decision;
 	}
 
-	// A group's immunity counting what it inherits: a member gets the highest of its ancestors'
-	int GroupLevel( string groupId )
+	/// <summary>
+	/// Whether the actor may change some setting: admin.settings.edit, or any admin.settings.&lt;key&gt; their own entries
+	/// or their groups' (inherited ones included) allow and nothing denies. Bounded by their entries, not by the number
+	/// of settings; cached until the resolver is replaced.
+	/// </summary>
+	public bool MayChangeAnySetting( string actor )
+	{
+		if ( _settingsAny.ContainsKey( actor ) ) return _settingsAny[actor];
+		if ( _settingsAny.Count >= MaximumCached ) _settingsAny.Clear();
+		var any = Explain( actor, SuperuserPermissions.SettingsEdit ).IsAllowed;
+		if ( !any && actor != Console && SuperuserSteamId.IsValid( actor ) )
+		{
+			Profile( actor );
+			if ( _userEntries.ContainsKey( actor ) ) any = GrantsSetting( actor, _userEntries[actor] );
+			foreach ( var groupId in _applicable[actor] )
+				if ( !any ) any = GrantsSetting( actor, _groupEntries[groupId] );
+		}
+
+		_settingsAny[actor] = any;
+		return any;
+	}
+
+	// An allowed, known admin.settings.* key among these entries that the actor really holds
+	bool GrantsSetting( string actor, Dictionary<string, SuperuserPermissionEffect> entries )
+	{
+		foreach ( var key in entries.Keys )
+		{
+			if ( entries[key] != SuperuserPermissionEffect.Allow || !key.StartsWith( "admin.settings." ) || !_known.Contains( key ) ) continue;
+			if ( Explain( actor, key ).IsAllowed ) return true;
+		}
+
+		return false;
+	}
+
+	/// <summary>A group's immunity counting what it inherits: a member gets the highest of its ancestors'. Throws for an unknown group.</summary>
+	public int GroupLevel( string groupId )
 	{
 		var level = 0;
 		foreach ( var ancestor in _ancestors[groupId] ) level = Math.Max( level, _groupImmunity[ancestor] );

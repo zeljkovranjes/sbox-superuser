@@ -15,6 +15,7 @@ public sealed class SuperuserRanksSave
 	List<SuperuserGroup> _groups;
 	List<SuperuserRankUser> _users;
 	long _revision;
+	List<string> _defaulted;
 	int _visited;
 	bool _walked;
 
@@ -26,6 +27,7 @@ public sealed class SuperuserRanksSave
 		_groups = ranks.Groups();
 		_users = ranks.Users();
 		_revision = ranks.Revision;
+		_defaulted = ranks.Defaulted();
 		file.BeginWalk();
 	}
 
@@ -38,7 +40,7 @@ public sealed class SuperuserRanksSave
 		try
 		{
 			if ( !_walked ) return Walk();
-			var failed = _file.SaveStep( store, SuperuserRanksFormat.Head( _revision ) );
+			var failed = _file.SaveStep( store, SuperuserRanksFormat.Head( _revision, _defaulted ) );
 			return failed is null ? null : "Couldn't save the ranks: " + failed;
 		}
 		catch ( Exception e )

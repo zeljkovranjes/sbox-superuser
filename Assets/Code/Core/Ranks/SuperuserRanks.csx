@@ -9,6 +9,7 @@ public sealed class SuperuserRanks
 {
 	public const int MaximumGroups = 64;
 	public const int MaximumUsers = 4000;
+	public const int MaximumDefaulted = 4096;
 
 	/// <summary>The group every player is in, stored or not.</summary>
 	public const string PlayerGroup = "player";
@@ -18,6 +19,7 @@ public sealed class SuperuserRanks
 	Dictionary<string, SuperuserGroup> _groups = new Dictionary<string, SuperuserGroup>();
 	Dictionary<string, SuperuserRankUser> _users = new Dictionary<string, SuperuserRankUser>();
 	Dictionary<string, List<string>> _ancestors;
+	HashSet<string> _defaulted = new HashSet<string>();
 	bool _validated;
 	long _validatedChanges;
 
@@ -29,6 +31,33 @@ public sealed class SuperuserRanks
 	{
 		if ( revision < 0 ) throw new Exception( "The ranks revision can't be negative." );
 		Revision = revision;
+	}
+
+	/// <summary>
+	/// Whether a module permission's default grant was already applied on this server (applied once, the first time a
+	/// module registered the key, so an owner's later revoke sticks).
+	/// </summary>
+	public bool IsDefaulted( string permission ) => permission is not null && _defaulted.Contains( permission );
+
+	/// <summary>How many default grants are remembered.</summary>
+	public int DefaultedCount => _defaulted.Count;
+
+	/// <summary>Records that a permission's default grant was applied. Throws on a malformed key or past the cap.</summary>
+	public void MarkDefaulted( string permission )
+	{
+		if ( !SuperuserKey.IsValid( permission ) ) throw new Exception( $"Permission '{permission}' must be a lowercase key." );
+		if ( _defaulted.Contains( permission ) ) return;
+		if ( _defaulted.Count >= MaximumDefaulted ) throw new Exception( $"At most {MaximumDefaulted} default grants are remembered." );
+		_defaulted.Add( permission );
+		_reshapes++;
+	}
+
+	/// <summary>The permissions whose default grant was applied (a copy, sorted).</summary>
+	public List<string> Defaulted()
+	{
+		var keys = _defaulted.ToList();
+		keys.Sort( ( a, b ) => string.CompareOrdinal( a, b ) );
+		return keys;
 	}
 
 	public void AddGroup( SuperuserGroup group )

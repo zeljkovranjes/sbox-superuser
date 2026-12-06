@@ -63,6 +63,9 @@ public sealed class SuperuserJournal
 	/// <summary>Files written or replayed whose changes aren't known to be saved yet, and old files still to delete.</summary>
 	public int Waiting => _waiting.Count + _leftovers.Count;
 
+	/// <summary>Files whose changes aren't saved yet (drained leftovers not counted): what the cap on new changes counts.</summary>
+	public int Live => _waiting.Count;
+
 	/// <summary>Files kept on disk because their data can't be saved now (or a newer Superuser wrote them): tried at every start.</summary>
 	public int Kept => _kept.Count;
 
@@ -287,7 +290,7 @@ public sealed class SuperuserJournal
 		}
 
 		var json = read.Document.Data;
-		var problem = ReplayChanges( data, json, path, now );
+		var problem = ReplayChanges( store, data, json, path, now );
 		if ( Sequence( name ) > _audited )
 		{
 			ReplayAudit( store, data, json, "intent", path );
@@ -319,7 +322,7 @@ public sealed class SuperuserJournal
 	// Null when every change is in the data now; else why one isn't (the rest are applied: replaying again is harmless).
 	// _writeProblem says whether that is because data can't be saved or the file can't be read (keep and retry), rather
 	// than a change refused in data that can be saved (set aside)
-	string ReplayChanges( SuperuserData data, JsonObject json, string path, long now )
+	string ReplayChanges( SuperuserStore store, SuperuserData data, JsonObject json, string path, long now )
 	{
 		string kept = null;
 		_writeProblem = false;
@@ -330,7 +333,7 @@ public sealed class SuperuserJournal
 			{
 				var change = SuperuserJournalChange.Read( SuperuserJson.Item( changes, i, path ), path );
 				var unsaved = change.WriteProblem( data );
-				var problem = unsaved ?? change.Apply( data, now );
+				var problem = unsaved ?? change.Replay( store, data, now );
 				if ( problem is null ) Recovered++;
 				else kept ??= problem;
 				if ( unsaved is not null ) _writeProblem = true;

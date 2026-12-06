@@ -23,6 +23,13 @@ public static class SuperuserCommandRunner
 		}
 
 		var command = dispatch.Command;
+		var gated = SuperuserSettingActions.Gate( state, actor, dispatch );
+		if ( gated is not null )
+		{
+			state.AuditRefusal( actor + "|" + command.Name, actor, actorName, command.Name, Arguments( line ), null, gated.Message );
+			return gated;
+		}
+
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
 		var id = Guid.NewGuid().ToString();
 		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, "", "" ) );

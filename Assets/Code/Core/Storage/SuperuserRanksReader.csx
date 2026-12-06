@@ -25,8 +25,9 @@ public sealed class SuperuserRanksReader : SuperuserStepReader
 			if ( file.IsSingleFile ) Single( file.Data );
 			else
 			{
-				SuperuserJson.Fields( file.Data, "revision," + SuperuserRanksFormat.Lists, "ranks" );
+				SuperuserJson.Fields( file.Data, SuperuserRanksFormat.HeadFields( file.Data, SuperuserRanksFormat.Lists ), "ranks" );
 				Ranks = new SuperuserRanks( SuperuserJson.Long( file.Data, "revision", "ranks" ) );
+				SuperuserRanksFormat.ReadDefaulted( file.Data, Ranks );
 				Begin( file.Total );
 			}
 		}
@@ -53,8 +54,9 @@ public sealed class SuperuserRanksReader : SuperuserStepReader
 	void Single( JsonObject data )
 	{
 		// A schema 2 file may list the module permissions whose default grant was applied ("defaulted")
-		SuperuserJson.Fields( data, data.ContainsKey( "defaulted" ) ? "revision,groups,users,defaulted" : "revision,groups,users", "ranks" );
+		SuperuserJson.Fields( data, SuperuserRanksFormat.HeadFields( data, "groups,users" ), "ranks" );
 		Ranks = new SuperuserRanks( SuperuserJson.Long( data, "revision", "ranks" ) );
+		SuperuserRanksFormat.ReadDefaulted( data, Ranks );
 		_groups = SuperuserJson.Array( data, "groups", SuperuserRanks.MaximumGroups, "ranks" );
 		_users = SuperuserJson.Array( data, "users", SuperuserRanks.MaximumUsers, "ranks" );
 		_file = null;

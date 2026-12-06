@@ -1,8 +1,9 @@
 /// <summary>
 /// One change to Superuser's data as the journal holds it: a new moderation record (ban, gag, warning, note, kick), a
-/// lifted restriction, a player's rank (a group, "player", or "owner") or a module switch. The same <see cref="Apply"/>
-/// makes the change live, right after the journal has it, and again at startup from the journal, where a change
-/// already in the data changes nothing. <see cref="Check"/> refuses before anything is written.
+/// lifted restriction, a player's rank (a group, "player", or "owner"), a module switch, or a change to a module's
+/// saved state (settings, presets, files: see <see cref="SuperuserModuleChanges"/>). The same <see cref="Apply"/>
+/// makes the change live, right after the journal has it, and again at startup from the journal (<see cref="Replay"/>),
+/// where a change already in the data changes nothing. <see cref="Check"/> refuses before anything is written.
 /// </summary>
 public sealed class SuperuserJournalChange
 {
@@ -10,6 +11,7 @@ public sealed class SuperuserJournalChange
 	const string LiftType = "lift";
 	const string RankType = "rank";
 	const string ModuleType = "module";
+	const string GrantType = "grant";
 
 	string _type;
 	SuperuserModerationRecord _record;
@@ -21,6 +23,7 @@ public sealed class SuperuserJournalChange
 	long _time;
 	string _value;
 	bool _enabled;
+	JsonObject _moduleChange;
 
 	SuperuserJournalChange( string type, SuperuserModerationRecord record, string target, SuperuserModerationKind kind, string recordId, string actor,
 		string reason, long time, string value, bool enabled )
@@ -55,9 +58,26 @@ public sealed class SuperuserJournalChange
 	public static SuperuserJournalChange Module( string id, bool enabled ) =>
 		new SuperuserJournalChange( ModuleType, null, "", SuperuserModerationKind.Note, "", "", "", 0, id, enabled );
 
+	/// <summary>
+	/// A module permission's default grant, applied once per server: <c>rank</c> ("" for nobody, else a group) is
+	/// allowed the key unless it already has an entry for it, and the key is remembered as granted either way.
+	/// </summary>
+	public static SuperuserJournalChange DefaultGrant( string permission, string rank ) =>
+		new SuperuserJournalChange( GrantType, null, permission, SuperuserModerationKind.Note, "", "", "", 0, rank, false );
+
+	/// <summary>A change to a module's settings, presets or files, made by <see cref="SuperuserModuleChanges"/>.</summary>
+	public static SuperuserJournalChange ModuleState( JsonObject change )
+	{
+		var made = new SuperuserJournalChange( SuperuserModuleChanges.SettingType, null, "", SuperuserModerationKind.Note, "", "", "", 0, "", false );
+		made._type = SuperuserJson.Text( change, "type", SuperuserKey.MaximumLength, "change" );
+		made._moduleChange = change;
+		return made;
+	}
+
 	/// <summary>Why <see cref="Apply"/> would refuse in <c>data</c> now, or null; changes nothing.</summary>
 	public string Check( SuperuserData data, long now )
 	{
+		if ( _moduleChange is not null ) return _type == SuperuserModuleChanges.DataType ? null : SuperuserModuleChanges.Check( _moduleChange, data );
 		switch ( _type )
 		{
 			case RecordType:
@@ -65,6 +85,7 @@ public sealed class SuperuserJournalChange
 			case LiftType:
 				return WriteProblem( data ) ?? (_recordId == "" ? $"{_target} has nothing to lift." : data.Ledger.CheckLift( _target, _kind, _actor, _reason, now ));
 			case RankType: return WriteProblem( data ) ?? CheckRank( data );
+			case GrantType: return WriteProblem( data ) ?? CheckGrant( data );
 		}
 
 		return WriteProblem( data ) ?? (SuperuserKey.IsValid( _value ) ? null : $"Module id '{_value}' must be a lowercase key.");
@@ -82,9 +103,18 @@ public sealed class SuperuserJournalChange
 			case LiftType:
 				return data.WriteProblem( SuperuserModerationFormat.Kind );
 			case RankType: return RankWriteProblem( data );
+			case GrantType: return data.WriteProblem( SuperuserRanksFormat.Kind );
 		}
 
+		if ( _moduleChange is not null )
+			return _type == SuperuserModuleChanges.DataType ? DataWriteProblem( data ) : data.Settings.WriteProblem( SuperuserModuleChanges.Module( _moduleChange, "change" ) );
 		return data.WriteProblem( SuperuserModulesFormat.Kind );
+	}
+
+	string DataWriteProblem( SuperuserData data )
+	{
+		var name = SuperuserJson.Text( _moduleChange, "name", SuperuserKey.MaximumLength, "change" );
+		return data.ModuleData.WriteProblem( SuperuserModuleChanges.Module( _moduleChange, "change" ), name );
 	}
 
 	// An owner change touches the owners; anything but "owner" touches the ranks
@@ -100,16 +130,33 @@ public sealed class SuperuserJournalChange
 	{
 		try
 		{
+			if ( _moduleChange is not null )
+				return _type == SuperuserModuleChanges.DataType ? "A module file is written by its store (Replay)." : SuperuserModuleChanges.Apply( _moduleChange, data );
 			switch ( _type )
 			{
 				case RecordType: return ApplyRecord( data, now );
 				case LiftType: return ApplyLift( data );
 				case RankType: return ApplyRank( data );
+				case GrantType: return ApplyGrant( data );
 			}
 
 			data.Modules.Set( _value, _enabled );
 			data.MarkModules();
 			return null;
+		}
+		catch ( Exception e )
+		{
+			return e.Message;
+		}
+	}
+
+	/// <summary>Applies it again at startup from the journal: module files are written to the store, the rest as <see cref="Apply"/>.</summary>
+	public string Replay( SuperuserStore store, SuperuserData data, long now )
+	{
+		if ( _moduleChange is null || _type != SuperuserModuleChanges.DataType ) return Apply( data, now );
+		try
+		{
+			return SuperuserModuleChanges.ReplayData( _moduleChange, store, data, now );
 		}
 		catch ( Exception e )
 		{
@@ -133,6 +180,27 @@ public sealed class SuperuserJournalChange
 		var problem = data.Ledger.Lift( _target, _kind, _actor, _reason, _time );
 		if ( problem is null ) data.MarkModeration();
 		return problem;
+	}
+
+	// Once per key; a group that already has an entry for it (an owner's allow or deny) keeps it. Adding an entry
+	// leaves the rank graph as valid as it was; the cap on remembered keys is checked before (CheckGrant).
+	string ApplyGrant( SuperuserData data )
+	{
+		var ranks = data.Ranks;
+		if ( ranks.IsDefaulted( _target ) ) return null;
+		ranks.MarkDefaulted( _target );
+		var group = _value == "" ? null : ranks.Group( _value );
+		var room = group is not null && group.Permissions.Count < SuperuserPermissionEntries.MaximumEntries;
+		if ( room && group.Permissions.Effect( _target ) == SuperuserPermissionEffect.Unset ) group.Permissions.Set( _target, SuperuserPermissionEffect.Allow );
+		data.MarkRanks();
+		return ranks.Validate();
+	}
+
+	string CheckGrant( SuperuserData data )
+	{
+		if ( !SuperuserKey.IsValid( _target ) ) return $"Permission '{_target}' must be a lowercase key.";
+		if ( data.Ranks.IsDefaulted( _target ) || data.Ranks.DefaultedCount < SuperuserRanks.MaximumDefaulted ) return null;
+		return $"At most {SuperuserRanks.MaximumDefaulted} default grants are remembered.";
 	}
 
 	// Whether the rank change fits (its kinds can be saved: see WriteProblem)
@@ -191,6 +259,7 @@ public sealed class SuperuserJournalChange
 
 	public JsonObject Write()
 	{
+		if ( _moduleChange is not null ) return (JsonObject)_moduleChange.DeepClone();
 		var json = new JsonObject();
 		json["type"] = JsonValue.Create( _type );
 		if ( _type == RecordType ) json["record"] = SuperuserJson.Parse( SuperuserModerationFormat.RecordText( _record ) );
@@ -204,8 +273,8 @@ public sealed class SuperuserJournalChange
 			json["time"] = JsonValue.Create( _time );
 		}
 
-		if ( _type == RankType ) json["target"] = JsonValue.Create( _target );
-		if ( _type == RankType || _type == ModuleType ) json["value"] = JsonValue.Create( _value );
+		if ( _type == RankType || _type == GrantType ) json["target"] = JsonValue.Create( _target );
+		if ( _type == RankType || _type == ModuleType || _type == GrantType ) json["value"] = JsonValue.Create( _value );
 		if ( _type == ModuleType ) json["enabled"] = JsonValue.Create( _enabled ? 1 : 0 );
 		return json;
 	}
@@ -224,7 +293,11 @@ public sealed class SuperuserJournalChange
 					SuperuserJson.Text( json, "record", SuperuserModerationRecord.MaximumIdLength, where ), SuperuserJson.Text( json, "actor", length, where ),
 					SuperuserJson.Text( json, "reason", length, where ), SuperuserJson.Long( json, "time", where ), "", false );
 			case RankType: return Rank( SuperuserJson.Text( json, "target", length, where ), SuperuserJson.Text( json, "value", SuperuserKey.MaximumLength, where ) );
+			case GrantType: return DefaultGrant( SuperuserJson.Text( json, "target", SuperuserKey.MaximumLength, where ), SuperuserJson.Text( json, "value", SuperuserKey.MaximumLength, where ) );
 			case ModuleType: return Module( SuperuserJson.Text( json, "value", SuperuserKey.MaximumLength, where ), SuperuserJson.Long( json, "enabled", where ) == 1 );
+			case "setting":
+			case "preset":
+			case "data": return ModuleState( SuperuserModuleChanges.Read( json, where ) );
 		}
 
 		throw new Exception( $"{where}: unknown change '{type}'." );

@@ -16,8 +16,10 @@ public static class SuperuserAuditFormat
 	/// </summary>
 	public const int MaximumPartsPerDay = 1000;
 
-	/// <summary>Days of audit log kept: older days' files are deleted (see <see cref="SuperuserDayParts.Prune"/>).</summary>
+	/// <summary>Days of audit log kept by default (the owners' audit.retention_days setting): older days' files are deleted (see <see cref="SuperuserDayParts.Prune"/>).</summary>
 	public const int KeptDays = 180;
+	public const int MinimumKeptDays = 7;
+	public const int MaximumKeptDays = 3650;
 
 	const string Fields = "id,stage,time,actor,actorName,command,arguments,targets,outcome,message";
 
