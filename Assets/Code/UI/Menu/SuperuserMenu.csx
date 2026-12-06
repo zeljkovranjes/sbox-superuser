@@ -1,0 +1,162 @@
+/// <summary>
+/// The admin menu on this machine (a client-only object with a <c>ScreenPanel</c>, made by <see cref="Ensure"/>):
+/// watches the menu key (Insert unless changed: a tap toggles the menu, holding it peeks and closes on release),
+/// Escape (one level back) and Ctrl+K (the palette) while the game has the keyboard, and steers the game while the
+/// menu is open: the cursor shows, mouse look stops, WASD still moves (or nothing moves, with "Freeze movement while
+/// open"). The frame is built the first time an admin opens it (<see cref="SuperuserMenuData.IsAdmin"/>); for anyone
+/// else nothing is built and the key does nothing.
+/// </summary>
+public sealed class SuperuserMenu : PanelComponent
+{
+	const string ObjectName = "Superuser Menu";
+	const string FreezeKey = "menu/freeze";
+	const string PeekKey = "menu/peek";
+	// Held this long, the key peeks: the menu closes when it comes up
+	const float PeekSeconds = 0.3f;
+	// How often the key and the settings are read again (they change only in the menu's own settings)
+	const float RereadSeconds = 0.5f;
+
+	SuperuserMenuRoot _root;
+	SuperuserMenuFeed _feed;
+	bool _feedFound;
+	string _key = SuperuserMenuKey.Default;
+	bool _freeze;
+	bool _peek = true;
+	float _readAt = -100f;
+	bool _held;
+	bool _openedByPress;
+	float _downAt;
+
+	/// <summary>Makes this machine's menu object when it has none and returns it (null in the editor's scene). Searches the scene: keep what it returns.</summary>
+	public static GameObject Ensure( Scene scene )
+	{
+		if ( scene is null || scene.IsEditor ) return null;
+		foreach ( var menu in scene.GetAllComponents<SuperuserMenu>() )
+			if ( menu.IsValid() ) return menu.GameObject;
+		var holder = scene.CreateObject( true );
+		holder.Name = ObjectName;
+		holder.Flags = holder.Flags | GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
+		holder.NetworkMode = NetworkMode.Never;
+		var screen = holder.Components.Create<ScreenPanel>();
+		screen.ZIndex = 200;
+		holder.Components.Create<SuperuserMenu>();
+		return holder;
+	}
+
+	/// <summary>The menu's root panel; null until the tree is built.</summary>
+	public SuperuserMenuRoot Root => _root;
+
+	/// <summary>What the menu shows and asks, filled by the best loaded feed every frame (also for non-admins and before the frame is built). Never null.</summary>
+	public SuperuserMenuData Data { get; private set; } = new SuperuserMenuData();
+
+	/// <summary>Whether the menu is open.</summary>
+	public bool IsOpen => _root is not null && _root.IsValid() && _root.IsOpen;
+
+	protected override void OnTreeFirstBuilt()
+	{
+		base.OnTreeFirstBuilt();
+		Panel.AddClass( "superuser-menu-screen" );
+		_root = Panel.AddChild( new SuperuserMenuRoot() );
+		_root.Data = Data;
+	}
+
+	protected override void OnUpdate()
+	{
+		Feed();
+		var root = _root;
+		if ( root is null || !root.IsValid() ) return;
+		Reread();
+		Keys( root );
+		if ( !root.Built ) return;
+		root.Frame();
+		if ( root.IsOpen ) Steer();
+	}
+
+	// The best loaded feed fills the data (found once; a script reload makes this component's fields fresh anyway)
+	void Feed()
+	{
+		if ( !_feedFound )
+		{
+			_feedFound = true;
+			_feed = SuperuserMenuDiscovery.Feed();
+		}
+		var feed = _feed;
+		if ( feed is null ) return;
+		try
+		{
+			feed.Update( Data );
+		}
+		catch ( System.Exception e )
+		{
+			_feed = null;
+			Log.Error( "Superuser menu: the data feed failed and was stopped: " + e.Message );
+		}
+	}
+
+	void Reread()
+	{
+		if ( RealTime.Now - _readAt < RereadSeconds ) return;
+		_readAt = RealTime.Now;
+		_key = SuperuserMenuKey.Key();
+		_freeze = SuperuserUiMemory.GetFlag( FreezeKey, false );
+		_peek = SuperuserUiMemory.GetFlag( PeekKey, true );
+	}
+
+	// The menu key, Escape and Ctrl+K, as the game sees them (a focused text field keeps its keys)
+	void Keys( SuperuserMenuRoot root )
+	{
+		if ( Input.Keyboard.Pressed( _key ) ) KeyDown( root );
+		if ( _held && !Input.Keyboard.Down( _key ) ) KeyUp( root );
+		if ( !root.IsOpen ) return;
+		if ( Input.Keyboard.Pressed( "escape" ) )
+		{
+			Input.EscapePressed = false;
+			root.Back();
+		}
+		if ( Input.Keyboard.Pressed( "k" ) && (Input.Keyboard.Down( "ctrl" ) || Input.Keyboard.Down( "lctrl" ) || Input.Keyboard.Down( "rctrl" )) )
+			root.TogglePalette();
+	}
+
+	void KeyDown( SuperuserMenuRoot root )
+	{
+		_held = true;
+		_downAt = RealTime.Now;
+		if ( root.IsOpen )
+		{
+			_openedByPress = false;
+			root.SetOpen( false );
+			return;
+		}
+		// Asked on each press: only an admin ever gets the frame built
+		if ( !root.Data.IsAdmin() ) return;
+		_openedByPress = true;
+		root.SetOpen( true );
+	}
+
+	// A held key peeked: the menu closes as the key comes up; a tap leaves it open
+	void KeyUp( SuperuserMenuRoot root )
+	{
+		_held = false;
+		var peeked = _openedByPress && RealTime.Now - _downAt >= PeekSeconds;
+		_openedByPress = false;
+		if ( peeked && _peek && root.IsOpen ) root.SetOpen( false );
+	}
+
+	// While open: no mouse look (the cursor is the menu's), and no movement when the admin froze it
+	void Steer()
+	{
+		Input.AnalogLook = Angles.Zero;
+		if ( !_freeze ) return;
+		Input.AnalogMove = Vector3.Zero;
+		Input.Clear( "jump" );
+		Input.Clear( "duck" );
+		Input.Clear( "run" );
+	}
+
+	protected override void OnDisabled()
+	{
+		base.OnDisabled();
+		var root = _root;
+		if ( root is not null && root.IsValid() ) root.SetOpen( false );
+	}
+}
