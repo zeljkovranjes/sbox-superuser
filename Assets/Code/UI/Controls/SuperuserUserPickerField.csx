@@ -22,6 +22,8 @@ public sealed class SuperuserUserPickerField : Sandbox.UI.TextEntry
 	protected override void OnEscape( Sandbox.UI.PanelEvent e )
 	{
 		var keys = Keys;
-		if ( keys is not null && keys.Invoke( "escape" ) ) e.StopPropagation();
+		if ( keys is null || !keys.Invoke( "escape" ) ) return;
+		e.StopPropagation();
+		SuperuserEscape.Take();
 	}
 }

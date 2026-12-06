@@ -12,6 +12,9 @@ public sealed class SuperuserUiSystem : GameObjectSystem
 	/// <summary>What the admin UI remembers between plays.</summary>
 	public SuperuserUiMemory UiMemory { get; private set; } = new SuperuserUiMemory();
 
+	/// <summary>When a control last kept an Escape for itself (<see cref="SuperuserEscape"/>).</summary>
+	public float EscapeTakenAt { get; set; } = -100f;
+
 	/// <summary>The active scene's system; null when there is no scene. Look it up once per build or click, not per frame.</summary>
 	public static SuperuserUiSystem Current()
 	{
