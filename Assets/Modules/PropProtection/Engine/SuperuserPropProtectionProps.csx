@@ -264,7 +264,7 @@ public sealed class SuperuserPropProtectionProps
 		if ( state.MayDamage( attacker, record ) ) Open( record );
 	}
 
-	/// <summary>Every closed shield takes health written from outside as its real health now: called right after the Unbreakable tool's action, so a prop it makes breakable is never open to anyone's shots.</summary>
+	/// <summary>Every closed shield takes health written from outside as its real health now: called right after every tool action, so a prop a tool makes breakable is never open to anyone's shots.</summary>
 	public void AdoptHealth()
 	{
 		foreach ( var record in _all )

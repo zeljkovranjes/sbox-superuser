@@ -410,10 +410,10 @@ public sealed class SuperuserPropProtectionState
 		Notice( player, $"The {tool.Name} tool is blocked for your rank." );
 	}
 
-	/// <summary>The Unbreakable tool may just have given a closed shield its health back: adopt it now, before anyone's shot lands.</summary>
+	/// <summary>A tool (an addon's unbreakable/health tool) may just have given a closed shield health: adopt it now, before anyone's shot lands.</summary>
 	public void Tooled( IToolActionEvents.PostActionData e )
 	{
-		if ( Settings.GuardDamage && e.Tool is UnbreakableTool ) Props.AdoptHealth();
+		if ( Settings.GuardDamage ) Props.AdoptHealth();
 	}
 
 	// ---- Prop kills and passing through players
