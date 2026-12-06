@@ -291,6 +291,22 @@ public sealed class SuperuserModules
 		return false;
 	}
 
+	public void Moved( Connection player )
+	{
+		for ( var i = 0; i < _entries.Count; i++ )
+		{
+			if ( !_entries[i].IsRunning ) continue;
+			try
+			{
+				_instances[i].OnMoved( player );
+			}
+			catch ( Exception ex )
+			{
+				Fault( i, "OnMoved", ex );
+			}
+		}
+	}
+
 	public void Join( SuperuserHostState state, Connection player )
 	{
 		for ( var i = 0; i < _entries.Count; i++ )
