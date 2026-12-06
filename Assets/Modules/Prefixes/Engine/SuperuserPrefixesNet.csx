@@ -16,12 +16,12 @@ public sealed class SuperuserPrefixesNet : Component
 	/// <summary>The display every machine draws (JSON, <see cref="SuperuserPrefixesFormat.WriteDisplay"/>); only the host writes it.</summary>
 	[Sync( SyncFlags.FromHost )] public string Display { get; set; } = "";
 
-	/// <summary>The host's state (made on first use); null on other machines.</summary>
+	/// <summary>The host's state (made on first use, once Superuser is ready); null on other machines and until then.</summary>
 	public SuperuserPrefixesHost Host
 	{
 		get
 		{
-			if ( _host is not null || _halted || !SuperuserHost.IsHostMachine() ) return _host;
+			if ( _host is not null || _halted || !SuperuserHost.IsHostMachine() || !Superuser.IsReady() ) return _host;
 			_host = new SuperuserPrefixesHost();
 			_host.Load();
 			return _host;
