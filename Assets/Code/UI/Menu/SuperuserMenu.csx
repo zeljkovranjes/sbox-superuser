@@ -17,6 +17,9 @@ public sealed class SuperuserMenu : PanelComponent
 	const float RereadSeconds = 0.5f;
 	// How often the menu's callbacks are checked for a script reload
 	const float ReloadCheckSeconds = 1f;
+	// Sections not opened yet are built while the menu is closed: from this long into play, one every PrewarmSeconds
+	const float PrewarmAfterSeconds = 15f;
+	const float PrewarmSeconds = 0.25f;
 
 	SuperuserMenuRoot _root;
 	SuperuserMenuFeed _feed;
@@ -26,6 +29,10 @@ public sealed class SuperuserMenu : PanelComponent
 	bool _peek = true;
 	float _readAt = -100f;
 	float _checkedAt;
+	float _startedAt = -1f;
+	float _prewarmedAt;
+	bool _prewarmDone;
+	bool _noFeedSaid;
 	bool _held;
 	bool _openedByPress;
 	float _downAt;
@@ -46,7 +53,7 @@ public sealed class SuperuserMenu : PanelComponent
 		return holder;
 	}
 
-	/// <summary>The menu's root panel; null until the tree is built.</summary>
+	/// <summary>The menu's root panel; null on machines without admin access.</summary>
 	public SuperuserMenuRoot Root => _root;
 
 	/// <summary>What the menu shows and asks, filled by the best loaded feed every frame (also for non-admins and before the frame is built). Never null.</summary>
@@ -59,7 +66,6 @@ public sealed class SuperuserMenu : PanelComponent
 	{
 		base.OnTreeFirstBuilt();
 		Panel.AddClass( "superuser-menu-screen" );
-		MakeRoot();
 	}
 
 	void MakeRoot()
@@ -77,7 +83,6 @@ public sealed class SuperuserMenu : PanelComponent
 		if ( root.CallbacksCurrent() ) return;
 		var open = root.IsOpen;
 		root.Delete( true );
-		_feedFound = false;
 		MakeRoot();
 		Log.Info( "Superuser menu: made again after a script reload" );
 		if ( open && Data.IsAdmin() ) _root.SetOpen( true );
@@ -86,19 +91,53 @@ public sealed class SuperuserMenu : PanelComponent
 	protected override void OnUpdate()
 	{
 		Feed();
+		if ( _startedAt < 0f ) _startedAt = RealTime.Now;
 		var root = _root;
-		if ( root is null || !root.IsValid() ) return;
+		// Only an admin's machine makes the menu at all; losing access takes it down (pinned windows too)
+		if ( !Data.IsAdmin() )
+		{
+			if ( root is not null ) Drop( root );
+			return;
+		}
+		if ( root is null || !root.IsValid() )
+		{
+			if ( Panel is null ) return;
+			MakeRoot();
+			root = _root;
+		}
 		CheckReload( root );
 		root = _root;
 		Reread();
 		Keys( root );
 		if ( !root.Built )
 		{
-			// Only an admin's machine ever builds the frame: a part each frame, so the first open is quick
-			if ( Data.IsAdmin() ) root.Prepare();
+			// A part each frame, so no frame takes the whole build (an open shows what is ready)
+			root.Prepare();
 			return;
 		}
 		root.Frame();
+		Prewarm( root );
+	}
+
+	void Drop( SuperuserMenuRoot root )
+	{
+		if ( root.IsValid() )
+		{
+			root.SetOpen( false );
+			root.Delete( true );
+		}
+		_root = null;
+		_prewarmDone = false;
+		Log.Info( "Superuser menu: no admin access here (any more); the menu is gone" );
+	}
+
+	// Sections not opened yet, one at a time while the menu is closed and play has settled
+	void Prewarm( SuperuserMenuRoot root )
+	{
+		if ( _prewarmDone || root.IsOpen || RealTime.Now - _startedAt < PrewarmAfterSeconds ) return;
+		if ( RealTime.Now - _prewarmedAt < PrewarmSeconds ) return;
+		_prewarmedAt = RealTime.Now;
+		_prewarmDone = !root.Prewarm();
 	}
 
 	// The best loaded feed fills the data (found once; a script reload makes this component's fields fresh anyway)
@@ -110,7 +149,13 @@ public sealed class SuperuserMenu : PanelComponent
 			_feed = SuperuserMenuDiscovery.Feed();
 		}
 		var feed = _feed;
-		if ( feed is null ) return;
+		if ( feed is null )
+		{
+			// No data, so nobody is an admin here and nothing is built; never made-up data
+			if ( !_noFeedSaid ) Log.Warning( "Superuser menu: no data feed is loaded; the menu stays closed." );
+			_noFeedSaid = true;
+			return;
+		}
 		try
 		{
 			feed.Update( Data );
@@ -138,10 +183,11 @@ public sealed class SuperuserMenu : PanelComponent
 		if ( _held && !Input.Keyboard.Down( _key ) ) KeyUp( root );
 		if ( !root.IsOpen ) return;
 		// Escape while the game has the keyboard: taken from the game (no pause menu) and backs out one level
+		// The one place Escape is handled; a control that kept it for itself (SuperuserEscape) is left alone
 		if ( Input.EscapePressed )
 		{
 			Input.EscapePressed = false;
-			root.Back();
+			if ( !SuperuserEscape.Taken() ) root.Back();
 		}
 		if ( Input.Keyboard.Pressed( "k" ) && (Input.Keyboard.Down( "ctrl" ) || Input.Keyboard.Down( "lctrl" ) || Input.Keyboard.Down( "rctrl" )) )
 			root.TogglePalette();

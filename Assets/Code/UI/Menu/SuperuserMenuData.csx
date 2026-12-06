@@ -41,11 +41,29 @@ public sealed class SuperuserMenuData
 	/// <summary>Feeds: what this player may do (<paramref name="all"/>: every permission, as an owner).</summary>
 	public void SetAccess( bool admin, bool all, List<string> permissions )
 	{
+		if ( !admin ) Forget();
 		_admin = admin;
 		_allPermissions = all;
 		_permissions.Clear();
 		if ( permissions is not null )
 			for ( int i = 0; i < permissions.Count && i < 1024; i++ ) _permissions.Add( permissions[i] );
+		_version++;
+	}
+
+	/// <summary>Drops everything the host sent and every request (access lost, or a feed starting over): nothing of it stays in memory.</summary>
+	public void Forget()
+	{
+		_players.Clear();
+		_problems.Clear();
+		_activity.Clear();
+		_commands.Clear();
+		_settings.Clear();
+		_modules.Clear();
+		_results.Clear();
+		_permissions.Clear();
+		_admin = false;
+		_allPermissions = false;
+		_server = new SuperuserMenuServer();
 		_version++;
 	}
 
