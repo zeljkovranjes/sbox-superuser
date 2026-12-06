@@ -47,14 +47,17 @@ public sealed class SuperuserRankExpiry
 		var back = SuperuserRankActions.Names( restore );
 		var arguments = $"{target} {back}";
 		var targets = new List<string> { target };
-		// Journaled with its audit intent, as a command's change is, so a crash after the end still audits it
+		// Journaled with its audit intent, as a command's change is, so a crash after the end still audits it (the journal
+		// replay logs the intent). Logged here only on success and on the first failure: retries every 30 s stay quiet.
 		var id = Guid.NewGuid().ToString();
-		state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, SuperuserRankResolver.Console, "Superuser", "rank", arguments, targets, "", "" ) );
+		var intent = Entry( id, SuperuserAuditStage.Intent, arguments, targets, "", "" );
+		state.Journal.Begin( intent );
 		var refused = state.Commit( SuperuserJournalChange.RankEnd( target, until ) );
 		if ( refused is not null )
 		{
-			state.Journal.End( state.Store, state.Audit( id, SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Superuser", "rank", arguments, targets,
-				refused.Outcome, refused.Message ) );
+			var outcome = Entry( id, SuperuserAuditStage.Outcome, arguments, targets, refused.Outcome, refused.Message );
+			state.Journal.End( state.Store, outcome );
+			if ( !failed ) Record( state, intent, outcome );
 			if ( _failedAt.Count >= MostRemembered ) _failedAt.Clear();
 			_failedAt[key] = RealTime.Now;
 			if ( !failed ) state.NotifyStaff( host, $"The temporary rank of {state.Who( target )} couldn't end yet: {refused.Message} Superuser tries again every {RetrySeconds:0} seconds." );
@@ -63,9 +66,19 @@ public sealed class SuperuserRankExpiry
 
 		_failedAt.Remove( key );
 		var message = $"The temporary rank {rank} of {state.Who( target )} ended at {SuperuserUtc.Text( until )}; back to {back}.";
-		state.Journal.End( state.Store, state.Audit( id, SuperuserAuditStage.Outcome, SuperuserRankResolver.Console, "Superuser", "rank", arguments, targets,
-			"success", message ) );
+		var done = Entry( id, SuperuserAuditStage.Outcome, arguments, targets, "success", message );
+		state.Journal.End( state.Store, done );
+		Record( state, intent, done );
 		state.Notify( host, state.FindPlayer( target ), $"Your temporary rank {rank} has ended; your rank is {back} again." );
 		return true;
+	}
+
+	static SuperuserAuditEntry Entry( string id, SuperuserAuditStage stage, string arguments, List<string> targets, string outcome, string message )
+		=> SuperuserAuditEntry.Create( id, stage, SuperuserHostState.Now(), SuperuserRankResolver.Console, "Superuser", "rank", arguments, targets, outcome, message );
+
+	static void Record( SuperuserHostState state, SuperuserAuditEntry intent, SuperuserAuditEntry outcome )
+	{
+		state.AuditMade( intent );
+		state.AuditMade( outcome );
 	}
 }
