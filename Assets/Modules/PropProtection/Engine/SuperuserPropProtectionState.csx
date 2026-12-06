@@ -8,6 +8,8 @@ public sealed class SuperuserPropProtectionState
 	public const string Bypass = "propprotection.bypass";
 	const float PassSeconds = 0.25f;
 	const float DepartureSeconds = 1f;
+	const float AimSeconds = 0.1f;
+	const float AimDistance = 8192f;
 	const float NoticeSeconds = 3f;
 	const int MaximumNoticed = 256;
 	const int MaximumSpawned = 1024;
@@ -15,12 +17,12 @@ public sealed class SuperuserPropProtectionState
 
 	float _passedAt = -100f;
 	float _departedAt = -100f;
+	float _aimedAt = -100f;
 	bool _shielding;
 	SuperuserPropProtectionRules _rules = new SuperuserPropProtectionRules();
 	List<SuperuserPropProtectionProp> _passing = new List<SuperuserPropProtectionProp>();
 	List<BBox> _bodies = new List<BBox>();
 	Dictionary<string, float> _noticedAt = new Dictionary<string, float>();
-	Dictionary<string, Connection> _online = new Dictionary<string, Connection>();
 	HashSet<string> _owners = new HashSet<string>();
 
 	public bool Running { get; private set; }
@@ -40,6 +42,7 @@ public sealed class SuperuserPropProtectionState
 		BuddiesProblem = buddiesProblem;
 		Settings.Read();
 		Running = true;
+		NoteAbsentOwners();
 	}
 
 	/// <summary>The module stopped: every prop gets its health back and loses our tags; ownership is kept for a restart.</summary>
@@ -61,10 +64,15 @@ public sealed class SuperuserPropProtectionState
 			StepPassing( scene );
 		}
 
+		if ( RealTime.Now - _aimedAt >= AimSeconds )
+		{
+			_aimedAt = RealTime.Now;
+			StepAims( scene );
+		}
+
 		if ( RealTime.Now - _departedAt >= DepartureSeconds )
 		{
 			_departedAt = RealTime.Now;
-			FollowOwners();
 			CleanDeparted();
 		}
 
@@ -116,34 +124,37 @@ public sealed class SuperuserPropProtectionState
 		return record;
 	}
 
-	// Owners who went offline start their cleanup clock; owners back online get their props again (Sandbox's own
-	// ownership too, which forgot them when they left). Followed here rather than on join and leave, so it also holds
-	// for whatever happened while the module was off.
-	void FollowOwners()
+	/// <summary>A player finished joining: back within the grace period, their props are theirs again (Sandbox's ownership too, which forgot them when they left).</summary>
+	public void Joined( Connection player )
 	{
-		_online.Clear();
-		foreach ( var connection in Connection.All )
-			if ( connection.IsActive || connection.IsHost ) _online[connection.SteamId.ToString()] = connection;
-		Props.Owners( _owners );
-		foreach ( var id in _owners )
+		var id = player.SteamId.ToString();
+		if ( !Departures.IsAway( id ) ) return;
+		Departures.Returned( id );
+		foreach ( var record in Props.OwnedBy( id ) )
 		{
-			if ( !_online.ContainsKey( id ) )
-			{
-				if ( !Departures.IsAway( id ) ) Departures.Left( id, Now() );
-				continue;
-			}
-
-			if ( !Departures.IsAway( id ) ) continue;
-			Departures.Returned( id );
-			var player = _online[id];
-			foreach ( var record in Props.OwnedBy( id ) )
-			{
-				record.OwnerName = player.DisplayName;
-				Ownable.Set( record.Root, player );
-			}
+			record.OwnerName = player.DisplayName;
+			Ownable.Set( record.Root, player );
+			if ( Settings.GuardDamage ) Props.Shield( record );
 		}
 	}
 
+	/// <summary>A player left: their props stay protected, and their grace period starts.</summary>
+	public void Left( Connection player )
+	{
+		var id = player.SteamId.ToString();
+		if ( Props.CountOwnedBy( id ) > 0 && !Departures.IsAway( id ) ) Departures.Left( id, Now() );
+	}
+
+	// At start: owners who left while the module was off start their grace period now (joins and leaves come as
+	// events from then on)
+	void NoteAbsentOwners()
+	{
+		Props.Owners( _owners );
+		foreach ( var id in _owners )
+			if ( !Departures.IsAway( id ) && Online( id ) is null ) Departures.Left( id, Now() );
+	}
+
+	// Grace periods that ran out: the props go, or lose their owner (anyone may touch them), per the setting
 	void CleanDeparted()
 	{
 		foreach ( var id in Departures.TakeDue( Now(), Settings.CleanupSeconds ) )
@@ -151,8 +162,16 @@ public sealed class SuperuserPropProtectionState
 			var owned = Props.OwnedBy( id );
 			if ( owned.Count == 0 ) continue;
 			var name = owned[0].OwnerName;
+			var minutes = Settings.CleanupSeconds / 60;
+			if ( Settings.AfterLeave == SuperuserPropProtectionSettings.AfterLeaveUnlock )
+			{
+				var unlocked = Props.Disown( id );
+				Log.Info( $"Superuser: unlocked {unlocked} props of {name} ({id}), who left {minutes} min ago." );
+				continue;
+			}
+
 			var removed = Props.Destroy( id );
-			Log.Info( $"Superuser: removed {removed} props of {name} ({id}), who left {Settings.CleanupSeconds / 60} min ago." );
+			Log.Info( $"Superuser: removed {removed} props of {name} ({id}), who left {minutes} min ago." );
 		}
 	}
 
@@ -170,6 +189,33 @@ public sealed class SuperuserPropProtectionState
 			_shielding = false;
 			Props.UnshieldAll();
 		}
+	}
+
+	// A shielded prop takes no damage at all, so a player allowed to damage it gets it opened (real health) while
+	// they aim a weapon at it: their first shot or swing counts like on any prop. Others' hits while it is open are
+	// undone (see SuperuserPropProtectionProps).
+	void StepAims( Scene scene )
+	{
+		if ( !Settings.GuardDamage ) return;
+		var count = 0;
+		foreach ( var player in scene.GetAllComponents<Player>() )
+		{
+			if ( ++count > MaximumPlayers ) break;
+			if ( !Armed( player ) ) continue;
+			var eye = player.EyeTransform;
+			var trace = scene.Trace.Ray( eye.Position, eye.Position + eye.Rotation.Forward * AimDistance ).IgnoreGameObjectHierarchy( player.GameObject ).Run();
+			if ( !trace.Hit || trace.GameObject is null ) continue;
+			var record = Props.Get( trace.GameObject.Root );
+			if ( record is not null && record.Shielded && MayTouch( player.Network.Owner, record ) ) Props.Open( record );
+		}
+	}
+
+	// Holding something that hurts (not the physgun, toolgun or camera)
+	static bool Armed( Player player )
+	{
+		var inventory = player.Components.Get<PlayerInventory>();
+		var weapon = inventory is null ? null : inventory.ActiveWeapon;
+		return weapon is not null && !(weapon is ScreenWeapon) && !(weapon is CameraWeapon);
 	}
 
 	// ---- Spawning
@@ -233,28 +279,20 @@ public sealed class SuperuserPropProtectionState
 
 	// ---- Tools
 
-	public void Tooling( IToolActionEvents.ActionData e, SuperuserPropProtectionNet net )
+	/// <summary>
+	/// Tools blocked for the player's rank are refused here, on the host. Which object a tool acts on isn't part of
+	/// Sandbox's tool event: others' props are refused when the tool selects them (the prop's hook, on the player's
+	/// machine, from the eyes or the inspector cursor alike, and on the host for its own player).
+	/// </summary>
+	public void Tooling( IToolActionEvents.ActionData e )
 	{
 		var player = e.Player;
 		var tool = e.Tool;
 		if ( player is null || tool is null ) return;
 		var type = tool.TypeDescription is null ? "" : tool.TypeDescription.ToString();
-		if ( SuperuserPropProtectionBlocklist.BlocksTool( Settings.Blocked( SuperuserPropProtectionSettings.BlockedTools, player ), type ) )
-		{
-			e.Cancelled = true;
-			Notice( player, $"The {tool.Name} tool is blocked for your rank." );
-			return;
-		}
-
-		if ( !Settings.GuardToolgun ) return;
-
-		// What the tool points at, traced here from the player's eyes; the prop's hook refuses it as it would a selection
-		net.BeginSelect();
-		tool.TraceSelect();
-		var refused = net.EndSelect();
-		if ( refused is null ) return;
+		if ( !SuperuserPropProtectionBlocklist.BlocksTool( Settings.Blocked( SuperuserPropProtectionSettings.BlockedTools, player ), type ) ) return;
 		e.Cancelled = true;
-		Notice( player, $"That belongs to {refused}." );
+		Notice( player, $"The {tool.Name} tool is blocked for your rank." );
 	}
 
 	// ---- Prop kills and passing through players

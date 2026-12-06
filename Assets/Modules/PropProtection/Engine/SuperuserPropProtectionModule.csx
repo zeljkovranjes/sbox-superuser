@@ -1,8 +1,9 @@
 /// <summary>
 /// Prop Protection: only a prop's owner, their buddies and higher ranks (propprotection.bypass, by the immunity rules)
 /// may physgun, carry, tool, damage or remove it. Players pick their buddies with /buddy or from Sandbox's context
-/// menu. Props of players who left are removed after a while; models, entities and tools can be blocked per rank;
-/// props held or thrown recently can't kill players; a prop spawned inside a player lets them walk out.
+/// menu. Props of players who left stay theirs for a grace period, then are removed or unlocked; models, entities and
+/// tools can be blocked per rank; props held or thrown recently can't kill players; a prop spawned inside a player lets
+/// them walk out.
 /// </summary>
 public sealed class SuperuserPropProtectionModule : SuperuserModule
 {
@@ -43,7 +44,7 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 		net.Begin( buddies, problem );
 	}
 
-	// The networked object: kept from an earlier start (its state with it) or spawned now
+	// The networked object: kept from an earlier start (its state with it) or spawned now, kept out of map cleanups
 	static SuperuserPropProtectionNet Ensure( Scene scene )
 	{
 		var net = SuperuserPropProtectionNet.Find( scene );
@@ -51,6 +52,7 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 		var holder = scene.CreateObject( true );
 		holder.Name = "Superuser Prop Protection";
 		holder.Flags = holder.Flags | GameObjectFlags.NotSaved;
+		Superuser.Own( holder );
 		net = holder.Components.Create<SuperuserPropProtectionNet>();
 		if ( Networking.IsActive ) holder.NetworkSpawn();
 		return net;
@@ -110,6 +112,18 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 	{
 		var net = SuperuserPropProtectionNet.Find( Game.ActiveScene );
 		if ( net is not null && net.IsRunning ) net.State.Settings.Read();
+	}
+
+	public override void OnJoin( Connection player )
+	{
+		var net = SuperuserPropProtectionNet.Find( Game.ActiveScene );
+		if ( net is not null && net.IsRunning ) net.State.Joined( player );
+	}
+
+	public override void OnLeave( Connection player )
+	{
+		var net = SuperuserPropProtectionNet.Find( Game.ActiveScene );
+		if ( net is not null && net.IsRunning ) net.State.Left( player );
 	}
 
 	// ---- Commands
@@ -250,7 +264,9 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 		if ( !state.Departures.IsAway( owner ) ) return "";
 		var away = SuperuserPropProtectionState.Now() - state.Departures.LeftAt( owner );
 		var cleanup = state.Settings.CleanupSeconds;
-		var due = cleanup <= 0 ? " Their props stay until removed by hand." : $" Their props go in {Minutes( Math.Max( 0, cleanup - away ) )}.";
+		var unlock = state.Settings.AfterLeave == SuperuserPropProtectionSettings.AfterLeaveUnlock;
+		var due = cleanup <= 0 ? " Their props stay protected until removed by hand."
+			: $" Their props {(unlock ? "are unlocked" : "go")} in {Minutes( Math.Max( 0, cleanup - away ) )}.";
 		return $" They left {Minutes( away )} ago.{due}";
 	}
 
