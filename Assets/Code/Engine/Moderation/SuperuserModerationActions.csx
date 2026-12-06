@@ -1,0 +1,174 @@
+/// <summary>
+/// Kick, ban, gag, warn and note, on the host, after the dispatcher checked permission, rank and immunity: each is
+/// drafted, written to the journal (see <see cref="SuperuserHostState.Commit"/>), recorded in the moderation ledger,
+/// and only then applied through the engine and told to the player.
+/// </summary>
+public static class SuperuserModerationActions
+{
+	const string NoReason = "No reason given.";
+
+	public static SuperuserCommandResult Kick( SuperuserHostState state, string actor, SuperuserArguments arguments )
+	{
+		var target = arguments.Player( "target" );
+		var connection = state.FindPlayer( target );
+		if ( connection is null ) return SuperuserCommandResult.Refused( "notfound", $"{target} isn't online any more." );
+		var reason = Reason( arguments, "reason" );
+		var refused = Record( state, SuperuserModerationKind.Kick, target, actor, reason, 0 );
+		if ( refused is not null ) return refused;
+		var who = state.Who( target );
+		connection.Kick( reason );
+		return SuperuserCommandResult.Success( $"Kicked {who}: {reason}" );
+	}
+
+	/// <summary>Bans or gags, within the caller's rank limits; a banned player online is kicked with the ban's text.</summary>
+	public static SuperuserCommandResult Restrict( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments, SuperuserModerationKind kind )
+	{
+		var adapter = host.Adapter;
+		if ( kind == SuperuserModerationKind.VoiceGag && (adapter is null || !adapter.CanGag()) )
+			return SuperuserCommandResult.Refused( "unsupported", "This game has no voice gag Superuser can enforce." );
+		var step = SuperuserPunishmentStep.Restrict( kind, arguments.Duration( "length" ) );
+		var limit = state.Data.Punishment.Limits.Check( state.Resolver, actor, step );
+		if ( !limit.IsAllowed ) return SuperuserCommandResult.Refused( "denied", limit.Reason );
+		return Apply( state, host, actor, arguments.Player( "target" ), step, Reason( arguments, "reason" ) );
+	}
+
+	public static SuperuserCommandResult Lift( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments, SuperuserModerationKind kind )
+	{
+		var target = arguments.Player( "target" );
+		var reason = Reason( arguments, "reason" );
+		var now = SuperuserHostState.Now();
+		var problem = state.Data.Ledger.CheckLift( target, kind, actor, reason, now );
+		if ( problem is not null ) return SuperuserCommandResult.Refused( "nochange", problem );
+		var refused = state.Commit( SuperuserJournalChange.Lift( state.Data.Ledger, target, kind, actor, reason, now ) );
+		if ( refused is not null ) return refused;
+		if ( kind == SuperuserModerationKind.VoiceGag ) state.GagsChanged( host );
+		return SuperuserCommandResult.Success( $"Lifted the {SuperuserPunishmentStep.Noun( kind )} on {state.Who( target )}: {reason}" );
+	}
+
+	/// <summary>A one-point warning, shown to the player; reaching a warning-points threshold applies its punishment.</summary>
+	public static SuperuserCommandResult Warn( SuperuserHostState state, SuperuserHost host, string actor, SuperuserArguments arguments )
+	{
+		var target = arguments.Player( "target" );
+		var reason = Reason( arguments, "reason" );
+		var now = SuperuserHostState.Now();
+		var refused = Record( state, SuperuserModerationKind.Warn, target, actor, reason, 1 );
+		if ( refused is not null ) return refused;
+		state.Notify( host, state.FindPlayer( target ), "Warning from staff: " + reason );
+
+		var message = $"Warned {state.Who( target )}: {reason}";
+		var escalation = SuperuserPunishmentRules.Escalation( state.Data.Punishment, state.Resolver, actor, state.Data.Ledger, target, 1, now );
+		if ( escalation is null ) return SuperuserCommandResult.Success( message );
+		if ( !escalation.IsAllowed ) return SuperuserCommandResult.Success( message + "\n" + escalation.Reason );
+
+		// The server's warning policy acts, not the warner: recorded and audited as such
+		var policy = $"Policy escalation triggered by {state.Who( actor )}: {escalation.Reason}";
+		var applied = Apply( state, host, actor, target, escalation.Step, Fit( policy ) );
+		state.Audit( Id(), SuperuserAuditStage.Outcome, actor, Name( state, actor ), "escalate", "", new List<string> { target }, applied.Outcome, policy + " " + applied.Message );
+		return new SuperuserCommandResult( applied.Outcome == "success" ? "success" : "failed", message + "\n" + policy + " " + applied.Message );
+	}
+
+	public static SuperuserCommandResult Note( SuperuserHostState state, string actor, SuperuserArguments arguments )
+	{
+		var target = arguments.Player( "target" );
+		var text = Reason( arguments, "text" );
+		var refused = Record( state, SuperuserModerationKind.Note, target, actor, text, 0 );
+		if ( refused is not null ) return refused;
+		return SuperuserCommandResult.Success( $"Noted on {state.Who( target )}." );
+	}
+
+	public static SuperuserCommandResult History( SuperuserHostState state, SuperuserArguments arguments )
+	{
+		var target = arguments.Player( "target" );
+		var page = state.Data.Ledger.History( target, arguments.Has( "page" ) ? (int)arguments.Integer( "page" ) - 1 : 0 );
+		if ( page.Total == 0 ) return SuperuserCommandResult.Success( $"{state.Who( target )} has no history." );
+		var now = SuperuserHostState.Now();
+		var lines = new List<string> { $"{state.Who( target )}: {page.Total} records, page {page.Page + 1} of {page.PageCount}" };
+		foreach ( var record in page.Records )
+			lines.Add( $"{SuperuserUtc.Text( record.Created )} {SuperuserModerationFormat.KindName( record.Kind )} by {Actor( state, record.Actor )}: {record.Reason}{State( record, now )}" );
+		return SuperuserCommandResult.Success( string.Join( "\n", lines ) );
+	}
+
+	// Records a ban, gag, warning or kick step and applies it to the player if online
+	static SuperuserCommandResult Apply( SuperuserHostState state, SuperuserHost host, string actor, string target, SuperuserPunishmentStep step, string reason )
+	{
+		var ledger = state.Data.Ledger;
+		var now = SuperuserHostState.Now();
+		var connection = state.FindPlayer( target );
+		var who = state.Who( target );
+		if ( step.Kind == SuperuserModerationKind.Kick )
+		{
+			if ( connection is null ) return SuperuserCommandResult.Refused( "notfound", $"{who} isn't online to kick." );
+			var refused = Record( state, SuperuserModerationKind.Kick, target, actor, reason, 0 );
+			if ( refused is not null ) return refused;
+			connection.Kick( reason );
+			return SuperuserCommandResult.Success( $"Kicked {who}." );
+		}
+
+		SuperuserModerationRecord drafted;
+		try
+		{
+			drafted = ledger.DraftRestriction( Id(), step.Kind, target, actor, reason, "", step.Duration, now );
+		}
+		catch ( Exception e )
+		{
+			return SuperuserCommandResult.Refused( "conflict", e.Message );
+		}
+
+		// Journaled before the ledger changes, the kick and the answer
+		var unsaved = state.Commit( SuperuserJournalChange.Record( drafted ) );
+		if ( unsaved is not null ) return unsaved;
+		var record = ledger.Active( target, step.Kind, now );
+		if ( step.Kind == SuperuserModerationKind.Ban )
+		{
+			if ( connection is not null && !connection.IsHost ) connection.Kick( SuperuserHostState.BanText( record ) );
+			return SuperuserCommandResult.Success( $"Banned {who} {SuperuserHostState.Until( record )}: {reason}" );
+		}
+
+		state.GagsChanged( host );
+		state.Notify( host, connection, $"You are gagged {SuperuserHostState.Until( record )}: {reason}. Other players can't hear your voice." );
+		return SuperuserCommandResult.Success( $"Gagged {who} {SuperuserHostState.Until( record )}: {reason}" );
+	}
+
+	// A warning, note or kick: drafted, journaled, then in the ledger. Null when recorded, else the refusal
+	static SuperuserCommandResult Record( SuperuserHostState state, SuperuserModerationKind kind, string target, string actor, string reason, int points )
+	{
+		SuperuserModerationRecord record;
+		try
+		{
+			record = state.Data.Ledger.DraftLog( Id(), kind, target, actor, reason, "", points, SuperuserHostState.Now() );
+		}
+		catch ( Exception e )
+		{
+			return SuperuserCommandResult.Refused( "conflict", e.Message );
+		}
+
+		return state.Commit( SuperuserJournalChange.Record( record ) );
+	}
+
+	static string State( SuperuserModerationRecord record, long now )
+	{
+		if ( record.IsRevoked ) return $" (lifted by {record.RevokedBy}: {record.RevokeReason})";
+		if ( record.IsActive( now ) ) return " (in force " + SuperuserHostState.Until( record ) + ")";
+		return record.IsRestriction ? " (ended)" : "";
+	}
+
+	static string Actor( SuperuserHostState state, string actor ) => actor == SuperuserRankResolver.Console ? "the console" : state.Who( actor );
+
+	static string Reason( SuperuserArguments arguments, string name )
+	{
+		if ( !arguments.Has( name ) ) return NoReason;
+		var text = arguments.Text( name ).Trim();
+		if ( text == "" ) return NoReason;
+		return text.Length > SuperuserModerationRecord.MaximumReasonLength ? text.Substring( 0, SuperuserModerationRecord.MaximumReasonLength ) : text;
+	}
+
+	static string Id() => Guid.NewGuid().ToString();
+
+	static string Name( SuperuserHostState state, string actor )
+	{
+		var connection = state.FindPlayer( actor );
+		return connection is null ? "" : connection.DisplayName;
+	}
+
+	static string Fit( string text ) => text.Length > SuperuserModerationRecord.MaximumReasonLength ? text.Substring( 0, SuperuserModerationRecord.MaximumReasonLength ) : text;
+}

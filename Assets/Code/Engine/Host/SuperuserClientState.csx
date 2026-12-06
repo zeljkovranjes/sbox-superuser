@@ -1,13 +1,15 @@
 /// <summary>
 /// What one machine heard from the host: answers to its requests, its command catalog and notices (shown as chat
-/// lines).
+/// lines), and the gagged players, whose voice the game's adapter stops playing on this machine.
 /// </summary>
 public sealed class SuperuserClientState
 {
 	public const int KeptAnswers = 20;
 	const int MaximumLines = 40;
+	const float SilenceSeconds = 1f;
 
 	List<string> _answers = new List<string>();
+	float _silencedAt = -100f;
 
 	/// <summary>The commands this player may run, as the host last sent them (JSON).</summary>
 	public string Catalog { get; private set; } = "";
@@ -42,6 +44,14 @@ public sealed class SuperuserClientState
 	}
 
 	public void Noticed( string text ) => Show( text ?? "" );
+
+	public void Update( SuperuserHost host )
+	{
+		if ( RealTime.Now - _silencedAt < SilenceSeconds ) return;
+		_silencedAt = RealTime.Now;
+		var adapter = host.Adapter;
+		if ( adapter is not null ) adapter.Silence( host.Gagged ?? "" );
+	}
 
 	// Each line as its own system line in the chat box
 	static void Show( string text )

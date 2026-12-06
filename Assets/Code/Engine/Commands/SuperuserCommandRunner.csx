@@ -1,8 +1,9 @@
 /// <summary>
 /// Runs a command line for a caller on the host: the dispatcher's checks (permission, arguments, rank and immunity
-/// against every target), then the audit intent, the command itself and the audit outcome. The intent reaches the
-/// journal on disk with the command's first change, before anything changes (see <see cref="SuperuserHostState.Commit"/>).
-/// Read-only commands aren't audited; refusals for lack of rank are.
+/// against every target), then the audit intent, the command itself (Superuser's or a module's) and the audit outcome.
+/// The intent reaches the journal on disk before anything changes: with the command's first change (see
+/// <see cref="SuperuserHostState.Commit"/>), or alone before a module's handler runs. Read-only commands aren't
+/// audited; refusals for lack of rank are.
 /// </summary>
 public static class SuperuserCommandRunner
 {
@@ -25,7 +26,7 @@ public static class SuperuserCommandRunner
 		var audited = command.ExecutionPolicy == SuperuserExecutionPolicy.ChangesState;
 		var id = Guid.NewGuid().ToString();
 		if ( audited ) state.Journal.Begin( state.Audit( id, SuperuserAuditStage.Intent, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, "", "" ) );
-		var result = Execute( state, host, caller, actor, actorName, dispatch );
+		var result = Execute( state, host, caller, actor, actorName, dispatch, audited );
 		if ( audited || result.Outcome == "denied" )
 		{
 			var outcome = state.Audit( id, SuperuserAuditStage.Outcome, actor, actorName, command.Name, Arguments( line ), dispatch.Targets, result.Outcome, result.Message );
@@ -37,11 +38,15 @@ public static class SuperuserCommandRunner
 	}
 
 	static SuperuserCommandResult Execute( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, string actorName,
-		SuperuserDispatch dispatch )
+		SuperuserDispatch dispatch, bool audited )
 	{
 		try
 		{
-			return SuperuserCommands.Run( state, host, caller, actor, dispatch );
+			var builtIn = dispatch.Owner == SuperuserDispatcher.SuperuserOwner || dispatch.Owner == SuperuserClaim.Owner;
+			if ( builtIn ) return SuperuserCommands.Run( state, host, caller, actor, dispatch );
+			var unsaved = audited ? state.Journal.WriteIntent( state.Store ) : null;
+			if ( unsaved is not null ) return SuperuserCommandResult.Refused( "failed", "Not saved: " + unsaved );
+			return state.Modules.Command( state, caller, dispatch );
 		}
 		catch ( Exception e )
 		{

@@ -1,6 +1,7 @@
 /// <summary>
-/// Superuser for other code. On the host: run commands, check ranks and message players. On a player's machine only
-/// <see cref="Run"/> works: it asks the host, which checks everything again.
+/// Superuser for module code. On the host: register commands and permissions (in Start), read a command's arguments
+/// and reply (in OnCommand), cancel the event being handled, check ranks, run commands and message players. On a
+/// player's machine only <see cref="Run"/> works: it asks the host, which checks everything again.
 /// </summary>
 public static class Superuser
 {
@@ -19,6 +20,49 @@ public static class Superuser
 		if ( caller is null ) Log.Info( "Superuser: " + result.Message );
 		else host.SendAnswer( caller, SuperuserCommandRunner.AnswerJson( "", result.Outcome, result.Message ) );
 	}
+
+	/// <summary>Registers a command of the module being started; its permission must be Superuser's or the module's own.</summary>
+	public static void Command( SuperuserCommandDescriptor command )
+	{
+		var state = State();
+		var owner = state.Modules.Registering;
+		if ( owner == "" ) throw new Exception( "Register commands in your module's Start()." );
+		if ( command is null || !state.IsPermission( command.Permission ) )
+			throw new Exception( $"/{command?.Name}: register its permission '{command?.Permission}' first with Superuser.Permission." );
+		var problem = state.Dispatcher.Register( command, owner, false );
+		if ( problem is not null ) throw new Exception( problem );
+	}
+
+	/// <summary>Registers a permission key of the module being started: &lt;module id&gt;.&lt;name&gt;, denied until a rank grants it.</summary>
+	public static void Permission( string key )
+	{
+		var state = State();
+		var owner = state.Modules.Registering;
+		if ( owner == "" ) throw new Exception( "Register permissions in your module's Start()." );
+		var problem = state.RegisterPermission( owner, key );
+		if ( problem is not null ) throw new Exception( problem );
+	}
+
+	/// <summary>Adds a line to the answer of the command being run.</summary>
+	public static void Reply( string text ) => Invocation().Reply( text );
+
+	public static bool HasArg( string name ) => Invocation().Arguments.Has( name );
+	public static string ArgText( string name ) => Invocation().Arguments.Text( name );
+	public static long ArgInteger( string name ) => Invocation().Arguments.Integer( name );
+	public static double ArgNumber( string name ) => Invocation().Arguments.Number( name );
+	public static bool ArgBoolean( string name ) => Invocation().Arguments.Boolean( name );
+
+	/// <summary>A duration argument in seconds; 0 when permanent.</summary>
+	public static long ArgSeconds( string name ) => Invocation().Arguments.Duration( name ).Seconds;
+
+	/// <summary>The Steam ID a player argument named.</summary>
+	public static string ArgPlayer( string name ) => Invocation().Arguments.Player( name );
+
+	/// <summary>The online player a player argument named, or null when they aren't online.</summary>
+	public static Connection ArgConnection( string name ) => State().FindPlayer( ArgPlayer( name ) );
+
+	/// <summary>Cancels the event being handled (damage, spawn, tool, physgun, carry).</summary>
+	public static void Cancel() => State().Cancel();
 
 	/// <summary>Whether the player holds a permission (exact key).</summary>
 	public static bool Has( Connection player, string permission )
@@ -42,10 +86,26 @@ public static class Superuser
 		if ( host is not null && host.State is not null ) host.State.Notify( host, player, text );
 	}
 
+	/// <summary>Physgun grabs and hand pickups of this object reach the modules, where the game has them (players are always watched).</summary>
+	public static void Watch( GameObject target )
+	{
+		State();
+		var host = SuperuserHost.Find( Game.ActiveScene );
+		var adapter = host.Adapter;
+		if ( adapter is not null ) adapter.Watch( target );
+	}
+
 	static SuperuserHostState State()
 	{
 		var host = SuperuserHost.Find( Game.ActiveScene );
 		if ( host is null || host.State is null ) throw new Exception( "This part of Superuser runs on the host only." );
 		return host.State;
+	}
+
+	static SuperuserInvocation Invocation()
+	{
+		var invocation = State().Invocation;
+		if ( invocation is null ) throw new Exception( "Command arguments and replies only exist while your module's OnCommand runs." );
+		return invocation;
 	}
 }

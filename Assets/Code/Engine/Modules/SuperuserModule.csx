@@ -1,0 +1,76 @@
+/// <summary>
+/// The base of every Superuser module: a class with a public parameterless constructor, found in the loaded scripts and
+/// started on the host. Register commands and permissions in <see cref="Start"/> (Superuser.Command,
+/// Superuser.Permission); everything a module registered goes away when it stops. Events run on the host; cancel
+/// one with Superuser.Cancel(). Members name only engine types, so a module in any addon can derive from it.
+/// </summary>
+public class SuperuserModule
+{
+	/// <summary>A unique lowercase key (canticheat, propprotection); the prefix of the module's permission keys.</summary>
+	public virtual string Id() => "";
+
+	public virtual string Title() => Id();
+	public virtual string Description() => "";
+	public virtual string Author() => "";
+	public virtual string Version() => "1.0";
+
+	/// <summary>Ids of the modules this one needs, comma separated; they start first.</summary>
+	public virtual string Requires() => "";
+
+	/// <summary>The module API it was written for; a module asking for a newer one than Superuser offers is skipped.</summary>
+	public virtual int ApiVersion() => 1;
+
+	/// <summary>Registers commands and permissions. Throwing here stops the module and undoes what it registered.</summary>
+	public virtual void Start()
+	{
+	}
+
+	public virtual void Stop()
+	{
+	}
+
+	/// <summary>One of the module's commands ran: arguments with Superuser.Arg*( name ), answer with Superuser.Reply( text ).</summary>
+	public virtual void OnCommand( string command, Connection caller )
+	{
+	}
+
+	/// <summary>Something is about to damage <c>victim</c>; <c>attacker</c> may be null.</summary>
+	public virtual void OnDamage( GameObject victim, GameObject attacker )
+	{
+	}
+
+	/// <summary>A player is about to spawn something from the spawn menu, a spawner or the duplicator.</summary>
+	public virtual void OnSpawn( Connection player )
+	{
+	}
+
+	/// <summary>
+	/// A player is about to grab <c>target</c> with the physgun (objects watched with Superuser.Watch, and every player).
+	/// Grabs of players are decided on the players' own machines, so for them this is also asked ahead of time, about
+	/// once a second for every pair of players: keep it a decision, free of side effects.
+	/// </summary>
+	public virtual void OnPhysgunGrab( Connection grabber, GameObject target )
+	{
+	}
+
+	/// <summary>A player is about to pick up <c>target</c> by hand (objects watched with Superuser.Watch), decided on the host.</summary>
+	public virtual void OnCarry( Connection player, GameObject target )
+	{
+	}
+
+	/// <summary>A player's tool is about to act; <c>target</c> is the tool's object.</summary>
+	public virtual void OnTool( Connection player, GameObject target )
+	{
+	}
+
+	public virtual void OnJoin( Connection player )
+	{
+	}
+
+	public virtual void OnLeave( Connection player )
+	{
+	}
+
+	/// <summary>An object with [Property] members for the module's settings page; null for none.</summary>
+	public virtual object Settings() => null;
+}

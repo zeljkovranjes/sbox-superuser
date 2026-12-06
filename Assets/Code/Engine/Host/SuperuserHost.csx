@@ -1,13 +1,20 @@
 /// <summary>
 /// Superuser on the network: one object the host spawns and owns. Players ask the host to run commands
 /// (<see cref="Ask"/>, a JSON request) and get private answers back; the host holds every bit of state in
-/// <see cref="SuperuserHostState"/> (only on the host) and shares what every machine needs as synced strings. A component,
-/// not a system: it survives scripts republishing mid-play.
+/// <see cref="SuperuserHostState"/> (only on the host), shares what every machine needs as synced strings, and
+/// forwards damage to the modules (the game's adapter forwards the game's own events). A component, not a system: it
+/// survives scripts republishing mid-play.
 /// </summary>
-public sealed class SuperuserHost : Component
+public sealed class SuperuserHost : Component, Component.IDamageable.IEvents
 {
 	/// <summary>Online players' ranks: {"players":[{"steamId","rank","immunity"}]}.</summary>
 	[Sync( SyncFlags.FromHost )] public string Ranks { get; set; } = "";
+
+	/// <summary>Online players who are gagged now, comma separated Steam IDs: every machine stops playing their voice.</summary>
+	[Sync( SyncFlags.FromHost )] public string Gagged { get; set; } = "";
+
+	/// <summary>Grabs the game's adapter says the modules refuse, for every machine (in Sandbox "grabber>target" Steam ID pairs).</summary>
+	[Sync( SyncFlags.FromHost )] public string NoGrab { get; set; } = "";
 
 	SuperuserHostState _state;
 	SuperuserClientState _client = new SuperuserClientState();
@@ -33,6 +40,7 @@ public sealed class SuperuserHost : Component
 			_state.Update( this );
 		}
 
+		_client.Update( this );
 	}
 
 	// The object is going away (scene change, shutdown): save what is still unsaved
@@ -95,6 +103,11 @@ public sealed class SuperuserHost : Component
 	}
 
 	static bool FromHost() => Rpc.Caller is null || Rpc.Caller.IsHost;
+
+	public void OnDamaging( Component.IDamageable.DamageEvent e )
+	{
+		if ( _state is not null ) _state.Modules.Damaging( _state, e );
+	}
 
 	/// <summary>The Superuser object in a scene, or null.</summary>
 	public static SuperuserHost Find( Scene scene ) => scene is null ? null : scene.GetAllComponents<SuperuserHost>().FirstOrDefault();
