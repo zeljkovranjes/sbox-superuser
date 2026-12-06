@@ -20,6 +20,22 @@ public static class SuperuserStorageRoundTripTests
 		Check( failures, "lifted gag stays lifted, with who and why", loaded.Active( Bob, SuperuserModerationKind.VoiceGag, Now + 10 ) is null
 			&& loaded.History( Bob, 0 ).Records[0].RevokedBy == SuperuserRankResolver.Console && loaded.History( Bob, 0 ).Records[0].RevokeReason == "Appeal" );
 
+		var tallied = new SuperuserModerationLedger();
+		tallied.RestoreTally( new SuperuserModerationTally( Bob, "cheating", 0, Now - 100 ) );
+		var tallyReader = new SuperuserModerationReader( Reload( SuperuserModerationFormat.Write( tallied ), "moderation" ) );
+		Drain( tallyReader );
+		Check( failures, "a pruned offence's tally survives", tallyReader.Ledger.Offences( Bob, "cheating", 0 ) == 1 );
+
+		var archived = loaded.All();
+		archived.Add( archived[0] );
+		var archive = SuperuserModerationFormat.WriteRecords( archived );
+		(archive["records"] as JsonArray)[1]["target"] = JsonValue.Create( "nobody" );
+		var archiveReader = new SuperuserModerationArchiveReader( Reload( archive, "moderation" ), new HashSet<string>() );
+		Drain( archiveReader );
+		Check( failures, "an archive skips a repeated record and a bad one, keeping the rest", archiveReader.Records.Count == 1
+			&& archiveReader.Duplicates == 1 && archiveReader.Skipped == 1 );
+		Check( failures, "one archive file per pruning save", SuperuserStoragePaths.ModerationArchive( Now, 42 ) == "superuser/moderation-archive/2026-12-05.g42.json" );
+
 		var ranks = SuperuserDefaultRanks.Create();
 		ranks.AddUser( new SuperuserRankUser( Bob ).Join( "admin" ) );
 		ranks.User( Bob ).Permissions.Set( "admin.players.ban", SuperuserPermissionEffect.Deny );
