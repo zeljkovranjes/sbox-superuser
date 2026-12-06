@@ -36,6 +36,10 @@ public sealed class CAnticheatSettings
 	public HashSet<string> ExemptPlayers { get; private set; } = new HashSet<string>();
 	public HashSet<string> ExemptWeapons { get; private set; } = new HashSet<string>();
 	public HashSet<string> JudgedWeapons { get; private set; } = new HashSet<string>();
+	public HashSet<string> AllowedComponents { get; private set; } = new HashSet<string>();
+
+	/// <summary>The component types <see cref="AllowedComponents"/> names, found in the loaded types.</summary>
+	public List<Type> AllowedTypes { get; private set; } = new List<Type>();
 
 	/// <summary>Sandbox's own guns: the weapons statistical checks judge out of the box (addon guns may aim, home or skip spread on purpose).</summary>
 	public const string StockWeapons = "colt1911,crowbar,fists,m4a1,mp5,revolver,shotgun,sniper,usp";
@@ -63,6 +67,8 @@ public sealed class CAnticheatSettings
 		Overall( "exempt.players", "list", "", 0, 0, "", "Exempt players", "Steam IDs no check looks at (comma separated).", false );
 		Overall( "weapons.exempt", "list", "", 0, 0, "", "Exempt weapons", "Weapons no shot check looks at: the name of the weapon's prefab file (mp5 for weapons/mp5/mp5.prefab) or of its object.", false );
 		Overall( "weapons.judged", "list", StockWeapons, 0, 0, "", "Weapons statistics judge", "Statistical shot checks (spread, aim) judge only these weapons; any other gun may aim, home or skip spread by design.", true );
+		Overall( "components.allowed", "list", "", 0, 0, "", "Allowed components",
+			"Component types (class names, e.g. HighlightOutline) the spawn guard and visual tampering never remove from what players bring in. What the game, installed addons and modules add on the server is never touched, whatever this says.", false );
 		Overall( "heldfloor", "bool", "true", 0, 0, "", "Held props aren't floors", "A prop a player holds with the physgun is let go while it is under their own feet, so nobody climbs on what they hold.", false );
 	}
 
@@ -126,6 +132,8 @@ public sealed class CAnticheatSettings
 		ExemptPlayers = Words( Superuser.SettingValue( "canticheat.exempt.players" ) );
 		ExemptWeapons = Words( Superuser.SettingValue( "canticheat.weapons.exempt" ).ToLowerInvariant() );
 		JudgedWeapons = Words( Superuser.SettingValue( "canticheat.weapons.judged" ).ToLowerInvariant() );
+		AllowedComponents = Words( Superuser.SettingValue( "canticheat.components.allowed" ).ToLowerInvariant() );
+		AllowedTypes = Types( AllowedComponents );
 		foreach ( var check in checks ) ReadCheck( check );
 	}
 
@@ -168,6 +176,21 @@ public sealed class CAnticheatSettings
 		for ( int i = 0; i < _keys.Count; i++ )
 			if ( _owners[i] == id && _advanced[i] == advanced ) keys.Add( JsonValue.Create( _keys[i] ) );
 		return keys;
+	}
+
+	// Component types by class name (case aside); scripts can't ask a component its type, so the check asks the object
+	// for its components of each allowed type instead
+	static List<Type> Types( HashSet<string> names )
+	{
+		var types = new List<Type>();
+		if ( names.Count == 0 ) return types;
+		foreach ( var type in TypeLibrary.GetTypes<Component>() )
+		{
+			if ( types.Count >= names.Count ) break;
+			if ( names.Contains( (type.ClassName ?? "").ToLowerInvariant() ) || names.Contains( (type.Name ?? "").ToLowerInvariant() ) ) types.Add( type.TargetType );
+		}
+
+		return types;
 	}
 
 	// Superuser keeps a list setting to 64 items in at most 128 comma-separated parts (empty ones included), so every

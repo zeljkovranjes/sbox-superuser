@@ -1,0 +1,132 @@
+/// <summary>
+/// Visual tampering: objects a player's own machine created on the network (where the game lets clients create
+/// objects), looked over a few at a time for components that change what everyone sees (an outline through walls, a
+/// light, sky, fog, post-processing, a camera). Blocking removes them; the flag names the player. What the server
+/// itself makes (the game, installed addons, modules) is never looked at, even on a player's own body.
+/// </summary>
+public sealed class CAnticheatVisualCheck : CAnticheatCheck
+{
+	const int MostRoots = 4096;
+	const int MostLooked = 512;
+	const int RootsPerTick = 4;
+	const int MostScanned = 8192;
+	const double ScanSeconds = 2;
+
+	List<GameObject> _roots = new List<GameObject>();
+	List<Connection> _owners = new List<Connection>();
+	HashSet<string> _known = new HashSet<string>();
+	List<Component> _found = new List<Component>();
+	HashSet<string> _kinds = new HashSet<string>();
+	int _cursor;
+	double _scannedAt = -100;
+
+	public override string Id() => "visual";
+	public override string Title() => "Visual tampering";
+	public override string Description() => "Objects a player's own machine put on the network carrying outlines through walls, lights, sky, fog, post-processing or cameras. Things the game, installed addons and modules add are never touched.";
+	public override string Blind() => "What a player's machine draws only for itself (fullbright, wallhacks); games that don't let clients create objects (Sandbox doesn't: there the spawn and dupe guard judges what players bring in).";
+	public override string DefaultAction() => "block";
+
+	public override void Define()
+	{
+		Setting( "kinds", "list", "Kinds looked for", "Kinds of components a player's own objects may not carry: outline, lights, sky, fog, postprocess, cameras.", 0, 0, "", CAnticheatVisuals.Kinds, "", false );
+	}
+
+	public override void OnTick( int budget )
+	{
+		var now = RealTime.Now;
+		if ( now - _scannedAt >= ScanSeconds )
+		{
+			_scannedAt = now;
+			Created();
+		}
+
+		if ( _roots.Count == 0 ) return;
+		Kinds();
+		for ( int n = 0; n < RootsPerTick && _roots.Count > 0; n++ )
+		{
+			_cursor = (_cursor + 1) % _roots.Count;
+			var root = _roots[_cursor];
+			if ( root is null || !root.IsValid() || root.IsDestroyed )
+			{
+				Drop( _cursor );
+				continue;
+			}
+
+			Look( root, _owners[_cursor] );
+		}
+	}
+
+	// Networked objects a client created (the server's own, a player's body included, are never judged)
+	void Created()
+	{
+		var scene = Game.ActiveScene;
+		if ( scene is null ) return;
+		var scanned = 0;
+		foreach ( var root in scene.Children )
+		{
+			if ( ++scanned > MostScanned || _roots.Count >= MostRoots ) return;
+			if ( root is null || !root.Network.Active || _known.Contains( root.Id.ToString() ) ) continue;
+			var creator = Connection.Find( root.Network.CreatorId );
+			if ( creator is null || creator.IsHost ) continue;
+			_known.Add( root.Id.ToString() );
+			_roots.Add( root );
+			_owners.Add( creator );
+		}
+	}
+
+	void Look( GameObject root, Connection owner )
+	{
+		if ( owner is null || !Watching( owner ) ) return;
+		CAnticheatVisuals.Find( root, _kinds, false, MostLooked, _found );
+		for ( int i = _found.Count - 1; i >= 0; i-- )
+			if ( ComponentAllowed( _found[i] ) ) _found.RemoveAt( i );
+		if ( _found.Count == 0 ) return;
+		var kinds = CAnticheatVisuals.Names( _found );
+		var facts = new CAnticheatFacts().Text( "object", root.Name ).Text( "made by", "the player's machine" ).Text( "kinds", kinds ).Add( "components", _found.Count ).Text( "first on", _found[0].GameObject.Name );
+		if ( !FlagWith( owner, $"made {root.Name} carrying {kinds} ({_found.Count} components)", facts.Json() ) ) return;
+		for ( int i = 0; i < _found.Count; i++ )
+			if ( _found[i].IsValid() ) _found[i].Destroy();
+	}
+
+	void Drop( int index )
+	{
+		var root = _roots[index];
+		if ( root is not null ) _known.Remove( root.Id.ToString() );
+		_roots.RemoveAt( index );
+		_owners.RemoveAt( index );
+		if ( _cursor >= _roots.Count ) _cursor = 0;
+	}
+
+	void Kinds()
+	{
+		_kinds.Clear();
+		var parts = Text( "kinds" ).Split( ',' );
+		for ( int i = 0; i < parts.Length && i < 16; i++ )
+		{
+			var kind = parts[i].Trim().ToLowerInvariant();
+			if ( kind != "" ) _kinds.Add( kind );
+		}
+	}
+
+	public override void OnStop()
+	{
+		_roots.Clear();
+		_owners.Clear();
+		_known.Clear();
+		_cursor = 0;
+	}
+
+	public override void OnLeave( Connection player )
+	{
+		for ( int i = _owners.Count - 1; i >= 0; i-- )
+		{
+			if ( _owners[i] is null || _owners[i].Id.ToString() != player.Id.ToString() ) continue;
+			var root = _roots[i];
+			if ( root is not null ) _known.Remove( root.Id.ToString() );
+			_roots.RemoveAt( i );
+			_owners.RemoveAt( i );
+		}
+
+		_cursor = 0;
+	}
+}

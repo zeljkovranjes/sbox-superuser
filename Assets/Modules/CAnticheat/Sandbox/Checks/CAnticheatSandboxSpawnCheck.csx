@@ -1,7 +1,7 @@
 /// <summary>
-/// Shared base of the Sandbox checks that watch what players spawn and build (spawn guard, visual tampering); not a
-/// check itself (no id). Puts a <see cref="CAnticheatSpawnHook"/> on CAnticheat's object, which hands it Sandbox's
-/// spawn events and the objects tools create, while CAnticheat runs.
+/// Shared base of the Sandbox checks that watch what players spawn (the spawn and dupe guard); not a check itself (no
+/// id). Puts a <see cref="CAnticheatSpawnHook"/> on CAnticheat's object, which hands it Sandbox's spawn events while
+/// CAnticheat runs.
 /// </summary>
 public class CAnticheatSandboxSpawnCheck : CAnticheatCheck
 {
@@ -18,11 +18,6 @@ public class CAnticheatSandboxSpawnCheck : CAnticheatCheck
 
 	/// <summary>A player spawned these objects.</summary>
 	public virtual void Spawned( Global.ISpawnEvents.PostSpawnData e )
-	{
-	}
-
-	/// <summary>A player's tool made these objects.</summary>
-	public virtual void Made( Connection player, List<GameObject> objects )
 	{
 	}
 
