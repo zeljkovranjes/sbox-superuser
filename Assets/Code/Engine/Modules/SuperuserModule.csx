@@ -4,6 +4,9 @@
 /// Superuser.Permission, Superuser.Setting); everything a module registered goes away when it stops (saved setting
 /// values stay). Events run on the host; cancel one with Superuser.Cancel(). Members name only engine types, so a
 /// module in any addon can derive from it.
+/// Every game object a module creates for itself (holders, helpers) must carry the tag <see cref="SuperuserTags.Own"/>
+/// ("superuser"): the game adapter keeps tagged objects, and everything under them, out of map cleanups.
+/// Superuser.HasPlayer( steamId, permission ) checks an offline player's permission from the saved ranks.
 /// </summary>
 public class SuperuserModule
 {
