@@ -258,6 +258,7 @@ public sealed class SuperuserCodeEntry : Sandbox.UI.TextEntry
 		if ( keys is not null && keys.Invoke( "onescape" ) )
 		{
 			e.StopPropagation();
+			SuperuserEscape.Take();
 			return;
 		}
 		_refocus = true;
