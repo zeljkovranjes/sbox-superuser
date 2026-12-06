@@ -71,6 +71,14 @@ public static class CAnticheatFlagLogTests
 		Check( failures, "an unreadable oldest part is listed as left out and never deleted as obsolete", !obsoleteNow.Contains( 0 ) && left.Count == 1 && left[0] == 0 );
 		var missing = CAnticheatFlagLog.Read( new List<string> { texts[0], null }, new List<long> { 4, 3 }, 4, new List<string> { "copies damaged" } );
 		Check( failures, "a part whose file couldn't be read is left out too", missing.LeftOut().Count == 1 && missing.LeftOut()[0] == 3 && !missing.ObsoleteParts().Contains( 3 ) );
+
+		// A newer version's well-formed part stays in place; a damaged one may be moved
+		Check( failures, "a part of another schema is left out but never moved, a damaged one may be", !kept.Movable( 3 ) && kept.Movable( 4 ) && kept.LeftOut().Contains( 3 ) );
+		// Evidence isn't swept while a part is left out; once every part reads, orphans go
+		var onDisk = new List<string> { "f199", "orphan" };
+		Check( failures, "no evidence is swept while a part is left out", unread.StaleEvidence( onDisk ).Count == 0 );
+		var stale = copy.StaleEvidence( onDisk );
+		Check( failures, "orphaned evidence is swept when every part reads", stale.Count == 1 && stale[0] == "orphan" );
 		return failures;
 	}
 
