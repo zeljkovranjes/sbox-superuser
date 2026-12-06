@@ -206,6 +206,39 @@ public sealed class SuperuserModerationLedger
 		return null;
 	}
 
+	/// <summary>Removes one of the player's warnings (its points stop counting); the record stays in their history.</summary>
+	public string Unwarn( string target, string id, string actor, string reason, long now )
+	{
+		var problem = CheckUnwarn( target, id, actor, reason );
+		if ( problem is not null ) return problem;
+		Warning( target, id ).Revoke( actor, reason, now );
+		return null;
+	}
+
+	/// <summary>Why <see cref="Unwarn"/> would refuse now, or null; changes nothing.</summary>
+	public string CheckUnwarn( string target, string id, string actor, string reason )
+	{
+		var warning = Warning( target, id );
+		if ( warning is null ) return $"{target} has no warning {id}.";
+		if ( warning.IsRevoked ) return $"Warning {id} was already removed.";
+		if ( actor != SuperuserRankResolver.Console && !SuperuserSteamId.IsValid( actor ) ) return "The actor isn't a valid Steam ID.";
+		if ( !SuperuserModerationRecord.IsReason( reason ) ) return $"A reason of 1-{SuperuserModerationRecord.MaximumReasonLength} printable characters is required.";
+		return null;
+	}
+
+	/// <summary>The player's warning with this id, removed or not; null when there is none.</summary>
+	public SuperuserModerationRecord Warning( string target, string id )
+	{
+		if ( target is null || id is null || !_ids.Contains( id ) ) return null;
+		for ( var i = _records.Count - 1; i >= 0; i-- )
+		{
+			var record = _records[i];
+			if ( record.Id == id ) return record.Target == target && record.Kind == SuperuserModerationKind.Warn ? record : null;
+		}
+
+		return null;
+	}
+
 	/// <summary>Adds a record read from storage, as it was (no "already active" check; the newest one counts).</summary>
 	public string Restore( SuperuserModerationRecord record )
 	{

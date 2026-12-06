@@ -59,6 +59,10 @@ public sealed class SuperuserJournalChange
 		return new SuperuserJournalChange( LiftType, null, target, kind, active is null ? "" : active.Id, actor, reason, now, "", false );
 	}
 
+	/// <summary>Removing one of the player's warnings (by its record id): a lift of kind Warn.</summary>
+	public static SuperuserJournalChange Unwarn( string target, string recordId, string actor, string reason, long now ) =>
+		new SuperuserJournalChange( LiftType, null, target, SuperuserModerationKind.Warn, recordId, actor, reason, now, "", false );
+
 	/// <summary>The player's rank becomes <c>rank</c>: a group (theirs alone), "player" (no group), or "owner".</summary>
 	public static SuperuserJournalChange Rank( string target, string rank ) =>
 		new SuperuserJournalChange( RankType, null, target, SuperuserModerationKind.Note, "", "", "", 0, rank, false );
@@ -123,7 +127,9 @@ public sealed class SuperuserJournalChange
 			case RecordType:
 				return WriteProblem( data ) ?? (data.Ledger.Contains( _record.Id ) ? $"Record {_record.Id} already exists." : null);
 			case LiftType:
-				return WriteProblem( data ) ?? (_recordId == "" ? $"{_target} has nothing to lift." : data.Ledger.CheckLift( _target, _kind, _actor, _reason, now ));
+				return WriteProblem( data ) ?? (_recordId == "" ? $"{_target} has nothing to lift." : _kind == SuperuserModerationKind.Warn
+					? data.Ledger.CheckUnwarn( _target, _recordId, _actor, _reason )
+					: data.Ledger.CheckLift( _target, _kind, _actor, _reason, now ));
 			case RankType: return WriteProblem( data ) ?? CheckRank( data );
 			case GrantType: return WriteProblem( data ) ?? CheckGrant( data );
 			case RankEndType: return WriteProblem( data ) ?? CheckRankEnd( data );
@@ -232,6 +238,7 @@ public sealed class SuperuserJournalChange
 	// Only the record lifted then, and only while it is still in force as it was then
 	string ApplyLift( SuperuserData data )
 	{
+		if ( _kind == SuperuserModerationKind.Warn ) return ApplyUnwarn( data );
 		var active = data.Ledger.Active( _target, _kind, _time );
 		if ( active is null || active.Id != _recordId ) return null;
 		var problem = data.Ledger.Lift( _target, _kind, _actor, _reason, _time );
@@ -258,6 +265,16 @@ public sealed class SuperuserJournalChange
 		if ( !SuperuserKey.IsValid( _target ) ) return $"Permission '{_target}' must be a lowercase key.";
 		if ( data.Ranks.IsDefaulted( _target ) || data.Ranks.DefaultedCount < SuperuserRanks.MaximumDefaulted ) return null;
 		return $"At most {SuperuserRanks.MaximumDefaulted} default grants are remembered.";
+	}
+
+	// Only a warning still counting: removed already (a replay) changes nothing
+	string ApplyUnwarn( SuperuserData data )
+	{
+		var warning = data.Ledger.Warning( _target, _recordId );
+		if ( warning is null || warning.IsRevoked ) return null;
+		var problem = data.Ledger.Unwarn( _target, _recordId, _actor, _reason, _time );
+		if ( problem is null ) data.MarkModeration();
+		return problem;
 	}
 
 	// Whether the rank change fits (its kinds can be saved: see WriteProblem)
