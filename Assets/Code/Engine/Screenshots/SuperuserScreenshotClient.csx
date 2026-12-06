@@ -88,8 +88,17 @@ public sealed class SuperuserScreenshotClient
 		Version++;
 	}
 
-	/// <summary>Asks for page <c>page</c> (from 1) of a player's screenshots ("" for everyone's), newest first.</summary>
-	public void Browse( SuperuserHost host, string steamId, int page ) => Send( host, "list", "target", steamId ?? "", "", Math.Max( 1, page ) );
+	/// <summary>
+	/// Asks for page <c>page</c> (from 1) of a player's screenshots ("" for everyone's), newest first. The list kept
+	/// for that player is dropped until the answer arrives, so nothing picks from an older one.
+	/// </summary>
+	public void Browse( SuperuserHost host, string steamId, int page )
+	{
+		var target = steamId ?? "";
+		_lists.Remove( target );
+		_pages.Remove( target );
+		Send( host, "list", "target", target, "", Math.Max( 1, page ) );
+	}
 
 	/// <summary>
 	/// Asks for a screenshot's record and image, unless the image is here or on its way. An image that doesn't come
