@@ -16,6 +16,9 @@ White 1.5-stroke line art on a 24 grid, tinted by the stylesheet (`background-ti
 | eye-off.svg | Lucide `eye-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
 | home.svg | Lucide `house`, simplified, sharp corners (https://lucide.dev) | ISC |
 | pop-out.svg | Lucide `external-link`, sharp corners (https://lucide.dev) | ISC |
+| mic-off.svg | Lucide `mic-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| flag.svg | Lucide `flag` (lucide-static 0.468.0, https://lucide.dev) | ISC |
+| wifi-off.svg | Lucide `wifi-off` (lucide-static 0.468.0, https://lucide.dev) | ISC |
 
 ## Lucide licence (ISC)
 
