@@ -1,9 +1,11 @@
 /// <summary>
 /// Shared base of the Sandbox movement checks (teleport, speed, fly, fake lag, air jump); not a check itself (no id).
 /// Looks at a few players each tick, tells its check when a player can move in ways walking can't, and why:
-/// seated or driving (the host moves them), held by a physgun, just thrown by an explosion or put back by CAnticheat
-/// (both kept in the player's history, so every movement check sees them), or a new body (respawn).
-/// Staff commands that may move players (bring, goto, send) are noted so a teleport right after one is forgiven.
+/// seated or driving (the host moves them), held by a physgun or shoved by a prop someone else holds, just thrown by an
+/// explosion (any blast Sandbox sets off nearby, god mode or not) or hit by a prop or vehicle, put back by CAnticheat
+/// (kept in the player's history, so every movement check sees them), or a new body (respawn). A player another
+/// module moved on purpose (a staff bring, goto, slap: <see cref="CAnticheatCheck.OnMoved"/>) is noted, so a jump right
+/// after it is forgiven for them alone.
 /// </summary>
 public class CAnticheatMotionCheck : CAnticheatCheck
 {
@@ -11,6 +13,12 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	const double LaunchSeconds = 3;
 	const double SeatSeconds = 1.5;
 	const double HeldSeconds = 2;
+	// A player this close to a prop someone else holds may be shoved by it
+	const float ShoveReach = 64f;
+	const int MostHeld = 64;
+	// A blast's reach is its radius and this much more (bodies are big, knockback spreads)
+	const float BlastMargin = 64f;
+	const double PushSeconds = 5;
 
 	// Public properties with private setters, made on first use: Breen refuses a base method writing a private field of a
 	// derived instance, and base field initializers (see CAnticheatCheck). Its helpers are public too: Breen refuses a base
@@ -20,28 +28,42 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	public List<Player> Players { get; private set; }
 
 	/// <summary>The roots every physgun holds or pulls this tick.</summary>
-	public HashSet<string> HeldRoots { get; private set; }
+	public HashSet<Guid> HeldRoots { get; private set; }
+
+	/// <summary>The bounds of each held root this tick, and who holds it (same order).</summary>
+	public List<BBox> HeldBounds { get; private set; }
+	public List<Connection> HeldBy { get; private set; }
+
+	/// <summary>The bounds of the map's push triggers (jump pads) this tick: whoever is in one is pushed by the map.</summary>
+	public List<BBox> Pushes { get; private set; }
+	public double PushesAt { get; private set; }
 
 	/// <summary>Each player's body (connection id → object id), to tell a respawn.</summary>
-	public Dictionary<string, string> Bodies { get; private set; }
+	public Dictionary<Guid, Guid> Bodies { get; private set; }
 
 	/// <summary>Until when each player is excused by this check's own look (seats, physgun holds).</summary>
-	public Dictionary<string, double> ExcusedUntil { get; private set; }
+	public Dictionary<Guid, double> ExcusedUntil { get; private set; }
 
 	/// <summary>The next player to look at.</summary>
 	public int Cursor { get; private set; }
 
-	/// <summary>Whether a staff member sent a command since the check started, and when the last one came.</summary>
-	public bool StaffSeen { get; private set; }
-	public double StaffAt { get; private set; }
+	/// <summary>When another module last moved each player on purpose (host clock).</summary>
+	public Dictionary<Guid, double> MovedAt { get; private set; }
+
+	/// <summary>The component on CAnticheat's object that hears Sandbox's explosions (one, shared by the movement checks).</summary>
+	public Component BlastHook { get; private set; }
 
 	public virtual void Ready()
 	{
 		if ( Players is not null ) return;
 		Players = new List<Player>();
-		HeldRoots = new HashSet<string>();
-		Bodies = new Dictionary<string, string>();
-		ExcusedUntil = new Dictionary<string, double>();
+		HeldRoots = new HashSet<Guid>();
+		HeldBounds = new List<BBox>();
+		HeldBy = new List<Connection>();
+		Pushes = new List<BBox>();
+		MovedAt = new Dictionary<Guid, double>();
+		Bodies = new Dictionary<Guid, Guid>();
+		ExcusedUntil = new Dictionary<Guid, double>();
 	}
 
 	/// <summary>
@@ -52,8 +74,8 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	{
 	}
 
-	/// <summary>Whether a staff member sent a command in the last <paramref name="seconds"/> (it may have moved someone).</summary>
-	public virtual bool StaffActed( double now, double seconds ) => StaffSeen && now - StaffAt <= seconds;
+	/// <summary>Whether another module moved this player on purpose in the last <paramref name="seconds"/>.</summary>
+	public virtual bool MovedLately( Guid id, double now, double seconds ) => MovedAt is not null && MovedAt.ContainsKey( id ) && now - MovedAt[id] <= seconds;
 
 	public override void OnTick( int budget )
 	{
@@ -61,6 +83,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		if ( scene is null ) return;
 		var now = RealTime.Now;
 		Ready();
+		Hook();
 		Players.Clear();
 		foreach ( var player in scene.GetAllComponents<Player>() )
 		{
@@ -77,30 +100,105 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 			var owner = player.Network.Owner;
 			if ( owner is null || owner.IsHost || !Watching( owner ) ) continue;
 			var body = player.GameObject;
-			var id = owner.Id.ToString();
-			var bodyId = body.Id.ToString();
+			var id = owner.Id;
+			var bodyId = body.Id;
 			var fresh = !Bodies.ContainsKey( id ) || Bodies[id] != bodyId;
 			Bodies[id] = bodyId;
 			Look( owner, body, now, Excused( id, owner, player, now ), fresh );
 		}
 	}
 
-	// The roots every physgun holds or pulls right now (once a tick, not once a player)
+	// The roots every physgun holds or pulls right now, their bounds and holders (once a tick, not once a player)
 	public virtual void Held( Scene scene )
 	{
 		HeldRoots.Clear();
+		HeldBounds.Clear();
+		HeldBy.Clear();
 		foreach ( var gun in scene.GetAllComponents<Physgun>() )
 		{
 			var state = gun._state;
-			if ( (state.Active || state.Pulling) && state.GameObject is not null && state.GameObject.IsValid() ) HeldRoots.Add( state.GameObject.Root.Id.ToString() );
+			if ( !(state.Active || state.Pulling) || state.GameObject is null || !state.GameObject.IsValid() ) continue;
+			var root = state.GameObject.Root;
+			HeldRoots.Add( root.Id );
+			if ( HeldBounds.Count >= MostHeld ) continue;
+			HeldBounds.Add( root.GetBounds() );
+			HeldBy.Add( gun.Network.Owner );
+		}
+
+		// Map triggers seldom change: looked up again every few seconds (bounds are slow to work out)
+		var now = RealTime.Now;
+		if ( now - PushesAt < PushSeconds ) return;
+		PushesAt = now;
+		Pushes.Clear();
+		foreach ( var push in scene.GetAllComponents<TriggerPush>() )
+		{
+			if ( Pushes.Count >= MostHeld ) break;
+			Pushes.Add( push.GameObject.GetBounds() );
 		}
 	}
 
-	public virtual bool Excused( string id, Connection owner, Player player, double now )
+	/// <summary>Whether the player is in one of the map's push triggers (a jump pad throws them up).</summary>
+	public virtual bool Pushed( Vector3 at )
+	{
+		var middle = at + Vector3.Up * 36f;
+		for ( int i = 0; i < Pushes.Count; i++ )
+			if ( Pushes[i].ClosestPoint( middle ).Distance( middle ) <= ShoveReach ) return true;
+		return false;
+	}
+
+	/// <summary>Whether a prop someone else holds is within shoving reach of the player (they may be pushed or lifted by it).</summary>
+	public virtual bool Shoved( Connection owner, Vector3 at )
+	{
+		var middle = at + Vector3.Up * 36f;
+		for ( int i = 0; i < HeldBounds.Count; i++ )
+		{
+			if ( HeldBy[i] == owner ) continue;
+			if ( HeldBounds[i].ClosestPoint( middle ).Distance( middle ) <= ShoveReach ) return true;
+		}
+
+		return false;
+	}
+
+	/// <summary>Puts the one explosion listener on CAnticheat's object, if no movement check did yet.</summary>
+	public virtual void Hook()
+	{
+		if ( BlastHook is not null && BlastHook.IsValid() ) return;
+		var home = Home();
+		if ( home is null ) return;
+		var hook = home.Components.Get<CAnticheatBlastHook>();
+		if ( hook is null )
+		{
+			hook = home.Components.Create<CAnticheatBlastHook>();
+			hook.Flags = hook.Flags | ComponentFlags.NotNetworked | ComponentFlags.NotSaved;
+		}
+
+		if ( hook.Check is null ) hook.Check = this;
+		BlastHook = hook;
+	}
+
+	/// <summary>A blast Sandbox set off: every player within its reach is excused for a while (it may have thrown them, god mode or not).</summary>
+	public virtual void Blast( Vector3 at, float radius )
+	{
+		var scene = Game.ActiveScene;
+		if ( scene is null ) return;
+		var reach = Math.Max( 0f, radius ) + BlastMargin;
+		var seen = 0;
+		foreach ( var player in scene.GetAllComponents<Player>() )
+		{
+			if ( ++seen > MostPlayers ) return;
+			var owner = player.Network.Owner;
+			if ( owner is null || (player.WorldPosition + Vector3.Up * 36f).Distance( at ) > reach ) continue;
+			var history = History( owner ) as CAnticheatHistory;
+			if ( history is not null ) history.Excuse( RealTime.Now + LaunchSeconds );
+		}
+	}
+
+	public virtual bool Excused( Guid id, Connection owner, Player player, double now )
 	{
 		// Seated: Sandbox parents a sitting player to the seat, so their body is no longer a root object
-		var seated = player.GameObject.Root.Id.ToString() != player.GameObject.Id.ToString() || (player.Driving is not null && player.Driving.IsValid());
-		var held = HeldRoots.Contains( player.GameObject.Root.Id.ToString() );
+		var seated = player.GameObject.Root != player.GameObject || (player.Driving is not null && player.Driving.IsValid());
+		var at = player.WorldPosition;
+		var held = HeldRoots.Contains( player.GameObject.Root.Id ) || Shoved( owner, at ) || Pushed( at );
 		if ( seated ) Excuse( id, now + SeatSeconds );
 		if ( held ) Excuse( id, now + HeldSeconds );
 		var history = History( owner ) as CAnticheatHistory;
@@ -108,7 +206,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		return seated || held || shared || (ExcusedUntil.ContainsKey( id ) && now < ExcusedUntil[id]);
 	}
 
-	public virtual void Excuse( string id, double until )
+	public virtual void Excuse( Guid id, double until )
 	{
 		Ready();
 		if ( !ExcusedUntil.ContainsKey( id ) || ExcusedUntil[id] < until ) ExcusedUntil[id] = until;
@@ -136,11 +234,15 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		return Math.Max( player.Controller.RunSpeed, player.Controller.WalkSpeed );
 	}
 
-	// An explosion throws whoever it hits: their odd movement for a few seconds is the blast's (every movement check's)
+	// An explosion throws whoever it hits, and a prop or vehicle hitting a player shoves them: their odd movement for a
+	// few seconds is that (every movement check's). Sandbox's own blasts also come through the blast hook, which hears
+	// them when god mode drops the damage
 	public override void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
 		var info = e.DamageInfo;
-		if ( info is null || !info.IsExplosion || e.Victim is null || !e.Victim.IsValid() ) return;
+		if ( info is null || e.Victim is null || !e.Victim.IsValid() ) return;
+		var tags = info.Tags;
+		if ( tags is null || !(tags.Has( "explosion" ) || tags.Has( "impact" )) ) return;
 		var owner = e.Victim.Root.Network.Owner;
 		if ( owner is null ) return;
 		var history = History( owner ) as CAnticheatHistory;
@@ -162,18 +264,19 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		return trace.Hit || trace.StartedSolid;
 	}
 
-	public override void OnRequest( Connection player )
+	public override void OnMoved( Connection player )
 	{
-		if ( !IsStaff( player ) ) return;
-		StaffSeen = true;
-		StaffAt = RealTime.Now;
+		Ready();
+		if ( MovedAt.Count >= MostPlayers ) MovedAt.Clear();
+		MovedAt[player.Id] = RealTime.Now;
 	}
 
 	public override void OnLeave( Connection player )
 	{
 		Ready();
-		Bodies.Remove( player.Id.ToString() );
-		ExcusedUntil.Remove( player.Id.ToString() );
+		Bodies.Remove( player.Id );
+		ExcusedUntil.Remove( player.Id );
+		MovedAt.Remove( player.Id );
 		Forget( player );
 	}
 

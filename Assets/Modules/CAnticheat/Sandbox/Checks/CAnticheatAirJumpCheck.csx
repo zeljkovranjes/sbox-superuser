@@ -22,33 +22,35 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 	// The engine's jump speed, when a controller reads none
 	const double EngineJump = 268.3281572999747;
 
-	Dictionary<string, double> _doneTo = new Dictionary<string, double>();
-	Dictionary<string, double> _spawnedAt = new Dictionary<string, double>();
+	Dictionary<Guid, double> _doneTo = new Dictionary<Guid, double>();
+	Dictionary<Guid, double> _spawnedAt = new Dictionary<Guid, double>();
 	CAnticheatAirJump _find = new CAnticheatAirJump();
 
 	public override string Id() => "airjump";
 	public override string Title() => "Air jump";
 	public override string Description() => "Jumping again in mid-air (double jumps, air walking): an upward kick of about a jump's speed with nothing under the feet.";
-	public override string Blind() => "Addon movement that pushes players up in the air on their own machine (jetpacks, double-jump items, jump pads in maps), kicks smaller than the least kick set, and kicks right after the player's updates stalled in the air (a lag catch-up looks the same).";
-	public override string DefaultAction() => "block";
+	public override string Blind() => "Addon movement that pushes players up in the air on their own machine (jetpacks, double-jump items, jump pads in maps; Sandbox's push triggers are excused), kicks smaller than the least kick set, and kicks right after the player's updates stalled in the air (a lag catch-up looks the same).";
+	// Log only out of the box: map jump pads and addon movement (jetpacks, double-jump items) push players up in the
+	// air on their own machine and read as air jumps (owners who want the put-back choose block)
+	public override string DefaultAction() => "log";
 
 	public override void Define()
 	{
 		Setting( "kick", "number", "Least upward kick (share of a jump)", "A gain in upward speed in the air at least this share of the player's jump speed is a jump.", 0.2, 2, "0.8", "0.65", "0.5", false );
 		Setting( "grace", "number", "Grace past the late-jump time (s)", "The engine lets a player jump for a moment after walking off an edge (the controller's coyote time: 0.19 s in Sandbox); a jump within that time and this much more isn't an air jump.", 0, 1, "0.1", "0.06", "0.04", true );
 		Setting( "spawn", "integer", "Log only after spawning (s)", "Flags this soon after a player spawns are logged, never acted on.", 0, 120, "10", "5", "5", false );
-		Setting( "staff", "number", "Staff command grace (s)", "Kicks this soon after any staff command are forgiven (bring, goto, send, slap).", 0, 30, "5", "3", "2", true );
+		Setting( "staff", "number", "Staff move grace (s)", "A player's kicks this soon after a staff command moved or pushed them (bring, goto, send, slap) are forgiven.", 0, 30, "5", "3", "2", true );
 	}
 
 	public override void Look( Connection player, GameObject body, double now, bool excused, bool fresh )
 	{
-		var id = player.Id.ToString();
+		var id = player.Id;
 		var latest = now - After;
 		var since = _doneTo.ContainsKey( id ) ? _doneTo[id] : latest;
 		if ( fresh ) _spawnedAt[id] = now;
 		var history = History( player ) as CAnticheatHistory;
 		var at = body.WorldPosition;
-		if ( history is null || excused || fresh || latest <= since || NoclipAllowed( body ) || Noclipping( body ) || OnLadder( at ) || InWater( at ) || StaffActed( now, Number( "staff" ) ) )
+		if ( history is null || excused || fresh || latest <= since || NoclipAllowed( body ) || Noclipping( body ) || OnLadder( at ) || InWater( at ) || MovedLately( id, now, Number( "staff" ) ) )
 		{
 			_doneTo[id] = Math.Max( since, latest );
 			return;
@@ -68,7 +70,7 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 		_doneTo[id] = now;
 	}
 
-	void Report( Connection player, CAnticheatHistory history, double now, double jump, string id )
+	void Report( Connection player, CAnticheatHistory history, double now, double jump, Guid id )
 	{
 		var kick = Math.Round( _find.Kick );
 		var air = Math.Round( _find.Airborne * 100.0 ) / 100.0;
@@ -120,7 +122,7 @@ public sealed class CAnticheatAirJumpCheck : CAnticheatMotionCheck
 
 	public override void Forget( Connection player )
 	{
-		var id = player.Id.ToString();
+		var id = player.Id;
 		_doneTo.Remove( id );
 		_spawnedAt.Remove( id );
 	}

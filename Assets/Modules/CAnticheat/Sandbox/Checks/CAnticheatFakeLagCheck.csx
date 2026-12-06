@@ -8,8 +8,8 @@ public sealed class CAnticheatFakeLagCheck : CAnticheatMotionCheck
 	const int MostSteps = 512;
 	const double Moving = 120;
 
-	Dictionary<string, CAnticheatCadence> _cadence = new Dictionary<string, CAnticheatCadence>();
-	Dictionary<string, double> _seenAt = new Dictionary<string, double>();
+	Dictionary<Guid, CAnticheatCadence> _cadence = new Dictionary<Guid, CAnticheatCadence>();
+	Dictionary<Guid, double> _seenAt = new Dictionary<Guid, double>();
 
 	public override string Id() => "fakelag";
 	public override string Title() => "Fake lag";
@@ -26,7 +26,7 @@ public sealed class CAnticheatFakeLagCheck : CAnticheatMotionCheck
 
 	public override void Look( Connection player, GameObject body, double now, bool excused, bool fresh )
 	{
-		var id = player.Id.ToString();
+		var id = player.Id;
 		if ( !_cadence.ContainsKey( id ) ) _cadence[id] = new CAnticheatCadence();
 		var cadence = _cadence[id];
 		var seen = _seenAt.ContainsKey( id ) ? _seenAt[id] : now;
@@ -61,7 +61,7 @@ public sealed class CAnticheatFakeLagCheck : CAnticheatMotionCheck
 
 	public override void Forget( Connection player )
 	{
-		var id = player.Id.ToString();
+		var id = player.Id;
 		_cadence.Remove( id );
 		_seenAt.Remove( id );
 	}
