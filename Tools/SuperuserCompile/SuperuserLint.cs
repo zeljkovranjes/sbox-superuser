@@ -9,9 +9,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 static class SuperuserLint
 {
 	// House rules from CLAUDE.md whose failure doesn't reproduce on the installed Breen with the engine's resolver (an
-	// expression-bodied void engine call, a protected call on another instance and overloads all ran when called):
-	// reported as warnings, which don't fail the check
-	public static readonly HashSet<string> HouseRules = new( StringComparer.Ordinal ) { "SU_EXPRESSION_VOID", "SU_PROTECTED_CALL", "SU_OVERLOAD" };
+	// expression-bodied void engine call and overloads ran when called): reported as warnings, which don't fail the check
+	public static readonly HashSet<string> HouseRules = new( StringComparer.Ordinal ) { "SU_EXPRESSION_VOID", "SU_OVERLOAD" };
 
 	sealed class ScriptClass
 	{
@@ -39,6 +38,7 @@ static class SuperuserLint
 					list.Add( type );
 				}
 		var scriptMethods = classes.Values.SelectMany( c => c.Syntax.Members.OfType<MethodDeclarationSyntax>() ).Select( m => m.Identifier.ValueText ).ToHashSet( StringComparer.Ordinal );
+		var enums = trees.SelectMany( t => t.GetRoot().DescendantNodes().OfType<EnumDeclarationSyntax>() ).Select( e => e.Identifier.ValueText ).ToHashSet( StringComparer.Ordinal );
 
 		var problems = new List<CompileProblem>();
 		foreach ( var c in classes.Values )
@@ -47,7 +47,7 @@ static class SuperuserLint
 			GetOnlyProperties( c, problems );
 			Overloads( c, classes, engine, problems );
 			ExpressionVoids( c, scriptMethods, problems );
-			ProtectedCalls( c, classes, problems );
+			BaseMemberUses( c, classes, enums, engine, problems );
 		}
 		foreach ( var tree in trees )
 		{
@@ -61,6 +61,91 @@ static class SuperuserLint
 	{
 		var at = node.GetLocation().GetLineSpan();
 		return new CompileProblem( at.Path, at.StartLinePosition.Line + 1, at.StartLinePosition.Character + 1, code, message );
+	}
+
+	// A script class other script classes derive from may not reach non-public members (its own or its script bases')
+	// with a reference-type value: Breen binds `_x = value` and `Helper( value )` against the run-time type, and on a
+	// derived instance non-public members of the base classes aren't there ("SetMember '_module' is unavailable on
+	// CAnticheatFloodsCheck", "Call 'Held' is unavailable on CAnticheatFakeLagCheck"). Fails for reference types other
+	// than string with a non-literal value: field and non-public property writes (in methods, constructors and field
+	// initializers, which run in the derived constructor) and calls of private, protected or protected virtual methods
+	// taking such an argument. Value types, strings, literals, no arguments, public members, and code running on an
+	// instance of its own (leaf) class work.
+	static void BaseMemberUses( ScriptClass c, Dictionary<string, ScriptClass> classes, HashSet<string> enums, SuperuserEngine engine, List<CompileProblem> problems )
+	{
+		var name = c.Syntax.Identifier.ValueText;
+		var derived = classes.Values.FirstOrDefault( o => o.Base == name )?.Syntax.Identifier.ValueText;
+		if ( derived is null ) return;
+		var storage = new HashSet<string>( StringComparer.Ordinal );
+		var methods = new List<MethodDeclarationSyntax>();
+		var owner = c;
+		for ( int depth = 0; owner != null && depth < 64; depth++ )
+		{
+			foreach ( var member in owner.Syntax.Members )
+			{
+				if ( member.Modifiers.Any( SyntaxKind.PublicKeyword ) || member.Modifiers.Any( SyntaxKind.StaticKeyword ) || member.Modifiers.Any( SyntaxKind.ConstKeyword ) ) continue;
+				if ( member is FieldDeclarationSyntax field && IsReference( field.Declaration.Type, classes, enums, engine ) )
+					foreach ( var v in field.Declaration.Variables )
+					{
+						storage.Add( v.Identifier.ValueText );
+						if ( owner == c && v.Initializer is { Value: not LiteralExpressionSyntax } )
+							problems.Add( At( v, "SU_BASE_FIELD_WRITE", $"{name}.{v.Identifier.ValueText}: a non-public field's initializer runs in the derived class's constructor and fails there (SetMember '{v.Identifier.ValueText}' is unavailable on {derived}); make it a public {{ get; private set; }} property." ) );
+					}
+				else if ( member is PropertyDeclarationSyntax property && IsReference( property.Type, classes, enums, engine ) && property.AccessorList?.Accessors.Any( a => a.IsKind( SyntaxKind.SetAccessorDeclaration ) ) == true )
+					storage.Add( property.Identifier.ValueText );
+				else if ( member is MethodDeclarationSyntax method && method.ParameterList.Parameters.Any( p => p.Type != null && IsReference( p.Type, classes, enums, engine ) ) )
+					methods.Add( method );
+			}
+			owner = owner.Base != null && classes.TryGetValue( owner.Base, out var next ) ? next : null;
+		}
+
+		foreach ( var node in c.Syntax.Members.SelectMany( m => m.DescendantNodes() ) )
+		{
+			if ( node is AssignmentExpressionSyntax assignment && Own( assignment.Left ) is { } target && storage.Contains( target )
+				&& assignment.Right is not LiteralExpressionSyntax && !(assignment.Left is IdentifierNameSyntax && IsShadowed( assignment, target )) )
+				problems.Add( At( assignment, "SU_BASE_FIELD_WRITE", $"{name}: '{target}' is non-public and other classes derive from {name}: writing it on their instances fails when it runs (SetMember '{target}' is unavailable on {derived}). Make it a public {{ get; private set; }} property." ) );
+			else if ( node is InvocationExpressionSyntax call && Own( call.Expression ) is { } called )
+			{
+				var arguments = call.ArgumentList.Arguments;
+				var hit = methods.Any( m => m.Identifier.ValueText == called && m.ParameterList.Parameters.Count == arguments.Count
+					&& Enumerable.Range( 0, arguments.Count ).Any( i => arguments[i].Expression is not LiteralExpressionSyntax && m.ParameterList.Parameters[i].Type is { } type && IsReference( type, classes, enums, engine ) ) );
+				if ( hit && !c.Syntax.DescendantNodes().OfType<LocalFunctionStatementSyntax>().Any( f => f.Identifier.ValueText == called ) )
+					problems.Add( At( call, "SU_BASE_CALL", $"{name}: '{called}' is non-public, takes an object argument, and other classes derive from {name}: calling it on their instances fails when it runs (Call '{called}' is unavailable on {derived}). Make it public." ) );
+			}
+		}
+	}
+
+	// The member name of `x` or `this.x`
+	static string Own( ExpressionSyntax expression ) => expression switch
+	{
+		IdentifierNameSyntax id => id.Identifier.ValueText,
+		MemberAccessExpressionSyntax { Expression: ThisExpressionSyntax } access => access.Name.Identifier.ValueText,
+		_ => null,
+	};
+
+	// A parameter or local of that name in the enclosing method, lambda or accessor
+	static bool IsShadowed( SyntaxNode at, string name )
+	{
+		var scope = at.Ancestors().FirstOrDefault( a => a is BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or LocalFunctionStatementSyntax );
+		if ( scope is null ) return false;
+		return scope.DescendantNodes().OfType<ParameterSyntax>().Any( p => p.Identifier.ValueText == name )
+			|| scope.DescendantNodes().OfType<VariableDeclaratorSyntax>().Any( v => v.Identifier.ValueText == name );
+	}
+
+	// Whether a declared type is a reference type other than string (unknown types count as references)
+	static bool IsReference( TypeSyntax type, Dictionary<string, ScriptClass> classes, HashSet<string> enums, SuperuserEngine engine )
+	{
+		switch ( type )
+		{
+			case PredefinedTypeSyntax predefined: return predefined.Keyword.IsKind( SyntaxKind.ObjectKeyword );
+			case NullableTypeSyntax nullable: return nullable.ElementType is not PredefinedTypeSyntax && IsReference( nullable.ElementType, classes, enums, engine );
+			case ArrayTypeSyntax: return true;
+			case GenericNameSyntax: return true;
+		}
+		var name = type is QualifiedNameSyntax q ? q.Right.Identifier.ValueText : type.ToString();
+		if ( classes.ContainsKey( name ) ) return true;
+		var resolved = engine.Resolver.ResolveType( type.ToString() ) ?? engine.Resolver.ResolveType( "Sandbox." + type ) ?? engine.Resolver.ResolveType( "System." + type );
+		return resolved is null ? !enums.Contains( name ) : !resolved.IsValueType;
 	}
 
 	static string BaseName( ClassDeclarationSyntax syntax )
@@ -162,24 +247,6 @@ static class SuperuserLint
 			if ( name != null && scriptMethods.Contains( name ) ) continue;
 			problems.Add( At( method, "SU_EXPRESSION_VOID", $"{c.Syntax.Identifier.ValueText}.{method.Identifier.ValueText}: a void method whose expression body calls an engine member; give it a block body." ) );
 		}
-	}
-
-	// House rule: a protected non-virtual method of a script base class called on another instance than this one
-	static void ProtectedCalls( ScriptClass c, Dictionary<string, ScriptClass> classes, List<CompileProblem> problems )
-	{
-		var inherited = new HashSet<string>( StringComparer.Ordinal );
-		var name = c.Base;
-		for ( int depth = 0; name != null && depth < 64 && classes.TryGetValue( name, out var script ); depth++ )
-		{
-			foreach ( var m in script.Syntax.Members.OfType<MethodDeclarationSyntax>() )
-				if ( m.Modifiers.Any( SyntaxKind.ProtectedKeyword ) && !m.Modifiers.Any( SyntaxKind.VirtualKeyword ) && !m.Modifiers.Any( SyntaxKind.OverrideKeyword ) && !m.Modifiers.Any( SyntaxKind.AbstractKeyword ) )
-					inherited.Add( m.Identifier.ValueText );
-			name = script.Base;
-		}
-		if ( inherited.Count == 0 ) return;
-		foreach ( var call in c.Syntax.DescendantNodes().OfType<InvocationExpressionSyntax>() )
-			if ( call.Expression is MemberAccessExpressionSyntax { Expression: not ThisExpressionSyntax and not BaseExpressionSyntax } access && inherited.Contains( access.Name.Identifier.ValueText ) )
-				problems.Add( At( call, "SU_PROTECTED_CALL", $"{c.Syntax.Identifier.ValueText} calls the protected non-virtual {access.Name.Identifier.ValueText} on another instance; make it public or call it on this." ) );
 	}
 
 	// KeyValuePair isn't exposed to scripts: naming the type fails (SCR_TYPE), and .Key/.Value on a pair fails
