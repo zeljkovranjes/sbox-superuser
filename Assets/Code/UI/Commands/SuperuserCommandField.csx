@@ -38,6 +38,7 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 	{
 		AddClass( "player" );
 		_avatar = AddChild( new SuperuserAvatar() );
+		_avatar.AddClass( "hidden" );
 		_picker = AddChild( new SuperuserUserPicker( _argument.IsOptional ? "Optional: name or Steam ID" : "Name or Steam ID" ) );
 		System.Action<string> asked = Suggest;
 		_picker.Asked = asked;
@@ -146,7 +147,14 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 		_pickedId = parts.Length == 3 ? parts[0] : "";
 		_pickedName = parts.Length == 3 ? parts[1] : "";
 		_picker.Text = parts.Length == 3 ? parts[2] : "";
+		ShowAvatar();
+	}
+
+	// The picked player's avatar beside their name; nothing while no one is picked
+	void ShowAvatar()
+	{
 		_avatar.Show( _pickedId );
+		_avatar.SetClass( "hidden", _pickedId == "" );
 	}
 
 	/// <summary>Back to empty (a toggle off, a choice to its first).</summary>
@@ -179,7 +187,7 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 		{
 			_pickedId = "";
 			_pickedName = "";
-			_avatar.Show( "" );
+			ShowAvatar();
 		}
 		MarkPreset();
 	}
@@ -197,7 +205,7 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 		_pickedName = (name ?? "") != "" ? name : _pickedId;
 		_picker.Text = _pickedName;
 		_seen = _picker.Text;
-		_avatar.Show( _pickedId );
+		ShowAvatar();
 		MarkInvalid( false );
 	}
 

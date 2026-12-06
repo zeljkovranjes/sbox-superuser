@@ -113,6 +113,12 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 	{
 		if ( (key ?? "") == "" ) return;
 		_search.Text = "";
+		// Asked before the list was first made (the section was just built): it is picked when the list comes
+		if ( _rows.Count == 0 )
+		{
+			_selected = key;
+			return;
+		}
 		if ( Has( key ) ) Select( key, false );
 		if ( _form is not null ) _form.FocusFirst();
 	}
