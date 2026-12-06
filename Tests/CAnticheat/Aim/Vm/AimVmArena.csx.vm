@@ -15,12 +15,13 @@ public sealed class AimVmArena : Component
 	// Patrol relative to Origin (the target walks these; the shooter stands at (-900, 0))
 	static Vector3 Point( int i )
 	{
-		if ( i == 0 ) return new Vector3( 0, -420, 0 );
-		if ( i == 1 ) return new Vector3( 0, 420, 0 );
-		if ( i == 2 ) return new Vector3( 300, 700, 0 );    // behind the north wall
-		if ( i == 3 ) return new Vector3( 300, -700, 0 );   // along behind both walls
-		if ( i == 4 ) return new Vector3( -200, -300, 0 );
-		return new Vector3( 200, 250, 0 );
+		// Seen from the shooter's spot (-900, 0), the walls hide x = 650 for |y| above ~410: about half the walk
+		if ( i == 0 ) return new Vector3( 0, -260, 0 );
+		if ( i == 1 ) return new Vector3( 0, 260, 0 );
+		if ( i == 2 ) return new Vector3( 650, 520, 0 );    // behind the north wall
+		if ( i == 3 ) return new Vector3( 650, 1000, 0 );
+		if ( i == 4 ) return new Vector3( 650, -1000, 0 );  // out across the open gap and behind the south wall
+		return new Vector3( 650, -520, 0 );
 	}
 
 	const int Points = 6;
@@ -39,8 +40,8 @@ public sealed class AimVmArena : Component
 		arena.Name = "AimVmArena";
 		var component = arena.Components.Create<AimVmArena>();
 		component.Origin = origin;
-		Wall( scene, origin + new Vector3( 300, 560, 0 ), new Vector3( 40, 320, 160 ) );
-		Wall( scene, origin + new Vector3( 300, -560, 0 ), new Vector3( 40, 320, 160 ) );
+		Wall( scene, origin + new Vector3( 300, 620, 0 ), new Vector3( 40, 600, 160 ) );
+		Wall( scene, origin + new Vector3( 300, -620, 0 ), new Vector3( 40, 600, 160 ) );
 		var driver = scene.CreateObject( true );
 		driver.Name = "AimVmDriver";
 		var d = driver.Components.Create<AimVmDriver>();

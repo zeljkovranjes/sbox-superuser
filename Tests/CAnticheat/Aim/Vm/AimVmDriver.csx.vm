@@ -18,6 +18,9 @@ public sealed class AimVmDriver : Component
 	// The last shot as this machine saw it (synced back for the harness): eyes, aim ray, what the ray met
 	[Sync] public string Note { get; set; } = "";
 
+	// Mean recoil kick (degrees) forced on this machine's gun when above 0; the host sets its own copy to match
+	[Sync( SyncFlags.FromHost )] public float Kick { get; set; }
+
 	Random _random;
 	int _state;
 	double _timer;
@@ -92,6 +95,7 @@ public sealed class AimVmDriver : Component
 		if ( gun is null ) return false;
 		if ( !gun.HasPrimaryAmmo() && gun.CanReload() ) gun.Reload();
 		var ray = gun.AimRay;
+		if ( Kick > 0 && gun is BaseSandboxWeapon sandboxGun ) sandboxGun.RecoilPitch = new Vector2( -Kick * 1.3f, -Kick * 0.7f );
 		var fired = gun.FirePrimary();
 		if ( !fired ) return false;
 		Shots++;
