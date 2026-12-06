@@ -2,8 +2,10 @@
 /// Everything Superuser keeps on the host's disk, loaded across frames (<see cref="Step"/>, one stage or one reader
 /// step per call, inside the instruction budget) and saved a kind at a time (<see cref="SaveNext"/>; the large ones
 /// over several calls). A kind that can't be loaded runs on its defaults and is never saved over (its error becomes a
-/// staff warning). Records pruned from the moderation ledger go to a new archive file before the ledger that dropped
-/// them is saved, and are forgotten only once both are written.
+/// staff warning). The moderation and the ranks are sharded (<see cref="SuperuserShardedFile"/>): a save writes only
+/// the shard files that changed, one a call. Records pruned from the moderation ledger go to new archive files before
+/// the moderation that dropped them is saved, and are forgotten only once both are written. The daily backup is
+/// written a file a call too (<see cref="BackupStep"/>).
 /// </summary>
 public sealed class SuperuserData
 {
@@ -11,9 +13,14 @@ public sealed class SuperuserData
 	const int MaximumRejects = 40;
 	const int Kinds = 6;
 
+	/// <summary>Calls that finish every save at shutdown, whatever is left: every shard of both sharded kinds at their caps, plus their walks and archives.</summary>
+	public const int MaximumSaveCalls = 4 * SuperuserShardList.MaximumShards + 200;
+
 	SuperuserDocumentFile _ownersFile = SuperuserDocumentFile.OfKind( SuperuserOwnersFormat.Kind, SuperuserOwnersFormat.Schema );
-	SuperuserDocumentFile _ranksFile = SuperuserDocumentFile.OfKind( SuperuserRanksFormat.Kind, SuperuserRanksFormat.Schema );
-	SuperuserDocumentFile _moderationFile = SuperuserDocumentFile.OfKind( SuperuserModerationFormat.Kind, SuperuserModerationFormat.Schema );
+	SuperuserShardedFile _ranksFile = new SuperuserShardedFile( SuperuserRanksFormat.Kind, SuperuserRanksFormat.Schema, SuperuserRanksFormat.FirstSharded,
+		SuperuserRanksFormat.Lists );
+	SuperuserShardedFile _moderationFile = new SuperuserShardedFile( SuperuserModerationFormat.Kind, SuperuserModerationFormat.Schema,
+		SuperuserModerationFormat.FirstSharded, SuperuserModerationFormat.Lists );
 	SuperuserDocumentFile _punishmentFile = SuperuserDocumentFile.OfKind( SuperuserPunishmentFormat.Kind, SuperuserPunishmentFormat.Schema );
 	SuperuserDocumentFile _modulesFile = SuperuserDocumentFile.OfKind( SuperuserModulesFormat.Kind, SuperuserModulesFormat.Schema );
 	SuperuserRanksReader _ranksReader;
@@ -21,9 +28,16 @@ public sealed class SuperuserData
 	List<string> _warnings = new List<string>();
 	int _stage;
 	int _cursor;
-	string _archivePath;
+	long _archiveTime;
 	SuperuserModerationSave _moderationSave;
+	SuperuserRanksSave _ranksSave;
 	long _moderationStarted;
+	long _ranksStarted;
+	string _backupDay = "";
+	int _backupNext;
+	List<string> _backupNames = new List<string>();
+	List<string> _backupTexts = new List<string>();
+	List<bool> _backupOverwrite = new List<bool>();
 	long _savesStarted;
 	bool _ownersDirty;
 	bool _ranksDirty;
@@ -41,8 +55,8 @@ public sealed class SuperuserData
 
 	public bool IsLoaded => _stage >= Done;
 
-	public bool IsDirty => _ownersDirty || _ranksDirty || _moderationDirty || _moderationSave is not null || _punishmentDirty || _modulesDirty
-		|| Audit.IsDirty;
+	public bool IsDirty => _ownersDirty || _ranksDirty || _ranksSave is not null || _moderationDirty || _moderationSave is not null || _punishmentDirty
+		|| _modulesDirty || Audit.IsDirty;
 
 	public void MarkOwners() => _ownersDirty = true;
 	public void MarkRanks() => _ranksDirty = true;
@@ -60,6 +74,8 @@ public sealed class SuperuserData
 		var warnings = _warnings;
 		_warnings = new List<string>();
 		foreach ( var file in Files() ) warnings.AddRange( file.TakeWarnings() );
+		warnings.AddRange( _ranksFile.TakeWarnings() );
+		warnings.AddRange( _moderationFile.TakeWarnings() );
 		warnings.AddRange( Audit.TakeWarnings() );
 		return warnings;
 	}
@@ -112,7 +128,7 @@ public sealed class SuperuserData
 	{
 		var kinds = new List<string>();
 		for ( var kind = 0; kind < Kinds - 1; kind++ )
-			if ( IsMarked( kind ) ) kinds.Add( FileOf( kind ).Kind );
+			if ( IsMarked( kind ) ) kinds.Add( KindName( kind ) );
 		return kinds;
 	}
 
@@ -129,7 +145,12 @@ public sealed class SuperuserData
 	public long LastSaveStarted { get; private set; }
 
 	// Changed, or a save of it under way
-	bool IsChanged( int kind ) => kind == 0 ? _moderationDirty || _moderationSave is not null : IsMarked( kind );
+	bool IsChanged( int kind )
+	{
+		if ( kind == 0 ) return _moderationDirty || _moderationSave is not null;
+		if ( kind == 2 ) return _ranksDirty || _ranksSave is not null;
+		return IsMarked( kind );
+	}
 
 	bool IsMarked( int kind )
 	{
@@ -154,22 +175,22 @@ public sealed class SuperuserData
 			return failed is null ? null : "Couldn't save the audit log: " + failed;
 		}
 
-		var file = FileOf( kind );
-		if ( !file.CanWrite )
+		if ( !CanWrite( kind ) )
 		{
-			Ended( file.Kind, ++_savesStarted );
-			Clear( file.Kind );
+			Ended( KindName( kind ), ++_savesStarted );
+			Clear( KindName( kind ) );
 			if ( kind == 0 ) _moderationSave = null;
-			_warnings.Add( $"A change to the {file.Kind} data wasn't saved: Superuser won't write it ({file.Error})" );
+			if ( kind == 2 ) _ranksSave = null;
+			_warnings.Add( $"A change to the {KindName( kind )} data wasn't saved: Superuser won't write it ({ErrorOf( kind )})" );
 			return null;
 		}
 
 		if ( kind == 0 ) return SaveModeration( store, now );
-		Ended( file.Kind, ++_savesStarted );
+		if ( kind == 2 ) return SaveRanks( store );
+		Ended( KindName( kind ), ++_savesStarted );
 		switch ( kind )
 		{
 			case 1: return SaveOwners( store );
-			case 2: return Save( store, _ranksFile, SuperuserRanksFormat.Write( Ranks ), "ranks" );
 			case 3: return Save( store, _punishmentFile, SuperuserPunishmentFormat.Write( Punishment ), "punishment settings" );
 		}
 
@@ -186,58 +207,122 @@ public sealed class SuperuserData
 	public string WriteProblem( string kind )
 	{
 		for ( var index = 0; index < Kinds - 1; index++ )
-		{
-			var file = FileOf( index );
-			if ( file.Kind == kind ) return file.CanWrite ? null : $"Superuser won't write the {kind} data ({file.Error})";
-		}
-
+			if ( KindName( index ) == kind ) return CanWrite( index ) ? null : $"Superuser won't write the {kind} data ({ErrorOf( index )})";
 		return $"There is no '{kind}' data.";
 	}
 
-	SuperuserDocumentFile FileOf( int kind )
+	static string KindName( int kind )
 	{
 		switch ( kind )
 		{
-			case 0: return _moderationFile;
-			case 1: return _ownersFile;
-			case 2: return _ranksFile;
-			case 3: return _punishmentFile;
+			case 0: return SuperuserModerationFormat.Kind;
+			case 1: return SuperuserOwnersFormat.Kind;
+			case 2: return SuperuserRanksFormat.Kind;
+			case 3: return SuperuserPunishmentFormat.Kind;
 		}
 
+		return SuperuserModulesFormat.Kind;
+	}
+
+	bool CanWrite( int kind )
+	{
+		if ( kind == 0 ) return _moderationFile.CanWrite;
+		if ( kind == 2 ) return _ranksFile.CanWrite;
+		return PlainFile( kind ).CanWrite;
+	}
+
+	string ErrorOf( int kind )
+	{
+		if ( kind == 0 ) return _moderationFile.Error;
+		if ( kind == 2 ) return _ranksFile.Error;
+		return PlainFile( kind ).Error;
+	}
+
+	SuperuserDocumentFile PlainFile( int kind )
+	{
+		if ( kind == 1 ) return _ownersFile;
+		if ( kind == 3 ) return _punishmentFile;
 		return _modulesFile;
 	}
 
-	/// <summary>Writes the day's backup of every loaded kind and drops backups past their retention. Null when done, else the first problem.</summary>
-	public string Backup( SuperuserStore store, string day )
+	/// <summary>
+	/// Writes one more file of <c>day</c>'s backup (every kind as loaded or last saved; a sharded kind's shards before
+	/// its manifest, so a day with a manifest has its shards), then drops backups past their retention. True once the
+	/// day is done; problems in <see cref="BackupProblem"/>.
+	/// </summary>
+	public bool BackupStep( SuperuserStore store, string day )
 	{
-		string problem = null;
-		foreach ( var file in Files() )
+		if ( day != _backupDay ) BeginBackup( store, day );
+		if ( _backupNext < _backupNames.Count )
 		{
-			if ( file.Text is null ) continue;
-			var failed = SuperuserBackups.Write( store, day, file.Name, file.Text );
-			problem ??= failed is null ? null : $"Couldn't back up {file.Name}: {failed}";
+			var name = _backupNames[_backupNext];
+			var text = _backupTexts[_backupNext];
+			var failed = _backupOverwrite[_backupNext] ? store.Write( SuperuserBackups.Path( day, name ), text ) : SuperuserBackups.Write( store, day, name, text );
+			BackupProblem ??= failed is null ? null : $"Couldn't back up {name}: {failed}";
+			_backupNext++;
+			return false;
 		}
 
-		return problem ?? SuperuserBackups.Prune( store );
+		_backupTexts = new List<string>();
+		BackupProblem ??= SuperuserBackups.Prune( store );
+		// A day that went wrong starts over at the next call
+		if ( BackupProblem is not null ) _backupDay = "";
+		return true;
 	}
 
-	List<SuperuserDocumentFile> Files() => new List<SuperuserDocumentFile> { _ownersFile, _ranksFile, _moderationFile, _punishmentFile, _modulesFile };
+	/// <summary>The first problem of the backup <see cref="BackupStep"/> last finished or is writing; null when none.</summary>
+	public string BackupProblem { get; private set; }
+
+	// The texts as they are now: later saves don't change what this day's backup holds
+	void BeginBackup( SuperuserStore store, string day )
+	{
+		_backupDay = day;
+		_backupNext = 0;
+		BackupProblem = null;
+		_backupNames = new List<string>();
+		_backupTexts = new List<string>();
+		_backupOverwrite = new List<bool>();
+		foreach ( var file in Files() )
+			if ( file.Text is not null ) AddBackup( file.Name, file.Text, false );
+		BackupSharded( store, day, _ranksFile );
+		BackupSharded( store, day, _moderationFile );
+	}
+
+	// A day whose manifest backup exists is complete; else its shards are (re)written, then the manifest
+	void BackupSharded( SuperuserStore store, string day, SuperuserShardedFile file )
+	{
+		var manifest = file.Manifest;
+		if ( manifest.Text is null || store.Files( $"{SuperuserBackups.Folder}/{day}" ).Contains( manifest.Name + ".json" ) ) return;
+		var names = new List<string>();
+		var texts = new List<string>();
+		file.BackupShards( names, texts );
+		for ( var i = 0; i < names.Count; i++ ) AddBackup( names[i], texts[i], true );
+		AddBackup( manifest.Name, manifest.Text, true );
+	}
+
+	void AddBackup( string name, string text, bool overwrite )
+	{
+		_backupNames.Add( name );
+		_backupTexts.Add( text );
+		_backupOverwrite.Add( overwrite );
+	}
+
+	List<SuperuserDocumentFile> Files() => new List<SuperuserDocumentFile> { _ownersFile, _punishmentFile, _modulesFile };
 
 	// One step of the ledger's save (see SuperuserModerationSave); its flag is cleared when the save begins, so a change
-	// made during it is saved by the next one. Pruned records go first to an archive file named after the generation
-	// about to be saved, taken by the first save that has some to archive and kept until a save succeeds (a retry
-	// after midnight rewrites the same file); they are forgotten only once that ledger is saved too.
+	// made during it is saved by the next one. Pruned records go first to archive files named after the generation
+	// about to be saved and the day of the first save that had some to archive, kept until a save succeeds (a retry
+	// after midnight rewrites the same files); they are forgotten only once that ledger is saved too.
 	string SaveModeration( SuperuserStore store, long now )
 	{
 		if ( _moderationSave is null )
 		{
 			_moderationDirty = false;
 			_moderationStarted = ++_savesStarted;
-			if ( _archivePath is null && Ledger.PendingPruned().Count > 0 )
-				_archivePath = SuperuserStoragePaths.ModerationArchive( now, _moderationFile.NextGeneration );
+			if ( _archiveTime == 0 && Ledger.PendingPruned().Count > 0 ) _archiveTime = now;
 			try
 			{
-				_moderationSave = new SuperuserModerationSave( Ledger, _moderationFile, _archivePath );
+				_moderationSave = new SuperuserModerationSave( Ledger, _moderationFile, _archiveTime == 0 ? now : _archiveTime );
 			}
 			catch ( Exception e )
 			{
@@ -258,10 +343,39 @@ public sealed class SuperuserData
 			return failed;
 		}
 
-		_archivePath = null;
+		_archiveTime = 0;
 		if ( save.Archived == 0 ) return null;
 		var refused = Ledger.ConfirmArchived( save.Archived );
 		return refused is null ? null : "The moderation archive couldn't be confirmed: " + refused;
+	}
+
+	// One step of the ranks' save (see SuperuserRanksSave), flagged like the ledger's
+	string SaveRanks( SuperuserStore store )
+	{
+		if ( _ranksSave is null )
+		{
+			_ranksDirty = false;
+			_ranksStarted = ++_savesStarted;
+			try
+			{
+				_ranksSave = new SuperuserRanksSave( Ranks, _ranksFile );
+			}
+			catch ( Exception e )
+			{
+				_ranksDirty = true;
+				Ended( SuperuserRanksFormat.Kind, _ranksStarted );
+				return "Couldn't save the ranks: " + e.Message;
+			}
+		}
+
+		var save = _ranksSave;
+		var failed = save.Step( store );
+		if ( failed is null && !save.IsDone ) return null;
+		_ranksSave = null;
+		Ended( SuperuserRanksFormat.Kind, _ranksStarted );
+		if ( failed is null ) return null;
+		_ranksDirty = true;
+		return failed;
 	}
 
 	string SaveOwners( SuperuserStore store )
@@ -338,15 +452,19 @@ public sealed class SuperuserData
 		}
 	}
 
-	SuperuserRanksReader RanksReader() => _ranksFile.Document is null ? null : new SuperuserRanksReader( _ranksFile.Document.Data );
+	SuperuserRanksReader RanksReader() => _ranksFile.Data is null ? null : new SuperuserRanksReader( _ranksFile );
 
-	SuperuserModerationReader ModerationReader() => _moderationFile.Document is null ? null : new SuperuserModerationReader( _moderationFile.Document.Data );
+	SuperuserModerationReader ModerationReader() => _moderationFile.Data is null ? null : new SuperuserModerationReader( _moderationFile );
 
 	bool StepRanks( SuperuserStore store, long now )
 	{
 		if ( _ranksReader is null ) return true;
 		if ( !_ranksReader.Step() ) return false;
-		if ( _ranksReader.Error is null ) Ranks = _ranksReader.Ranks;
+		if ( _ranksReader.Error is null )
+		{
+			Ranks = _ranksReader.Ranks;
+			_ranksDirty = _ranksFile.NeedsSave;
+		}
 		else if ( _ranksFile.Reject( store, _ranksReader.Error, now ) )
 		{
 			_ranksReader = RanksReader();
@@ -354,6 +472,7 @@ public sealed class SuperuserData
 		}
 
 		_ranksReader = null;
+		_ranksFile.Loaded();
 		return true;
 	}
 
@@ -361,7 +480,11 @@ public sealed class SuperuserData
 	{
 		if ( _moderationReader is null ) return true;
 		if ( !_moderationReader.Step() ) return false;
-		if ( _moderationReader.Error is null ) Ledger = _moderationReader.Ledger;
+		if ( _moderationReader.Error is null )
+		{
+			Ledger = _moderationReader.Ledger;
+			_moderationDirty = _moderationFile.NeedsSave;
+		}
 		else if ( _moderationFile.Reject( store, _moderationReader.Error, now ) )
 		{
 			_moderationReader = ModerationReader();
@@ -369,6 +492,7 @@ public sealed class SuperuserData
 		}
 
 		_moderationReader = null;
+		_moderationFile.Loaded();
 		return true;
 	}
 
@@ -409,7 +533,7 @@ public sealed class SuperuserData
 	// A kind left without a good copy runs on its defaults and refuses every save: say so once
 	void Unsaveable()
 	{
-		foreach ( var file in Files() )
-			if ( !file.CanWrite ) _warnings.Add( $"Superuser is running without saved {file.Kind} data and won't save it: {file.Error}" );
+		for ( var kind = 0; kind < Kinds - 1; kind++ )
+			if ( !CanWrite( kind ) ) _warnings.Add( $"Superuser is running without saved {KindName( kind )} data and won't save it: {ErrorOf( kind )}" );
 	}
 }
