@@ -1,0 +1,347 @@
+/// <summary>
+/// The admin menu's root panel (it covers the screen): one centred main window with the SUPERUSER mark top-left, the
+/// section rail on its left and the current section beside it, plus any sections popped out into their own windows.
+/// Built the first time an admin opens the menu (<see cref="Build"/>), never for anyone else. Open, it takes the mouse
+/// (the cursor shows) and the game keeps the keyboard; closed, unpinned windows leave the panel tree (nothing costs a
+/// frame) and pinned ones stay on screen, ignoring the mouse. Remembers the section, the popped-out windows and the
+/// windows' places (<see cref="SuperuserUiMemory"/>, <see cref="SuperuserWindow"/>).
+/// </summary>
+public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
+{
+	const string StyleSheetPath = "/Code/UI/Menu/SuperuserMenu.scss";
+	const string MainPlace = "superuser/windows/menu.json";
+	const string SectionKey = "menu/section";
+	const string PoppedKey = "menu/popped";
+	const string ReduceMotionKey = "menu/reduce-motion";
+	const int MostSlots = 32;
+	const int MostPending = 16;
+
+	List<SuperuserMenuSlot> _slots = new List<SuperuserMenuSlot>();
+	List<int> _pending = new List<int>();
+	SuperuserTooltip _tooltip;
+	SuperuserWindow _main;
+	SuperuserMenuRail _rail;
+	Sandbox.UI.Panel _area;
+	Sandbox.UI.Panel _away;
+	SuperuserIconButton _popOut;
+	string _current = "";
+	int _dataVersion = -1;
+
+	/// <summary>Where the menu's data comes from (set before the first frame; never null).</summary>
+	public SuperuserMenuData Data { get; set; } = new SuperuserMenuData();
+
+	/// <summary>Whether the frame was built (an admin opened it once).</summary>
+	public bool Built { get; private set; }
+
+	/// <summary>Whether the menu is open (the main window shown, the mouse taken).</summary>
+	public bool IsOpen { get; private set; }
+
+	/// <summary>The section in the main window ("" before it is built).</summary>
+	public string Current => _current;
+
+	public SuperuserMenuRoot()
+	{
+		_tooltip = SuperuserUiRoot.Prepare( this );
+		StyleSheet.Load( StyleSheetPath );
+		AddClass( "superuser-menu" );
+		System.Action back = () => { Back(); };
+		AddEventListener( "onescape", back );
+	}
+
+	/// <summary>Builds the frame: finds the sections, makes the main window and the rail, and puts back the remembered section and popped-out windows.</summary>
+	public void Build()
+	{
+		if ( Built ) return;
+		Built = true;
+		SetClass( "reduce-motion", SuperuserUiMemory.GetFlag( ReduceMotionKey, false ) );
+		_slots = SuperuserMenuDiscovery.Sections( MostSlots );
+		BuildMain();
+		_rail.Fill( _slots );
+		RefreshAllowed();
+		var popped = SuperuserUiMemory.Get( PoppedKey, "" ).Split( ',' );
+		for ( int i = 0; i < popped.Length && i < MostSlots; i++ )
+			if ( popped[i] != "" ) PopOut( popped[i] );
+		var wanted = SuperuserUiMemory.Get( SectionKey, "home" );
+		Show( Allowed( wanted ) ? wanted : FirstInMain() );
+	}
+
+	void BuildMain()
+	{
+		_main = AddChild( new SuperuserWindow( "Superuser", MainPlace, 640f, 420f, 980f, 620f, true ) );
+		_main.AddClass( "menu-main" );
+		_main.Body.AddClass( "flush" );
+		System.Action close = () => { SetOpen( false ); };
+		_main.AddClose( close );
+		// The mark sits before the wordmark (the window's title) on its title bar
+		var bar = _main.Tools.Parent;
+		var mark = bar.AddChild<Sandbox.UI.Panel>( "brand-mark" );
+		bar.SetChildIndex( mark, 1 );
+		System.Action palette = () => { TogglePalette(); };
+		_main.Tools.AddChild( new SuperuserIconButton( "search", "Search sections, players, commands and settings", "Ctrl+K", palette ) );
+		System.Action popOut = () => { PopOut( _current ); };
+		_popOut = _main.Tools.AddChild( new SuperuserIconButton( "pop-out", "Pop out: this section in its own window", "", popOut ) );
+		var row = _main.Body.AddChild<Sandbox.UI.Panel>( "menu-row" );
+		System.Action<string> pick = id => { Go( id, "" ); };
+		_rail = row.AddChild( new SuperuserMenuRail( pick ) );
+		_area = row.AddChild<Sandbox.UI.Panel>( "menu-area" );
+	}
+
+	/// <summary>Opens or closes the menu: every window hears it; closing writes what was remembered.</summary>
+	public void SetOpen( bool open )
+	{
+		if ( open && !Built ) Build();
+		if ( IsOpen == open ) return;
+		IsOpen = open;
+		SetClass( "open", open );
+		if ( !open ) SuperuserLayer.CloseTop( this );
+		if ( _main is not null ) _main.SetMenuOpen( open );
+		for ( int i = 0; i < _slots.Count; i++ )
+			if ( _slots[i].PoppedOut ) _slots[i].Window.SetMenuOpen( open );
+		if ( !open ) SuperuserUiMemory.Flush( true );
+	}
+
+	/// <summary>Once a frame (the menu's component): sections on screen update, answers to requests show, the rail follows the data.</summary>
+	public void Frame()
+	{
+		if ( !Built ) return;
+		var version = Data.Version();
+		if ( version != _dataVersion )
+		{
+			_dataVersion = version;
+			RefreshAllowed();
+		}
+		for ( int i = 0; i < _slots.Count; i++ ) FrameSlot( _slots[i] );
+		Answers();
+		if ( IsOpen ) _tooltip.Follow();
+		SuperuserUiMemory.Flush( false );
+	}
+
+	// A section is on screen while the menu is open and it is the main window's or popped out, and while it is
+	// pinned with the menu closed: it hears Shown/Hidden on each change and Update every frame on screen
+	void FrameSlot( SuperuserMenuSlot slot )
+	{
+		var popped = slot.PoppedOut;
+		var onScreen = slot.Body is not null && (IsOpen ? popped || slot.Id == _current : popped && slot.Window.IsPinned);
+		if ( onScreen != slot.Showing )
+		{
+			slot.Showing = onScreen;
+			if ( onScreen ) SuperuserMenuDiscovery.Call( slot, "shown" );
+			else SuperuserMenuDiscovery.Call( slot, "hidden" );
+		}
+		if ( onScreen ) SuperuserMenuDiscovery.Call( slot, "update" );
+	}
+
+	/// <summary>Shows <paramref name="id"/> and in it <paramref name="key"/> (its window brought to the front when popped out).</summary>
+	public void Go( string id, string key )
+	{
+		var slot = Find( id );
+		if ( slot is null || !slot.Allowed ) return;
+		Show( id );
+		if ( (key ?? "") != "" ) SuperuserMenuDiscovery.Open( slot, key );
+	}
+
+	// The main window shows the section; a popped-out one comes to the front instead
+	void Show( string id )
+	{
+		var slot = Find( id );
+		if ( slot is null ) return;
+		if ( slot.PoppedOut )
+		{
+			Front( slot.Window );
+			return;
+		}
+		var old = Find( _current );
+		if ( old is not null && old.Id != id && !old.PoppedOut && old.Body is not null ) old.Body.Parent = null;
+		_current = id;
+		if ( _away is not null ) _away.Parent = null;
+		if ( !SuperuserMenuDiscovery.Ensure( slot ) ) return;
+		if ( slot.Body.Parent is null ) slot.Body.Parent = _area;
+		SuperuserMotion.FadeIn( slot.Body );
+		_rail.Mark( _current, _slots );
+		_popOut.SetEnabled( true, "" );
+		SuperuserUiMemory.Set( SectionKey, id );
+	}
+
+	/// <summary>Moves section <paramref name="id"/> into its own window (its panel moves, nothing is rebuilt); its place, size and pin are remembered.</summary>
+	public void PopOut( string id )
+	{
+		var slot = Find( id );
+		if ( slot is null || slot.PoppedOut || !slot.Allowed || !SuperuserMenuDiscovery.Ensure( slot ) ) return;
+		var section = slot.Section;
+		var window = new SuperuserWindow( slot.Section.Title(), "superuser/windows/" + id + ".json", 360f, 240f, section.PopWidth(), section.PopHeight(), true );
+		window.AddClass( "menu-popped" );
+		window.AddClass( "menu-window-" + id );
+		window.Body.AddClass( "flush" );
+		AddChild( window );
+		System.Action close = () => { BringBack( id ); };
+		window.AddClose( close );
+		window.SetMenuOpen( IsOpen );
+		slot.Window = window;
+		slot.Body.Parent = window.Body;
+		SuperuserMotion.FadeIn( slot.Body );
+		if ( id == _current ) ShowAway( slot );
+		_rail.Mark( _current, _slots );
+		RememberPopped();
+	}
+
+	/// <summary>Closes section <paramref name="id"/>'s own window (it unpins) and shows the section in the main window again.</summary>
+	public void BringBack( string id )
+	{
+		var slot = Find( id );
+		if ( slot is null || !slot.PoppedOut ) return;
+		var window = slot.Window;
+		window.SetPinned( false );
+		slot.Body.Parent = null;
+		slot.Window = null;
+		window.Delete( true );
+		RememberPopped();
+		if ( IsOpen ) Show( id );
+		else if ( _current == id ) _current = "";
+		_rail.Mark( _current, _slots );
+	}
+
+	// The main window's section went into its own window: the main window says so, with a way to bring it back
+	void ShowAway( SuperuserMenuSlot slot )
+	{
+		if ( _away is null )
+		{
+			_away = new Sandbox.UI.Panel();
+			_away.AddClass( "menu-away" );
+		}
+		_away.DeleteChildren( true );
+		_away.AddChild( new Sandbox.UI.Label( slot.Section.Title() + " is in its own window." ) ).AddClass( "menu-away-text" );
+		var id = slot.Id;
+		var actions = _away.AddChild<Sandbox.UI.Panel>( "menu-away-actions" );
+		System.Action front = () => { Go( id, "" ); };
+		actions.AddChild( new SuperuserButton( "Show it", "secondary", front ) );
+		System.Action back = () => { BringBack( id ); };
+		actions.AddChild( new SuperuserButton( "Bring it back here", "ghost", back ) );
+		_away.Parent = _area;
+		_popOut.SetEnabled( false, "This section is already in its own window." );
+	}
+
+	void RememberPopped()
+	{
+		var text = "";
+		for ( int i = 0; i < _slots.Count; i++ )
+			if ( _slots[i].PoppedOut ) text += (text == "" ? "" : ",") + _slots[i].Id;
+		SuperuserUiMemory.Set( PoppedKey, text );
+	}
+
+	/// <summary>
+	/// Escape, one level at a time: the top popup, else the front section's own level (a detail, a search), else the
+	/// menu closes.
+	/// </summary>
+	public void Back()
+	{
+		if ( !IsOpen ) return;
+		if ( SuperuserLayer.CloseTop( this ) ) return;
+		var slot = FrontSlot();
+		if ( slot is not null && slot.Showing && SuperuserMenuDiscovery.Back( slot ) ) return;
+		SetOpen( false );
+	}
+
+	// The section in the front window: the last window among the root's children draws on top
+	SuperuserMenuSlot FrontSlot()
+	{
+		for ( int i = ChildrenCount - 1; i >= 0; i-- )
+		{
+			var child = GetChild( i, false );
+			if ( child is null || !child.HasClass( "superuser-window" ) ) continue;
+			if ( child.HasClass( "menu-main" ) ) return Find( _current );
+			for ( int s = 0; s < _slots.Count; s++ )
+				if ( _slots[s].PoppedOut && child.HasClass( "menu-window-" + _slots[s].Id ) ) return _slots[s];
+		}
+		return Find( _current );
+	}
+
+	void Front( Sandbox.UI.Panel window )
+	{
+		SetChildIndex( window, ChildrenCount - 1 );
+	}
+
+	/// <summary>Opens the command palette (Ctrl+K), or closes it when it is open.</summary>
+	public void TogglePalette()
+	{
+		if ( !IsOpen ) return;
+		if ( SuperuserMenuPalette.CloseOpen( this ) ) return;
+		SuperuserMenuPalette.Open( this );
+	}
+
+	/// <summary>Asks the host to run <paramref name="commandLine"/>: a pending toast now, its answer when it comes.</summary>
+	public void Run( string commandLine )
+	{
+		var request = Data.Run( commandLine );
+		if ( request == 0 )
+		{
+			SuperuserToasts.Show( this, "Couldn't send " + commandLine, "error", "", null );
+			return;
+		}
+		if ( _pending.Count >= MostPending ) _pending.RemoveAt( 0 );
+		_pending.Add( request );
+		SuperuserToasts.ShowReplacing( this, "request-" + request, "Running " + commandLine, "info", "", null );
+	}
+
+	// Answers that came: each pending toast gives way to its outcome
+	void Answers()
+	{
+		for ( int i = _pending.Count - 1; i >= 0; i-- )
+		{
+			var result = Data.Result( _pending[i] );
+			if ( result is not null && result.State == "pending" ) continue;
+			var request = _pending[i];
+			_pending.RemoveAt( i );
+			if ( result is null ) continue;
+			var ok = result.State == "ok";
+			SuperuserToasts.ShowReplacing( this, "request-" + request, result.Text, ok ? "ok" : "error", "", null );
+		}
+	}
+
+	/// <summary>Turns reduced motion on or off for the whole menu; kept.</summary>
+	public void SetReduceMotion( bool on )
+	{
+		SetClass( "reduce-motion", on );
+		SuperuserUiMemory.SetFlag( ReduceMotionKey, on );
+	}
+
+	// Which sections the admin may see now; the main window leaves one that was taken away
+	void RefreshAllowed()
+	{
+		var changed = false;
+		for ( int i = 0; i < _slots.Count; i++ )
+		{
+			var allowed = SuperuserMenuDiscovery.Allowed( _slots[i], Data );
+			if ( allowed == _slots[i].Allowed ) continue;
+			_slots[i].Allowed = allowed;
+			changed = true;
+			if ( !allowed && _slots[i].PoppedOut ) BringBack( _slots[i].Id );
+		}
+		if ( !changed ) return;
+		_rail.Mark( _current, _slots );
+		if ( _current != "" && !Allowed( _current ) ) Show( FirstInMain() );
+	}
+
+	bool Allowed( string id )
+	{
+		var slot = Find( id );
+		return slot is not null && slot.Allowed;
+	}
+
+	// The first section the admin may see that isn't in its own window
+	string FirstInMain()
+	{
+		for ( int i = 0; i < _slots.Count; i++ )
+			if ( _slots[i].Allowed && !_slots[i].PoppedOut ) return _slots[i].Id;
+		return "";
+	}
+
+	/// <summary>The sections, in rail order (the menu's own list: read it, never change it).</summary>
+	public List<SuperuserMenuSlot> Slots => _slots;
+
+	SuperuserMenuSlot Find( string id )
+	{
+		for ( int i = 0; i < _slots.Count; i++ )
+			if ( _slots[i].Id == id ) return _slots[i];
+		return null;
+	}
+}
