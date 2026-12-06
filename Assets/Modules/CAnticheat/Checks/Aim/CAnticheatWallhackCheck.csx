@@ -17,7 +17,8 @@ public sealed class CAnticheatWallhackCheck : CAnticheatCheck
 	const double Range = 4000;
 	const double Radius = 16;
 	const double Height = 72;
-	const int MostOthers = 64;
+	// Looker-other pairs judged a tick (each: two seeks, at most two traces)
+	const int MostPairs = 32;
 
 	CAnticheatAimSight _sight = new CAnticheatAimSight();
 	Dictionary<string, int> _now = new Dictionary<string, int>();
@@ -25,6 +26,18 @@ public sealed class CAnticheatWallhackCheck : CAnticheatCheck
 	Dictionary<string, int> _band = new Dictionary<string, int>();
 	long _allNow;
 	long _allPast;
+	// Where the pair walk stands, and the looker it is on
+	int _looker;
+	int _other;
+	bool _lookerReady;
+	bool _lookerOk;
+	CAnticheatHistory _history;
+	PlayerController _controller;
+	Vector3 _eye;
+	double _pitch;
+	double _yaw;
+	double _at;
+	string _id = "";
 
 	public override string Id() => "wallhack";
 	public override string Title() => "ESP / wallhack";
@@ -45,43 +58,75 @@ public sealed class CAnticheatWallhackCheck : CAnticheatCheck
 	{
 		var now = RealTime.Now;
 		var scene = Game.ActiveScene;
+		if ( scene is null ) return;
 		_sight.Refresh( scene, now );
-		_sight.Round( Connection.All.Count, budget );
-		var index = 0;
-		foreach ( var player in Connection.All )
-			if ( _sight.Picks( index++ ) ) Look( scene, player, now );
-		_sight.Next();
+		var players = Connection.All;
+		var count = players.Count;
+		if ( count < 2 ) return;
+		// A budget of pairs (looker, other), not of lookers: the work grows with the square of the players, so each tick
+		// takes the next MostPairs pairs and the next tick resumes where this one stopped
+		var pairs = 0;
+		for ( int visited = 0; visited < count * count && pairs < MostPairs; visited++ )
+		{
+			if ( _other >= count )
+			{
+				_other = 0;
+				_looker++;
+				_lookerReady = false;
+			}
+
+			if ( _looker >= count )
+			{
+				_looker = 0;
+				_lookerReady = false;
+			}
+
+			var other = players[_other++];
+			var player = players[_looker];
+			if ( other.Id == player.Id ) continue;
+			if ( !_lookerReady )
+			{
+				_lookerReady = true;
+				_lookerOk = Prepare( player );
+			}
+
+			if ( !_lookerOk ) continue;
+			pairs++;
+			Pair( scene, player, other );
+		}
 	}
 
-	void Look( Scene scene, Connection player, double now )
+	// The looker's eyes, view and the moment of what they saw, kept while their pairs are judged
+	bool Prepare( Connection player )
 	{
-		if ( scene is null || !Watching( player ) ) return;
-		var history = History( player ) as CAnticheatHistory;
-		var controller = _sight.Controller( player );
-		if ( history is null || history.Ticks == 0 || _sight.Seated( controller ) ) return;
-		var eye = new Vector3( history.TickX( 0 ), history.TickY( 0 ), history.TickZ( 0 ) + (float)_sight.EyeHeight( controller ) );
-		var pitch = history.TickPitch( 0 );
-		var yaw = history.TickYaw( 0 );
+		if ( !Watching( player ) ) return false;
+		_history = History( player ) as CAnticheatHistory;
+		_controller = _sight.Controller( player );
+		if ( _history is null || _history.Ticks == 0 || _controller is null || _sight.Seated( _controller ) ) return false;
+		_eye = new Vector3( _history.TickX( 0 ), _history.TickY( 0 ), _history.TickZ( 0 ) + (float)_sight.EyeHeight( _controller ) );
+		_pitch = _history.TickPitch( 0 );
+		_yaw = _history.TickYaw( 0 );
 		// The view is the player's a moment ago; what they saw of others is that much older again
-		var at = history.TickTime( 0 ) - CAnticheatAimSight.Lag - player.Ping / 1000.0;
-		var id = player.SteamId.ToString();
-		var others = 0;
-		foreach ( var other in Connection.All )
-		{
-			if ( other.Id == player.Id || ++others > MostOthers ) continue;
-			var target = History( other ) as CAnticheatHistory;
-			var body = _sight.Controller( other );
-			if ( target is null || body is null || !target.Seek( at ) ) continue;
-			var nowX = target.SeekX;
-			var nowY = target.SeekY;
-			var nowZ = target.SeekZ;
-			var onNow = CAnticheatAim.Beside( eye.x, eye.y, eye.z, pitch, yaw, nowX, nowY, nowZ, Radius, Height ) <= Cone;
-			var onPast = target.Seek( at - Past ) && CAnticheatAim.Beside( eye.x, eye.y, eye.z, pitch, yaw, target.SeekX, target.SeekY, target.SeekZ, Radius, Height ) <= Cone;
-			if ( onNow == onPast ) continue;
-			var feet = new Vector3( nowX, nowY, nowZ );
-			if ( eye.Distance( feet ) > Range || Seen( scene, controller, body, eye, feet ) ) continue;
-			Count( player, id, onNow );
-		}
+		_at = _history.TickTime( 0 ) - CAnticheatAimSight.Lag - player.Ping / 1000.0;
+		_id = player.SteamId.ToString();
+		return true;
+	}
+
+	void Pair( Scene scene, Connection player, Connection other )
+	{
+		var target = History( other ) as CAnticheatHistory;
+		var body = _sight.Controller( other );
+		if ( target is null || body is null || !target.Seek( _at ) ) return;
+		var nowX = target.SeekX;
+		var nowY = target.SeekY;
+		var nowZ = target.SeekZ;
+		var eye = _eye;
+		var onNow = CAnticheatAim.Beside( eye.x, eye.y, eye.z, _pitch, _yaw, nowX, nowY, nowZ, Radius, Height ) <= Cone;
+		var onPast = target.Seek( _at - Past ) && CAnticheatAim.Beside( eye.x, eye.y, eye.z, _pitch, _yaw, target.SeekX, target.SeekY, target.SeekZ, Radius, Height ) <= Cone;
+		if ( onNow == onPast ) return;
+		var feet = new Vector3( nowX, nowY, nowZ );
+		if ( eye.Distance( feet ) > Range || Seen( scene, _controller, body, eye, feet ) ) return;
+		Count( player, _id, onNow );
 	}
 
 	// A clear line from the eyes to the other's head or chest
@@ -150,6 +195,9 @@ public sealed class CAnticheatWallhackCheck : CAnticheatCheck
 		_now.Clear();
 		_past.Clear();
 		_band.Clear();
+		_history = null;
+		_controller = null;
+		_lookerReady = false;
 		_allNow = 0;
 		_allPast = 0;
 	}
