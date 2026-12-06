@@ -10,11 +10,11 @@ public static class SuperuserDefaultRanks
 			.Allow( SuperuserPermissions.Kick ).Allow( SuperuserPermissions.Warn ).Allow( SuperuserPermissions.Unwarn ).Allow( SuperuserPermissions.Note )
 			.Allow( SuperuserPermissions.Gag )
 			.Allow( SuperuserPermissions.Ungag ).Allow( SuperuserPermissions.ReportsRead )
-			.Allow( SuperuserPermissions.ReportsHandle ) );
+			.Allow( SuperuserPermissions.ReportsHandle ).Allow( SuperuserPermissions.PlayersView ) );
 		ranks.AddGroup( new SuperuserGroup( "admin", 50 ).Inherit( "moderator" )
 			.Allow( SuperuserPermissions.Ban ).Allow( SuperuserPermissions.Unban ).Allow( SuperuserPermissions.History ).Allow( SuperuserPermissions.Ip )
 			.Allow( SuperuserPermissions.EvasionReview ).Allow( SuperuserPermissions.SettingsEdit )
-			.Allow( SuperuserPermissions.PrefixesManage ).Allow( SuperuserPermissions.RanksManage ) );
+			.Allow( SuperuserPermissions.PrefixesManage ).Allow( SuperuserPermissions.RanksManage ).Allow( SuperuserPermissions.ModulesView ) );
 		return ranks;
 	}
 }

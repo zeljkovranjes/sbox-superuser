@@ -30,7 +30,7 @@ public static class SuperuserMenuParts
 		if ( Add( message, subscriber, "problems", Problems( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "activity", Activity( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "commands", SuperuserMenuCommandsJson.Catalog( state, id ) ) ) any = true;
-		if ( Add( message, subscriber, "modules", Modules( state ) ) ) any = true;
+		if ( Add( message, subscriber, "modules", Modules( state, id ) ) ) any = true;
 		if ( Add( message, subscriber, "logs", Logs( state, menu, id ) ) ) any = true;
 		if ( Add( message, subscriber, "versions", Versions( menu ) ) ) any = true;
 		if ( !any ) return null;
@@ -91,7 +91,7 @@ public static class SuperuserMenuParts
 		foreach ( var problem in state.Menu.ModuleProblems() )
 		{
 			if ( problems.Count >= MostProblems ) break;
-			if ( problem.Permission == "" || state.Has( id, problem.Permission ) )
+			if ( problem.Permission == "" ? state.SeesPlayers( id ) : state.Has( id, problem.Permission ) )
 				problems.Add( Problem( problem.Id, problem.Severity, problem.Title, problem.Detail, problem.Section, problem.Key ) );
 		}
 
@@ -140,7 +140,7 @@ public static class SuperuserMenuParts
 	}
 
 	// Every module, briefly (the rail shows a running module's section)
-	static JsonArray Modules( SuperuserHostState state )
+	static JsonArray Modules( SuperuserHostState state, string id )
 	{
 		var modules = new JsonArray();
 		foreach ( var entry in state.Modules.Entries() )
@@ -151,11 +151,17 @@ public static class SuperuserMenuParts
 			json["version"] = JsonValue.Create( entry.Version );
 			json["author"] = JsonValue.Create( entry.Author );
 			json["running"] = JsonValue.Create( entry.IsRunning );
-			json["problem"] = JsonValue.Create( entry.IsRunning || entry.State == "stopped" || entry.State == "disabled" ? "" : entry.Reason );
+			// Why a module isn't running only to who may see the modules; the rail needs only its section
+			json["problem"] = JsonValue.Create( !SeesModules( state, id ) || entry.IsRunning || entry.State == "stopped" || entry.State == "disabled" ? "" : entry.Reason );
 			modules.Add( json );
 		}
 
 		return modules;
+	}
+
+	static bool SeesModules( SuperuserHostState state, string id )
+	{
+		return state.Resolver.RankGroup( id ) == SuperuserGroup.OwnerId || state.Has( id, SuperuserPermissions.ModulesManage ) || state.Has( id, SuperuserPermissions.ModulesView );
 	}
 
 	// [{"list","version"}], in a fixed order so an unchanged set compares equal

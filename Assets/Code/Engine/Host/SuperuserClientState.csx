@@ -69,7 +69,13 @@ public sealed class SuperuserClientState
 	/// <summary>Menu data from the host (only staff get any); kept until the menu's feed takes it.</summary>
 	public void Menu( string json )
 	{
-		if ( json is null || json.Length > SuperuserMenuHost.MaximumMessage ) return;
+		if ( json is null ) return;
+		if ( json.Length > SuperuserMenuHost.MaximumMessage )
+		{
+			Log.Warning( $"Superuser: menu data from the host was {json.Length} characters, over {SuperuserMenuHost.MaximumMessage}; dropped." );
+			return;
+		}
+
 		_menu.Add( json );
 		if ( _menu.Count > KeptMenu ) _menu.RemoveAt( 0 );
 	}

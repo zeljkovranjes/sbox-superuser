@@ -62,14 +62,17 @@ public static class SuperuserMenuPlayerLists
 		json["staff"] = JsonValue.Create( state.IsStaff( id ) );
 		json["online"] = JsonValue.Create( online );
 		json["warnings"] = JsonValue.Create( state.Has( actor, SuperuserPermissions.History ) ? state.Data.Ledger.WarningPoints( id, 0 ) : -1 );
+		// A ban's facts only to who may see bans; a gag's reason and actor only to who may see gags (that a player is gagged, every machine knows)
 		var ban = state.Data.Ledger.Active( id, SuperuserModerationKind.Ban, now );
 		var gag = state.Data.Ledger.Active( id, SuperuserModerationKind.VoiceGag, now );
-		json["banned"] = JsonValue.Create( ban is not null );
-		json["banEnds"] = JsonValue.Create( ban is null ? 0 : SuperuserMenuJson.Ticks( ban.Expires ) );
-		json["banBy"] = JsonValue.Create( ban is null ? "" : SuperuserMenuJson.Name( state, ban.Actor ) );
+		var bans = SuperuserMenuLists.SeesBans( state, actor );
+		var gags = SuperuserMenuLists.SeesGags( state, actor );
+		json["banned"] = JsonValue.Create( bans && ban is not null );
+		json["banEnds"] = JsonValue.Create( !bans || ban is null ? 0 : SuperuserMenuJson.Ticks( ban.Expires ) );
+		json["banBy"] = JsonValue.Create( !bans || ban is null ? "" : SuperuserMenuJson.Name( state, ban.Actor ) );
 		json["gagged"] = JsonValue.Create( gag is not null );
-		json["gagEnds"] = JsonValue.Create( gag is null ? 0 : SuperuserMenuJson.Ticks( gag.Expires ) );
-		json["gagBy"] = JsonValue.Create( gag is null ? "" : SuperuserMenuJson.Name( state, gag.Actor ) );
+		json["gagEnds"] = JsonValue.Create( !gags || gag is null ? 0 : SuperuserMenuJson.Ticks( gag.Expires ) );
+		json["gagBy"] = JsonValue.Create( !gags || gag is null ? "" : SuperuserMenuJson.Name( state, gag.Actor ) );
 		Actions( state, actor, id, online, ban is not null, gag is not null, json );
 		return json;
 	}
@@ -125,8 +128,8 @@ public static class SuperuserMenuPlayerLists
 		var ban = state.Data.Ledger.Active( steamId, SuperuserModerationKind.Ban, now );
 		var gag = state.Data.Ledger.Active( steamId, SuperuserModerationKind.VoiceGag, now );
 		var restrictions = new JsonArray();
-		if ( ban is not null ) restrictions.Add( SuperuserMenuJson.Record( state, ban, now ) );
-		if ( gag is not null ) restrictions.Add( SuperuserMenuJson.Record( state, gag, now ) );
+		if ( ban is not null && SuperuserMenuLists.SeesBans( state, actor ) ) restrictions.Add( SuperuserMenuJson.Record( state, ban, now ) );
+		if ( gag is not null && SuperuserMenuLists.SeesGags( state, actor ) ) restrictions.Add( SuperuserMenuJson.Record( state, gag, now ) );
 		json["restrictions"] = restrictions;
 		Actions( state, actor, steamId, connection is not null, ban is not null, gag is not null, json );
 		return SuperuserMenuJson.One( json );

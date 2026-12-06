@@ -41,6 +41,8 @@ public sealed class SuperuserHostState
 	Dictionary<string, Connection> _online = new Dictionary<string, Connection>();
 	// Connections the modules were told joined (OnJoin), so each gets exactly one OnLeave
 	HashSet<string> _joined = new HashSet<string>();
+	// The online players by Steam ID, kept with _online, so a lookup is one step
+	Dictionary<string, Connection> _players = new Dictionary<string, Connection>();
 	// Per connection: the catalog the player confirmed receiving, and the one sent and not yet confirmed (with its number and time)
 	Dictionary<string, string> _catalogs = new Dictionary<string, string>();
 	Dictionary<string, string> _catalogSent = new Dictionary<string, string>();
@@ -115,7 +117,6 @@ public sealed class SuperuserHostState
 		}
 
 		Save( host, now );
-		Menu.Update( this, host );
 		// Every change so far is in the documents: the journal files that held them can go
 		if ( !_data.IsDirty && _journal.Waiting > 0 ) _journal.Drain( _store, Now() );
 		// The audit log is on disk: a replay after a crash won't log what the waiting files hold again
@@ -131,6 +132,8 @@ public sealed class SuperuserHostState
 			_backupAt = now;
 			Backup( host );
 		}
+
+		Menu.Update( this, host );
 
 		if ( _data.HasWarnings )
 			foreach ( var warning in _data.TakeWarnings() ) NotifyStaff( host, warning );
@@ -178,6 +181,8 @@ public sealed class SuperuserHostState
 			seen.Add( key );
 			if ( _online.ContainsKey( key ) ) continue;
 			_online[key] = connection;
+			var joined = PlayerId( connection );
+			if ( joined is not null ) _players[joined] = connection;
 			Joined( host, connection );
 		}
 
@@ -242,6 +247,7 @@ public sealed class SuperuserHostState
 	void Left( Connection connection )
 	{
 		var key = connection.Id.ToString();
+		ForgetPlayer( key );
 		_limiter.Forget( key );
 		_answered.Forget( key );
 		ForgetCatalog( key );
@@ -274,12 +280,23 @@ public sealed class SuperuserHostState
 		return SuperuserSteamId.IsValid( id ) ? id : null;
 	}
 
+	// By connection, not Steam ID: a departure found by polling has lost its Steam ID
+	void ForgetPlayer( string connectionId )
+	{
+		string found = null;
+		foreach ( var pair in _players )
+		{
+			if ( pair.Value.Id.ToString() != connectionId ) continue;
+			found = pair.Key;
+			break;
+		}
+		if ( found is not null ) _players.Remove( found );
+	}
+
 	/// <summary>The online player with this Steam ID, or null.</summary>
 	public Connection FindPlayer( string steamId )
 	{
-		foreach ( var connection in _online.Values )
-			if ( PlayerId( connection ) == steamId ) return connection;
-		return null;
+		return steamId is not null && _players.ContainsKey( steamId ) ? _players[steamId] : null;
 	}
 
 	/// <summary>The online players' connections (a copy).</summary>
@@ -352,8 +369,8 @@ public sealed class SuperuserHostState
 	public bool Has( string actor, string permission ) => _resolver is not null && _resolver.Explain( actor, permission ).IsAllowed;
 
 	/// <summary>
-	/// Whether the player holds any staff permission (anything beyond what every player has: help, their own results,
-	/// reporting, the evasion bypass). Only staff get the admin menu's data.
+	/// Whether the player is staff: an owner, or holding one of Superuser's staff keys, a server setting's key, or a
+	/// key a module uses for one of its menu lists. Only staff get the admin menu's data.
 	/// </summary>
 	public bool IsStaff( string steamId )
 	{
@@ -365,12 +382,30 @@ public sealed class SuperuserHostState
 		return false;
 	}
 
+	/// <summary>The staff keys change (a module registered or dropped a menu list).</summary>
+	public void StaffKeysChanged()
+	{
+		_staffKeys = null;
+	}
+
 	List<string> StaffKeys()
 	{
-		var keys = new List<string>();
+		var keys = SuperuserPermissions.Staff();
 		foreach ( var key in KnownPermissions() )
-			if ( key != SuperuserPermissions.Help && key != SuperuserPermissions.ResultsOwn && key != SuperuserPermissions.Report && key != SuperuserPermissions.EvasionBypass ) keys.Add( key );
+			if ( key.StartsWith( "admin.settings." ) && !keys.Contains( key ) ) keys.Add( key );
+		foreach ( var key in Menu.ListPermissions() )
+			if ( key != "" && !keys.Contains( key ) ) keys.Add( key );
 		return keys;
+	}
+
+	/// <summary>Whether the player may see players and profiles (admin.players.view or any player action); owners may.</summary>
+	public bool SeesPlayers( string steamId )
+	{
+		if ( _resolver is null || steamId is null ) return false;
+		if ( _resolver.RankGroup( steamId ) == SuperuserGroup.OwnerId ) return true;
+		foreach ( var key in SuperuserPermissions.PlayerViewers() )
+			if ( Has( steamId, key ) ) return true;
+		return false;
 	}
 
 	/// <summary>Every permission key known now: Superuser's and the running modules' (a copy).</summary>
