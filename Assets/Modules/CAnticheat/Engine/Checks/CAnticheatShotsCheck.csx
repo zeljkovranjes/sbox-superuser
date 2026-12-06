@@ -2,8 +2,9 @@
 /// Shot validation: in s&amp;box a player's machine decides where its bullets hit and claims each hit to the host, which
 /// applies the damage. This check holds every claimed hit against what the host knows before the damage lands: the
 /// claimed origin against where the shooter was (allowing for their ping), the distance against the gun's range, the
-/// path against walls, the damage against the gun's own, the hits per second against its fire rate, and the place hit
-/// against where the victim was within the shooter's ping (backtrack). Blocking cancels the hit.
+/// path against walls, the place hit against where the victim was within the shooter's ping (backtrack), and for the
+/// weapons statistics judge (Sandbox's own guns) the damage against the gun's own and the hits per second against its
+/// fire rate: an addon gun may pass its own damage, pellets and timing to each shot. Blocking cancels the hit.
 /// </summary>
 public sealed class CAnticheatShotsCheck : CAnticheatCheck
 {
@@ -24,7 +25,7 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 	public override string Id() => "shots";
 	public override string Title() => "Shot validation";
 	public override string Description() => "Hits that can't have happened: fired from somewhere the shooter wasn't, beyond the gun's range, through walls, harder or faster than the gun shoots, or on a spot the victim had already left (backtrack).";
-	public override string Blind() => "Shots that miss (only hits are claimed), hits on players in god mode (the game drops them before any check hears them), melee damage and swing speed, explosives and projectiles, shots through doors, props and glass (only the map's walls count), and a cheater who stays within the slack.";
+	public override string Blind() => "Damage and fire rate of addon guns (only the weapons statistics judge are held to their config), shots that miss (only hits are claimed), hits on players in god mode (the game drops them before any check hears them), melee damage and swing speed, explosives and projectiles, shots through doors, props and glass (only the map's walls count), and a cheater who stays within the slack.";
 
 	public override void Define()
 	{
@@ -43,7 +44,7 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 	public override void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
 		var info = e.DamageInfo;
-		if ( info is null || e.Cancelled || info.IsExplosion || info.Weapon is null || !info.Weapon.IsValid() ) return;
+		if ( info is null || e.Cancelled || info.Weapon is null || !info.Weapon.IsValid() || (info.Tags is not null && info.Tags.Has( "explosion" )) ) return;
 		var weapon = info.Weapon.GetComponent<BaseCombatWeapon>( true );
 		// Only a weapon a player's machine controls sends claims; the host's own hits (seats, NPCs) are its own
 		var shooter = weapon is null ? null : weapon.Network.Owner;
@@ -51,12 +52,14 @@ public sealed class CAnticheatShotsCheck : CAnticheatCheck
 		var now = RealTime.Now;
 		var rewind = Math.Clamp( (double)shooter.Ping / 1000.0, 0.0, MostPing ) + Number( "rewind" ) / 1000.0;
 		var melee = info.Tags is not null && info.Tags.Has( "melee" );
+		// Damage and fire rate only for the judged (stock) guns: addon guns set both per shot
+		var judged = !melee && WeaponJudged( info.Weapon );
 		var facts = new CAnticheatFacts();
 		var reason = Origin( shooter, weapon, info, now, rewind, facts )
 			?? Range( weapon, info, melee, facts )
 			?? Walls( info, e.Victim, facts )
-			?? (melee ? null : Damage( weapon, info, facts ))
-			?? (melee ? null : Rate( shooter, weapon, info, now, facts ))
+			?? (judged ? Damage( weapon, info, facts ) : null)
+			?? (judged ? Rate( shooter, weapon, info, now, facts ) : null)
 			?? Rewound( e.Victim, info, now, rewind, facts );
 		if ( reason is null ) return;
 		facts.Text( "weapon", info.Weapon.Name );

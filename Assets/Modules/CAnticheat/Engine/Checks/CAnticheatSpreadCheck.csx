@@ -39,7 +39,7 @@ public sealed class CAnticheatSpreadCheck : CAnticheatCheck
 	public override void OnDamaging( Component.IDamageable.DamageEvent e )
 	{
 		var info = e.DamageInfo;
-		if ( info is null || e.Cancelled || info.IsExplosion || info.Weapon is null || !info.Weapon.IsValid() ) return;
+		if ( info is null || e.Cancelled || info.Weapon is null || !info.Weapon.IsValid() || (info.Tags is not null && info.Tags.Has( "explosion" )) ) return;
 		if ( info.Tags is not null && info.Tags.Has( "melee" ) ) return;
 		var weapon = info.Weapon.GetComponent<BaseCombatWeapon>( true );
 		var shooter = weapon is null ? null : weapon.Network.Owner;
