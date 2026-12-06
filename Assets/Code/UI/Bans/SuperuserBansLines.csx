@@ -23,13 +23,10 @@ public static class SuperuserBansLines
 		return clean == "" ? line : line + " " + clean;
 	}
 
-	/// <summary>A reason fit for one command line: control characters become spaces, trimmed, at most a record's reason length.</summary>
-	public static string Clean( string text )
+	// A reason on one line (SuperuserMenuLines.Clean), trimmed, at most a moderation record's reason length
+	static string Clean( string text )
 	{
-		if ( string.IsNullOrWhiteSpace( text ) ) return "";
-		var fitted = new StringBuilder();
-		var length = Math.Min( text.Length, SuperuserModerationRecord.MaximumReasonLength );
-		for ( int i = 0; i < length; i++ ) fitted.Append( char.IsControl( text[i] ) ? ' ' : text[i] );
-		return fitted.ToString().Trim();
+		var clean = SuperuserMenuLines.Clean( text ).Trim();
+		return clean.Length > SuperuserModerationRecord.MaximumReasonLength ? clean.Substring( 0, SuperuserModerationRecord.MaximumReasonLength ).Trim() : clean;
 	}
 }
