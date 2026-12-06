@@ -13,6 +13,7 @@ public sealed class SuperuserSettings
 	Dictionary<Guid, string> _players = new Dictionary<Guid, string>();
 	string _gameText;
 	List<JsonObject> _gameSettings = new List<JsonObject>();
+	string _gameError = "";
 
 	public SuperuserSettingRegistry Registry => _registry;
 
@@ -54,8 +55,7 @@ public sealed class SuperuserSettings
 	/// <summary>The game's settings as its adapter lists them ({"key","title",...} objects), read again when they changed.</summary>
 	public List<JsonObject> GameSettings( SuperuserHost host )
 	{
-		var adapter = host is null ? null : host.Adapter;
-		var text = adapter is null ? "" : adapter.GameSettings() ?? "";
+		var text = AdapterSettings( host );
 		if ( text == _gameText ) return _gameSettings;
 		_gameText = text;
 		_gameSettings = new List<JsonObject>();
@@ -75,6 +75,26 @@ public sealed class SuperuserSettings
 		}
 
 		return _gameSettings;
+	}
+
+	// The adapter is the game's code: when it throws, its settings are left out (logged once per new error) and the
+	// rest (ranks, owners, commands, modules' settings) carries on without them
+	string AdapterSettings( SuperuserHost host )
+	{
+		var adapter = host is null ? null : host.Adapter;
+		if ( adapter is null ) return "";
+		try
+		{
+			var text = adapter.GameSettings() ?? "";
+			_gameError = "";
+			return text;
+		}
+		catch ( Exception e )
+		{
+			if ( e.Message != _gameError ) Log.Warning( "Superuser: the game's adapter couldn't list its settings, so they are left out: " + e.Message );
+			_gameError = e.Message;
+			return "";
+		}
 	}
 
 	/// <summary>One of the game's settings by key, or null.</summary>
