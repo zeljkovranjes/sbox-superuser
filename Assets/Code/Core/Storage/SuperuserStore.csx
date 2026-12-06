@@ -22,4 +22,7 @@ public class SuperuserStore
 
 	/// <summary>Removes a folder and everything in it; false when it couldn't.</summary>
 	public virtual bool DeleteFolder( string folder ) => false;
+
+	/// <summary>A file's size in bytes; 0 when it doesn't exist or can't be read.</summary>
+	public virtual long Size( string path ) => 0;
 }
