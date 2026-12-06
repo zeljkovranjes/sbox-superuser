@@ -62,6 +62,7 @@ public sealed class SuperuserPlayerCommandsFires
 			emitter.Target = player.Body;
 		flames.Enabled = true;
 		if ( Networking.IsActive ) flames.NetworkSpawn();
+		_ids.Add( steamId );
 		_flames.Add( flames );
 		_bodies.Add( player );
 		_until.Add( until );
