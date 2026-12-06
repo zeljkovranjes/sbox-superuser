@@ -42,11 +42,12 @@ public sealed class SuperuserPager : Sandbox.UI.Panel
 		_next.SetEnabled( Page < Count - 1, "This is the last page" );
 
 		_numbers.DeleteChildren( true );
-		// The first, the last, and the current one with its neighbours; a gap is three drawn 2px squares
+		// The first, the last, and the current one with its neighbours; a gap is three drawn 2px squares, never in
+		// place of a single page (that page shows instead)
 		var last = -1;
 		for ( int i = 0; i < Count; i++ )
 		{
-			var near = i == 0 || i == Count - 1 || Math.Abs( i - Page ) <= 1;
+			var near = Listed( i, Page, Count ) || (Listed( i - 1, Page, Count ) && Listed( i + 1, Page, Count ));
 			if ( !near ) continue;
 
 			if ( last >= 0 && i - last > 1 )
@@ -65,6 +66,9 @@ public sealed class SuperuserPager : Sandbox.UI.Panel
 			last = i;
 		}
 	}
+
+	// Whether page i is listed for its own sake: the first, the last, or beside the current one
+	static bool Listed( int i, int page, int count ) => i == 0 || i == count - 1 || Math.Abs( i - page ) <= 1;
 
 	/// <summary>Turns to a page and tells <see cref="Changed"/>.</summary>
 	public void Turn( int page )
