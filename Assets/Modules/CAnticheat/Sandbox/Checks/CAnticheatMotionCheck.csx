@@ -13,7 +13,8 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	const double HeldSeconds = 2;
 
 	// Public properties with private setters, made on first use: Breen refuses a base method writing a private field of a
-	// derived instance, and base field initializers (see CAnticheatCheck)
+	// derived instance, and base field initializers (see CAnticheatCheck). Its helpers are protected virtual: Breen refuses
+	// a base method calling the base's private ones on a derived instance ("Call 'Held' is unavailable", VM 2026-12-06).
 
 	/// <summary>The players this tick (reused).</summary>
 	public List<Player> Players { get; private set; }
@@ -34,7 +35,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	public bool StaffSeen { get; private set; }
 	public double StaffAt { get; private set; }
 
-	void Ready()
+	protected virtual void Ready()
 	{
 		if ( Players is not null ) return;
 		Players = new List<Player>();
@@ -85,7 +86,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	}
 
 	// The roots every physgun holds or pulls right now (once a tick, not once a player)
-	void Held( Scene scene )
+	protected virtual void Held( Scene scene )
 	{
 		HeldRoots.Clear();
 		foreach ( var gun in scene.GetAllComponents<Physgun>() )
@@ -95,7 +96,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		}
 	}
 
-	bool Excused( string id, Connection owner, Player player, double now )
+	protected virtual bool Excused( string id, Connection owner, Player player, double now )
 	{
 		// Seated: Sandbox parents a sitting player to the seat, so their body is no longer a root object
 		var seated = player.GameObject.Root.Id.ToString() != player.GameObject.Id.ToString() || (player.Driving is not null && player.Driving.IsValid());
@@ -107,7 +108,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		return seated || held || shared || (ExcusedUntil.ContainsKey( id ) && now < ExcusedUntil[id]);
 	}
 
-	void Excuse( string id, double until )
+	protected virtual void Excuse( string id, double until )
 	{
 		Ready();
 		if ( !ExcusedUntil.ContainsKey( id ) || ExcusedUntil[id] < until ) ExcusedUntil[id] = until;
