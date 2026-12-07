@@ -195,7 +195,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		_steamId.Text = restriction.SteamId;
 		_shortId.Text = restriction.ShortId != "" ? "#" + restriction.ShortId : "";
 		_shortId.SetClass( "hidden", restriction.ShortId == "" );
-		_shortId.Tooltip = restriction.Id != "" ? "Punishment ID: " + restriction.Id : null;
+		_shortId.Tooltip = restriction.Id != "" ? "Punishment ID: " + restriction.Id : "";
 		_shortId.TooltipClass = "superuser-tooltip";
 		_ip.SetClass( "hidden", !restriction.Ip );
 		_reason.Text = restriction.Reason;
@@ -229,7 +229,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 			}
 			var edit = edits[index];
 			line.Text = SuperuserModerationMenu.FormatEdit( edit.Field, edit.From, edit.To, edit.ActorName );
-			line.Tooltip = edit.AtTicks > 0 ? SuperuserLogsTime.Exact( edit.AtTicks ) : null;
+			line.Tooltip = edit.AtTicks > 0 ? SuperuserLogsTime.Exact( edit.AtTicks ) : "";
 			line.RemoveClass( "hidden" );
 		}
 	}

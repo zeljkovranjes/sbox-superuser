@@ -31,7 +31,7 @@ public sealed class SuperuserButton : Sandbox.UI.Panel
 	{
 		_enabled = enabled;
 		SetClass( "disabled", !enabled );
-		Tooltip = enabled ? null : reason;
+		Tooltip = enabled ? "" : reason ?? "";
 	}
 
 	/// <summary>Does what a click does, when enabled (probes).</summary>

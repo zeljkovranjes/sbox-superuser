@@ -60,7 +60,7 @@ public sealed class SuperuserTableIconCell : Sandbox.UI.Panel
 				_tones[i] = tone;
 			}
 			var tip = i < tipParts.Length ? tipParts[i] : "";
-			icon.Tooltip = tip == "" ? null : tip;
+			icon.Tooltip = tip;
 		}
 	}
 }

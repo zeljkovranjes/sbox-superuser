@@ -345,7 +345,7 @@ public sealed class SuperuserTooltip : Sandbox.UI.Panel
 		if ( string.IsNullOrWhiteSpace( before ) ) tip = _clipFull;
 		else if ( before.Contains( _clipFull ) ) tip = before;
 		else tip = _clipFull + "\n" + before;
-		if ( (object)_clipOwner.Tooltip != (object)tip ) _clipOwner.Tooltip = tip;
+		if ( (object)_clipOwner.Tooltip != (object)tip ) _clipOwner.Tooltip = tip ?? "";
 		_clipTip = tip;
 	}
 
@@ -369,7 +369,7 @@ public sealed class SuperuserTooltip : Sandbox.UI.Panel
 	// Gives the panel its own tooltip back, if this one is still the one it has
 	void PutBack()
 	{
-		if ( _clipTip is not null && _clipOwner.IsValid() && (object)_clipOwner.Tooltip == (object)_clipTip ) _clipOwner.Tooltip = _clipBefore;
+		if ( _clipTip is not null && _clipOwner.IsValid() && (object)_clipOwner.Tooltip == (object)_clipTip ) _clipOwner.Tooltip = _clipBefore ?? "";
 		_clipTip = null;
 		_clipBefore = null;
 	}
