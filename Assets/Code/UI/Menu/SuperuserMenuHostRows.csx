@@ -194,6 +194,20 @@ public static class SuperuserMenuHostRows
 		return evidence;
 	}
 
+	public static SuperuserMenuReport Report( JsonObject json )
+	{
+		var report = new SuperuserMenuReport();
+		report.Id = Text( json, "id" );
+		report.ShortId = Text( json, "shortId" );
+		report.ReporterSteamId = Text( json, "reporterSteamId" );
+		report.ReporterName = Text( json, "reporterName" );
+		report.TargetSteamId = Text( json, "targetSteamId" );
+		report.TargetName = Text( json, "targetName" );
+		report.Text = Text( json, "text" );
+		report.CreatedTicks = Long( json, "created" );
+		return report;
+	}
+
 	public static SuperuserMenuRank Rank( JsonObject json )
 	{
 		var rank = new SuperuserMenuRank();

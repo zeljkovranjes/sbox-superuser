@@ -41,6 +41,7 @@ public static class SuperuserMenuHostPages
 			case "notes": return SuperuserMenuHostRows.Record( json );
 			case "linked": return SuperuserMenuHostRows.Linked( json );
 			case "evidence": return SuperuserMenuHostRows.Evidence( json );
+			case "reports": return SuperuserMenuHostRows.Report( json );
 			case "ranks":
 			case "rank": return SuperuserMenuHostRows.Rank( json );
 			case "members":
