@@ -42,7 +42,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 	float _tickedAt = -100f;
 
 	public override string Id() => "players";
-	public override string Title() => "Players";
+	public override string Title() => SuperuserLocale.Text( "Players" );
 	public override string Permission() => string.Join( "|", SuperuserPermissions.PlayerViewers() );
 	public override string Icon() => "person";
 	public override int Order() => 10;
@@ -82,15 +82,15 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		SuperuserIcons.Add( well, "search" );
 		_search = well.AddChild( new SuperuserTextField() );
 		_search.AddClass( "superuser-search" );
-		_search.Placeholder = "Name or Steam ID";
+		_search.Placeholder = SuperuserLocale.Text( "Name or Steam ID" );
 		_search.MaxLength = SuperuserMenuQuery.MostSearch;
-		well.Tooltip = "Search by name or Steam ID (Ctrl+F). A full Steam ID opens that player, online or not.";
+		well.Tooltip = SuperuserLocale.Text( "Search by name or Steam ID (Ctrl+F). A full Steam ID opens that player, online or not." );
 		System.Func<string, bool> keys = SearchKey;
 		_search.Keys = keys;
 		_mode = bar.AddChild( new SuperuserSegmented() );
 		_mode.AddClass( "players-mode" );
-		_onlineCount = Count( _mode.Add( "players", "Online", "", "Players on the server now" ) );
-		_recentCount = Count( _mode.Add( "recent", "Recently left", "", "Players who left lately: ban, warn or note them by Steam ID" ) );
+		_onlineCount = Count( _mode.Add( "players", SuperuserLocale.Text( "Online" ), "", SuperuserLocale.Text( "Players on the server now" ) ) );
+		_recentCount = Count( _mode.Add( "recent", SuperuserLocale.Text( "Recently left" ), "", SuperuserLocale.Text( "Players who left lately: ban, warn or note them by Steam ID" ) ) );
 		System.Action<string> picked = mode => { ShowMode( mode ); };
 		_mode.Changed = picked;
 	}
@@ -107,15 +107,15 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 	SuperuserTable Table( string last, float lastWidth, string empty )
 	{
 		var table = new SuperuserTable();
-		table.AddPlayerColumn( "Player", 0f, false );
-		table.AddColumn( "Rank", 130f, false, false );
-		table.AddColumn( "Steam ID", 150f, false, false );
-		table.AddIconColumn( "State", 72f, false );
-		table.AddColumn( "Warnings", 80f, false, true );
-		if ( last == "Online" ) table.AddColumn( "Ping", 52f, false, true );
-		table.AddColumn( last, lastWidth, false, true );
+		table.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 0f, false );
+		table.AddColumn( SuperuserLocale.Text( "Rank" ), 130f, false, false );
+		table.AddColumn( SuperuserLocale.Text( "Steam ID" ), 150f, false, false );
+		table.AddIconColumn( SuperuserLocale.Text( "State" ), 72f, false );
+		table.AddColumn( SuperuserLocale.Text( "Warnings" ), 80f, false, true );
+		if ( last == "Online" ) table.AddColumn( SuperuserLocale.Text( "Ping" ), 52f, false, true );
+		table.AddColumn( SuperuserLocale.Text( last ), lastWidth, false, true );
 		table.SetQuiet( last == "Online" ? 6 : 5 );
-		table.Empty = empty;
+		table.Empty = SuperuserLocale.Text( empty );
 		System.Action<string> menu = key => { RowMenu( key ); };
 		table.RowMenu = menu;
 		System.Action<string> activated = key => { Open( key ); };
@@ -179,7 +179,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		if ( tick ) _tickedAt = RealTime.Now;
 		_shownStamp = _page.Stamp;
 		if ( _query.List == "recent" ) _recentCount.Text = _page.Count.ToString();
-		Current().Empty = _page.State == "failed" ? _page.Problem : _query.Search != "" ? "Nobody matches \"" + _query.Search + "\"" : _query.List == "recent" ? "Nobody left lately" : "Nobody is online";
+		Current().Empty = _page.State == "failed" ? _page.Problem : _query.Search != "" ? SuperuserLocale.Format( "Nobody matches \"{0}\"", _query.Search ) : SuperuserLocale.Text( _query.List == "recent" ? "Nobody left lately" : "Nobody is online" );
 		Fill();
 		_pager.Set( _page.Query.Page, Math.Max( 1, _page.Pages ) );
 	}

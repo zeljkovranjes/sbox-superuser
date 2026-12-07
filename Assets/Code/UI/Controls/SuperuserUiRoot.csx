@@ -13,6 +13,7 @@ public static class SuperuserUiRoot
 	{
 		root.StyleSheet.Load( StyleSheetPath );
 		root.AddClass( "superuser-ui" );
+		root.SetClass( "locale-cjk", SuperuserLocale.NeedsCjkFont() );
 		return root.AddChild( new SuperuserTooltip() );
 	}
 }

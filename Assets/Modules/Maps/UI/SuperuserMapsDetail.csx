@@ -28,7 +28,7 @@ public sealed class SuperuserMapsDetail : Sandbox.UI.Panel
 	public SuperuserMapsDetail( System.Action change, System.Action favourite )
 	{
 		AddClass( "maps-detail" );
-		_empty = AddChild( new Sandbox.UI.Label( "Pick a map to see it here." ) );
+		_empty = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Pick a map to see it here." ) ) );
 		_empty.AddClass( "maps-quiet" );
 		_card = AddChild<Sandbox.UI.Panel>( "maps-detail-card" );
 		_thumb = _card.AddChild<Sandbox.UI.Panel>( "maps-detail-thumb" );
@@ -41,8 +41,8 @@ public sealed class SuperuserMapsDetail : Sandbox.UI.Panel
 		_ident = SuperuserText.Clip( _card.AddChild( new Sandbox.UI.Label( "" ) ) );
 		_ident.AddClass( "maps-detail-ident" );
 		var actions = _card.AddChild<Sandbox.UI.Panel>( "maps-detail-actions" );
-		_change = actions.AddChild( new SuperuserButton( "Change map", "primary", change ) );
-		_favourite = actions.AddChild( new SuperuserButton( "Favourite", "secondary", favourite ) );
+		_change = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Change map" ), "primary", change ) );
+		_favourite = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Favourite" ), "secondary", favourite ) );
 		_card.SetClass( "hidden", true );
 	}
 
@@ -70,11 +70,11 @@ public sealed class SuperuserMapsDetail : Sandbox.UI.Panel
 			else _thumb.Style.SetBackgroundImage( _thumbShown );
 		}
 
-		_change.Text = current ? "Restart" : "Change map";
-		_change.SetEnabled( !busy, "A map change is under way" );
+		_change.Text = SuperuserLocale.Text( current ? "Restart" : "Change map" );
+		_change.SetEnabled( !busy, SuperuserLocale.Text( "A map change is under way" ) );
 		if ( !busy ) _change.Tooltip = current ? "/restart" : "/map " + map.Ident;
 		_favourite.SetClass( "hidden", !mayFavourite );
-		_favourite.Text = favourite ? "Unfavourite" : "Favourite";
+		_favourite.Text = SuperuserLocale.Text( favourite ? "Unfavourite" : "Favourite" );
 		_favourite.Tooltip = (favourite ? "/unfavouritemap " : "/favouritemap ") + map.Ident;
 	}
 

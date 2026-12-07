@@ -35,11 +35,11 @@
 
 .superuser-field
 {
+	flex-shrink: 0;
 	height: $row;
 	padding: 0 8px;
 	background-color: $bg-well;
 	transition: background-color $t-hover $ease-out;
-
 	&:hover { background-color: $bg-well-hover; }
 	&:focus { outline: 1px solid $focus-ring; }
 	&.invalid { outline: 1px solid $red; }
@@ -75,10 +75,11 @@
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		overflow: hidden;
+
+		&.superuser-cjk { font-family: $font-cjk; }
 	}
 
 	&.mono .text { font-family: $font-ui; font-size: $fs-label; letter-spacing: 0.04em; }
-
 	.chevron { width: 12px; height: 12px; font-size: 12px; opacity: 0.6; }
 
 	&:hover .field, &.open .field { background-color: $bg-well-hover; }
@@ -180,6 +181,8 @@
 	.track
 	{
 		position: relative;
+		flex-direction: row;
+		align-items: center;
 		width: 30px;
 		height: 16px;
 		flex-shrink: 0;
@@ -189,13 +192,13 @@
 
 	.knob
 	{
-		position: absolute;
+		position: relative;
 		left: 2px;
-		top: 2px;
 		width: 12px;
 		height: 12px;
+		flex-shrink: 0;
 		background-color: $text-2;
-		transition: transform 120ms $ease-out, background-color $t-hover $ease-out;
+		transition: left 120ms $ease-out, background-color $t-hover $ease-out;
 	}
 
 	// The full focus ring round the switch
@@ -217,7 +220,7 @@
 	&.on
 	{
 		.track { background-color: #b8bac2; }
-		.knob { background-color: $on-light; transform: translateX( 14px ); }
+		.knob { background-color: $on-light; left: 16px; }
 		&:hover .track { background-color: #c8cad0; }
 	}
 

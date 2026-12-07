@@ -84,8 +84,8 @@ public static class SuperuserCommandCompleter
 		var command = Command( line, data );
 		if ( command is null ) return "";
 		if ( command.Name == SuperuserMenuCommand.Name && result.ArgumentIndex == 1 ) return "menukey";
+		if ( SuperuserLocale.IsEnabled() && command.Name == SuperuserLocalizationCommand.Name && result.ArgumentIndex == 0 ) return "language";
 		var arguments = command.Arguments;
-		if ( result.ArgumentIndex >= arguments.Count ) return "";
 		var kind = arguments[result.ArgumentIndex].Kind;
 		if ( kind == SuperuserArgumentKind.Player ) return "player";
 		return kind == SuperuserArgumentKind.Duration ? "duration" : "";
@@ -102,6 +102,7 @@ public static class SuperuserCommandCompleter
 		}
 		else if ( kind == "duration" ) row.Sub = Words( value );
 		else if ( kind == "menukey" ) row.Sub = SuperuserMenuCommand.KeyHint( value );
+		else if ( kind == "language" ) row.Sub = SuperuserLocalizationCommand.LanguageHint( value );
 	}
 
 	/// <summary>A duration in words: "30m" → "30 minutes", "perm" → "For good"; "" for anything else.</summary>
@@ -109,9 +110,8 @@ public static class SuperuserCommandCompleter
 	{
 		var duration = SuperuserDuration.Parse( value );
 		if ( duration is null ) return "";
-		if ( duration.IsPermanent ) return "For good";
+		if ( duration.IsPermanent ) return SuperuserLocale.Text( "For good" );
 		var seconds = duration.Seconds;
-		if ( seconds % SuperuserDuration.Week == 0 ) return Count( seconds / SuperuserDuration.Week, "week" );
 		if ( seconds % SuperuserDuration.Day == 0 ) return Count( seconds / SuperuserDuration.Day, "day" );
 		if ( seconds % SuperuserDuration.Hour == 0 ) return Count( seconds / SuperuserDuration.Hour, "hour" );
 		if ( seconds % SuperuserDuration.Minute == 0 ) return Count( seconds / SuperuserDuration.Minute, "minute" );
@@ -131,6 +131,7 @@ public static class SuperuserCommandCompleter
 
 	static SuperuserCommandDescriptor Named( SuperuserMenuData data, string name )
 	{
+		if ( data.IsAdmin() && SuperuserLocale.IsEnabled() && name == SuperuserLocalizationCommand.Name ) return SuperuserLocalizationCommand.Descriptor();
 		var commands = data.Commands();
 		for ( int i = 0; i < commands.Count && i < SuperuserCompletion.MaximumCommands; i++ )
 			if ( commands[i].Answers( name ) ) return commands[i];

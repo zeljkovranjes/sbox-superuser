@@ -25,7 +25,7 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 		AddClass( "ranks-settings" );
 		AddClass( "superuser-scroll" );
 		var rank = AddChild( new SuperuserPropertySection( "Rank", true ) );
-		_immunity = rank.Add( new SuperuserPropertyRow( "Immunity", "rank-immunity" ) );
+		_immunity = rank.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Immunity" ), "rank-immunity" ) );
 		_immunity.SetTip( "0-99. Staff can only act on players whose rank is lower than their own; owners are 100.\n/group immunity <rank> <0-99>" );
 		var slider = _immunity.AddSlider();
 		slider.Min = 0f;
@@ -34,7 +34,7 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 		slider.Decimals = 0;
 		System.Action<float> moved = value => { _movedAt = RealTime.Now; };
 		slider.Changed = moved;
-		var inherits = rank.Add( new SuperuserPropertyRow( "Inherits", "rank-parents" ) );
+		var inherits = rank.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Inherits" ), "rank-parents" ) );
 		inherits.SetTip( "It has every permission these ranks have, unless it denies one itself.\n/group parents <rank> <ranks|none>" );
 		_parents = inherits.AddControl( new Sandbox.UI.Panel() );
 		_parents.AddClass( "ranks-parents" );
@@ -44,11 +44,11 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 		_addParent.Changed = added;
 		var limits = AddChild( new SuperuserPropertySection( "Limits", true ) );
 		limits.SetTip( "The longest punishment this rank may give. Owners and holders of admin.limits.bypass have none." );
-		_ban = Limit( limits, "Longest ban", "ban" );
-		_gag = Limit( limits, "Longest gag", "gag" );
+		_ban = Limit( limits, SuperuserLocale.Text( "Longest ban" ), "ban" );
+		_gag = Limit( limits, SuperuserLocale.Text( "Longest gag" ), "gag" );
 		var end = AddChild<Sandbox.UI.Panel>( "ranks-delete" );
 		System.Action delete = DeleteRank;
-		_delete = end.AddChild( new SuperuserButton( "Delete rank", "destructive", delete ) );
+		_delete = end.AddChild( new SuperuserButton( SuperuserLocale.Text( "Delete rank" ), "destructive", delete ) );
 	}
 
 	SuperuserPropertyRow Limit( SuperuserPropertySection section, string title, string kind )
@@ -126,7 +126,7 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 			chip.AddChild( new SuperuserIconButton( "close", "Stop inheriting " + _context.Title( parent ), "", drop ) );
 		}
 		_addParent.ClearChoices();
-		_addParent.Add( "", rank.Parents.Count == 0 ? "Inherit a rank" : "Add" );
+		_addParent.Add( "", SuperuserLocale.Text( rank.Parents.Count == 0 ? "Inherit a rank" : "Add" ) );
 		for ( int i = 0; i < ranks.Count && i < SuperuserRanksRules.MostRanks; i++ )
 		{
 			var other = ranks[i];

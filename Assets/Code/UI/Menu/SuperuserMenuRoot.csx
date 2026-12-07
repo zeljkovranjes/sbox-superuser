@@ -252,16 +252,16 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		mark.AddClass( "brand-mark" );
 		bar.SetChildIndex( mark, 1 );
 		System.Action palette = () => { TogglePalette(); };
-		_main.Tools.AddChild( new SuperuserIconButton( "search", "Search sections, players, commands and settings", "Ctrl+K", palette ) );
+		_main.Tools.AddChild( new SuperuserIconButton( "search", SuperuserLocale.Text( "Search sections, players, commands and settings" ), "Ctrl+K", palette ) );
 		System.Action popOut = () => { PopOut( _current ); };
-		_popOut = _main.Tools.AddChild( new SuperuserIconButton( "pop-out", "Pop out: this section in its own window", "", popOut ) );
+		_popOut = _main.Tools.AddChild( new SuperuserIconButton( "pop-out", SuperuserLocale.Text( "Pop out: this section in its own window" ), "", popOut ) );
 		var row = _main.Body.AddChild<Sandbox.UI.Panel>( "menu-row" );
 		System.Action<string> pick = id => { Go( id, "" ); };
 		_rail = row.AddChild( new SuperuserMenuRail( pick ) );
 		_area = row.AddChild<Sandbox.UI.Panel>( "menu-area" );
 		// Opened before the section was ready: said quietly until it shows
 		_preparing = _area.AddChild<Sandbox.UI.Panel>( "menu-state" );
-		_preparing.AddChild( new Sandbox.UI.Label( "Preparing" ) ).AddClass( "menu-state-text" );
+		_preparing.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Preparing" ) ) ).AddClass( "menu-state-text" );
 	}
 
 	/// <summary>Opens or closes the menu: every window hears it; closing writes what was remembered.</summary>
@@ -452,15 +452,15 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			_away.AddClass( "menu-away" );
 		}
 		_away.DeleteChildren( true );
-		_away.AddChild( new Sandbox.UI.Label( slot.Section.Title() + " is in its own window." ) ).AddClass( "menu-away-text" );
+		_away.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "{0} is in its own window.", slot.Section.Title() ) ) ).AddClass( "menu-away-text" );
 		var id = slot.Id;
 		var actions = _away.AddChild<Sandbox.UI.Panel>( "menu-away-actions" );
 		System.Action front = () => { Go( id, "" ); };
-		actions.AddChild( new SuperuserButton( "Show it", "secondary", front ) );
+		actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Show it" ), "secondary", front ) );
 		System.Action back = () => { BringBack( id ); };
-		actions.AddChild( new SuperuserButton( "Bring it back here", "ghost", back ) );
+		actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Bring it back here" ), "ghost", back ) );
 		_away.Parent = _area;
-		_popOut.SetEnabled( false, "This section is already in its own window." );
+		_popOut.SetEnabled( false, SuperuserLocale.Text( "This section is already in its own window." ) );
 	}
 
 	void RememberPopped()
@@ -517,6 +517,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	public int Run( string commandLine )
 	{
 		if ( SuperuserMenuCommand.TryRun( commandLine, Data, this ) ) return 0;
+		if ( SuperuserLocale.IsEnabled() && SuperuserLocalizationCommand.TryRun( commandLine, Data, this ) ) return 0;
 		return Change( commandLine, "", "" );
 	}
 	/// <summary>
@@ -533,7 +534,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		var request = Data.Run( commandLine );
 		if ( request == 0 )
 		{
-			SuperuserToasts.Show( this, "That command is empty or too long.", "error", "", null );
+			SuperuserToasts.Show( this, SuperuserLocale.Text( "That command is empty or too long." ), "error", "", null );
 			return 0;
 		}
 		if ( _pending.Count >= MostPending )
@@ -547,7 +548,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		_done.Add( doneText ?? "" );
 		_undo.Add( undoLines ?? "" );
 		_hostUndo.Add( hostUndo );
-		SuperuserToasts.ShowReplacing( this, "request-" + request, "Saving...", "info", "", null );
+		SuperuserToasts.ShowReplacing( this, "request-" + request, SuperuserLocale.Text( "Saving..." ), "info", "", null );
 		return request;
 	}
 
@@ -576,7 +577,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		var slot = "request-" + request;
 		if ( result.State != "ok" )
 		{
-			SuperuserToasts.ShowReplacing( this, slot, result.Text != "" ? result.Text : "The server refused it.", "error", "", null );
+			SuperuserToasts.ShowReplacing( this, slot, result.Text != "" ? result.Text : SuperuserLocale.Text( "The server refused it." ), "error", "", null );
 			return;
 		}
 		var text = done != "" ? done : result.Text;
@@ -586,7 +587,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 			return;
 		}
 		System.Action undoIt = () => { Undo( undo ); };
-		SuperuserToasts.ShowReplacing( this, slot, text, "ok", "Undo", undoIt );
+		SuperuserToasts.ShowReplacing( this, slot, text, "ok", SuperuserLocale.Text( "Undo" ), undoIt );
 	}
 
 	// Each line of an undo runs in order; the last one's toast says it was undone
@@ -594,7 +595,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	{
 		var parts = lines.Split( '\n' );
 		for ( int i = 0; i < parts.Length && i < MostPending; i++ )
-			if ( parts[i].Trim() != "" ) Send( parts[i], "Undone.", "", false );
+			if ( parts[i].Trim() != "" ) Send( parts[i], SuperuserLocale.Text( "Undone." ), "", false );
 	}
 
 	/// <summary>Turns reduced motion on or off for the whole menu; kept.</summary>

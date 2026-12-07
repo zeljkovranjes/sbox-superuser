@@ -28,9 +28,9 @@ public sealed class SuperuserRanksDetail : Sandbox.UI.Panel
 		_facts.AddClass( "ranks-facts" );
 		_tabs = AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "ranks-detail-tabs" );
-		_tabs.Add( "members", "Members", "", "Who holds this rank, and until when." );
-		_tabs.Add( "permissions", "Permissions", "", "What this rank may do." );
-		_tabs.Add( "settings", "Settings", "", "Immunity, inheritance and length limits." );
+		_tabs.Add( "members", SuperuserLocale.Text( "Members" ), "", SuperuserLocale.Text( "Who holds this rank, and until when." ) );
+		_tabs.Add( "permissions", SuperuserLocale.Text( "Permissions" ), "", SuperuserLocale.Text( "What this rank may do." ) );
+		_tabs.Add( "settings", SuperuserLocale.Text( "Settings" ), "", SuperuserLocale.Text( "Immunity, inheritance and length limits." ) );
 		System.Action<string> picked = value => { ShowTab( value ); };
 		_tabs.Changed = picked;
 		_members = AddChild( new SuperuserRanksMembers( context ) );

@@ -18,8 +18,8 @@ public static class SuperuserModulesRules
 	public static string StateWords( SuperuserMenuModule module )
 	{
 		var state = State( module );
-		if ( state == "running" ) return "Running";
-		return state == "failed" ? "Failed: " + module.Problem : "Off";
+		if ( state == "running" ) return SuperuserLocale.Text( "Running" );
+		return state == "failed" ? SuperuserLocale.Text( "Failed" ) + ": " + module.Problem : SuperuserLocale.Text( "Off" );
 	}
 
 	/// <summary>The state's tone for coloured text: ok, error or muted.</summary>
@@ -29,7 +29,7 @@ public static class SuperuserModulesRules
 		return state == "running" ? "ok" : state == "failed" ? "error" : "muted";
 	}
 
-	public static string SourceWords( SuperuserMenuModule module ) => module.Source == "workshop" ? "Workshop" : "Bundled";
+	public static string SourceWords( SuperuserMenuModule module ) => SuperuserLocale.Text( module.Source == "workshop" ? "Workshop" : "Bundled" );
 
 	/// <summary>
 	/// What it added, counted: "3 commands, 2 permissions, 1 section", from its details when they are here, else the
@@ -43,7 +43,7 @@ public static class SuperuserModulesRules
 		if ( module.Permissions.Count > 0 ) parts.Add( Count( module.Permissions.Count, "permission" ) );
 		if ( module.Sections.Count > 0 ) parts.Add( Count( module.Sections.Count, "section" ) );
 		if ( parts.Count > 0 ) return string.Join( ", ", parts );
-		return module.Added != "" ? module.Added : "Nothing";
+		return module.Added != "" ? module.Added : SuperuserLocale.Text( "Nothing" );
 	}
 
 	static string Count( int amount, string noun ) => amount + " " + noun + (amount == 1 ? "" : "s");

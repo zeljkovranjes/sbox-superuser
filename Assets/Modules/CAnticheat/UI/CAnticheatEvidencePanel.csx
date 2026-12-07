@@ -35,7 +35,7 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		var panel = Find( root );
 		if ( panel is null )
 		{
-			var window = new SuperuserWindow( "Evidence", "superuser/windows/canticheat-evidence.json", 480, 360, 640, 600, true );
+			var window = new SuperuserWindow( SuperuserLocale.Text( "Evidence" ), "superuser/windows/canticheat-evidence.json", 480, 360, 640, 600, true );
 			window.StyleSheet.Load( CAnticheatUi.StyleSheet );
 			window.AddClass( "canticheat" );
 			window.AddClass( "ac-evidence-window" );
@@ -74,26 +74,26 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		_shotRow = scroll.AddChild<Sandbox.UI.Panel>( "ac-shot-row" );
 		_shotStatus = Line( _shotRow, "ac-state" );
 		System.Action openShot = OpenScreenshot;
-		_shotButton = _shotRow.AddChild( new SuperuserButton( "Open screenshot", "secondary", openShot ) );
+		_shotButton = _shotRow.AddChild( new SuperuserButton( SuperuserLocale.Text( "Open screenshot" ), "secondary", openShot ) );
 		_shotRow.AddClass( "hidden" );
 		_detail = Line( scroll, "ac-text" );
 		_facts = Line( scroll, "ac-state" );
 		_numbers = Line( scroll, "ac-state" );
 		_shotsHeading = Line( scroll, "ac-heading" );
-		_shotsHeading.Text = "Hits claimed";
+		_shotsHeading.Text = SuperuserLocale.Text( "Hits claimed" );
 		_shots = scroll.AddChild( new SuperuserTable() );
-		_shots.AddColumn( "When", 90, false, true );
-		_shots.AddColumn( "Hit", 0, false, false );
-		_shots.AddColumn( "Distance", 110, false, true );
-		Line( scroll, "ac-heading" ).Text = "Last 30 seconds";
+		_shots.AddColumn( SuperuserLocale.Text( "When" ), 90, false, true );
+		_shots.AddColumn( SuperuserLocale.Text( "Hit" ), 0, false, false );
+		_shots.AddColumn( SuperuserLocale.Text( "Distance" ), 110, false, true );
+		Line( scroll, "ac-heading" ).Text = SuperuserLocale.Text( "Last 30 seconds" );
 		_samples = scroll.AddChild( new SuperuserTable() );
-		_samples.AddColumn( "When", 80, false, true );
+		_samples.AddColumn( SuperuserLocale.Text( "When" ), 80, false, true );
 		_samples.AddColumn( "X", 0, false, true );
 		_samples.AddColumn( "Y", 0, false, true );
 		_samples.AddColumn( "Z", 0, false, true );
-		_samples.AddColumn( "Pitch", 80, false, true );
-		_samples.AddColumn( "Yaw", 80, false, true );
-		_samples.Empty = "No movement was recorded";
+		_samples.AddColumn( SuperuserLocale.Text( "Pitch" ), 80, false, true );
+		_samples.AddColumn( SuperuserLocale.Text( "Yaw" ), 80, false, true );
+		_samples.Empty = SuperuserLocale.Text( "No movement was recorded" );
 	}
 
 	static Sandbox.UI.Label Line( Sandbox.UI.Panel parent, string kind )
@@ -111,7 +111,7 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		_steamId = "";
 		_screenshotId = "";
 		_shotRow.SetClass( "hidden", true );
-		_who.Text = "Loading evidence...";
+		_who.Text = SuperuserLocale.Text( "Loading evidence..." );
 		var parent = _window.Parent;
 		if ( parent is not null ) parent.SetChildIndex( _window, parent.ChildrenCount - 1 );
 	}
@@ -177,12 +177,12 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 
 	static string ScreenshotLabel( string status )
 	{
-		if ( status == SuperuserScreenshotRecord.Ok ) return "Screenshot captured";
-		if ( status == "waiting" ) return "Screenshot: waiting for player's game…";
-		if ( status == SuperuserScreenshotRecord.NoAnswer ) return "Screenshot: no answer";
-		if ( status == SuperuserScreenshotRecord.Left ) return "Screenshot: player left first";
-		if ( status == SuperuserScreenshotRecord.Failed ) return "Screenshot: capture failed";
-		return "Screenshot: no longer kept";
+		if ( status == SuperuserScreenshotRecord.Ok ) return SuperuserLocale.Text( "Screenshot captured" );
+		if ( status == "waiting" ) return SuperuserLocale.Text( "Screenshot: waiting for player's game…" );
+		if ( status == SuperuserScreenshotRecord.NoAnswer ) return SuperuserLocale.Text( "Screenshot: no answer" );
+		if ( status == SuperuserScreenshotRecord.Left ) return SuperuserLocale.Text( "Screenshot: player left first" );
+		if ( status == SuperuserScreenshotRecord.Failed ) return SuperuserLocale.Text( "Screenshot: capture failed" );
+		return SuperuserLocale.Text( "Screenshot: no longer kept" );
 	}
 
 	void OpenScreenshot()

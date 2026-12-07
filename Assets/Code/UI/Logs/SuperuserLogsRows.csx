@@ -9,22 +9,22 @@ public static class SuperuserLogsRows
 
 	public static void AuditColumns( SuperuserTable table )
 	{
-		table.AddColumn( "Time (UTC)", 104f, false, false );
-		table.AddPlayerColumn( "Actor", 150f, false );
-		table.AddColumn( "Command", 88f, false, false );
-		table.AddPlayerColumn( "Target", 150f, false );
-		table.AddColumn( "Details", 0f, false, false );
-		table.AddColumn( "Outcome", 96f, false, false );
-		table.Empty = "Loading…";
+		table.AddColumn( SuperuserLocale.Text( "Time (UTC)" ), 104f, false, false );
+		table.AddPlayerColumn( SuperuserLocale.Text( "Actor" ), 150f, false );
+		table.AddColumn( SuperuserLocale.Text( "Command" ), 88f, false, false );
+		table.AddPlayerColumn( SuperuserLocale.Text( "Target" ), 150f, false );
+		table.AddColumn( SuperuserLocale.Text( "Details" ), 0f, false, false );
+		table.AddColumn( SuperuserLocale.Text( "Outcome" ), 96f, false, false );
+		table.Empty = SuperuserLocale.Text( "Loading…" );
 	}
 
 	public static void EventColumns( SuperuserTable table )
 	{
-		table.AddColumn( "Time (UTC)", 104f, false, false );
-		table.AddPlayerColumn( "Player", 170f, false );
-		table.AddColumn( "What happened", 0f, false, false );
-		table.AddPlayerColumn( "Target", 170f, false );
-		table.Empty = "Loading…";
+		table.AddColumn( SuperuserLocale.Text( "Time (UTC)" ), 104f, false, false );
+		table.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 170f, false );
+		table.AddColumn( SuperuserLocale.Text( "What happened" ), 0f, false, false );
+		table.AddPlayerColumn( SuperuserLocale.Text( "Target" ), 170f, false );
+		table.Empty = SuperuserLocale.Text( "Loading…" );
 	}
 
 	/// <summary>A row with room for either table's cells.</summary>
@@ -76,22 +76,22 @@ public static class SuperuserLogsRows
 	}
 
 	static string Actor( SuperuserMenuLogEntry entry )
-		=> entry.ActorName != "" ? entry.ActorName : entry.ActorSteamId != "" ? "Unknown player" : "Server";
+		=> entry.ActorName != "" ? entry.ActorName : entry.ActorSteamId != "" ? SuperuserLocale.Text( "Unknown player" ) : SuperuserLocale.Text( "Server" );
 
 	// A player the server never saw has no name: said so, the Steam ID on hover (never a bare 17-digit number)
 	static string Target( SuperuserMenuLogEntry entry )
-		=> entry.TargetName != "" ? entry.TargetName : entry.TargetSteamId != "" ? "Unknown player" : "";
+		=> entry.TargetName != "" ? entry.TargetName : entry.TargetSteamId != "" ? SuperuserLocale.Text( "Unknown player" ) : "";
 
 	/// <summary>A log's tab title.</summary>
 	public static string KindTitle( string kind )
 	{
 		switch ( kind )
 		{
-			case "audit": return "Audit";
-			case "connections": return "Connections";
-			case "kills": return "Kills";
-			case "spawns": return "Spawns";
-			case "tools": return "Tools";
+			case "audit": return SuperuserLocale.Text( "Audit" );
+			case "connections": return SuperuserLocale.Text( "Connections" );
+			case "kills": return SuperuserLocale.Text( "Kills" );
+			case "spawns": return SuperuserLocale.Text( "Spawns" );
+			case "tools": return SuperuserLocale.Text( "Tools" );
 		}
 		return kind;
 	}

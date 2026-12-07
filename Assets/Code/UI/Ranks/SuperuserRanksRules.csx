@@ -58,9 +58,9 @@ public static class SuperuserRanksRules
 	/// <summary>How long a rank has left: "Permanent", "2 d 3 h left", "Ending".</summary>
 	public static string Until( long expiresTicks )
 	{
-		if ( expiresTicks <= 0 ) return "Permanent";
+		if ( expiresTicks <= 0 ) return SuperuserLocale.Text( "Permanent" );
 		var minutes = (expiresTicks - System.DateTime.UtcNow.Ticks) / TicksPerMinute;
-		if ( minutes < 1 ) return "Ending";
+		if ( minutes < 1 ) return SuperuserLocale.Text( "Ending" );
 		if ( minutes < 60 ) return minutes + " min left";
 		if ( minutes < 1440 ) return (minutes / 60) + " h " + (minutes % 60) + " min left";
 		return (minutes / 1440) + " d " + (minutes % 1440 / 60) + " h left";

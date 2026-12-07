@@ -39,7 +39,7 @@ public sealed class SuperuserMenu : PanelComponent
 	float _escapeSeenAt;
 	bool _openedByPress;
 	float _downAt;
-
+	int _localeVersion = -1;
 	/// <summary>Makes this machine's menu object when it has none and returns it (null in the editor's scene). Searches the scene: keep what it returns.</summary>
 	public static GameObject Ensure( Scene scene )
 	{
@@ -108,10 +108,10 @@ public sealed class SuperuserMenu : PanelComponent
 
 	void MakeRoot()
 	{
+		_localeVersion = SuperuserLocale.Version();
 		_root = Panel.AddChild( new SuperuserMenuRoot() );
 		_root.Data = Data;
 	}
-
 	// After a script reload every callback in the old tree is stale: the menu is made again (what it remembers is kept
 	// on disk, the data here), open again if it was
 	void CheckReload( SuperuserMenuRoot root )
@@ -125,6 +125,21 @@ public sealed class SuperuserMenu : PanelComponent
 		_prewarmDone = false;
 		Log.Info( "Superuser menu: made again after a script reload" );
 		if ( open && Data.IsAdmin() ) _root.SetOpen( true );
+	}
+
+	void CheckLocale( SuperuserMenuRoot root )
+	{
+		if ( SuperuserLocale.Version() == _localeVersion ) return;
+		var open = root.IsOpen;
+		var current = root.Current;
+		root.Delete( true );
+		MakeRoot();
+		_prewarmDone = false;
+		if ( open && Data.IsAdmin() )
+		{
+			_root.SetOpen( true );
+			if ( current != "" ) _root.Go( current, "" );
+		}
 	}
 
 	protected override void OnUpdate()
@@ -145,6 +160,8 @@ public sealed class SuperuserMenu : PanelComponent
 			root = _root;
 		}
 		CheckReload( root );
+		root = _root;
+		CheckLocale( root );
 		root = _root;
 		Reread();
 		Keys( root );

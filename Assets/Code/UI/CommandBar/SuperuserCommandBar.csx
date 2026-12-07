@@ -123,10 +123,11 @@ public sealed class SuperuserCommandBar : PanelComponent
 		{
 			_open = true;
 			Panel.SetClass( "reduce-motion", SuperuserUiMemory.GetFlag( ReduceMotionKey, false ) );
+			Panel.SetClass( "locale-cjk", SuperuserLocale.NeedsCjkFont() );
 			_bar.Parent = Panel;
 			Panel.SetClass( "open", true );
 		}
-		_bar.Begin( text );
+		_bar.RefreshLocale();
 		return true;
 	}
 
@@ -150,6 +151,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 	{
 		var data = Data();
 		if ( !undo && SuperuserMenuCommand.TryRun( line, data, Panel ) ) return;
+		if ( !undo && SuperuserLocale.IsEnabled() && SuperuserLocalizationCommand.TryRun( line, data, Panel ) ) return;
 		var request = data is null ? 0 : data.Run( line );
 		if ( request == 0 )
 		{
@@ -191,7 +193,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 	void Answered( int request, SuperuserMenuResult result, bool undo )
 	{
 		var ok = result.State == "ok";
-		var text = result.Text != "" ? result.Text : ok ? (undo ? "Undone." : "Done.") : "Command failed.";
+		var text = result.Text != "" ? result.Text : ok ? SuperuserLocale.Text( undo ? "Undone." : "Done." ) : SuperuserLocale.Text( "Command failed." );
 		var lines = result.Undo ?? "";
 		if ( !ok || undo || lines == "" )
 		{
@@ -199,9 +201,8 @@ public sealed class SuperuserCommandBar : PanelComponent
 			return;
 		}
 		System.Action undoIt = () => { UndoLines( lines ); };
-		SuperuserToasts.ShowReplacing( Panel, "bar-" + request, text, "ok", "Undo", undoIt );
+		SuperuserToasts.ShowReplacing( Panel, "bar-" + request, text, "ok", SuperuserLocale.Text( "Undo" ), undoIt );
 	}
-
 	void UndoLines( string lines )
 	{
 		var parts = lines.Split( '\n' );

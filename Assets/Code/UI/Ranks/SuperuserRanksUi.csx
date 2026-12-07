@@ -17,24 +17,24 @@ public static class SuperuserRanksUi
 	/// <summary>The lengths offered for a temporary rank (command form, then words); "" is permanent.</summary>
 	public static void AddLengths( SuperuserSegmented lengths )
 	{
-		lengths.Add( "", "Permanent", "", "Until someone takes it away." );
-		lengths.Add( "1h", "1 h", "", "Ends on its own after an hour." );
-		lengths.Add( "1d", "1 day", "", "Ends on its own after a day." );
-		lengths.Add( "7d", "7 days", "", "Ends on its own after a week." );
-		lengths.Add( "30d", "30 days", "", "Ends on its own after 30 days." );
+		lengths.Add( "", SuperuserLocale.Text( "Permanent" ), "", SuperuserLocale.Text( "Until someone takes it away." ) );
+		lengths.Add( "1h", "1 h", "", SuperuserLocale.Text( "Ends on its own after an hour." ) );
+		lengths.Add( "1d", SuperuserLocale.Text( "1 day" ), "", SuperuserLocale.Text( "Ends on its own after a day." ) );
+		lengths.Add( "7d", SuperuserLocale.Text( "7 days" ), "", SuperuserLocale.Text( "Ends on its own after a week." ) );
+		lengths.Add( "30d", SuperuserLocale.Text( "30 days" ), "", SuperuserLocale.Text( "Ends on its own after 30 days." ) );
 	}
 
 	/// <summary>The longest ban or gag a rank may give: the dropdown's choices ("" is no limit).</summary>
 	public static void AddLimits( SuperuserDropdown limits )
 	{
-		limits.Add( "", "No limit" );
-		limits.Add( "30m", "30 min" );
+		limits.Add( "", SuperuserLocale.Text( "No limit" ) );
+		limits.Add( "30m", SuperuserLocale.Text( "30 min" ) );
 		limits.Add( "1h", "1 h" );
 		limits.Add( "2h", "2 h" );
-		limits.Add( "1d", "1 day" );
-		limits.Add( "3d", "3 days" );
-		limits.Add( "1w", "7 days" );
-		limits.Add( "30d", "30 days" );
+		limits.Add( "1d", SuperuserLocale.Text( "1 day" ) );
+		limits.Add( "3d", SuperuserLocale.Text( "3 days" ) );
+		limits.Add( "1w", SuperuserLocale.Text( "7 days" ) );
+		limits.Add( "30d", SuperuserLocale.Text( "30 days" ) );
 	}
 
 	/// <summary>A length in words: "for 7 days", "" for permanent.</summary>

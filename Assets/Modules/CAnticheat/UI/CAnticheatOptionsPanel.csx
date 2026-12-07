@@ -12,7 +12,7 @@ public sealed class CAnticheatOptionsPanel : Sandbox.UI.Panel
 
 	public static CAnticheatOptionsPanel Open( Sandbox.UI.Panel anyPanel )
 	{
-		var window = new SuperuserWindow( "CAnticheat options", "superuser/windows/canticheat-options.json", 420, 360, 560, 600, true );
+		var window = new SuperuserWindow( SuperuserLocale.Text( "CAnticheat options" ), "superuser/windows/canticheat-options.json", 420, 360, 560, 600, true );
 		window.StyleSheet.Load( CAnticheatUi.StyleSheet );
 		window.AddClass( "canticheat" );
 		var panel = window.Body.AddChild( new CAnticheatOptionsPanel( window ) );
@@ -46,17 +46,17 @@ public sealed class CAnticheatOptionsPanel : Sandbox.UI.Panel
 
 	void BuildCopies( Sandbox.UI.Panel parent )
 	{
-		parent.AddChild( new Sandbox.UI.Label( "Export and import" ) ).AddClass( "ac-heading" );
+		parent.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Export and import" ) ) ).AddClass( "ac-heading" );
 		var row = parent.AddChild<Sandbox.UI.Panel>( "ac-copies" );
 		_name = row.AddChild( new SuperuserTextField() );
 		_name.AddClass( "superuser-field" );
-		_name.Placeholder = "Name, e.g. weekend";
+		_name.Placeholder = SuperuserLocale.Text( "Name, e.g. weekend" );
 		_name.MaxLength = 32;
 		System.Action save = () => { Copy( "save" ); };
 		System.Action load = () => { Copy( "load" ); };
-		row.AddChild( new SuperuserButton( "Export", "secondary", save ) ).Tooltip = "Saves every CAnticheat setting under this name in the server's data folder.";
-		row.AddChild( new SuperuserButton( "Import", "secondary", load ) ).Tooltip = "Puts back every CAnticheat setting saved under this name (Undo restores the current ones).";
-		_hint = parent.AddChild( new Sandbox.UI.Label( "Copies stay on the server; they never travel with the addon." ) );
+		row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Export" ), "secondary", save ) ).Tooltip = SuperuserLocale.Text( "Saves every CAnticheat setting under this name in the server's data folder." );
+		row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Import" ), "secondary", load ) ).Tooltip = SuperuserLocale.Text( "Puts back every CAnticheat setting saved under this name (Undo restores the current ones)." );
+		_hint = parent.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Copies stay on the server; they never travel with the addon." ) ) );
 		_hint.AddClass( "ac-blind" );
 	}
 

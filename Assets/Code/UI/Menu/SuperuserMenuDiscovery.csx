@@ -195,7 +195,7 @@ public static class SuperuserMenuDiscovery
 		if ( body is null || !body.IsValid() ) return;
 		body.DeleteChildren( true );
 		var state = body.AddChild<Sandbox.UI.Panel>( "menu-state" );
-		state.AddChild( new Sandbox.UI.Label( "This section stopped working" ) ).AddClass( "menu-state-title" );
+		state.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "This section stopped working" ) ) ).AddClass( "menu-state-title" );
 		state.AddChild( new Sandbox.UI.Label( "It hit an error (" + e.Message + "). The rest of the menu works; the console has the details." ) ).AddClass( "menu-state-text" );
 	}
 }

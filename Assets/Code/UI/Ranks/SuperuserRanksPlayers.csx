@@ -19,9 +19,9 @@ public sealed class SuperuserRanksPlayers : Sandbox.UI.Panel
 		AddClass( "ranks-players" );
 		var side = AddChild<Sandbox.UI.Panel>( "ranks-side wide" );
 		var bar = side.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_search = SuperuserRanksUi.Search( bar, "Search these players" );
+		_search = SuperuserRanksUi.Search( bar, SuperuserLocale.Text( "Search these players" ) );
 		var findBar = side.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_find = findBar.AddChild( new SuperuserUserPicker( "Open a player online, or paste a Steam ID" ) );
+		_find = findBar.AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Open a player online, or paste a Steam ID" ) ) );
 		_find.AddClass( "ranks-find" );
 		System.Action<string> asked = Find;
 		_find.Asked = asked;
@@ -31,10 +31,10 @@ public sealed class SuperuserRanksPlayers : Sandbox.UI.Panel
 		_find.Resolved = resolved;
 		_list = side.AddChild( new SuperuserRanksPaged() );
 		var table = _list.Table;
-		table.AddPlayerColumn( "Player", 0f, false );
-		table.AddColumn( "Rank", 110f, false, false );
-		table.AddColumn( "Direct", 64f, false, true );
-		table.Empty = "Nobody has a rank or permissions of their own yet";
+		table.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 0f, false );
+		table.AddColumn( SuperuserLocale.Text( "Rank" ), 110f, false, false );
+		table.AddColumn( SuperuserLocale.Text( "Direct" ), 64f, false, true );
+		table.Empty = SuperuserLocale.Text( "Nobody has a rank or permissions of their own yet" );
 		System.Func<object, SuperuserTableRow> make = Row;
 		_list.MakeRow = make;
 		System.Action<string> selected = key => { if ( key != "" ) _direct.Open( key ); };
@@ -50,7 +50,7 @@ public sealed class SuperuserRanksPlayers : Sandbox.UI.Panel
 		var row = new SuperuserTableRow();
 		row.Key = member.SteamId;
 		row.Cells.Add( SuperuserRanksRules.Name( member ) );
-		row.Cells.Add( member.Rank == SuperuserRanksRules.Player ? "No rank" : _context.Title( member.Rank ) + (member.ExpiresTicks > 0 ? ", temporary" : "") );
+		row.Cells.Add( member.Rank == SuperuserRanksRules.Player ? SuperuserLocale.Text( "No rank" ) : _context.Title( member.Rank ) + (member.ExpiresTicks > 0 ? ", " + SuperuserLocale.Text( "temporary" ) : "") );
 		row.Cells.Add( member.Direct == 0 ? "" : member.Direct.ToString() );
 		row.SteamIds.Add( member.SteamId );
 		return row;

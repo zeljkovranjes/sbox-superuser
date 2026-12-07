@@ -15,7 +15,7 @@ public sealed class SuperuserMenuKeyField : Sandbox.UI.TextEntry
 		AddClass( "superuser-field" );
 		AddClass( "menu-key-field" );
 		TooltipClass = "superuser-tooltip";
-		Tooltip = "Click, then press a key. Escape cancels.";
+		Tooltip = SuperuserLocale.Text( "Click, then press a key. Escape cancels." );
 		ShowKey();
 	}
 
@@ -30,7 +30,7 @@ public sealed class SuperuserMenuKeyField : Sandbox.UI.TextEntry
 
 	void ShowKey()
 	{
-		var text = _waiting ? Waiting : SuperuserMenuKey.Label( SuperuserMenuKey.Key() );
+		var text = _waiting ? SuperuserLocale.Text( Waiting ) : SuperuserMenuKey.Label( SuperuserMenuKey.Key() );
 		if ( text == _shown ) return;
 		_shown = text;
 		Text = text;

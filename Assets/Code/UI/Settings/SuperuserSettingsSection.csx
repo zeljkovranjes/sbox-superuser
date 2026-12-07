@@ -23,7 +23,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 	int _version = -1;
 
 	public override string Id() => "settings";
-	public override string Title() => "Settings";
+	public override string Title() => SuperuserLocale.Text( "Settings" );
 	public override string Icon() => "settings";
 	public override int Order() => 40;
 	public override float PopWidth() => 600f;
@@ -36,25 +36,41 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_search = body.AddChild( new SuperuserTextField() );
 		_search.AddClass( "superuser-field" );
 		_search.AddClass( "settings-search" );
-		_search.Placeholder = "Search settings";
+		_search.Placeholder = SuperuserLocale.Text( "Search settings" );
 		_search.MaxLength = 64;
 		var scroll = body.AddChild<Sandbox.UI.Panel>( "settings-scroll" );
 		_menu = scroll.AddChild( new SuperuserPropertySection( "Menu", true ) );
-		_menu.SetTip( "Local preferences for this menu." );
-		var key = _menu.Add( new SuperuserPropertyRow( "Menu key", "key" ) );
+		_menu.SetTip( SuperuserLocale.Text( "Local preferences for this menu." ) );
+		var key = _menu.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Menu key" ), "key" ) );
 		key.AddControl( new SuperuserMenuKeyField() );
-		key.SetTip( "Tap to open or close the menu. Function keys are reserved by the game." );
+		key.SetTip( SuperuserLocale.Text( "Tap to open or close the menu. Function keys are reserved by the game." ) );
+		if ( SuperuserLocale.IsEnabled() ) AddLanguage();
 		System.Action<bool> peek = on => { SuperuserUiMemory.SetFlag( PeekKey, on ); };
-		AddToggle( "Hold key to peek", PeekKey, true, "Hold the menu key to keep the menu open until released.", peek );
+		AddToggle( SuperuserLocale.Text( "Hold key to peek" ), PeekKey, true, SuperuserLocale.Text( "Hold the menu key to keep the menu open until released." ), peek );
 		System.Action<bool> freeze = on => { SuperuserUiMemory.SetFlag( FreezeKey, on ); };
-		AddToggle( "Freeze movement while open", FreezeKey, false, "Lock player movement while the menu is open.", freeze );
+		AddToggle( SuperuserLocale.Text( "Freeze movement while open" ), FreezeKey, false, SuperuserLocale.Text( "Lock player movement while the menu is open." ), freeze );
 		System.Action<bool> calm = on =>
 		{
 			var root = SuperuserMenuSections.Root( _body );
 			if ( root is not null ) root.SetReduceMotion( on );
 		};
-		AddToggle( "Reduce motion", ReduceMotionKey, false, "Use simple fades instead of slide animations.", calm );
+		AddToggle( SuperuserLocale.Text( "Reduce motion" ), ReduceMotionKey, false, SuperuserLocale.Text( "Use simple fades instead of slide animations." ), calm );
 		_server = scroll.AddChild<Sandbox.UI.Panel>( "settings-server" );
+	}
+
+	void AddLanguage()
+	{
+		var row = _menu.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Language" ), "dropdown" ) );
+		row.SetTip( SuperuserLocale.Text( "Display language for this admin menu." ) );
+		var dropdown = row.AddDropdown();
+		dropdown.Add( "", SuperuserLocale.Format( "Server default ({0})", SuperuserLocale.NativeName( SuperuserLocale.ServerDefault() ) ) );
+		var codes = SuperuserLocale.Codes();
+		for ( int i = 0; i < codes.Count && i < SuperuserLocale.LanguageCount; i++ )
+			dropdown.Add( codes[i], SuperuserLocale.NativeName( codes[i] ) );
+		dropdown.Default = "";
+		dropdown.Set( SuperuserLocale.OverrideCode(), false );
+		System.Action<string> changed = value => { SuperuserLocaleMemory.Set( value == "" ? "default" : value ); };
+		dropdown.Changed = changed;
 	}
 
 	void AddToggle( string title, string memoryKey, bool fallback, string tip, System.Action<bool> changed )

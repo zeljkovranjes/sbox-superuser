@@ -170,7 +170,7 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 		_request = SuperuserMenuSections.Run( this, line );
 		ShowTable( null );
 		if ( _request == 0 ) Say( "Couldn't send it: the command is too long or empty.", "error" );
-		else Say( "Running…", "pending" );
+		else Say( SuperuserLocale.Text( "Running…" ), "pending" );
 	}
 
 	/// <summary>The host's answer to <see cref="Request"/>, once it came: its words in the outcome's colour, its rows as a table, and Undo when the host says how.</summary>
@@ -179,19 +179,19 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 		_request = 0;
 		if ( result is null ) return;
 		var ok = result.State == "ok";
-		Say( result.Text != "" ? result.Text : ok ? "Done." : "Command failed.", ok ? "ok" : "error" );
+		Say( result.Text != "" ? result.Text : SuperuserLocale.Text( ok ? "Done." : "Command failed." ), ok ? "ok" : "error" );
 		ShowTable( result );
 		if ( !ok || (result.Undo ?? "") == "" ) return;
 		var undo = result.Undo;
 		System.Action undoIt = () => { Undo( undo ); };
-		SuperuserToasts.ShowReplacing( this, "commands", result.Text != "" ? result.Text : "Done.", "ok", "Undo", undoIt );
+		SuperuserToasts.ShowReplacing( this, "commands", result.Text != "" ? result.Text : SuperuserLocale.Text( "Done." ), "ok", SuperuserLocale.Text( "Undo" ), undoIt );
 	}
 
 	void Undo( string lines )
 	{
 		var parts = lines.Split( '\n' );
 		for ( int i = 0; i < parts.Length && i < SuperuserTokenizer.MaximumTokens; i++ )
-			if ( parts[i].Trim() != "" ) SuperuserMenuSections.Change( this, parts[i], "Undone.", "" );
+			if ( parts[i].Trim() != "" ) SuperuserMenuSections.Change( this, parts[i], SuperuserLocale.Text( "Undone." ), "" );
 	}
 
 	void Say( string text, string tone )
@@ -208,7 +208,7 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 		_table.DeleteChildren( true );
 		if ( result is null || result.Columns is null || result.Columns.Count == 0 ) return;
 		var table = _table.AddChild( new SuperuserTable() );
-		table.Empty = "Nothing to list.";
+		table.Empty = SuperuserLocale.Text( "Nothing to list." );
 		for ( int c = 0; c < result.Columns.Count && c < SuperuserUiLimits.MostColumns; c++ )
 		{
 			if ( NamesPlayers( result.Rows, c ) ) table.AddPlayerColumn( result.Columns[c], c == 0 ? 0f : 160f, true );

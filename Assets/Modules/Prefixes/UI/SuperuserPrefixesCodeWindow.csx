@@ -16,7 +16,7 @@ public sealed class SuperuserPrefixesCodeWindow
 	{
 		_editor = editor;
 		_part = part;
-		Window = new SuperuserWindow( part == "tag" ? "Tag effect" : "Name effect", "prefixes/code", 420f, 320f, 640f, 460f, true );
+		Window = new SuperuserWindow( SuperuserLocale.Text( part == "tag" ? "Tag effect" : "Name effect" ), "prefixes/code", 420f, 320f, 640f, 460f, true );
 		System.Action close = Close;
 		Window.AddClose( close );
 		var start = Window.Tools.AddChild( new SuperuserDropdown() );

@@ -25,9 +25,9 @@ public sealed class SuperuserPager : Sandbox.UI.Panel
 		AddClass( "single" );
 		System.Action back = () => Turn( Page - 1 );
 		System.Action forward = () => Turn( Page + 1 );
-		_previous = AddChild( new SuperuserIconButton( "chevron-left", "Previous page", "Left", back ) );
+		_previous = AddChild( new SuperuserIconButton( "chevron-left", SuperuserLocale.Text( "Previous page" ), "Left", back ) );
 		_numbers = AddChild<Sandbox.UI.Panel>( "numbers" );
-		_next = AddChild( new SuperuserIconButton( "chevron-right", "Next page", "Right", forward ) );
+		_next = AddChild( new SuperuserIconButton( "chevron-right", SuperuserLocale.Text( "Next page" ), "Right", forward ) );
 	}
 
 	/// <summary>Shows <paramref name="count"/> pages with <paramref name="page"/> current, without telling anyone.</summary>
@@ -40,8 +40,8 @@ public sealed class SuperuserPager : Sandbox.UI.Panel
 		_shownPage = Page;
 		_shownCount = Count;
 		SetClass( "single", Count <= 1 );
-		_previous.SetEnabled( Page > 0, "This is the first page" );
-		_next.SetEnabled( Page < Count - 1, "This is the last page" );
+		_previous.SetEnabled( Page > 0, SuperuserLocale.Text( "This is the first page" ) );
+		_next.SetEnabled( Page < Count - 1, SuperuserLocale.Text( "This is the last page" ) );
 
 		_numbers.DeleteChildren( true );
 		// The first, the last, and the current one with its neighbours; a gap is three drawn 2px squares, never in

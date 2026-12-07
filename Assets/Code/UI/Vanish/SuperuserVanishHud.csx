@@ -11,9 +11,10 @@ public sealed class SuperuserVanishHud : PanelComponent
 	const float HeadHeight = 100f;
 
 	Sandbox.UI.Panel _self;
+	Label _selfLabel;
+	int _localeVersion = -1;
 	List<Sandbox.UI.Panel> _markers;
 	List<Label> _names = new List<Label>();
-
 	public static SuperuserVanishHud Create( Scene scene )
 	{
 		if ( scene is null ) return null;
@@ -40,7 +41,8 @@ public sealed class SuperuserVanishHud : PanelComponent
 		_self.Style.Top = Length.Pixels( 16f );
 		_self.Style.Left = Length.Percent( 50f );
 		_self.Style.Display = DisplayMode.None;
-		AddText( _self, "VANISHED", "Roboto Mono", 12f, new Color( 0.88f, 0.66f, 0.29f ) );
+		_selfLabel = AddText( _self, SuperuserLocale.Text( "VANISHED" ), SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Roboto Mono", 12f, new Color( 0.88f, 0.66f, 0.29f ) );
+		_localeVersion = SuperuserLocale.Version();
 
 		_markers = new List<Sandbox.UI.Panel>();
 		for ( var i = 0; i < MaximumMarkers; i++ )
@@ -87,6 +89,13 @@ public sealed class SuperuserVanishHud : PanelComponent
 	protected override void OnUpdate()
 	{
 		if ( _self is null ) return;
+		var locale = SuperuserLocale.Version();
+		if ( locale != _localeVersion && _selfLabel is not null )
+		{
+			_localeVersion = locale;
+			_selfLabel.Text = SuperuserLocale.Text( "VANISHED" );
+			_selfLabel.Style.FontFamily = SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Roboto Mono";
+		}
 		var host = SuperuserHost.Find( Scene );
 		if ( host is null ) return;
 		var view = host.Vanish;

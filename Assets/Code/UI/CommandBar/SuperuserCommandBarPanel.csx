@@ -18,10 +18,11 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	int _candidatesVersion = -1;
 	List<SuperuserCommandDescriptor> _catalog = new List<SuperuserCommandDescriptor>();
 	int _catalogVersion = -1;
+	int _catalogLocale = -1;
+	int _localeVersion = -1;
 	string _lastAsked = "";
 	string _shownUsage = "-";
 	int _shownArgument = -2;
-
 	/// <summary>Where the catalog and the players come from (the menu's data on this machine).</summary>
 	public SuperuserMenuData Data { get; set; } = new SuperuserMenuData();
 
@@ -39,11 +40,12 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		AddClass( "command-bar-layer" );
 		_box = AddChild<Sandbox.UI.Panel>( "command-bar" );
 		var box = _box;
-		_field = box.AddChild( new SuperuserSuggestField( "Type a command" ) );
+		_field = box.AddChild( new SuperuserSuggestField( SuperuserLocale.Text( "Type a command" ) ) );
 		_field.AddClass( "command-bar-field" );
 		_field.Limit( MostLength );
 		_field.EnterPicks = false;
-		_field.Empty = "No command starts like that.";
+		_field.Empty = SuperuserLocale.Text( "No command starts like that." );
+		_localeVersion = SuperuserLocale.Version();
 		System.Action<string> asked = Ask;
 		_field.Asked = asked;
 		System.Action<SuperuserSuggestion> picked = Pick;
@@ -79,9 +81,23 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		}
 	}
 
+	/// <summary>Updates placeholders and hints when the active language changes.</summary>
+	public void RefreshLocale()
+	{
+		var version = SuperuserLocale.Version();
+		if ( version == _localeVersion ) return;
+		_localeVersion = version;
+		_field.Placeholder = SuperuserLocale.Text( "Type a command" );
+		_field.Empty = SuperuserLocale.Text( "No command starts like that." );
+		_catalogVersion = -1;
+		_shownUsage = "-";
+		ShowHint( "", -1, "" );
+	}
+
 	/// <summary>Empties the line and takes the keyboard.</summary>
 	public void Begin( string text )
 	{
+		RefreshLocale();
 		Line = "";
 		Done = false;
 		_field.Text = text ?? "";
@@ -91,7 +107,6 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		// A started line names its usage at once; its completions come as the player types on
 		if ( _field.Text != "" ) Complete( _field.Text.TrimStart() );
 	}
-
 	public void Close()
 	{
 		_field.Close();
@@ -148,7 +163,7 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	// "/ban <target> <length> [reason...]" with the argument at the caret in full text, then its help
 	void ShowHint( string usage, int argument, string help )
 	{
-		_help.Text = help != "" ? help : Keys;
+		_help.Text = help != "" ? help : SuperuserLocale.Text( Keys );
 		if ( usage == _shownUsage && argument == _shownArgument ) return;
 		_shownUsage = usage;
 		_shownArgument = argument;
@@ -178,10 +193,13 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	List<SuperuserCommandDescriptor> Catalog()
 	{
 		var version = Data.Version();
-		if ( version != _catalogVersion )
+		var locale = SuperuserLocale.Version();
+		if ( version != _catalogVersion || locale != _catalogLocale )
 		{
 			_catalogVersion = version;
+			_catalogLocale = locale;
 			SuperuserMenuCommand.FillCatalog( Data, _catalog );
+			if ( SuperuserLocale.IsEnabled() ) SuperuserLocalizationCommand.FillCatalog( Data, _catalog );
 		}
 		return _catalog;
 	}

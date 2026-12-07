@@ -47,7 +47,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 	bool _menuOpen = true;
 
 	public override string Id() => "logs";
-	public override string Title() => "Logs";
+	public override string Title() => SuperuserLocale.Text( "Logs" );
 	public override string Icon() => "inbox";
 	public override int Order() => 50;
 	public override string Permission() => SuperuserPermissions.AuditRead + "|" + SuperuserPermissions.ResultsOwn;
@@ -62,7 +62,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		var top = body.AddChild<Sandbox.UI.Panel>( "logs-top" );
 		_tabsHolder = top.AddChild<Sandbox.UI.Panel>( "logs-tabs" );
 		System.Action store = () => { SuperuserLogsStore.Open( _body ); };
-		_store = top.AddChild( new SuperuserIconButton( "download", "Retention and export", "", store ) );
+		_store = top.AddChild( new SuperuserIconButton( "download", SuperuserLocale.Text( "Retention and export" ), "", store ) );
 		BuildFilters( body.AddChild<Sandbox.UI.Panel>( "logs-filters" ) );
 		_tables = body.AddChild<Sandbox.UI.Panel>( "logs-tables" );
 		_audit = _tables.AddChild( new SuperuserTable() );
@@ -87,27 +87,27 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 	{
 		_command = filters.AddChild( new SuperuserDropdown() );
 		_command.AddClass( "logs-command" );
-		_command.Tooltip = "Command";
-		_command.Add( "", "Any command" );
+		_command.Tooltip = SuperuserLocale.Text( "Command" );
+		_command.Add( "", SuperuserLocale.Text( "Any command" ) );
 		_command.Set( "", false );
 		System.Action<string> command = value => { Filter(); };
 		_command.Changed = command;
-		_actor = Field( filters, "Actor: name or Steam ID" );
-		_target = Field( filters, "Target: name or Steam ID" );
+		_actor = Field( filters, SuperuserLocale.Text( "Actor: name or Steam ID" ) );
+		_target = Field( filters, SuperuserLocale.Text( "Target: name or Steam ID" ) );
 		_outcome = filters.AddChild( new SuperuserDropdown() );
 		_outcome.AddClass( "logs-outcome" );
-		_outcome.Tooltip = "Outcome";
-		_outcome.Add( "", "Any outcome" );
-		_outcome.Add( "success", "Success" );
-		_outcome.Add( "nochange", "No change" );
-		_outcome.Add( "refused", "Refused" );
-		_outcome.Add( "failed", "Failed" );
-		_outcome.Add( "unknown", "Unknown" );
+		_outcome.Tooltip = SuperuserLocale.Text( "Outcome" );
+		_outcome.Add( "", SuperuserLocale.Text( "Any outcome" ) );
+		_outcome.Add( "success", SuperuserLocale.Text( "Success" ) );
+		_outcome.Add( "nochange", SuperuserLocale.Text( "No change" ) );
+		_outcome.Add( "refused", SuperuserLocale.Text( "Refused" ) );
+		_outcome.Add( "failed", SuperuserLocale.Text( "Failed" ) );
+		_outcome.Add( "unknown", SuperuserLocale.Text( "Unknown" ) );
 		_outcome.Set( "", false );
 		System.Action<string> outcome = value => { Filter(); };
 		_outcome.Changed = outcome;
 		System.Action clear = ClearFilters;
-		_clear = filters.AddChild( new SuperuserIconButton( "close", "Clear filters", "", clear ) );
+		_clear = filters.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Clear filters" ), "", clear ) );
 	}
 
 	static SuperuserTextField Field( Sandbox.UI.Panel parent, string placeholder )
@@ -176,7 +176,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		_commands = commands.Count;
 		var kept = _command.Value;
 		_command.ClearChoices();
-		_command.Add( "", "Any command" );
+		_command.Add( "", SuperuserLocale.Text( "Any command" ) );
 		for ( int i = 0; i < commands.Count && i < SuperuserUiLimits.MostTableRows; i++ ) _command.Add( commands[i].Name, commands[i].Name );
 		_command.Set( kept, false );
 	}
@@ -205,7 +205,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 	void Waiting()
 	{
 		if ( _page is null || _page.State != "pending" || RealTime.Now - _page.AskedAt < SuperuserMenuData.LogPageSeconds ) return;
-		_problem.Show( "No answer from the server yet." );
+		_problem.Show( SuperuserLocale.Text( "No answer from the server yet." ) );
 	}
 
 	void Retry()
@@ -278,7 +278,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		_shown.Clear();
 		_rows.Clear();
 		var table = Table();
-		table.Empty = "Loading…";
+		table.Empty = SuperuserLocale.Text( "Loading…" );
 		table.SetRows( _rows );
 		_pager.Set( 0, 1 );
 		Filter();
@@ -311,7 +311,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		if ( _events is not null ) _events.SetClass( "hidden", audit );
 		_command.SetClass( "hidden", !audit );
 		_outcome.SetClass( "hidden", !audit );
-		_actor.Placeholder = audit ? "Actor: name or Steam ID" : "Player: name or Steam ID";
+		_actor.Placeholder = SuperuserLocale.Text( audit ? "Actor: name or Steam ID" : "Player: name or Steam ID" );
 		_detail.SetClass( "hidden", true );
 	}
 
@@ -323,7 +323,7 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		var table = Table();
 		if ( _page is null || _page.State == "pending" )
 		{
-			if ( _shown.Count == 0 ) table.Empty = "Loading…";
+			if ( _shown.Count == 0 ) table.Empty = SuperuserLocale.Text( "Loading…" );
 			table.SetClass( "loading", true );
 			return;
 		}
@@ -353,9 +353,9 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 	string Empty()
 	{
 		var filtered = _query.Command != "" || _query.Outcome != "" || _query.Actor != "" || _query.Target != "";
-		if ( filtered ) return "Nothing matches these filters.";
-		if ( _query.Kind == "audit" && !_data.Has( SuperuserPermissions.AuditRead ) ) return "Nothing yet. You see only your own actions.";
-		return "Nothing logged yet.";
+		if ( filtered ) return SuperuserLocale.Text( "Nothing matches these filters." );
+		if ( _query.Kind == "audit" && !_data.Has( SuperuserPermissions.AuditRead ) ) return SuperuserLocale.Text( "Nothing yet. You see only your own actions." );
+		return SuperuserLocale.Text( "Nothing logged yet." );
 	}
 
 	void Show( SuperuserTable table )

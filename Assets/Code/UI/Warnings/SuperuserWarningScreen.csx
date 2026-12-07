@@ -104,19 +104,20 @@ public sealed class SuperuserWarningScreen : PanelComponent
 	{
 		var card = Panel.AddChild<Sandbox.UI.Panel>( "superuser-warning" );
 		Css( card, "width: 520px; flex-direction: column; padding: 24px; background-color: #121316; border: 1px solid rgba(255,255,255,0.09); pointer-events: none" );
+		var font = SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Gothic A1";
 		var head = card.AddChild<Sandbox.UI.Panel>();
 		Css( head, "flex-direction: row; justify-content: space-between; margin-bottom: 12px" );
-		Text( head, "Warning", "font-family: Gothic A1; font-size: 13px; font-weight: 600; color: #e0a84a" );
-		if ( count > 1 ) Text( head, $"1 of {count}", "font-family: Gothic A1; font-size: 12px; color: #8d9098" );
-		Text( card, notice.Reason, "font-family: Gothic A1; font-size: 20px; color: #ececee; margin-bottom: 12px" );
-		Text( card, notice.PointsLine(), "font-family: Gothic A1; font-size: 13px; color: #8d9098; margin-bottom: 4px" );
-		if ( notice.Next != "" ) Text( card, notice.Next, "font-family: Gothic A1; font-size: 13px; color: #e0a84a; margin-bottom: 4px" );
+		Text( head, SuperuserLocale.Text( "Warning" ), "font-family: " + font + "; font-size: 13px; font-weight: 600; color: #e0a84a" );
+		if ( count > 1 ) Text( head, SuperuserLocale.Format( "{0} of {1}", "1", count.ToString() ), "font-family: " + font + "; font-size: 12px; color: #8d9098" );
+		Text( card, notice.Reason, "font-family: " + font + "; font-size: 20px; color: #ececee; margin-bottom: 12px" );
+		Text( card, notice.PointsLine(), "font-family: " + font + "; font-size: 13px; color: #8d9098; margin-bottom: 4px" );
+		if ( notice.Next != "" ) Text( card, notice.Next, "font-family: " + font + "; font-size: 13px; color: #e0a84a; margin-bottom: 4px" );
 		var foot = card.AddChild<Sandbox.UI.Panel>();
 		Css( foot, "flex-direction: row; justify-content: space-between; align-items: center; margin-top: 16px" );
-		Text( foot, "From staff, " + SuperuserUtc.Text( notice.Created ), "font-family: Gothic A1; font-size: 12px; color: #8d9098" );
+		Text( foot, "From staff, " + SuperuserUtc.Text( notice.Created ), "font-family: " + font + "; font-size: 12px; color: #8d9098" );
 		var key = foot.AddChild<Sandbox.UI.Panel>( "superuser-warning-ok" );
 		Css( key, "height: 28px; padding: 0px 12px; align-items: center; background-color: #ececee" );
-		Text( key, "Backspace: understood", "font-family: Gothic A1; font-size: 13px; font-weight: 600; color: #121316" );
+		Text( key, SuperuserLocale.Text( "Backspace: understood" ), "font-family: " + font + "; font-size: 13px; font-weight: 600; color: #121316" );
 		return card;
 	}
 

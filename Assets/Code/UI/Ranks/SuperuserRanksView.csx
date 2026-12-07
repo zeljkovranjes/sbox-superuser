@@ -17,17 +17,17 @@ public sealed class SuperuserRanksView : Sandbox.UI.Panel
 		AddClass( "ranks-view" );
 		var side = AddChild<Sandbox.UI.Panel>( "ranks-side" );
 		var bar = side.AddChild<Sandbox.UI.Panel>( "ranks-bar" );
-		bar.AddChild( new Sandbox.UI.Label( "Ranks" ) ).AddClass( "ranks-heading" );
+		bar.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Ranks" ) ) ).AddClass( "ranks-heading" );
 		System.Action create = () => { SuperuserRanksNew.Open( this, _context ); };
-		_create = bar.AddChild( new SuperuserButton( "New rank", "secondary", create ) );
+		_create = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "New rank" ), "secondary", create ) );
 		_create.Tooltip = "A new rank, with its immunity and the rank it inherits.\n/group create <rank> <immunity> [inherits]";
 		_list = side.AddChild( new SuperuserRanksPaged() );
 		var table = _list.Table;
 		table.AddClass( "ranks-table" );
-		table.AddColumn( "Rank", 0f, false, false );
-		table.AddColumn( "Immunity", 72f, false, true );
-		table.AddColumn( "Members", 84f, false, true );
-		table.Empty = "No ranks";
+		table.AddColumn( SuperuserLocale.Text( "Rank" ), 0f, false, false );
+		table.AddColumn( SuperuserLocale.Text( "Immunity" ), 72f, false, true );
+		table.AddColumn( SuperuserLocale.Text( "Members" ), 84f, false, true );
+		table.Empty = SuperuserLocale.Text( "No ranks" );
 		System.Func<object, SuperuserTableRow> make = Row;
 		_list.MakeRow = make;
 		System.Action filled = Filled;
@@ -46,7 +46,7 @@ public sealed class SuperuserRanksView : Sandbox.UI.Panel
 		row.Key = rank.Id;
 		row.Cells.Add( SuperuserRanksRules.Title( rank ) );
 		row.Cells.Add( rank.Id == SuperuserRanksRules.Owner ? "100" : rank.Immunity.ToString() );
-		row.Cells.Add( rank.Id == SuperuserRanksRules.Player ? "Everyone" : rank.Members.ToString() );
+		row.Cells.Add( rank.Id == SuperuserRanksRules.Player ? SuperuserLocale.Text( "Everyone" ) : rank.Members.ToString() );
 		// Ranks this admin can't give read quieter
 		row.Tones.Add( SuperuserRanksRules.AssignRefusal( _context.Data, rank ) == "" ? "" : "muted" );
 		return row;

@@ -20,7 +20,7 @@ public sealed class SuperuserRanksSection : SuperuserMenuSection
 	int _shownVersion = -1;
 
 	public override string Id() => "ranks";
-	public override string Title() => "Ranks";
+	public override string Title() => SuperuserLocale.Text( "Ranks" );
 	public override string Icon() => "lock";
 	public override int Order() => 45;
 	public override string Permission() => SuperuserPermissions.RanksManage + "|" + SuperuserPermissions.PermissionsExplain;
@@ -34,9 +34,9 @@ public sealed class SuperuserRanksSection : SuperuserMenuSection
 		body.AddClass( "ranks" );
 		_tabs = body.AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "ranks-tabs" );
-		_ranksTab = _tabs.Add( "ranks", "Ranks", "", "Each rank's immunity, members and permissions." );
-		_playersTab = _tabs.Add( "players", "Players", "", "Permissions given to one player directly." );
-		_checkTab = _tabs.Add( "check", "Check access", "", "Whether a player has a permission, and why." );
+		_ranksTab = _tabs.Add( "ranks", SuperuserLocale.Text( "Ranks" ), "", SuperuserLocale.Text( "Each rank's immunity, members and permissions." ) );
+		_playersTab = _tabs.Add( "players", SuperuserLocale.Text( "Players" ), "", SuperuserLocale.Text( "Permissions given to one player directly." ) );
+		_checkTab = _tabs.Add( "check", SuperuserLocale.Text( "Check access" ), "", SuperuserLocale.Text( "Whether a player has a permission, and why." ) );
 		System.Action<string> picked = value => { ShowTab( value ); };
 		_tabs.Changed = picked;
 		_ranks = body.AddChild( new SuperuserRanksView( _context ) );

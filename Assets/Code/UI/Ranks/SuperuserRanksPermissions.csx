@@ -21,22 +21,22 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 		_context = context;
 		AddClass( "ranks-permissions" );
 		var bar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_search = SuperuserRanksUi.Search( bar, "Search permissions" );
+		_search = SuperuserRanksUi.Search( bar, SuperuserLocale.Text( "Search permissions" ) );
 		_scope = bar.AddChild( new SuperuserSegmented() );
 		_scope.AddClass( "ranks-scope" );
-		_scope.Add( "granted", "Granted", "", "Keys this rank allows or denies, itself or through the ranks it inherits." );
-		_scope.Add( "permissions", "All", "", "Every permission the server knows." );
+		_scope.Add( "granted", SuperuserLocale.Text( "Granted" ), "", SuperuserLocale.Text( "Keys this rank allows or denies, itself or through the ranks it inherits." ) );
+		_scope.Add( "permissions", SuperuserLocale.Text( "All" ), "", SuperuserLocale.Text( "Every permission the server knows." ) );
 		_scope.Set( "granted", false );
 		System.Action<string> scoped = value => { Ask(); };
 		_scope.Changed = scoped;
 		bar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_allow = Button( bar, "Allow", "secondary", "allow" );
-		_deny = Button( bar, "Deny", "ghost destructive", "deny" );
-		_clear = Button( bar, "Clear", "ghost", "unset" );
+		_allow = Button( bar, SuperuserLocale.Text( "Allow" ), "secondary", "allow" );
+		_deny = Button( bar, SuperuserLocale.Text( "Deny" ), "ghost destructive", "deny" );
+		_clear = Button( bar, SuperuserLocale.Text( "Clear" ), "ghost", "unset" );
 		_list = AddChild( new SuperuserRanksPaged() );
 		var table = _list.Table;
-		table.AddColumn( "Permission", 0f, false, false );
-		table.AddColumn( "Effect", 140f, false, false );
+		table.AddColumn( SuperuserLocale.Text( "Permission" ), 0f, false, false );
+		table.AddColumn( SuperuserLocale.Text( "Effect" ), 140f, false, false );
 		System.Func<object, SuperuserTableRow> make = Row;
 		_list.MakeRow = make;
 		System.Action filled = Buttons;
@@ -69,7 +69,7 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 	{
 		if ( _rank is null ) return;
 		var granted = _scope.Value == "granted";
-		_list.Table.Empty = granted ? "This rank grants nothing yet: show All to allow one" : "No permissions match";
+		_list.Table.Empty = SuperuserLocale.Text( granted ? "This rank grants nothing yet: show All to allow one" : "No permissions match" );
 		_list.Ask( _scope.Value, _rank.Id, _typed, 0 );
 	}
 
@@ -91,11 +91,11 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 	// The effect in words: set here, inherited from a rank, or not granted
 	string Words( string effect )
 	{
-		if ( effect == "allow" ) return "Allowed";
-		if ( effect == "deny" ) return "Denied";
-		if ( effect.StartsWith( "allow:" ) ) return "From " + _context.Title( effect.Substring( 6 ) );
-		if ( effect.StartsWith( "deny:" ) ) return "Denied by " + _context.Title( effect.Substring( 5 ) );
-		return "Not granted";
+		if ( effect == "allow" ) return SuperuserLocale.Text( "Allowed" );
+		if ( effect == "deny" ) return SuperuserLocale.Text( "Denied" );
+		if ( effect.StartsWith( "allow:" ) ) return SuperuserLocale.Format( "From {0}", _context.Title( effect.Substring( 6 ) ) );
+		if ( effect.StartsWith( "deny:" ) ) return SuperuserLocale.Format( "Denied by {0}", _context.Title( effect.Substring( 5 ) ) );
+		return SuperuserLocale.Text( "Not granted" );
 	}
 
 	// What the key does on this rank: "allow", "deny", inherited or "" (unknown off this page: "-")
@@ -110,10 +110,10 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 	{
 		var key = _list.Table.Selected;
 		var effect = key == "" ? "-" : Effect( key );
-		var pick = "Pick a permission first.";
-		_allow.SetEnabled( effect != "-" && effect != "allow", effect == "-" ? pick : "This rank already allows it." );
-		_deny.SetEnabled( effect != "-" && effect != "deny", effect == "-" ? pick : "This rank already denies it." );
-		_clear.SetEnabled( effect == "allow" || effect == "deny", effect == "-" ? pick : "Nothing is set on this rank for it." );
+		var pick = SuperuserLocale.Text( "Pick a permission first." );
+		_allow.SetEnabled( effect != "-" && effect != "allow", effect == "-" ? pick : SuperuserLocale.Text( "This rank already allows it." ) );
+		_deny.SetEnabled( effect != "-" && effect != "deny", effect == "-" ? pick : SuperuserLocale.Text( "This rank already denies it." ) );
+		_clear.SetEnabled( effect == "allow" || effect == "deny", effect == "-" ? pick : SuperuserLocale.Text( "Nothing is set on this rank for it." ) );
 		if ( effect == "-" || _rank is null ) return;
 		if ( effect != "allow" ) _allow.Tooltip = "/group allow " + _rank.Id + " " + key;
 		if ( effect != "deny" ) _deny.Tooltip = "/group deny " + _rank.Id + " " + key;
@@ -127,11 +127,11 @@ public sealed class SuperuserRanksPermissions : Sandbox.UI.Panel
 		var menu = SuperuserContextMenu.OpenAt( this, Mouse.Position );
 		menu.AddHeading( key );
 		System.Action allow = () => { Set( key, "allow" ); };
-		menu.Add( "check", "Allow", "/group allow " + _rank.Id + " " + key, effect != "allow", "This rank already allows it.", allow );
+		menu.Add( "check", SuperuserLocale.Text( "Allow" ), "/group allow " + _rank.Id + " " + key, effect != "allow", SuperuserLocale.Text( "This rank already allows it." ), allow );
 		System.Action deny = () => { Set( key, "deny" ); };
-		menu.Add( "ban", "Deny", "/group deny " + _rank.Id + " " + key, effect != "deny", "This rank already denies it.", deny );
+		menu.Add( "ban", SuperuserLocale.Text( "Deny" ), "/group deny " + _rank.Id + " " + key, effect != "deny", SuperuserLocale.Text( "This rank already denies it." ), deny );
 		System.Action clear = () => { Set( key, "unset" ); };
-		menu.Add( "reset", "Clear", "/group unset " + _rank.Id + " " + key, effect == "allow" || effect == "deny", "Nothing is set on this rank for it.", clear );
+		menu.Add( "reset", SuperuserLocale.Text( "Clear" ), "/group unset " + _rank.Id + " " + key, effect == "allow" || effect == "deny", SuperuserLocale.Text( "Nothing is set on this rank for it." ), clear );
 	}
 
 	// Runs the change; Undo puts back what this rank had set for the key

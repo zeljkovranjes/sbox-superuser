@@ -46,30 +46,30 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 	public SuperuserPrefixesEditor()
 	{
 		AddClass( "prefixes-editor" );
-		_heading = AddChild( new Sandbox.UI.Label( "New prefix" ) );
+		_heading = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "New prefix" ) ) );
 		_heading.AddClass( "prefixes-heading" );
 		var stage = AddChild<Sandbox.UI.Panel>( "prefixes-stage" );
 		_preview = stage.AddChild( new SuperuserPrefixesPreview() );
 		_preview.AddClass( "prefixes-stage-line" );
 		var fields = AddChild( new SuperuserPropertySection( "Prefix", true ) );
-		_id = Field( fields, "Id", "Lowercase letters, digits, - or _; it can't change later.", SuperuserPrefix.MaximumIdLength );
-		_name = Field( fields, "Name", "Shown on the body tag's type line and in lists.", SuperuserPrefix.MaximumNameLength );
-		_tag = Field( fields, "Tag", "The text before the name, such as [VIP].", SuperuserPrefix.MaximumTagLength );
-		_template = Field( fields, "Template", "Where the tag and the name go: %prefix% %name%.", SuperuserPrefixTemplate.MaximumLength );
-		_palette = Field( fields, "Palette", "Up to 16 colours like #ff3333, separated by commas; effects read them as palette[0], palette[1]…", MostPaletteText );
-		_previewAs = Field( fields, "Preview as", "A player name to try the prefix with.", 32 );
+		_id = Field( fields, SuperuserLocale.Text( "ID" ), SuperuserLocale.Text( "Lowercase letters, digits, - or _; it can't change later." ), SuperuserPrefix.MaximumIdLength );
+		_name = Field( fields, SuperuserLocale.Text( "Name" ), SuperuserLocale.Text( "Shown on the body tag's type line and in lists." ), SuperuserPrefix.MaximumNameLength );
+		_tag = Field( fields, SuperuserLocale.Text( "Tag" ), SuperuserLocale.Text( "The text before the name, such as [VIP]." ), SuperuserPrefix.MaximumTagLength );
+		_template = Field( fields, SuperuserLocale.Text( "Template" ), SuperuserLocale.Text( "Where the tag and the name go: %prefix% %name%." ), SuperuserPrefixTemplate.MaximumLength );
+		_palette = Field( fields, SuperuserLocale.Text( "Palette" ), SuperuserLocale.Text( "Up to 16 colours like #ff3333, separated by commas; effects read them as palette[0], palette[1]…" ), MostPaletteText );
+		_previewAs = Field( fields, SuperuserLocale.Text( "Preview as" ), SuperuserLocale.Text( "A player name to try the prefix with." ), 32 );
 		var effects = AddChild( new SuperuserPropertySection( "Effects", true ) );
-		_tagEffect = Effect( effects, "Tag effect", "tag" );
-		_nameEffect = Effect( effects, "Name effect", "name" );
+		_tagEffect = Effect( effects, SuperuserLocale.Text( "Tag effect" ), "tag" );
+		_nameEffect = Effect( effects, SuperuserLocale.Text( "Name effect" ), "name" );
 		_problem = AddChild( new Sandbox.UI.Label( "" ) );
 		_problem.AddClass( "prefixes-problem" );
 		var buttons = AddChild<Sandbox.UI.Panel>( "prefixes-buttons" );
 		System.Action save = SaveNow;
-		_save = buttons.AddChild( new SuperuserButton( "Save", "primary", save ) );
+		_save = buttons.AddChild( new SuperuserButton( SuperuserLocale.Text( "Save" ), "primary", save ) );
 		System.Action revert = Revert;
-		_revert = buttons.AddChild( new SuperuserButton( "Revert", "secondary", revert ) );
+		_revert = buttons.AddChild( new SuperuserButton( SuperuserLocale.Text( "Revert" ), "secondary", revert ) );
 		System.Action delete = AskDelete;
-		_delete = buttons.AddChild( new SuperuserButton( "Delete", "danger", delete ) );
+		_delete = buttons.AddChild( new SuperuserButton( SuperuserLocale.Text( "Delete" ), "danger", delete ) );
 	}
 
 	SuperuserTextField Field( SuperuserPropertySection section, string title, string tip, int most )
@@ -87,10 +87,10 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 	{
 		var row = section.Add( new SuperuserPropertyRow( title, "choice" ) );
 		var dropdown = row.AddDropdown();
-		dropdown.AddGroup( "Presets" );
+		dropdown.AddGroup( SuperuserLocale.Text( "Presets" ) );
 		foreach ( var preset in SuperuserPrefixEffectPresets.All() ) dropdown.AddWithHint( preset.Id, preset.Title, preset.Description );
-		dropdown.AddGroup( "Your own" );
-		dropdown.AddWithHint( Custom, "Custom code", "An effect script, written in the code editor." );
+		dropdown.AddGroup( SuperuserLocale.Text( "Your own" ) );
+		dropdown.AddWithHint( Custom, SuperuserLocale.Text( "Custom code" ), SuperuserLocale.Text( "An effect script, written in the code editor." ) );
 		System.Action<string> changed = value => { Picked( part, value ); };
 		dropdown.Changed = changed;
 		System.Action code = () => { Code( part ); };

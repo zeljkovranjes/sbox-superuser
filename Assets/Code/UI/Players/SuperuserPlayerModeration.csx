@@ -31,25 +31,25 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		System.Action<SuperuserPropertySection> toggled = section => { if ( Toggled is not null ) Toggled.Invoke(); };
 		_section.Toggled = toggled;
 		var into = _section.Content;
-		Heading( into, "In force" );
+		Heading( into, SuperuserLocale.Text( "In force" ) );
 		_restrictions = into.AddChild<Sandbox.UI.Panel>( "player-restrictions" );
 		_points = into.AddChild( new Sandbox.UI.Label( "" ) );
 		_points.AddClass( "player-points" );
-		Heading( into, "History" );
-		_history = into.AddChild( new SuperuserPlayerList( "history", "Nothing on record." ) );
+		Heading( into, SuperuserLocale.Text( "History" ) );
+		_history = into.AddChild( new SuperuserPlayerList( "history", SuperuserLocale.Text( "Nothing on record." ) ) );
 		_history.KeepsRows = true;
 		_table = _history.Rows.AddChild( new SuperuserTable() );
 		_table.AddClass( "player-history" );
-		_table.AddColumn( "ID", 76f, false, false );
-		_table.AddColumn( "Kind", 84f, false, false );
-		_table.AddColumn( "When", 104f, false, true );
-		_table.AddColumn( "Length", 112f, false, false );
-		_table.AddColumn( "Reason", 0f, false, false );
-		_table.AddPlayerColumn( "By", 120f, false );
+		_table.AddColumn( SuperuserLocale.Text( "ID" ), 76f, false, false );
+		_table.AddColumn( SuperuserLocale.Text( "Kind" ), 84f, false, false );
+		_table.AddColumn( SuperuserLocale.Text( "When" ), 104f, false, true );
+		_table.AddColumn( SuperuserLocale.Text( "Length" ), 112f, false, false );
+		_table.AddColumn( SuperuserLocale.Text( "Reason" ), 0f, false, false );
+		_table.AddPlayerColumn( SuperuserLocale.Text( "By" ), 120f, false );
 		System.Action<SuperuserMenuPage> history = page => { History( page ); };
 		_history.Filled = history;
-		Heading( into, "Notes" );
-		_notes = into.AddChild( new SuperuserPlayerList( "notes", "No notes." ) );
+		Heading( into, SuperuserLocale.Text( "Notes" ) );
+		_notes = into.AddChild( new SuperuserPlayerList( "notes", SuperuserLocale.Text( "No notes." ) ) );
 		System.Action<SuperuserMenuPage> notes = page => { Notes( page ); };
 		_notes.Filled = notes;
 		BuildNote( into );
@@ -66,7 +66,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		System.Func<string, bool> keys = NoteKey;
 		_note.Keys = keys;
 		System.Action add = () => { AddNote(); };
-		var button = _noteRow.AddChild( new SuperuserButton( "Add note", "secondary", add ) );
+		var button = _noteRow.AddChild( new SuperuserButton( SuperuserLocale.Text( "Add note" ), "secondary", add ) );
 		button.Tooltip = SuperuserPlayersText.ActionHint( "note" ) + "\n/note <steamid> <text>";
 	}
 
@@ -113,7 +113,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	void Restrictions( SuperuserMenuProfile head )
 	{
 		_restrictions.DeleteChildren( true );
-		if ( head.Restrictions.Count == 0 ) SuperuserPlayerProfile.Quiet( _restrictions, "No ban or gag in force." );
+		if ( head.Restrictions.Count == 0 ) SuperuserPlayerProfile.Quiet( _restrictions, SuperuserLocale.Text( "No ban or gag in force." ) );
 		var now = System.DateTime.UtcNow.Ticks;
 		var data = SuperuserMenuSections.Data( this );
 		for ( int i = 0; i < head.Restrictions.Count && i < MostRestrictions; i++ )
@@ -132,7 +132,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		kind.SetClass( "warn", tone == "amber" );
 		if ( record.Ip )
 		{
-			var ip = row.AddChild( new Sandbox.UI.Label( "IP" ) );
+			var ip = row.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "IP" ) ) );
 			ip.AddClass( "player-restriction-ip" );
 			ip.Tooltip = "IP ban: also keeps out players joining from their network address.";
 			ip.TooltipClass = "superuser-tooltip";
@@ -170,7 +170,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		var undo = SuperuserPlayersText.Command( record.Kind, _steamId, SuperuserPlayerActions.Remaining( record.ExpiresTicks ), record.Reason );
 		var done = (lift == "unban" ? "Unbanned " : "Ungagged ") + _name;
 		System.Action run = () => { SuperuserMenuSections.Change( this, line, done, undo ); };
-		var button = row.AddChild( new SuperuserButton( "Lift", "ghost", run ) );
+		var button = row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Lift" ), "ghost", run ) );
 		button.Tooltip = SuperuserPlayersText.ActionHint( lift ) + " Undo puts it back for what was left.\n/" + line;
 	}
 
@@ -230,12 +230,12 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	// A ban or gag: active ("in 2h 14m"), expired or revoked; a removed warning says Revoked; a kick: only its intent is on record
 	static string Length( SuperuserMenuRecord record, long now )
 	{
-		if ( record.Kind == "kick" ) return "Intent only";
+		if ( record.Kind == "kick" ) return SuperuserLocale.Text( "Intent only" );
 		var revoked = record.State == "revoked" || record.State == "lifted";
-		if ( record.Kind == "warn" ) return revoked ? "Revoked" : record.Points > 1 ? record.Points + " points" : "";
+		if ( record.Kind == "warn" ) return revoked ? SuperuserLocale.Text( "Revoked" ) : record.Points > 1 ? record.Points + " points" : "";
 		if ( record.Kind != "ban" && record.Kind != "gag" ) return "";
-		if ( revoked ) return "Revoked";
-		if ( record.State == "expired" ) return "Expired";
+		if ( revoked ) return SuperuserLocale.Text( "Revoked" );
+		if ( record.State == "expired" ) return SuperuserLocale.Text( "Expired" );
 		return SuperuserPlayersText.Left( record.ExpiresTicks, now );
 	}
 

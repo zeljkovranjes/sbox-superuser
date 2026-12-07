@@ -22,17 +22,17 @@ public static class SuperuserPlayerMenu
 		var refused = player.Refused;
 		menu.AddPlayerHeading( steamId, name );
 		System.Action profile = () => { open( steamId ); };
-		menu.Add( "person", "Open profile", "", true, "", profile );
-		System.Action copyId = () => { Copy( anyPanel, "Steam ID", steamId ); };
-		menu.Add( "copy", "Copy Steam ID", "", true, "", copyId );
-		System.Action copyName = () => { Copy( anyPanel, "Name", name ); };
-		menu.Add( "copy", "Copy name", "", name != "", "No name known", copyName );
+		menu.Add( "person", SuperuserLocale.Text( "Open profile" ), "", true, "", profile );
+		System.Action copyId = () => { Copy( anyPanel, SuperuserLocale.Text( "Steam ID" ), steamId ); };
+		menu.Add( "copy", SuperuserLocale.Text( "Copy Steam ID" ), "", true, "", copyId );
+		System.Action copyName = () => { Copy( anyPanel, SuperuserLocale.Text( "Name" ), name ); };
+		menu.Add( "copy", SuperuserLocale.Text( "Copy name" ), "", name != "", SuperuserLocale.Text( "No name known" ), copyName );
 		var list = actions ?? new List<string>();
 		if ( list.Count == 0 && (refused ?? "") == "" ) return;
 		menu.AddSeparator();
 		if ( list.Count == 0 )
 		{
-			menu.Add( "lock", "No actions", "", false, "You can't act on this player: " + refused, null );
+			menu.Add( "lock", SuperuserLocale.Text( "No actions" ), "", false, SuperuserLocale.Text( "You can't act on this player" ) + ": " + refused, null );
 			return;
 		}
 		for ( int i = 0; i < list.Count && i < MostActions; i++ ) Action( menu, anyPanel, player, list[i], arm );
@@ -93,7 +93,7 @@ public static class SuperuserPlayerMenu
 		field.AddClass( "superuser-field" );
 		field.AddClass( "players-copy-field" );
 		field.Text = text ?? "";
-		popover.AddChild( new Sandbox.UI.Label( "Press Ctrl+C to copy" ) ).AddClass( "players-copy-hint" );
+		popover.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Press Ctrl+C to copy" ) ) ).AddClass( "players-copy-hint" );
 		field.Focus();
 		var label = field.Children.OfType<Sandbox.UI.Label>().FirstOrDefault();
 		if ( label is not null ) label.SetSelection( 0, field.Text.Length );

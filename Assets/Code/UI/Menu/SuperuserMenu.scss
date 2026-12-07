@@ -109,6 +109,68 @@
 	}
 }
 
+.rail-language
+{
+	&.open { background-color: $tone-active; color: $text; .rail-icon { color: $text; } }
+
+	.rail-lang-name
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		font-family: $font-body;
+		font-size: $fs-label;
+
+		&.superuser-cjk { font-family: $font-cjk; }
+	}
+
+	.rail-lang-code
+	{
+		flex-shrink: 0;
+		height: 18px;
+		padding: 0 5px;
+		align-items: center;
+		background-color: $bg-well;
+		font-family: $font-ui;
+		font-size: $fs-kbd;
+		letter-spacing: 0.04em;
+		color: $text-2;
+	}
+
+	&:hover .rail-lang-code, &.open .rail-lang-code { background-color: $bg-well-hover; color: $text; }
+}
+
+.lang-popover
+{
+	min-width: 210px;
+
+	.lang-sep
+	{
+		height: 1px;
+		margin: 4px 6px;
+		background-color: $line-outline;
+		flex-shrink: 0;
+	}
+
+	.lang-option
+	{
+		gap: $s-2;
+
+		.option-text.superuser-cjk { font-family: $font-cjk; }
+	}
+
+	.lang-check
+	{
+		width: 14px;
+		height: 14px;
+		font-size: 14px;
+		color: $text;
+		opacity: 0;
+
+		&.shown { opacity: 1; }
+	}
+}
+
 // Where the current section shows (one at a time; the others are out of the tree)
 .menu-area
 {
@@ -192,13 +254,14 @@
 }
 
 // Settings
+.setting-field { flex-grow: 1; min-width: 160px; }
+
 .settings-server
 {
 	flex-direction: column;
 	flex-shrink: 0;
 	gap: $s-4;
 }
-
 .settings-scroll
 {
 	flex-direction: column;

@@ -22,8 +22,10 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	/// <summary>Adds <paramref name="setting"/>'s row to <paramref name="section"/> and returns it.</summary>
 	public static SuperuserPropertyRow Make( SuperuserMenuSetting setting, SuperuserPropertySection section )
 	{
-		var row = section.Add( new SuperuserPropertyRow( setting.Title != "" ? setting.Title : setting.Key, "setting-" + setting.Kind ) );
-		row.SetTip( (setting.Description ?? "") + (setting.Description != "" ? "\n" : "") + "/set " + setting.Key + " <value>" );
+		var title = setting.Title != "" ? SuperuserLocale.Text( setting.Title ) : setting.Key;
+		var description = setting.Description != "" ? SuperuserLocale.Text( setting.Description ) : "";
+		var row = section.Add( new SuperuserPropertyRow( title, "setting-" + setting.Kind ) );
+		row.SetTip( description + (description != "" ? "\n" : "") + "/set " + setting.Key + " <value>" );
 		var keeper = new SuperuserMenuSettingRow( setting, row );
 		row.AddControl( keeper );
 		return row;
@@ -96,7 +98,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	void MakeList()
 	{
 		AddClass( "with-list" );
-		_list = AddChild( new SuperuserListEditor( "Add an item, then Enter" ) );
+		_list = AddChild( new SuperuserListEditor( SuperuserLocale.Text( "Add an item, then Enter" ) ) );
 		_list.Default = _setting.Default ?? "";
 		_list.Set( _setting.Value ?? "", false );
 		System.Action<string> changed = value => { Want( value, true ); };

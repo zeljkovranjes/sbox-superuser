@@ -151,7 +151,7 @@ public sealed class SuperuserUserPicker : Sandbox.UI.Panel
 		}
 		if ( _users.Count == 0 )
 		{
-			_list.AddChild( new Sandbox.UI.Label( waiting ? "Searching…" : "No players found" ) ).AddClass( "user-picker-state" );
+			_list.AddChild( new Sandbox.UI.Label( waiting ? SuperuserLocale.Text( "Searching…" ) : SuperuserLocale.Text( "No players found" ) ) ).AddClass( "user-picker-state" );
 			return;
 		}
 		for ( int i = 0; i < _users.Count; i++ ) _rows.Add( AddRow( i, _users[i] ) );

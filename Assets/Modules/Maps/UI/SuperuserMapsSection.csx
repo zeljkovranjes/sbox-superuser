@@ -49,7 +49,7 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 	bool _revealing;
 
 	public override string Id() => "server";
-	public override string Title() => "Server";
+	public override string Title() => SuperuserLocale.Text( "Server" );
 	public override string Icon() => "frame";
 	public override int Order() => 45;
 	public override string Permission() => SuperuserMapsModule.ChangePermission;
@@ -62,7 +62,7 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 		_body = body;
 		body.AddClass( "maps" );
 		body.StyleSheet.Load( StyleSheetPath );
-		body.AddChild( new Sandbox.UI.Label( "Maps" ) ).AddClass( "maps-heading" );
+		body.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Maps" ) ) ).AddClass( "maps-heading" );
 		System.Action restart = () => { Confirm( true ); };
 		System.Action cancel = Cancel;
 		_current = body.AddChild( new SuperuserMapsCurrent( restart, cancel ) );
@@ -75,7 +75,7 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 		_stateText = _state.AddChild( new Sandbox.UI.Label( "" ) );
 		_stateText.AddClass( "maps-quiet" );
 		System.Action retry = Retry;
-		_retry = _state.AddChild( new SuperuserButton( "Retry", "secondary", retry ) );
+		_retry = _state.AddChild( new SuperuserButton( SuperuserLocale.Text( "Retry" ), "secondary", retry ) );
 		_pager = main.AddChild( new SuperuserPager() );
 		System.Action<int> turned = Turned;
 		_pager.Changed = turned;
@@ -90,22 +90,22 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 		_tabs = tools.AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "tabs" );
 		_tabs.AddClass( "maps-tabs" );
-		_tabs.Add( "browse", "Browse", "", "sbox.game's maps" );
-		_tabs.Add( "favourites", "Favourites", "", "The server's favourite maps" );
-		_tabs.Add( "recent", "Recent", "", "The last maps the server loaded" );
+		_tabs.Add( "browse", SuperuserLocale.Text( "Browse" ), "", SuperuserLocale.Text( "sbox.game's maps" ) );
+		_tabs.Add( "favourites", SuperuserLocale.Text( "Favourites" ), "", SuperuserLocale.Text( "The server's favourite maps" ) );
+		_tabs.Add( "recent", SuperuserLocale.Text( "Recent" ), "", SuperuserLocale.Text( "The last maps the server loaded" ) );
 		_tabs.Set( "browse", false );
 		System.Action<string> tab = Tab;
 		_tabs.Changed = tab;
 		_search = tools.AddChild( new SuperuserTextField() );
 		_search.AddClass( "superuser-field" );
 		_search.AddClass( "maps-search" );
-		_search.Placeholder = "Search sbox.game's maps";
+		_search.Placeholder = SuperuserLocale.Text( "Search sbox.game's maps" );
 		_search.MaxLength = 64;
 		_sort = tools.AddChild( new SuperuserSegmented() );
 		_sort.AddClass( "maps-sort" );
-		_sort.Add( "popular", "Popular", "", "The most played first" );
-		_sort.Add( "newest", "Newest", "", "The latest published first" );
-		_sort.Add( "trending", "Trending", "", "Rising now" );
+		_sort.Add( "popular", SuperuserLocale.Text( "Popular" ), "", SuperuserLocale.Text( "The most played first" ) );
+		_sort.Add( "newest", SuperuserLocale.Text( "Newest" ), "", SuperuserLocale.Text( "The latest published first" ) );
+		_sort.Add( "trending", SuperuserLocale.Text( "Trending" ), "", SuperuserLocale.Text( "Rising now" ) );
 		_sort.Set( "popular", false );
 		System.Action<string> sorted = Sorted;
 		_sort.Changed = sorted;
@@ -305,11 +305,11 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 		if ( tab == "browse" )
 		{
 			var state = _browser.State;
-			text = state == "loading" ? "Loading maps" : state == "failed" ? "Couldn't reach sbox.game. Check the connection, then try again." : state == "ready" && shown == 0 ? "No maps match." : "";
+			text = state == "loading" ? SuperuserLocale.Text( "Loading maps" ) : state == "failed" ? SuperuserLocale.Text( "Couldn't reach sbox.game. Check the connection, then try again." ) : state == "ready" && shown == 0 ? SuperuserLocale.Text( "No maps match." ) : "";
 		}
-		else if ( net is null ) text = "Maps isn't running on the server.";
-		else if ( !seen.Heard ) text = "Loading...";
-		else if ( shown == 0 ) text = tab == "favourites" ? "No favourite maps yet." : "No maps loaded yet.";
+		else if ( net is null ) text = SuperuserLocale.Text( "Maps isn't running on the server." );
+		else if ( !seen.Heard ) text = SuperuserLocale.Text( "Loading..." );
+		else if ( shown == 0 ) text = SuperuserLocale.Text( tab == "favourites" ? "No favourite maps yet." : "No maps loaded yet." );
 
 		_stateText.Text = text;
 		_state.SetClass( "hidden", text == "" );

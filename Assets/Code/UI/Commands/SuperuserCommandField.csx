@@ -40,7 +40,7 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 		AddClass( "player" );
 		_avatar = AddChild( new SuperuserAvatar() );
 		_avatar.AddClass( "hidden" );
-		_picker = AddChild( new SuperuserUserPicker( _argument.IsOptional ? "Optional: name or Steam ID" : "Name or Steam ID" ) );
+		_picker = AddChild( new SuperuserUserPicker( _argument.IsOptional ? SuperuserLocale.Text( "Optional" ) + ": " + SuperuserLocale.Text( "Name or Steam ID" ) : SuperuserLocale.Text( "Name or Steam ID" ) ) );
 		System.Action<string> asked = Suggest;
 		_picker.Asked = asked;
 		System.Action<SuperuserUserSuggestion> picked = user => { PickPlayer( user.SteamId, user.Name ); };
@@ -59,7 +59,7 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 	{
 		_choice = AddChild( new SuperuserDropdown() );
 		_choice.Mono = true;
-		if ( _argument.IsOptional ) _choice.Add( "", "Leave out" );
+		if ( _argument.IsOptional ) _choice.Add( "", SuperuserLocale.Text( "Leave out" ) );
 		var choices = _argument.Choices;
 		for ( int i = 0; i < choices.Count && i < SuperuserUiLimits.MostChoices; i++ ) _choice.Add( choices[i], choices[i] );
 		_choice.Default = _argument.IsOptional || choices.Count == 0 ? "" : choices[0];
@@ -80,11 +80,11 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 		AddClass( "duration" );
 		_presets = AddChild( new SuperuserSegmented() );
 		_presets.AddClass( "command-presets" );
-		AddPreset( "30m", "30 minutes" );
-		AddPreset( "2h", "2 hours" );
-		AddPreset( "1d", "1 day" );
-		AddPreset( "7d", "7 days" );
-		AddPreset( "perm", "For good" );
+		AddPreset( "30m", SuperuserLocale.Text( "30 min" ) );
+		AddPreset( "2h", SuperuserLocale.Text( "2 hours" ) );
+		AddPreset( "1d", SuperuserLocale.Text( "1 day" ) );
+		AddPreset( "7d", SuperuserLocale.Text( "7 days" ) );
+		AddPreset( "perm", SuperuserLocale.Text( "For good" ) );
 		System.Action<string> preset = value => { _text.Text = value; };
 		_presets.Changed = preset;
 	}
@@ -96,13 +96,13 @@ public sealed class SuperuserCommandField : Sandbox.UI.Panel
 
 	string Placeholder()
 	{
-		var optional = _argument.IsOptional ? "Optional" : "";
+		var optional = _argument.IsOptional ? SuperuserLocale.Text( "Optional" ) : "";
 		var kind = _argument.Kind;
 		var shape = "";
 		if ( kind == SuperuserArgumentKind.Duration ) shape = "30m, 2h, 7d";
 		else if ( kind == SuperuserArgumentKind.Integer || kind == SuperuserArgumentKind.Number )
-			shape = _argument.HasBounds ? Number( _argument.Minimum ) + " to " + Number( _argument.Maximum ) : kind == SuperuserArgumentKind.Integer ? "A whole number" : "A number";
-		else if ( _argument.IsRemainder ) shape = "Any text";
+			shape = _argument.HasBounds ? Number( _argument.Minimum ) + " to " + Number( _argument.Maximum ) : SuperuserLocale.Text( kind == SuperuserArgumentKind.Integer ? "A whole number" : "A number" );
+		else if ( _argument.IsRemainder ) shape = SuperuserLocale.Text( "Any text" );
 		if ( optional == "" ) return shape;
 		return shape == "" ? optional : optional + ": " + shape;
 	}
