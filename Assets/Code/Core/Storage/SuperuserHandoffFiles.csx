@@ -1,10 +1,10 @@
 /// <summary>
 /// Which of Superuser's files a leaving host hands its successor when a player-hosted game changes host, and how the
-/// successor takes them. Carried: the owners, ranks, moderation and punishment rules, the module switches, every module's
-/// settings and files, the journal (confirmed changes not saved into those yet) and its mark. Never carried: the audit
-/// and chat logs, backups, damaged copies, the moderation archive, screenshots, the ban-evasion identities (hashes of
-/// players' addresses and machines) and the owners import file. Module files (not their settings) are carried while
-/// they fit in <see cref="MaximumOptionalChars"/>; everything else carried is required.
+/// successor takes them. Carried: the owners, ranks, moderation and punishment rules, player reports, the module
+/// switches, every module's settings and files, the journal (confirmed changes not saved into those yet) and its mark.
+/// Never carried: the audit and chat logs, backups, damaged copies, the moderation archive, screenshots, the
+/// ban-evasion identities (hashes of players' addresses and machines) and the owners import file. Module files (not
+/// their settings) are carried while they fit in <see cref="MaximumOptionalChars"/>; everything else carried is required.
 /// </summary>
 public static class SuperuserHandoffFiles
 {
@@ -23,7 +23,7 @@ public static class SuperuserHandoffFiles
 	/// <summary>Characters of comma-separated host Steam IDs accepted at most.</summary>
 	public const int MaximumHostsTextLength = 512;
 
-	const string Documents = "owners,ranks,moderation,punishment,modules,journal-mark";
+	const string Documents = "owners,ranks,moderation,punishment,modules,reports,journal-mark";
 	const string ShardedKinds = "ranks,moderation";
 	const string Prefix = "superuser/";
 

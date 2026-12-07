@@ -33,6 +33,7 @@ public sealed class SuperuserJournalChange
 	// The groups a temporary rank goes back to (_time is when it ends)
 	List<string> _restore = new List<string>();
 	JsonObject _moderationChange;
+	JsonObject _reportChange;
 	SuperuserRankEdit _edit;
 
 	SuperuserJournalChange( string type, SuperuserModerationRecord record, string target, SuperuserModerationKind kind, string recordId, string actor,
@@ -117,6 +118,14 @@ public sealed class SuperuserJournalChange
 		made._moderationChange = change;
 		return made;
 	}
+	/// <summary>A filed or closed player report, made by <see cref="SuperuserReportChanges"/>.</summary>
+	public static SuperuserJournalChange Report( JsonObject change )
+	{
+		var made = new SuperuserJournalChange( SuperuserReportChanges.FileType, null, "", SuperuserModerationKind.Note, "", "", "", 0, "", false );
+		made._type = SuperuserJson.Text( change, "type", SuperuserKey.MaximumLength, "change" );
+		made._reportChange = change;
+		return made;
+	}
 
 	/// <summary>A change to the rank definitions (owners): a group's definition, a player's direct entry, a rank limit.</summary>
 	public static SuperuserJournalChange Edit( SuperuserRankEdit edit )
@@ -132,6 +141,7 @@ public sealed class SuperuserJournalChange
 		if ( _moduleChange is not null ) return _type == SuperuserModuleChanges.DataType ? null : SuperuserModuleChanges.Check( _moduleChange, data );
 		if ( _evasionChange is not null ) return SuperuserEvasionChanges.Check( _evasionChange, data );
 		if ( _moderationChange is not null ) return SuperuserModerationChanges.Check( _moderationChange, data );
+		if ( _reportChange is not null ) return SuperuserReportChanges.Check( _reportChange, data );
 		switch ( _type )
 		{
 			case RecordType:
@@ -157,6 +167,7 @@ public sealed class SuperuserJournalChange
 	{
 		if ( _evasionChange is not null ) return SuperuserEvasionChanges.WriteProblem( _evasionChange, data );
 		if ( _moderationChange is not null ) return data.WriteProblem( SuperuserModerationFormat.Kind );
+		if ( _reportChange is not null ) return SuperuserReportChanges.WriteProblem( data );
 		switch ( _type )
 		{
 			case RecordType:
@@ -197,6 +208,7 @@ public sealed class SuperuserJournalChange
 				return _type == SuperuserModuleChanges.DataType ? "A module file is written by its store (Replay)." : SuperuserModuleChanges.Apply( _moduleChange, data );
 			if ( _evasionChange is not null ) return SuperuserEvasionChanges.Apply( _evasionChange, data );
 			if ( _moderationChange is not null ) return SuperuserModerationChanges.Apply( _moderationChange, data, now );
+			if ( _reportChange is not null ) return SuperuserReportChanges.Apply( _reportChange, data );
 			switch ( _type )
 			{
 				case RecordType: return ApplyRecord( data, now );
@@ -401,6 +413,7 @@ public sealed class SuperuserJournalChange
 		if ( _moduleChange is not null ) return (JsonObject)_moduleChange.DeepClone();
 		if ( _evasionChange is not null ) return (JsonObject)_evasionChange.DeepClone();
 		if ( _moderationChange is not null ) return (JsonObject)_moderationChange.DeepClone();
+		if ( _reportChange is not null ) return (JsonObject)_reportChange.DeepClone();
 		var json = new JsonObject();
 		json["type"] = JsonValue.Create( _type );
 		if ( _type == RecordType ) json["record"] = SuperuserJson.Parse( SuperuserModerationFormat.RecordText( _record ) );
@@ -449,6 +462,8 @@ public sealed class SuperuserJournalChange
 			case "amend":
 			case "revoke":
 			case "rollback": return Moderation( SuperuserModerationChanges.Read( json, where ) );
+			case "report-file":
+			case "report-close": return Report( SuperuserReportChanges.Read( json, where ) );
 			case EditType: return Edit( SuperuserRankEdit.Read( SuperuserJson.Object( json, "edit", where ), where ) );
 		}
 
