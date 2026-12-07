@@ -83,6 +83,7 @@ public static class SuperuserCommandCompleter
 		if ( result.ArgumentIndex < 0 ) return "command";
 		var command = Command( line, data );
 		if ( command is null ) return "";
+		if ( command.Name == SuperuserMenuCommand.Name && result.ArgumentIndex == 1 ) return "menukey";
 		var arguments = command.Arguments;
 		if ( result.ArgumentIndex >= arguments.Count ) return "";
 		var kind = arguments[result.ArgumentIndex].Kind;
@@ -100,6 +101,7 @@ public static class SuperuserCommandCompleter
 			row.Sub = command is null ? "" : command.Description;
 		}
 		else if ( kind == "duration" ) row.Sub = Words( value );
+		else if ( kind == "menukey" ) row.Sub = SuperuserMenuCommand.KeyHint( value );
 	}
 
 	/// <summary>A duration in words: "30m" → "30 minutes", "perm" → "For good"; "" for anything else.</summary>
@@ -132,6 +134,7 @@ public static class SuperuserCommandCompleter
 		var commands = data.Commands();
 		for ( int i = 0; i < commands.Count && i < SuperuserCompletion.MaximumCommands; i++ )
 			if ( commands[i].Answers( name ) ) return commands[i];
+		if ( data.IsAdmin() && name == SuperuserMenuCommand.Name ) return SuperuserMenuCommand.Descriptor();
 		return null;
 	}
 }

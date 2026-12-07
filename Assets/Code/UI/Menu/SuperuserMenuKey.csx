@@ -7,6 +7,14 @@ public static class SuperuserMenuKey
 {
 	public const string Default = "ins";
 	const string MemoryKey = "menu/key";
+	const int MaximumKeys = 128;
+	// Usable keyboard keys for /menu key <key> autocomplete (common 60%/65%/TKL keys first)
+	const string KnownKeys = "home,end,pageup,pagedown,insert,delete,m,o,],[,\\,semicolon,"
+		+ "pause,scrolllock,capslock,numlock,backspace,tab,enter,space,apostrophe,`,comma,.,/,-,=,<,"
+		+ "up,down,left,right,"
+		+ "a,b,c,d,e,f,g,h,i,j,k,l,n,p,q,r,s,t,u,v,w,x,y,z,"
+		+ "0,1,2,3,4,5,6,7,8,9,"
+		+ "kp_0,kp_1,kp_2,kp_3,kp_4,kp_5,kp_6,kp_7,kp_8,kp_9,kp_divide,kp_multiply,kp_minus,kp_plus,kp_enter,kp_del";
 
 	/// <summary>The key's button name ("ins", "home").</summary>
 	public static string Key()
@@ -37,6 +45,27 @@ public static class SuperuserMenuKey
 	{
 		if ( name == "" || name == "escape" || name.StartsWith( "mouse" ) || IsModifier( name ) ) return false;
 		return !(name.Length >= 2 && name[0] == 'f' && char.IsDigit( name[1] ));
+	}
+
+	/// <summary>Known usable key names offered by <c>/menu key</c> autocomplete.</summary>
+	public static List<string> CompletableKeys()
+	{
+		var parts = KnownKeys.Split( ',' );
+		var list = new List<string>();
+		for ( int i = 0; i < parts.Length && i < MaximumKeys; i++ )
+			if ( parts[i] != "" ) list.Add( parts[i] );
+		return list;
+	}
+
+	/// <summary>Whether <paramref name="button"/> normalizes to a known usable keyboard key.</summary>
+	public static bool IsKnown( string button )
+	{
+		var name = Normalize( button );
+		if ( !Usable( name ) ) return false;
+		var parts = KnownKeys.Split( ',' );
+		for ( int i = 0; i < parts.Length && i < MaximumKeys; i++ )
+			if ( Normalize( parts[i] ) == name ) return true;
+		return false;
 	}
 
 	static bool IsModifier( string name )
@@ -84,6 +113,7 @@ public static class SuperuserMenuKey
 			case "less": return "<";
 			case "lbracket": return "[";
 			case "rbracket": return "]";
+			case ";": return "semicolon";
 			case "apostrophe": return "'";
 			case "backquote": return "`";
 			case "comma": return ",";

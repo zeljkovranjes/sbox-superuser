@@ -514,8 +514,11 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	}
 
 	/// <summary>Asks the host to run <paramref name="commandLine"/> (the palette): a pending toast now, the host's answer when it comes.</summary>
-	public int Run( string commandLine ) => Change( commandLine, "", "" );
-
+	public int Run( string commandLine )
+	{
+		if ( SuperuserMenuCommand.TryRun( commandLine, Data, this ) ) return 0;
+		return Change( commandLine, "", "" );
+	}
 	/// <summary>
 	/// Asks the host to run <paramref name="commandLine"/>: a pending toast now; then <paramref name="doneText"/> (the
 	/// host's answer when "") with Undo when <paramref name="undoLines"/> holds command lines ('\n' between them), else

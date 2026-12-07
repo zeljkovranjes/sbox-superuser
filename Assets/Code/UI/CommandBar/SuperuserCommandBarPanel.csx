@@ -16,6 +16,8 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	Sandbox.UI.Label _help;
 	List<SuperuserPlayerCandidate> _candidates = new List<SuperuserPlayerCandidate>();
 	int _candidatesVersion = -1;
+	List<SuperuserCommandDescriptor> _catalog = new List<SuperuserCommandDescriptor>();
+	int _catalogVersion = -1;
 	string _lastAsked = "";
 	string _shownUsage = "-";
 	int _shownArgument = -2;
@@ -122,7 +124,7 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		var raw = _field.Text ?? "";
 		var caret = _field.Caret - (raw.Length - line.Length);
 		if ( caret <= 0 || caret > line.Length ) caret = line.Length;
-		var result = SuperuserCompletion.Suggest( line, caret, Data.Commands(), Candidates() );
+		var result = SuperuserCompletion.Suggest( line, caret, Catalog(), Candidates() );
 		ShowHint( result.Hint, result.ArgumentIndex, result.ArgumentHint );
 		return SuperuserCommandCompleter.Rows( line, result, Data );
 	}
@@ -171,5 +173,16 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 			SuperuserCommandCompleter.Candidates( Data, _candidates );
 		}
 		return _candidates;
+	}
+
+	List<SuperuserCommandDescriptor> Catalog()
+	{
+		var version = Data.Version();
+		if ( version != _catalogVersion )
+		{
+			_catalogVersion = version;
+			SuperuserMenuCommand.FillCatalog( Data, _catalog );
+		}
+		return _catalog;
 	}
 }
