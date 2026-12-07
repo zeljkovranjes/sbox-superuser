@@ -70,7 +70,7 @@ public sealed class SuperuserMenuHostFeed : SuperuserMenuFeed
 				var result = SuperuserCommandRunner.Run( host.State, host, Connection.Local, request.Command );
 				if ( result.Outcome == "success" ) request.Undo = result.Undo;
 				menu.Answer( request.Request, result.Outcome == "success", result.Message );
-				continue;
+				break;
 			}
 
 			var id = Guid.NewGuid().ToString();
