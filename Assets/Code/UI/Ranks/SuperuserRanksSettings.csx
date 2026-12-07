@@ -17,6 +17,8 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 	SuperuserMenuRank _rank;
 	SuperuserMenuRank _definition;
 	float _movedAt = -1f;
+	int _immunityShown = -1;
+	int _immunityRequest;
 	string _parentsShown = "";
 
 	public SuperuserRanksSettings( SuperuserRanksContext context )
@@ -24,6 +26,7 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 		_context = context;
 		AddClass( "ranks-settings" );
 		AddClass( "superuser-scroll" );
+		CanDragScroll = false;
 		var rank = AddChild( new SuperuserPropertySection( "Rank", true ) );
 		_immunity = rank.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Immunity" ), "rank-immunity" ) );
 		_immunity.SetTip( "0-99. Staff can only act on players whose rank is lower than their own; owners are 100.\n/group immunity <rank> <0-99>" );
@@ -69,10 +72,14 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 		if ( fresh )
 		{
 			_definition = null;
+			_immunityRequest = 0;
+			_immunityShown = -1;
 			_ban.Dropdown.Set( "", false );
 			_gag.Dropdown.Set( "", false );
 		}
-		if ( fresh || _movedAt < 0f )
+		var hostChanged = rank.Immunity != _immunityShown;
+		_immunityShown = rank.Immunity;
+		if ( fresh || (hostChanged && _movedAt < 0f && _immunityRequest == 0 && !_immunity.Slider.IsDragging) )
 		{
 			_movedAt = -1f;
 			_immunity.Slider.Default = rank.Immunity;
@@ -175,11 +182,21 @@ public sealed class SuperuserRanksSettings : Sandbox.UI.Panel
 	/// <summary>Once a frame while shown: a moved immunity slider is sent once it settles.</summary>
 	public void Pulse()
 	{
-		if ( _movedAt < 0f || RealTime.Now - _movedAt < SettleSeconds || _rank is null ) return;
+		if ( _immunityRequest != 0 )
+		{
+			var result = _context.Data.Result( _immunityRequest );
+			if ( result is null || result.State != "pending" )
+			{
+				_immunityRequest = 0;
+				if ( _rank is not null && (result is null || result.State != "ok") )
+					_immunity.Slider.Set( _rank.Immunity, false );
+			}
+		}
+		if ( _movedAt < 0f || _immunity.Slider.IsDragging || RealTime.Now - _movedAt < SettleSeconds || _rank is null ) return;
 		_movedAt = -1f;
 		var value = (int)MathF.Round( _immunity.Slider.Value );
 		if ( value == _rank.Immunity ) return;
-		SuperuserMenuSections.Change( this, "group immunity " + _rank.Id + " " + value, _rank.Title + "'s immunity is now " + value,
+		_immunityRequest = SuperuserMenuSections.Change( this, "group immunity " + _rank.Id + " " + value, _rank.Title + "'s immunity is now " + value,
 			"group immunity " + _rank.Id + " " + _rank.Immunity );
 	}
 

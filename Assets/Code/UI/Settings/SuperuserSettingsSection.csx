@@ -39,6 +39,7 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_search.Placeholder = SuperuserLocale.Text( "Search settings" );
 		_search.MaxLength = 64;
 		var scroll = body.AddChild<Sandbox.UI.Panel>( "settings-scroll" );
+		scroll.CanDragScroll = false;
 		_menu = scroll.AddChild( new SuperuserPropertySection( "Menu", true ) );
 		_menu.SetTip( SuperuserLocale.Text( "Local preferences for this menu." ) );
 		var key = _menu.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Menu key" ), "key" ) );
@@ -101,15 +102,29 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		var version = data.Version();
 		if ( version == _version ) return;
 		_version = version;
-		var shape = Shape( data.Settings() );
+		var settings = data.Settings();
+		var shape = Shape( settings );
 		if ( shape != _shape )
 		{
 			_shape = shape;
-			BuildServer( data.Settings() );
+			BuildServer( settings );
 			Filter();
 			return;
 		}
-		for ( int i = 0; i < _shown.Count; i++ ) Keeper( _rows[i] )?.Show( _shown[i].Value );
+		for ( int i = 0; i < _shown.Count; i++ )
+		{
+			var fresh = Setting( settings, _shown[i].Key );
+			if ( fresh is null ) continue;
+			_shown[i] = fresh;
+			Keeper( _rows[i] )?.Show( fresh.Value );
+		}
+	}
+
+	static SuperuserMenuSetting Setting( List<SuperuserMenuSetting> settings, string key )
+	{
+		for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
+			if ( settings[i].Key == key ) return settings[i];
+		return null;
 	}
 
 	// Which settings there are, in order (their values aside): a change in it rebuilds the groups

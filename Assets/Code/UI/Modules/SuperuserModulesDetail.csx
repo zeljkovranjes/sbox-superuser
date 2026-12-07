@@ -53,6 +53,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_toggle.Changed = flipped;
 		_scroll = AddChild<Sandbox.UI.Panel>( "modules-scroll" );
 		_scroll.AddClass( "superuser-scroll" );
+		_scroll.CanDragScroll = false;
 		_description = _scroll.AddChild( new Sandbox.UI.Label( "" ) );
 		_description.AddClass( "modules-text" );
 		_problems = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info" );

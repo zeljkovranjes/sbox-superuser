@@ -193,6 +193,8 @@ public sealed class SuperuserColourPanel : Sandbox.UI.Panel
 		Apply( true, false );
 	}
 
+	// Claims pointer drags so scrollable ancestors never drag-scroll while picking a colour
+	public override bool WantsDrag => true;
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
 	{
 		base.OnMouseDown( e );

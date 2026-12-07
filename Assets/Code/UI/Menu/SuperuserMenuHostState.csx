@@ -148,8 +148,11 @@ public static class SuperuserMenuHostState
 			setting.Min = SuperuserMenuHostRows.Float( json, "min" );
 			setting.Max = SuperuserMenuHostRows.Float( json, "max" );
 			setting.Choices = SuperuserMenuHostRows.Texts( json, "choices" );
-			setting.Value = SuperuserMenuHostRows.Text( json, "value" );
 			setting.Default = SuperuserMenuHostRows.Text( json, "default" );
+			var value = SuperuserMenuHostRows.Text( json, "value" );
+			if ( value == "" ) value = SuperuserMenuHostRows.Text( json, "last" );
+			if ( value == "" ) value = setting.Default;
+			setting.Value = value;
 			settings.Add( setting );
 		}
 	}

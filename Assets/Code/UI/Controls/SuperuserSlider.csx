@@ -49,6 +49,11 @@ public sealed class SuperuserSlider : Sandbox.UI.Panel
 	public string Unit { get; set; } = "";
 
 	public float Value { get; private set; }
+	/// <summary>Whether the user is dragging the handle right now.</summary>
+	public bool IsDragging => _dragging;
+
+	// Claims pointer drags so scrollable ancestors never drag-scroll while the slider is dragged
+	public override bool WantsDrag => true;
 
 	/// <summary>Called with the new value on every change you make.</summary>
 	public System.Action<float> Changed { get; set; }
