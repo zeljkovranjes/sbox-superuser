@@ -469,8 +469,7 @@ public sealed class SuperuserScreenshotViewer : Sandbox.UI.Panel
 		if ( shots is null || _id == "" ) return;
 		var id = _id;
 		shots.Delete( id );
-		System.Action undo = () => Undelete( id );
-		SuperuserToasts.ShowReplacing( this, "screenshot-delete", "Screenshot deleted.", "info", "Undo", undo );
+		SuperuserToasts.Show( this, "Screenshot deleted.", "ok", "", null );
 		Redraw();
 	}
 

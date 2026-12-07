@@ -181,17 +181,6 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 		var ok = result.State == "ok";
 		Say( result.Text != "" ? result.Text : SuperuserLocale.Text( ok ? "Done." : "Command failed." ), ok ? "ok" : "error" );
 		ShowTable( result );
-		if ( !ok || (result.Undo ?? "") == "" ) return;
-		var undo = result.Undo;
-		System.Action undoIt = () => { Undo( undo ); };
-		SuperuserToasts.ShowReplacing( this, "commands", result.Text != "" ? result.Text : SuperuserLocale.Text( "Done." ), "ok", SuperuserLocale.Text( "Undo" ), undoIt );
-	}
-
-	void Undo( string lines )
-	{
-		var parts = lines.Split( '\n' );
-		for ( int i = 0; i < parts.Length && i < SuperuserTokenizer.MaximumTokens; i++ )
-			if ( parts[i].Trim() != "" ) SuperuserMenuSections.Change( this, parts[i], SuperuserLocale.Text( "Undone." ), "" );
 	}
 
 	void Say( string text, string tone )

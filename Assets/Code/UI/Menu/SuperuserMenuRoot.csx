@@ -1,10 +1,10 @@
 /// <summary>
 /// The admin menu's root panel (it covers the screen): one centred main window with the SUPERUSER mark top-left, the
-/// section rail on its left and the current section beside it, plus any sections popped out into their own windows.
-/// Built in steps on an admin's machine (<see cref="Prepare"/>), never for anyone else. Open, it takes the mouse
-/// (the cursor shows) and the game keeps the keyboard; closed, unpinned windows leave the panel tree (nothing costs a
-/// frame) and pinned ones stay on screen, ignoring the mouse. Remembers the section, the popped-out windows and the
-/// windows' places (<see cref="SuperuserUiMemory"/>, <see cref="SuperuserWindow"/>).
+/// section rail on its left, the current section beside it and a quiet integrated status strip along the bottom, plus
+/// any sections popped out into their own windows. Built in steps on an admin's machine (<see cref="Prepare"/>), never
+/// for anyone else. Open, it takes the mouse (the cursor shows) and the game keeps the keyboard; closed, unpinned
+/// windows leave the panel tree (nothing costs a frame) and pinned ones stay on screen, ignoring the mouse. Remembers
+/// the section, the popped-out windows and the windows' places (<see cref="SuperuserUiMemory"/>, <see cref="SuperuserWindow"/>).
 /// </summary>
 public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 {
@@ -19,17 +19,24 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 	const int MostLayers = 16;
 	// Panels looked through for a focused text field on a key press (a full menu has some 2000)
 	const int MostPanelsSearched = 4096;
+	const float StatusOkSeconds = 3.5f;
+	const float StatusErrorSeconds = 7f;
 
 	List<SuperuserMenuSlot> _slots = new List<SuperuserMenuSlot>();
 	List<int> _pending = new List<int>();
 	List<SuperuserWindow> _adopted = new List<SuperuserWindow>();
 	List<string> _done = new List<string>();
-	List<string> _undo = new List<string>();
-	List<bool> _hostUndo = new List<bool>();
 	SuperuserTooltip _tooltip;
 	SuperuserWindow _main;
 	SuperuserMenuRail _rail;
 	Sandbox.UI.Panel _area;
+	Sandbox.UI.Panel _status;
+	Sandbox.UI.Label _statusIcon;
+	Sandbox.UI.Label _statusText;
+	SuperuserButton _statusAction;
+	SuperuserIconButton _statusClose;
+	System.Action _statusCallback;
+	float _statusUntil;
 	Sandbox.UI.Panel _away;
 	Sandbox.UI.Panel _preparing;
 	SuperuserIconButton _popOut;
@@ -239,7 +246,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		}
 	}
 
-	// What the main window holds: the mark, the palette and pop-out icons, the rail and the section area
+	// What the main window holds: the mark, the palette and pop-out icons, the rail, the section area and the status strip
 	void BuildMain()
 	{
 		_main.AddClass( "menu-main" );
@@ -259,9 +266,74 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		System.Action<string> pick = id => { Go( id, "" ); };
 		_rail = row.AddChild( new SuperuserMenuRail( pick ) );
 		_area = row.AddChild<Sandbox.UI.Panel>( "menu-area" );
+		BuildStatus();
 		// Opened before the section was ready: said quietly until it shows
 		_preparing = _area.AddChild<Sandbox.UI.Panel>( "menu-state" );
 		_preparing.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Preparing" ) ) ).AddClass( "menu-state-text" );
+	}
+
+	void BuildStatus()
+	{
+		_status = _main.Body.AddChild<Sandbox.UI.Panel>( "menu-status idle" );
+		_statusIcon = SuperuserIcons.Add( _status, "check" );
+		_statusIcon.AddClass( "menu-status-icon" );
+		_statusText = SuperuserText.Clip( _status.AddChild( new Sandbox.UI.Label( "" ) ) );
+		_statusText.AddClass( "menu-status-text" );
+		System.Action run = RunStatusAction;
+		_statusAction = _status.AddChild( new SuperuserButton( "", "ghost", run ) );
+		_statusAction.AddClass( "menu-status-action hidden" );
+		System.Action dismiss = ClearStatus;
+		_statusClose = _status.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "", dismiss ) );
+		_statusClose.AddClass( "menu-status-close hidden" );
+	}
+
+	/// <summary>Shows a single quiet status message inside the main menu window's bottom strip.</summary>
+	public bool ShowStatus( string text, string kind, string actionLabel, System.Action action )
+	{
+		if ( _status is null || !_status.IsValid() || !IsOpen ) return false;
+		kind = kind ?? "info";
+		var icon = kind == "ok" ? "check" : kind == "warn" || kind == "error" ? "warning" : "superuser-mark";
+		SuperuserIcons.Set( _statusIcon, icon );
+		_status.SetClass( "idle", false );
+		_status.SetClass( "ok", kind == "ok" );
+		_status.SetClass( "warn", kind == "warn" );
+		_status.SetClass( "error", kind == "error" );
+		_statusText.Text = text ?? "";
+		_statusCallback = action;
+		var hasAction = action is not null && (actionLabel ?? "") != "";
+		if ( hasAction ) _statusAction.Text = actionLabel;
+		_statusAction.SetClass( "hidden", !hasAction );
+		_statusClose.SetClass( "hidden", kind != "error" && kind != "warn" );
+		_statusUntil = RealTime.Now + (kind == "error" || kind == "warn" ? StatusErrorSeconds : StatusOkSeconds);
+		return true;
+	}
+
+	void RunStatusAction()
+	{
+		var callback = _statusCallback;
+		ClearStatus();
+		if ( callback is not null ) callback();
+	}
+
+	void ClearStatus()
+	{
+		if ( _status is null || !_status.IsValid() ) return;
+		_statusUntil = 0f;
+		_statusCallback = null;
+		_statusText.Text = "";
+		_status.SetClass( "idle", true );
+		_status.SetClass( "ok", false );
+		_status.SetClass( "warn", false );
+		_status.SetClass( "error", false );
+		_statusAction.SetClass( "hidden", true );
+		_statusClose.SetClass( "hidden", true );
+	}
+
+	void TickStatus()
+	{
+		if ( _statusUntil <= 0f || _status is null || !_status.IsValid() ) return;
+		if ( RealTime.Now < _statusUntil || _status.HasHovered ) return;
+		ClearStatus();
 	}
 
 	/// <summary>Opens or closes the menu: every window hears it; closing writes what was remembered.</summary>
@@ -273,7 +345,11 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		SetClass( "open", open );
 		// A field that has the keyboard lets go before its window leaves the tree: the engine keeps a detached focus, and
 		// the game would get no keys (a peek released with the cursor in a field)
-		if ( !open ) BlurFocused();
+		if ( !open )
+		{
+			BlurFocused();
+			_tooltip.Clear();
+		}
 		// The menu opening takes the screen: a command bar left open would cover its window
 		else SuperuserCommandBar.CloseIn( Game.ActiveScene );
 		// Open, the root takes the mouse (the cursor shows, a click beside the windows doesn't reach the game); set here
@@ -330,6 +406,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		}
 		for ( int i = 0; i < _slots.Count; i++ ) FrameSlot( _slots[i] );
 		Answers();
+		TickStatus();
 		if ( IsOpen ) _tooltip.Follow();
 		SuperuserUiMemory.Flush( false );
 	}
@@ -513,23 +590,20 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		SuperuserMenuPalette.Open( this );
 	}
 
-	/// <summary>Asks the host to run <paramref name="commandLine"/> (the palette): a pending toast now, the host's answer when it comes.</summary>
+	/// <summary>Asks the host to run <paramref name="commandLine"/> (the palette), reporting the outcome in the status strip.</summary>
 	public int Run( string commandLine )
 	{
 		if ( SuperuserMenuCommand.TryRun( commandLine, Data, this ) ) return 0;
 		if ( SuperuserLocale.IsEnabled() && SuperuserLocalizationCommand.TryRun( commandLine, Data, this ) ) return 0;
 		return Change( commandLine, "", "" );
 	}
-	/// <summary>
-	/// Asks the host to run <paramref name="commandLine"/>: a pending toast now; then <paramref name="doneText"/> (the
-	/// host's answer when "") with Undo when <paramref name="undoLines"/> holds command lines ('\n' between them), else
-	/// the host's own undo for it (a warning's id, say), or the host's reason when it failed. Returns the request's id
-	/// (0: nothing sent).
-	/// </summary>
-	public int Change( string commandLine, string doneText, string undoLines ) => Send( commandLine, doneText, undoLines, true );
 
-	// An undo running takes no Undo of its own from the host (no ping-pong of Undo toasts)
-	int Send( string commandLine, string doneText, string undoLines, bool hostUndo )
+	/// <summary>
+	/// Asks the host to run <paramref name="commandLine"/> and reports the outcome quietly in the menu's integrated
+	/// status strip (<paramref name="doneText"/> or the host's answer, or the refusal on failure). Returns the request
+	/// id (0 when nothing was sent).
+	/// </summary>
+	public int Change( string commandLine, string doneText, string undoLines )
 	{
 		var request = Data.Run( commandLine );
 		if ( request == 0 )
@@ -541,61 +615,35 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		{
 			_pending.RemoveAt( 0 );
 			_done.RemoveAt( 0 );
-			_undo.RemoveAt( 0 );
-			_hostUndo.RemoveAt( 0 );
 		}
 		_pending.Add( request );
 		_done.Add( doneText ?? "" );
-		_undo.Add( undoLines ?? "" );
-		_hostUndo.Add( hostUndo );
-		SuperuserToasts.ShowReplacing( this, "request-" + request, SuperuserLocale.Text( "Saving..." ), "info", "", null );
 		return request;
 	}
 
-	// Answers that came: each pending toast gives way to its outcome
 	void Answers()
 	{
 		for ( int i = _pending.Count - 1; i >= 0; i-- )
 		{
 			var result = Data.Result( _pending[i] );
 			if ( result is not null && result.State == "pending" ) continue;
-			var request = _pending[i];
 			var done = _done[i];
-			var undo = _undo[i];
-			if ( undo == "" && _hostUndo[i] && result is not null ) undo = result.Undo ?? "";
 			_pending.RemoveAt( i );
 			_done.RemoveAt( i );
-			_undo.RemoveAt( i );
-			_hostUndo.RemoveAt( i );
 			if ( result is null ) continue;
-			Answered( request, result, done, undo );
+			Answered( result, done );
 		}
 	}
 
-	void Answered( int request, SuperuserMenuResult result, string done, string undo )
+	void Answered( SuperuserMenuResult result, string done )
 	{
-		var slot = "request-" + request;
 		if ( result.State != "ok" )
 		{
-			SuperuserToasts.ShowReplacing( this, slot, result.Text != "" ? result.Text : SuperuserLocale.Text( "The server refused it." ), "error", "", null );
+			SuperuserToasts.Show( this, result.Text != "" ? result.Text : SuperuserLocale.Text( "The server refused it." ), "error", "", null );
 			return;
 		}
 		var text = done != "" ? done : result.Text;
-		if ( undo == "" )
-		{
-			SuperuserToasts.ShowReplacing( this, slot, text, "ok", "", null );
-			return;
-		}
-		System.Action undoIt = () => { Undo( undo ); };
-		SuperuserToasts.ShowReplacing( this, slot, text, "ok", SuperuserLocale.Text( "Undo" ), undoIt );
-	}
-
-	// Each line of an undo runs in order; the last one's toast says it was undone
-	void Undo( string lines )
-	{
-		var parts = lines.Split( '\n' );
-		for ( int i = 0; i < parts.Length && i < MostPending; i++ )
-			if ( parts[i].Trim() != "" ) Send( parts[i], SuperuserLocale.Text( "Undone." ), "", false );
+		if ( text != "" ) SuperuserToasts.Show( this, text, "ok", "", null );
 	}
 
 	/// <summary>Turns reduced motion on or off for the whole menu; kept.</summary>

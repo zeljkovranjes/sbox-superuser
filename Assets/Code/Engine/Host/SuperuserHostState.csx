@@ -1185,7 +1185,6 @@ public sealed class SuperuserHostState
 			if ( _awaitingKinds[i] != kind || _data.LastSaveStarted <= _awaitingSince[i] ) continue;
 			if ( failed is null )
 			{
-				if ( ChatAlertsOn() ) Notify( host, _awaiting[i], $"Saved ({kind})." );
 				_awaiting.RemoveAt( i );
 				_awaitingKinds.RemoveAt( i );
 				_awaitingSince.RemoveAt( i );
