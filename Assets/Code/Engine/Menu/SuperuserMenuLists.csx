@@ -36,13 +36,11 @@ public static class SuperuserMenuLists
 		return SuperuserMenuModuleLists.Owned( state, caller, actor, request );
 	}
 
-	/// <summary>Whether the actor may see bans in force, with their reason, actor and end: ban, unban or history.</summary>
-	public static bool SeesBans( SuperuserHostState state, string actor )
-		=> state.Has( actor, SuperuserPermissions.History ) || state.Has( actor, SuperuserPermissions.Ban ) || state.Has( actor, SuperuserPermissions.Unban );
+	/// <summary>Whether the actor may see bans in force, with their reason, actor and end: ban, unban, unban.own or history.</summary>
+	public static bool SeesBans( SuperuserHostState state, string actor ) => SuperuserModerationMenu.SeesBans( state.Resolver, actor );
 
 	/// <summary>Whether the actor may see gags' reason, actor and end (that a player is gagged, every machine knows): gag, ungag or history.</summary>
-	public static bool SeesGags( SuperuserHostState state, string actor )
-		=> state.Has( actor, SuperuserPermissions.History ) || state.Has( actor, SuperuserPermissions.Gag ) || state.Has( actor, SuperuserPermissions.Ungag );
+	public static bool SeesGags( SuperuserHostState state, string actor ) => SuperuserModerationMenu.SeesGags( state.Resolver, actor );
 
 	// Bans need ban, unban or history; gags need gag, ungag or history. Newest first.
 	static JsonObject Restrictions( SuperuserHostState state, string actor, SuperuserMenuRequest request )
@@ -57,12 +55,13 @@ public static class SuperuserMenuLists
 		var now = SuperuserHostState.Now();
 		var matches = new List<SuperuserModerationRecord>();
 		var records = state.Data.Ledger.All();
-		for ( var i = records.Count - 1; i >= 0; i-- )
+		var limit = Math.Min( records.Count, SuperuserModerationLedger.MaximumRecords );
+		for ( var i = limit - 1; i >= 0; i-- )
 		{
 			var record = records[i];
 			if ( !record.IsActive( now ) ) continue;
 			if ( record.Kind == SuperuserModerationKind.Ban ? !bans : !gags ) continue;
-			if ( request.Search != "" && !SuperuserMenuJson.Matches( request.Search, SuperuserMenuJson.Name( state, record.Target ), record.Target ) ) continue;
+			if ( request.Search != "" && !SuperuserModerationMenu.MatchesRestriction( request.Search, record, SuperuserMenuJson.Name( state, record.Target ), SuperuserMenuJson.Name( state, record.Actor ) ) ) continue;
 			matches.Add( record );
 		}
 
@@ -84,6 +83,7 @@ public static class SuperuserMenuLists
 		json["actorName"] = JsonValue.Create( SuperuserMenuJson.Name( state, record.Actor ) );
 		json["created"] = JsonValue.Create( SuperuserMenuJson.Ticks( record.Created ) );
 		json["expires"] = JsonValue.Create( SuperuserMenuJson.Ticks( record.Expires ) );
+		SuperuserModerationMenu.WritePunishmentMeta( json, record, SuperuserMenuJson.Edits( state, record ) );
 		return json;
 	}
 

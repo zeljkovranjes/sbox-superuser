@@ -65,11 +65,18 @@
 	.bans-detail-who { flex-direction: row; align-items: center; gap: $s-2; flex-grow: 1; min-width: 0; }
 	.bans-detail-names { flex-direction: row; align-items: baseline; min-width: 0; gap: $s-2; }
 	.bans-detail-name { font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
-	.bans-detail-id { flex-shrink: 0; font-family: $font-ui; font-size: $fs-kbd; color: $text-2; }
+	.bans-detail-id, .bans-detail-short { flex-shrink: 0; font-family: $font-ui; font-size: $fs-kbd; color: $text-2; &.hidden { display: none; } }
+	.bans-detail-badge { flex-shrink: 0; padding: 1px 6px; background-color: $bg-well; font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $red-text; &.hidden { display: none; } }
 
 	.bans-detail-facts { font-family: $font-body; font-size: $fs-body; color: $text-2; }
 	.bans-detail-reason { font-family: $font-body; font-size: $fs-body; color: $text; }
+	.bans-detail-edits { flex-direction: column; gap: 2px; &.hidden { display: none; } }
+	.bans-detail-edit { font-family: $font-body; font-size: $fs-label; color: $text-2; &.hidden { display: none; } }
 
 	.bans-detail-actions { flex-direction: row; align-items: center; gap: $s-2; flex-shrink: 0; }
 	.bans-detail-why { width: 180px; &.hidden { display: none; } }
+
+	.bans-detail-amend { flex-direction: row; align-items: center; gap: $s-2; margin-top: $s-1; &.hidden { display: none; } }
+	.bans-detail-amend-field { width: auto; flex-shrink: 0; .cell { flex-grow: 0; flex-basis: auto; flex-shrink: 0; } }
+	.bans-detail-amend-value { flex-grow: 1; min-width: 140px; }
 }

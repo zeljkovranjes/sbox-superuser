@@ -7,6 +7,9 @@ public sealed class SuperuserMenuRecord
 	/// <summary>The record's id on the host (unique per server).</summary>
 	public string Id { get; set; } = "";
 
+	/// <summary>The short punishment ID (first 8 characters of Id).</summary>
+	public string ShortId { get; set; } = "";
+
 	/// <summary>"ban", "gag", "warn", "note" or "kick".</summary>
 	public string Kind { get; set; } = "";
 
@@ -22,9 +25,18 @@ public sealed class SuperuserMenuRecord
 	/// <summary>When a ban or gag ends (UTC ticks); 0 for permanent and for kinds without a length.</summary>
 	public long ExpiresTicks { get; set; }
 
-	/// <summary>"active", "expired" or "lifted" for bans and gags; "lifted" for a removed warning; "" otherwise.</summary>
+	/// <summary>"active", "expired" or "revoked" ("lifted" from older hosts) for bans and gags; "revoked" for a removed warning; "" otherwise.</summary>
 	public string State { get; set; } = "";
 
 	/// <summary>Warning points (warnings only).</summary>
 	public int Points { get; set; }
+
+	/// <summary>Whether the ban also bans the player's network address.</summary>
+	public bool Ip { get; set; }
+
+	/// <summary>Whether it was made by the warning policy (not owned by any one staff member).</summary>
+	public bool Policy { get; set; }
+
+	/// <summary>Changes made to this record after it was issued, oldest first.</summary>
+	public List<SuperuserMenuEdit> Edits { get; set; } = new List<SuperuserMenuEdit>();
 }

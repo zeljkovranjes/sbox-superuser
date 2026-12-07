@@ -23,6 +23,14 @@ public static class SuperuserBansLines
 		return clean == "" ? line : line + " " + clean;
 	}
 
+	/// <summary>"amend &lt;shortId&gt; length|reason &lt;value&gt;"; "" when any argument is invalid.</summary>
+	public static string Amend( SuperuserMenuRestriction restriction, string field, string value )
+	{
+		if ( restriction is null ) return "";
+		var id = restriction.ShortId != "" ? restriction.ShortId : restriction.Id;
+		return SuperuserModerationMenu.AmendLine( id, field, value );
+	}
+
 	// A reason on one line (SuperuserMenuLines.Clean), trimmed, at most a moderation record's reason length
 	static string Clean( string text )
 	{

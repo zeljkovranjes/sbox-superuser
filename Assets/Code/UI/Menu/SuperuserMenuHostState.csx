@@ -35,6 +35,7 @@ public static class SuperuserMenuHostState
 		menu.SetAccess( true, owner, SuperuserMenuHostRows.Texts( json, "permissions" ) );
 		menu.SetOwner( owner );
 		menu.SetImmunity( SuperuserMenuHostRows.Int( json, "immunity" ) );
+		menu.SetSteamId( SuperuserMenuHostRows.Text( json, "steamId" ) );
 		return true;
 	}
 

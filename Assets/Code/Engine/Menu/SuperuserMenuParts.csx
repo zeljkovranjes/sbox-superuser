@@ -63,6 +63,7 @@ public static class SuperuserMenuParts
 		json["owner"] = JsonValue.Create( owner );
 		json["immunity"] = JsonValue.Create( state.Resolver.Immunity( id ) );
 		json["rank"] = JsonValue.Create( rank );
+		json["steamId"] = JsonValue.Create( id ?? "" );
 		json["permissions"] = SuperuserMenuJson.Texts( granted );
 		return json;
 	}

@@ -85,6 +85,7 @@ public sealed class SuperuserMenuData
 		_auditStore = new SuperuserMenuAuditStore();
 		_owner = false;
 		_immunity = 0;
+		_steamId = "";
 		_version++;
 	}
 
@@ -359,6 +360,18 @@ public sealed class SuperuserMenuData
 	public void SetImmunity( int immunity )
 	{
 		_immunity = immunity;
+		_version++;
+	}
+
+	string _steamId = "";
+
+	/// <summary>This player's Steam ID on the host ("" before access arrives).</summary>
+	public string SteamId() => _steamId;
+
+	/// <summary>Feeds: this player's Steam ID.</summary>
+	public void SetSteamId( string steamId )
+	{
+		_steamId = steamId ?? "";
 		_version++;
 	}
 }
