@@ -222,7 +222,8 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 			var rb = go.Components.GetInAncestorsOrSelf<Rigidbody>();
 			if ( rb is null || !rb.MotionEnabled ) continue;
 			var speed = rb.Velocity.Length;
-			if ( DamageBlame.GetThrownVelocity( root ) is { } thrown ) speed = Math.Max( speed, thrown.Length );
+			var thrown = DamageBlame.GetThrownVelocity( root );
+			if ( thrown.HasValue ) speed = Math.Max( speed, thrown.Value.Length );
 			if ( speed >= FastPropSpeed ) return true;
 		}
 
@@ -378,7 +379,8 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		var rb = root.Components.Get<Rigidbody>( FindMode.EverythingInSelfAndDescendants );
 		var speed = rb is null ? 0f : rb.Velocity.Length;
 		if ( dt > 0 ) speed = Math.Max( speed, (pos - prev).Length / (float)dt );
-		if ( DamageBlame.GetThrownVelocity( root ) is { } thrown ) speed = Math.Max( speed, thrown.Length );
+		var thrown = DamageBlame.GetThrownVelocity( root );
+		if ( thrown.HasValue ) speed = Math.Max( speed, thrown.Value.Length );
 		return speed;
 	}
 
