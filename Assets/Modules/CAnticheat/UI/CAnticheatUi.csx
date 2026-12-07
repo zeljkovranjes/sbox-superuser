@@ -62,9 +62,9 @@ public static class CAnticheatUi
 		if ( unix <= 0 ) return SuperuserLocale.Text( "never" );
 		var seconds = Now() - unix;
 		if ( seconds < 60 ) return SuperuserLocale.Text( "just now" );
-		if ( seconds < 3600 ) return (seconds / 60) + " min ago";
-		if ( seconds < 86400 ) return (seconds / 3600) + " h ago";
-		return (seconds / 86400) + " d ago";
+		if ( seconds < 3600 ) return SuperuserLocale.Format( "{0} min ago", (seconds / 60).ToString() );
+		if ( seconds < 86400 ) return SuperuserLocale.Format( "{0} h ago", (seconds / 3600).ToString() );
+		return SuperuserLocale.Format( "{0} d ago", (seconds / 86400).ToString() );
 	}
 
 	/// <summary>2026-12-06 14:03:12 UTC.</summary>

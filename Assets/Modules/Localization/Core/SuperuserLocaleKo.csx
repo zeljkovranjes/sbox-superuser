@@ -23,6 +23,7 @@ public static class SuperuserLocaleKo
 		UiStrings3( d );
 		UiStrings4( d );
 		UiStrings5( d );
+		UiStrings6( d );
 	}
 
 	static void Nav( Dictionary<string, string> d )
@@ -673,5 +674,22 @@ public static class SuperuserLocaleKo
 		d["{0} and {1} more"] = "{0} 외 {1}명";
 		d["{0} is in its own window."] = "{0}이(가) 별도 창에서 열려 있습니다.";
 		d["↑ ↓ to choose, Enter to pick, Esc to close"] = "↑ ↓ 선택, Enter 확인, Esc 닫기";
+	}
+
+	static void UiStrings6( Dictionary<string, string> d )
+	{
+		d["1 flag in 24 h"] = "24시간 내 감지 1건";
+		d["{0} flags in 24 h"] = "24시간 내 감지 {0}건";
+		d["Loading a preset needs admin.settings.presets."] = "프리셋을 불러오려면 admin.settings.presets 권한이 필요합니다.";
+		d["{0} min ago"] = "{0}분 전";
+		d["{0} h ago"] = "{0}시간 전";
+		d["{0} d ago"] = "{0}일 전";
+		d["Catches cheating and abuse with checks you tune, and keeps the evidence."] = "조정 가능한 검사로 치트와 악용을 감지하고 증거를 보관합니다.";
+		d["Speeds, health, damage, weapons, tools, spawning and game speed per rank; protects higher ranks."] = "등급별 이동 속도, 체력, 피해, 무기, 도구, 소환 및 게임 속도를 설정하고 상위 등급을 보호합니다.";
+		d["Translates the admin menu into 8 languages (English, Russian, Brazilian Portuguese, Simplified Chinese, German, French, Japanese, and Korean)."] = "관리자 메뉴를 8개 언어(영어, 러시아어, 브라질 포르투갈어, 중국어 간체, 독일어, 프랑스어, 일본어, 한국어)로 번역합니다.";
+		d["Browse sbox.game's maps, keep favourites, see recent maps, and change the map with a countdown."] = "sbox.game 맵 탐색, 즐겨찾기, 최근 맵 확인 및 카운트다운 맵 변경을 지원합니다.";
+		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "처치, 동결, 수감, 텔레포트, 관전, 무적, 체력 설정, 정리, 맵 변경, 서버 잠금, 공지 및 예약 작업을 제공합니다.";
+		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "점수판, 이름표 및 캐릭터 태그의 이름 앞에 애니메이션 효과가 적용된 관리자 지정 접두사를 표시합니다.";
+		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "소유자, 허용된 친구 및 상위 등급만 프롭을 이동, 도구 사용, 손상 또는 제거할 수 있습니다.";
 	}
 }

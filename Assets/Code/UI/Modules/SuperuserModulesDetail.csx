@@ -126,7 +126,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	{
 		_title.Text = module.Title != "" ? module.Title : module.Id;
 		_facts.Text = SuperuserLocale.Format( "Version {0}, by {1} ({2})", module.Version, module.Author, SuperuserLocale.Text( module.Source == "workshop" ? "Workshop" : "Bundled" ) );
-		_description.Text = module.Description;
+		_description.Text = SuperuserLocale.Text( module.Description );
 		_state.Text = SuperuserModulesRules.StateWords( module );
 		var tone = SuperuserModulesRules.Tone( module );
 		if ( _tone != "" ) _state.RemoveClass( _tone );

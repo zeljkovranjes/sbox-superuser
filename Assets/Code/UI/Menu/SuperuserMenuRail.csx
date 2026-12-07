@@ -14,6 +14,7 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 		AddClass( "menu-rail" );
 		_entries = AddChild<Sandbox.UI.Panel>( "rail-entries" );
 		AddChild<Sandbox.UI.Panel>( "rail-spacer" );
+		if ( SuperuserLocale.IsEnabled() ) AddChild( new SuperuserLocaleSwitcher() );
 		var search = AddChild<Sandbox.UI.Panel>( "rail-entry rail-search" );
 		SuperuserIcons.Add( search, "search" ).AddClass( "rail-icon" );
 		SuperuserText.Clip( search.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Search" ) ) ) ).AddClass( "rail-name" );

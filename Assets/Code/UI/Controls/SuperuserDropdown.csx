@@ -226,16 +226,16 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 		texts.AddClass( "superuser-clip-joined" );
 
 		// The typed letters in full text
+		var cjk = SuperuserLocale.HasCjkCharacters( label );
 		var at = _query == "" ? -1 : label.ToLowerInvariant().IndexOf( _query );
-		if ( at < 0 ) texts.AddChild( new Sandbox.UI.Label( label ) ).AddClass( "option-text" );
+		if ( at < 0 ) AddOptionPiece( texts, label, false, cjk );
 		else
 		{
-			if ( at > 0 ) texts.AddChild( new Sandbox.UI.Label( label.Substring( 0, at ) ) ).AddClass( "option-text" );
-			texts.AddChild( new Sandbox.UI.Label( label.Substring( at, _query.Length ) ) ).AddClass( "option-text match" );
+			if ( at > 0 ) AddOptionPiece( texts, label.Substring( 0, at ), false, cjk );
+			AddOptionPiece( texts, label.Substring( at, _query.Length ), true, cjk );
 			var end = at + _query.Length;
-			if ( end < label.Length ) texts.AddChild( new Sandbox.UI.Label( label.Substring( end ) ) ).AddClass( "option-text" );
+			if ( end < label.Length ) AddOptionPiece( texts, label.Substring( end ), false, cjk );
 		}
-		// Secondary text (a hint, a shortcut) at the row's right end
 		if ( _hints[index] != "" ) row.AddChild( new Sandbox.UI.Label( _hints[index] ) ).AddClass( "option-hint" );
 
 		System.Action pick = () => Pick( value );
@@ -273,11 +273,20 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 		if ( value != Value ) Set( value, true );
 	}
 
+	static void AddOptionPiece( Sandbox.UI.Panel texts, string piece, bool match, bool cjk )
+	{
+		var item = texts.AddChild( new Sandbox.UI.Label( piece ) );
+		item.AddClass( match ? "option-text match" : "option-text" );
+		if ( cjk ) item.AddClass( "superuser-cjk" );
+	}
+
 	void Show()
 	{
 		var picked = _values.IndexOf( Value );
 		// Cut with an ellipsis when long: SuperuserTooltip shows the whole on hover
-		_text.Text = picked >= 0 ? _labels[picked] : Value;
+		var shown = picked >= 0 ? _labels[picked] : Value;
+		_text.Text = shown;
+		_text.SetClass( "superuser-cjk", SuperuserLocale.HasCjkCharacters( shown ) );
 	}
 
 	/// <summary>Up, Down, Enter and (without a search field) a letter to jump to, while its list is open; true when it used the key.</summary>

@@ -108,9 +108,9 @@
 		flex-shrink: 0;
 
 		&.match { color: $text; font-weight: 700; }
+		&.superuser-cjk { font-family: $font-cjk; }
 		&:last-child { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 	}
-
 	.option-hint { flex-shrink: 0; margin-left: auto; font-family: $font-ui; font-size: $fs-kbd; color: $text-2; white-space: nowrap; }
 }
 

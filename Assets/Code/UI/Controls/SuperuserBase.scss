@@ -5,6 +5,17 @@
 	font-family: $font-body;
 	font-size: $fs-body;
 	color: $text;
+
+	&.locale-cjk { font-family: $font-cjk; }
+}
+
+.superuser-cjk { font-family: $font-cjk; }
+
+.superuser-ui.locale-cjk.superuser-ui.locale-cjk.superuser-ui
+{
+	label, textentry { font-family: $font-cjk; }
+	.superuser-icon { font-family: $font-icons; }
+	.superuser-wordmark, .menu-main .window-name { font-family: $font-ui; }
 }
 
 .superuser-wordmark

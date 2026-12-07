@@ -41,6 +41,41 @@ public static class SuperuserLocale
 		return "";
 	}
 
+	/// <summary>Short uppercase badge code for a language (EN, RU, PT, ZH, DE, FR, JA, KO).</summary>
+	public static string ShortCode( string code )
+	{
+		switch ( Normalize( code ) )
+		{
+			case "en": return "EN";
+			case "ru": return "RU";
+			case "pt-br": return "PT";
+			case "zh-cn": return "ZH";
+			case "de": return "DE";
+			case "fr": return "FR";
+			case "ja": return "JA";
+			case "ko": return "KO";
+		}
+		return "EN";
+	}
+
+	/// <summary>Whether the active language requires the bundled CJK font for glyphs missing from Gothic A1 / Roboto Mono.</summary>
+	public static bool NeedsCjkFont() => IsCjkLanguage( Code() );
+
+	/// <summary>Whether <paramref name="code"/> requires the bundled CJK font.</summary>
+	public static bool IsCjkLanguage( string code )
+	{
+		var normalized = Normalize( code );
+		return normalized == "zh-cn" || normalized == "ja" || normalized == "ko";
+	}
+	/// <summary>Whether <paramref name="text"/> contains CJK, Kana or Hangul characters.</summary>
+	public static bool HasCjkCharacters( string text )
+	{
+		if ( string.IsNullOrEmpty( text ) ) return false;
+		var limit = Math.Min( text.Length, MaximumFormatLength );
+		for ( int i = 0; i < limit; i++ )
+			if ( text[i] >= '\u2E80' ) return true;
+		return false;
+	}
 	/// <summary>Normalizes a code, alias, English name or native name to a canonical code, or "" when unknown.</summary>
 	public static string Normalize( string input )
 	{

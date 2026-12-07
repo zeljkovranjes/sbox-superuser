@@ -23,6 +23,7 @@ public static class SuperuserLocaleRu
 		UiStrings3( d );
 		UiStrings4( d );
 		UiStrings5( d );
+		UiStrings6( d );
 	}
 
 	static void Nav( Dictionary<string, string> d )
@@ -673,5 +674,22 @@ public static class SuperuserLocaleRu
 		d["{0} and {1} more"] = "{0} и ещё {1}";
 		d["{0} is in its own window."] = "Раздел «{0}» открыт в отдельном окне.";
 		d["↑ ↓ to choose, Enter to pick, Esc to close"] = "↑ ↓ — выбор, Enter — открыть, Esc — закрыть";
+	}
+
+	static void UiStrings6( Dictionary<string, string> d )
+	{
+		d["1 flag in 24 h"] = "1 срабатывание за 24 ч";
+		d["{0} flags in 24 h"] = "{0} срабатываний за 24 ч";
+		d["Loading a preset needs admin.settings.presets."] = "Для загрузки пресета требуется право admin.settings.presets.";
+		d["{0} min ago"] = "{0} мин назад";
+		d["{0} h ago"] = "{0} ч назад";
+		d["{0} d ago"] = "{0} дн назад";
+		d["Catches cheating and abuse with checks you tune, and keeps the evidence."] = "Выявляет читы и злоупотребления с настраиваемыми проверками и сохраняет доказательства.";
+		d["Speeds, health, damage, weapons, tools, spawning and game speed per rank; protects higher ranks."] = "Скорость, здоровье, урон, оружие, инструменты, спавн и скорость игры по рангам; защита старших рангов.";
+		d["Translates the admin menu into 8 languages (English, Russian, Brazilian Portuguese, Simplified Chinese, German, French, Japanese, and Korean)."] = "Переводит меню администратора на 8 языков (английский, русский, португальский, китайский, немецкий, французский, японский и корейский).";
+		d["Browse sbox.game's maps, keep favourites, see recent maps, and change the map with a countdown."] = "Просмотр карт с sbox.game, избранное, история карт и смена карты с обратным отсчётом.";
+		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "Убийство, заморозка, тюрьма, телепорт, наблюдение, бессмертие, здоровье, очистка, смена карты, блокировка сервера, объявления и отложенные действия.";
+		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "Префиксы перед именами в таблице счёта, над головой и на теле, с анимированными эффектами.";
+		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "Только владельцы, их друзья и старшие ранги могут перемещать, изменять, повреждать или удалять пропы.";
 	}
 }

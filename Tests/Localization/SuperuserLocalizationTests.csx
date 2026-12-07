@@ -75,6 +75,20 @@ public static class SuperuserLocalizationTests
 			&& SuperuserLocale.Normalize( "   " ) == ""
 			&& SuperuserLocale.Normalize( "es" ) == ""
 			&& SuperuserLocale.Normalize( "klingon" ) == "" );
+		Check( failures, "short codes and CJK detection work",
+			SuperuserLocale.ShortCode( "en" ) == "EN"
+			&& SuperuserLocale.ShortCode( "pt-br" ) == "PT"
+			&& SuperuserLocale.ShortCode( "zh-cn" ) == "ZH"
+			&& SuperuserLocale.ShortCode( "ja" ) == "JA"
+			&& SuperuserLocale.IsCjkLanguage( "zh-cn" )
+			&& SuperuserLocale.IsCjkLanguage( "ja" )
+			&& SuperuserLocale.IsCjkLanguage( "ko" )
+			&& !SuperuserLocale.IsCjkLanguage( "en" )
+			&& !SuperuserLocale.IsCjkLanguage( "ru" )
+			&& SuperuserLocale.HasCjkCharacters( "简体中文" )
+			&& SuperuserLocale.HasCjkCharacters( "日本語" )
+			&& SuperuserLocale.HasCjkCharacters( "한국어" )
+			&& !SuperuserLocale.HasCjkCharacters( "English / Русский" ) );
 	}
 
 	static void CheckPrecedenceAndVersions( List<string> failures )

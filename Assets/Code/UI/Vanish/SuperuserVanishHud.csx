@@ -41,7 +41,7 @@ public sealed class SuperuserVanishHud : PanelComponent
 		_self.Style.Top = Length.Pixels( 16f );
 		_self.Style.Left = Length.Percent( 50f );
 		_self.Style.Display = DisplayMode.None;
-		_selfLabel = AddText( _self, SuperuserLocale.Text( "VANISHED" ), "Roboto Mono", 12f, new Color( 0.88f, 0.66f, 0.29f ) );
+		_selfLabel = AddText( _self, SuperuserLocale.Text( "VANISHED" ), SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Roboto Mono", 12f, new Color( 0.88f, 0.66f, 0.29f ) );
 		_localeVersion = SuperuserLocale.Version();
 
 		_markers = new List<Sandbox.UI.Panel>();
@@ -94,6 +94,7 @@ public sealed class SuperuserVanishHud : PanelComponent
 		{
 			_localeVersion = locale;
 			_selfLabel.Text = SuperuserLocale.Text( "VANISHED" );
+			_selfLabel.Style.FontFamily = SuperuserLocale.NeedsCjkFont() ? "Superuser CJK" : "Roboto Mono";
 		}
 		var host = SuperuserHost.Find( Scene );
 		if ( host is null ) return;

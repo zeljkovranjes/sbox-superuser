@@ -123,11 +123,11 @@ public sealed class SuperuserCommandBar : PanelComponent
 		{
 			_open = true;
 			Panel.SetClass( "reduce-motion", SuperuserUiMemory.GetFlag( ReduceMotionKey, false ) );
+			Panel.SetClass( "locale-cjk", SuperuserLocale.NeedsCjkFont() );
 			_bar.Parent = Panel;
 			Panel.SetClass( "open", true );
 		}
 		_bar.RefreshLocale();
-		_bar.Begin( text );
 		return true;
 	}
 

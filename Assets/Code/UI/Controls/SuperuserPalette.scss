@@ -2,9 +2,10 @@
 // motion of the 'Feel' rules. Colours separate by tone, not by lines: lines are only the window outline, the full
 // focus ring and one line under a table header. Status colours are for outcomes only (red also for destructive).
 
-// Type: Gothic A1 for UI labels, headings and body text; Roboto Mono for the SUPERUSER wordmark, numbers, keys and code
+// Type: Gothic A1 for UI labels, headings and body text; Roboto Mono for the SUPERUSER wordmark, numbers, keys and code; Superuser CJK for CJK locales
 $font-ui: "Roboto Mono";
 $font-body: "Gothic A1";
+$font-cjk: "Superuser CJK";
 $font-icons: "Superuser Icons"; // our icon glyphs (SuperuserIcons): font-size is the icon's size
 $fs-kbd: 11px;
 $fs-label: 12px;      // secondary labels, table headers, numeric values

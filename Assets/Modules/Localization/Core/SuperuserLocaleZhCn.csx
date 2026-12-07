@@ -23,6 +23,7 @@ public static class SuperuserLocaleZhCn
 		UiStrings3( d );
 		UiStrings4( d );
 		UiStrings5( d );
+		UiStrings6( d );
 	}
 
 	static void Nav( Dictionary<string, string> d )
@@ -673,5 +674,22 @@ public static class SuperuserLocaleZhCn
 		d["{0} and {1} more"] = "{0} 等共多出 {1} 人";
 		d["{0} is in its own window."] = "“{0}”已在独立窗口中打开。";
 		d["↑ ↓ to choose, Enter to pick, Esc to close"] = "↑ ↓ 选择，Enter 确认，Esc 关闭";
+	}
+
+	static void UiStrings6( Dictionary<string, string> d )
+	{
+		d["1 flag in 24 h"] = "24 小时内 1 次标记";
+		d["{0} flags in 24 h"] = "24 小时内 {0} 次标记";
+		d["Loading a preset needs admin.settings.presets."] = "加载预设需要 admin.settings.presets 权限。";
+		d["{0} min ago"] = "{0} 分钟前";
+		d["{0} h ago"] = "{0} 小时前";
+		d["{0} d ago"] = "{0} 天前";
+		d["Catches cheating and abuse with checks you tune, and keeps the evidence."] = "通过可调检测项发现作弊与滥用行为，并保留相关证据。";
+		d["Speeds, health, damage, weapons, tools, spawning and game speed per rank; protects higher ranks."] = "按职级设置移动速度、生命值、伤害、武器、工具、生成权限与游戏速度，并保护更高职级。";
+		d["Translates the admin menu into 8 languages (English, Russian, Brazilian Portuguese, Simplified Chinese, German, French, Japanese, and Korean)."] = "将管理菜单翻译为 8 种语言（英语、俄语、巴西葡萄牙语、简体中文、德语、法语、日语和韩语）。";
+		d["Browse sbox.game's maps, keep favourites, see recent maps, and change the map with a countdown."] = "浏览 sbox.game 地图、管理收藏夹、查看最近地图，并支持倒计时切换地图。";
+		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "处决、冻结、关押、传送、旁观、无敌、生命值、清理、换图、锁定服务器、公告及定时操作。";
+		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "管理员在计分板、名牌及角色标识中设置名字前缀，支持动态效果。";
+		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "仅所有者、好友及更高职级可移动、使用工具、破坏或移除道具。";
 	}
 }

@@ -23,6 +23,7 @@ public static class SuperuserLocalePtBr
 		UiStrings3( d );
 		UiStrings4( d );
 		UiStrings5( d );
+		UiStrings6( d );
 	}
 
 	static void Nav( Dictionary<string, string> d )
@@ -673,5 +674,22 @@ public static class SuperuserLocalePtBr
 		d["{0} and {1} more"] = "{0} e mais {1}";
 		d["{0} is in its own window."] = "{0} está em sua própria janela.";
 		d["↑ ↓ to choose, Enter to pick, Esc to close"] = "↑ ↓ para escolher, Enter para selecionar, Esc para fechar";
+	}
+
+	static void UiStrings6( Dictionary<string, string> d )
+	{
+		d["1 flag in 24 h"] = "1 alerta em 24 h";
+		d["{0} flags in 24 h"] = "{0} alertas em 24 h";
+		d["Loading a preset needs admin.settings.presets."] = "Carregar uma predefinição requer admin.settings.presets.";
+		d["{0} min ago"] = "há {0} min";
+		d["{0} h ago"] = "há {0} h";
+		d["{0} d ago"] = "há {0} d";
+		d["Catches cheating and abuse with checks you tune, and keeps the evidence."] = "Detecta trapaças e abusos com verificações ajustáveis e guarda as evidências.";
+		d["Speeds, health, damage, weapons, tools, spawning and game speed per rank; protects higher ranks."] = "Velocidade, vida, dano, armas, ferramentas, criação e velocidade do jogo por cargo; protege cargos superiores.";
+		d["Translates the admin menu into 8 languages (English, Russian, Brazilian Portuguese, Simplified Chinese, German, French, Japanese, and Korean)."] = "Traduz o menu administrativo para 8 idiomas (inglês, russo, português do Brasil, chinês simplificado, alemão, francês, japonês e coreano).";
+		d["Browse sbox.game's maps, keep favourites, see recent maps, and change the map with a countdown."] = "Navegue pelos mapas do sbox.game, salve favoritos, veja mapas recentes e troque de mapa com contagem regressiva.";
+		d["Slay, freeze, jail, teleport, spectate, god, health, cleanup, map change, server lock, announcements and scheduled actions."] = "Abater, congelar, prender, teletransportar, assistir, invencibilidade, vida, limpeza, troca de mapa, bloqueio do servidor, anúncios e ações agendadas.";
+		d["Staff-set prefixes before names on the scoreboard, nameplates and a body tag, with animated effects."] = "Prefixos definidos pela equipe antes dos nomes no placar, placas de nome e etiqueta corporal, com efeitos animados.";
+		d["Only owners, their buddies and higher ranks may move, tool, damage or remove a prop."] = "Apenas donos, amigos autorizados e cargos superiores podem mover, editar, danificar ou remover um prop.";
 	}
 }
