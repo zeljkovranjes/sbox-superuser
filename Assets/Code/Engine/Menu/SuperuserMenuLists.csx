@@ -98,6 +98,7 @@ public static class SuperuserMenuLists
 		{
 			var record = records[i];
 			if ( record.Target != request.Key || (record.Kind == SuperuserModerationKind.Note) != notes ) continue;
+			if ( notes && record.IsRevoked ) continue;
 			matches.Add( record );
 		}
 

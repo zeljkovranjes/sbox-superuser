@@ -1,9 +1,8 @@
 /// <summary>
-/// The actions on one player, under their profile's header: a reason (with your last 8 reasons one click away), a
-/// length for bans and gags (30 min, 2 hours, 1 day, 7 days, permanent) and a button per action this admin may use on
-/// them, the /command only in each button's tooltip. Every action asks the host through the menu (pending, then the
-/// outcome); bans, gags and warnings come with Undo, and only a kick or a permanent ban asks to confirm first. Armed from a
-/// right-click ("Ban…"), the reason field takes the keyboard and Enter runs that action.
+/// Compact icon-button action toolbar placed on a player profile's header (kick, gag/ungag, warn, ban/unban, IP ban,
+/// screenshot, screenshots, and staff notes with count badge). Clicking a punitive action opens a clean modal with
+/// preset or custom duration and a reason field (with recent reasons); clicking Notes opens the staff notes modal to
+/// view, add or delete notes. When no actions are allowed, the refused banner sits cleanly below the header.
 /// </summary>
 public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 {
@@ -14,217 +13,296 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 	const int MostActions = 16;
 	const string Unknown = "?";
 
-	SuperuserTextField _reason;
-	SuperuserIconButton _recent;
-	Sandbox.UI.Panel _lengthRow;
-	SuperuserSegmented _length;
-	Sandbox.UI.Panel _buttons;
-	Sandbox.UI.Label _hint;
-	Sandbox.UI.Label _refused;
-	List<SuperuserButton> _shown = new List<SuperuserButton>();
-	List<string> _shownActions = new List<string>();
+	Sandbox.UI.Panel _icons;
+	Sandbox.UI.Panel _notesWrap;
+	SuperuserIconButton _notesButton;
+	Sandbox.UI.Label _notesBadge;
+	List<string> _actions = new List<string>();
 	List<SuperuserMenuRecord> _restrictions = new List<SuperuserMenuRecord>();
 	string _steamId = "";
 	string _name = "";
-	// The actions shown, joined; Unknown until the host's list came
 	string _actionsText = Unknown;
 	string _armed = "";
+	bool _canNote;
+	bool _canViewNotes;
+	int _notesCount = -1;
 
 	public SuperuserPlayerActions()
 	{
-		AddClass( "player-actions" );
-		var row = AddChild<Sandbox.UI.Panel>( "player-reason-row" );
-		_reason = row.AddChild( new SuperuserTextField() );
-		_reason.AddClass( "superuser-field" );
-		_reason.AddClass( "player-reason" );
-		_reason.Placeholder = SuperuserLocale.Text( "Reason: they see it, and it stays in their history" );
-		_reason.MaxLength = MostReason;
-		System.Func<string, bool> keys = ReasonKey;
-		_reason.Keys = keys;
-		System.Action recent = () => { ShowRecent(); };
-		_recent = row.AddChild( new SuperuserIconButton( "restore", SuperuserLocale.Text( "Recent reasons" ), "", recent ) );
-		_lengthRow = AddChild<Sandbox.UI.Panel>( "player-length-row" );
-		_lengthRow.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Length" ) ) ).AddClass( "player-length-label" );
-		_length = _lengthRow.AddChild( new SuperuserSegmented() );
-		_length.AddClass( "player-length" );
-		var presets = SuperuserPlayersText.Presets.Split( ',' );
-		for ( int i = 0; i < presets.Length; i++ )
-			_length.Add( presets[i], SuperuserPlayersText.PresetName( presets[i] ), "", "For bans and gags" );
-		_length.Set( SuperuserUiMemory.Get( LengthKey, "1d" ), false );
-		System.Action<string> picked = value => { SuperuserUiMemory.Set( LengthKey, value ); };
-		_length.Changed = picked;
-		_buttons = AddChild<Sandbox.UI.Panel>( "player-buttons" );
-		_refused = AddChild( new Sandbox.UI.Label( "" ) );
-		_refused.AddClass( "player-refused" );
-		_hint = AddChild( new Sandbox.UI.Label( "" ) );
-		_hint.AddClass( "player-hint" );
-		Hint( "" );
+		AddClass( "player-action-icons" );
+		_icons = AddChild<Sandbox.UI.Panel>( "player-action-row" );
+		_notesWrap = AddChild<Sandbox.UI.Panel>( "player-notes-trigger hidden" );
+		System.Action openNotes = OpenNotes;
+		_notesButton = _notesWrap.AddChild( new SuperuserIconButton( "message", SuperuserLocale.Text( "Staff notes" ), "", openNotes ) );
+		_notesBadge = _notesWrap.AddChild( new Sandbox.UI.Label( "" ) );
+		_notesBadge.AddClass( "player-notes-badge hidden" );
 	}
 
 	/// <summary>
-	/// Shows the actions for this player (only those in <paramref name="actions"/>, the host's list for this admin); the
-	/// buttons are rebuilt only when that list changed. A different player clears the reason and the armed action.
+	/// Updates the action icons for this player; returns the refused message when no actions may be taken ("" otherwise).
 	/// </summary>
-	public void Set( string steamId, string name, List<string> actions, string refused, List<SuperuserMenuRecord> restrictions )
+	public string Set( string steamId, string name, List<string> actions, string refused, List<SuperuserMenuRecord> restrictions, int notesCount )
 	{
 		if ( steamId != _steamId ) Clear( steamId );
 		_name = name ?? "";
 		_restrictions = restrictions ?? new List<SuperuserMenuRecord>();
+		_notesCount = notesCount;
 		var list = actions ?? new List<string>();
+		_canNote = list.Contains( "note" );
+		_canViewNotes = _canNote || notesCount >= 0;
+		UpdateNotesBadge();
 		var text = string.Join( ",", list );
-		if ( text == _actionsText ) return;
-		_actionsText = text;
-		Buttons( list );
-		var none = list.Count == 0;
-		_refused.Text = none ? SuperuserLocale.Text( "You can't act on this player" ) + ((refused ?? "") != "" ? ": " + refused : ".") : "";
-		_refused.SetClass( "hidden", !none );
-		_reason.Parent.SetClass( "hidden", none || list.Count == 1 && list[0] == "note" );
-		_lengthRow.SetClass( "hidden", !list.Contains( "ban" ) && !list.Contains( "banip" ) && !list.Contains( "gag" ) );
-		if ( _armed == "" ) return;
-		if ( list.Contains( _armed ) )
+		if ( text != _actionsText )
 		{
-			// Armed before the player's actions came: the reason field takes the keyboard now that it shows
-			_reason.Focus();
-			return;
+			_actionsText = text;
+			_actions = list;
+			RebuildIcons( list );
 		}
-		Hint( "You can't " + SuperuserPlayersText.ActionName( _armed ).ToLowerInvariant() + " this player." );
-		_armed = "";
+
+		if ( _armed != "" )
+		{
+			var pending = _armed;
+			_armed = "";
+			if ( list.Contains( pending ) ) Trigger( pending );
+		}
+
+		if ( list.Count == 0 && (refused ?? "") != "" )
+			return SuperuserLocale.Text( "You can't act on this player" ) + ": " + refused;
+		if ( list.Count == 0 )
+			return SuperuserLocale.Text( "You can't act on this player" ) + ".";
+		return "";
 	}
 
-	/// <summary>Another player (or none) is on the way: no buttons until their actions come, the reason and the armed action go.</summary>
+	/// <summary>Clears state for another player.</summary>
 	public void Clear( string steamId )
 	{
 		_steamId = steamId ?? "";
-		_reason.Text = "";
-		_reason.RemoveClass( "invalid" );
-		_armed = "";
+		_name = "";
 		_actionsText = Unknown;
-		_buttons.DeleteChildren( true );
-		_shown.Clear();
-		_shownActions.Clear();
-		Hint( "" );
+		_armed = "";
+		_canNote = false;
+		_canViewNotes = false;
+		_notesCount = -1;
+		_actions = new List<string>();
+		_restrictions = new List<SuperuserMenuRecord>();
+		_icons.DeleteChildren( true );
+		_notesWrap.AddClass( "hidden" );
 	}
 
-	// A button per action (the note has its own field in the profile), the destructive ones red
-	void Buttons( List<string> actions )
+	/// <summary>Arms an action from the Players right-click menu: opens its modal now or once actions arrive.</summary>
+	public void Arm( string action )
 	{
-		_buttons.DeleteChildren( true );
-		_shown.Clear();
-		_shownActions.Clear();
+		action = action ?? "";
+		if ( action == "" ) return;
+		if ( _actionsText == Unknown )
+		{
+			_armed = action;
+			return;
+		}
+		if ( action == "note" && _canViewNotes )
+		{
+			OpenNotes();
+			return;
+		}
+		if ( _actions.Contains( action ) ) Trigger( action );
+	}
+
+	/// <summary>Escape: nothing inline is armed.</summary>
+	public bool Disarm()
+	{
+		var had = _armed != "";
+		_armed = "";
+		return had;
+	}
+
+	void UpdateNotesBadge()
+	{
+		_notesWrap.SetClass( "hidden", !_canViewNotes );
+		if ( !_canViewNotes ) return;
+		var hasCount = _notesCount > 0;
+		_notesBadge.Text = _notesCount > 99 ? "99+" : _notesCount.ToString();
+		_notesBadge.SetClass( "hidden", !hasCount );
+		_notesButton.Tooltip = hasCount
+			? SuperuserLocale.Format( "Staff notes ({0}): view, add or delete", _notesCount.ToString() )
+			: SuperuserLocale.Text( "Staff notes: view or add a note" );
+	}
+
+	void RebuildIcons( List<string> actions )
+	{
+		_icons.DeleteChildren( true );
 		for ( int i = 0; i < actions.Count && i < MostActions; i++ )
 		{
 			var action = actions[i];
 			if ( action == "note" ) continue;
-			var kind = action == "kick" || action == "ban" || action == "banip" ? "destructive" : "secondary";
-			System.Action run = () => { Run( action ); };
-			var button = _buttons.AddChild( new SuperuserButton( SuperuserPlayersText.ActionName( action ), kind, run ) );
-			button.Tooltip = SuperuserPlayersText.ActionHint( action ) + "\n/" + SuperuserPlayersText.Command( action, _steamId, "<length>", "<reason>" );
-			button.SetClass( "armed", action == _armed );
-			_shown.Add( button );
-			_shownActions.Add( action );
+			AddIcon( action );
 		}
 	}
 
-	/// <summary>Arms <paramref name="action"/> from a right-click: the reason field takes the keyboard and Enter runs it.</summary>
-	public void Arm( string action )
+	void AddIcon( string action )
 	{
-		_armed = action ?? "";
-		for ( int i = 0; i < _shown.Count; i++ ) _shown[i].SetClass( "armed", _shownActions[i] == _armed );
-		if ( _armed == "" ) return;
-		if ( _shownActions.IndexOf( _armed ) < 0 && _actionsText != Unknown )
+		var icon = SuperuserPlayersText.ActionIcon( action );
+		if ( icon == "" ) icon = "more";
+		var name = SuperuserPlayersText.ActionName( action );
+		var hint = SuperuserPlayersText.ActionHint( action );
+		var command = "/" + SuperuserPlayersText.Command( action, _steamId, "<length>", "<reason>" );
+		var tip = name + (hint != "" ? "\n" + hint : "") + "\n" + command;
+		System.Action click = () => { Trigger( action ); };
+		var button = _icons.AddChild( new SuperuserIconButton( icon, tip, "", click ) );
+		button.AddClass( "player-action-icon" );
+		if ( action == "ban" || action == "banip" || action == "kick" ) button.AddClass( "destructive" );
+		else if ( action == "gag" || action == "warn" ) button.AddClass( "warn" );
+	}
+
+	void OpenNotes()
+	{
+		if ( _steamId == "" ) return;
+		SuperuserPlayerNotesModal.Open( this, _steamId, _name, _canNote );
+	}
+
+	void Trigger( string action )
+	{
+		if ( action == "note" )
 		{
-			Hint( "You can't " + SuperuserPlayersText.ActionName( _armed ).ToLowerInvariant() + " this player." );
-			_armed = "";
+			OpenNotes();
 			return;
 		}
-		Hint( SuperuserPlayersText.ActionName( _armed ) + ": type a reason, then press Enter." );
-		_reason.Focus();
-	}
-
-	/// <summary>Escape: an armed action is put down; false when none was.</summary>
-	public bool Disarm()
-	{
-		if ( _armed == "" ) return false;
-		Arm( "" );
-		Hint( "" );
-		return true;
-	}
-
-	void Hint( string text )
-	{
-		_hint.Text = text ?? "";
-		_hint.SetClass( "hidden", (text ?? "") == "" );
-	}
-
-	bool ReasonKey( string button )
-	{
-		if ( button != "enter" ) return false;
-		if ( _armed != "" ) Run( _armed );
-		return true;
-	}
-
-	// Kick, gag, warn and ban need a reason; a kick and a permanent ban ask first; the rest run now with Undo. A screenshot
-	// takes the reason if one is typed and opens the viewer.
-	void Run( string action )
-	{
-		var reason = (_reason.Text ?? "").Trim();
 		if ( action == "screenshot" || action == "screenshots" )
 		{
-			SuperuserPlayerMenu.Shot( this, action, _steamId, action == "screenshot" ? reason : "" );
+			SuperuserPlayerMenu.Shot( this, action, _steamId, "" );
 			return;
 		}
-		if ( reason == "" && action != "unban" && action != "ungag" )
+		if ( action == "unban" || action == "ungag" )
 		{
-			_reason.AddClass( "invalid" );
-			_reason.Focus();
-			Hint( "Type a reason first: they see it, and it stays in their history." );
+			var line = SuperuserPlayersText.Command( action, _steamId, "", "" );
+			SuperuserMenuSections.Change( this, line, "", "" );
 			return;
 		}
-		_reason.RemoveClass( "invalid" );
-		var length = SuperuserPlayersText.TakesLength( action ) ? _length.Value : "";
-		var line = SuperuserPlayersText.Command( action, _steamId, length, reason );
+		OpenActionModal( action );
+	}
+
+	void OpenActionModal( string action )
+	{
 		var who = _name != "" ? _name : _steamId;
-		if ( action == "kick" || (action == "ban" || action == "banip") && length == "perm" )
+		var title = SuperuserPlayersText.ActionName( action ) + " " + who;
+		var modal = SuperuserModal.Open( this, "m", title, _steamId );
+		modal.StyleSheet.Load( "/Code/UI/Players/SuperuserPlayers.scss" );
+		var form = modal.Body.AddChild<Sandbox.UI.Panel>( "player-modal-form" );
+		var takesLength = SuperuserPlayersText.TakesLength( action );
+		SuperuserSegmented lengthSeg = null;
+		SuperuserTextField customField = null;
+		if ( takesLength ) BuildLengthControls( form, out lengthSeg, out customField );
+
+		form.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Reason" ) ) ).AddClass( "player-modal-label" );
+		var reasonRow = form.AddChild<Sandbox.UI.Panel>( "player-reason-row" );
+		var reasonField = reasonRow.AddChild( new SuperuserTextField() );
+		reasonField.AddClass( "superuser-field" );
+		reasonField.AddClass( "player-reason" );
+		reasonField.Placeholder = SuperuserLocale.Text( "Reason: they see it, and it stays in their history" );
+		reasonField.MaxLength = MostReason;
+		System.Action recent = () => { ShowRecent( reasonField ); };
+		reasonRow.AddChild( new SuperuserIconButton( "restore", SuperuserLocale.Text( "Recent reasons" ), "", recent ) );
+
+		var error = form.AddChild( new Sandbox.UI.Label( "" ) );
+		error.AddClass( "player-modal-error hidden" );
+		var note = ActionDisclaimer( action, who );
+		if ( note != "" ) form.AddChild( new Sandbox.UI.Label( note ) ).AddClass( "player-modal-note" );
+
+		System.Action submit = () => { SubmitModal( modal, action, lengthSeg, customField, reasonField, error ); };
+		System.Func<string, bool> enter = button =>
 		{
-			var title = action == "kick" ? "Kick " + who + "?" : action == "banip" ? "IP ban " + who + " permanently?" : "Ban " + who + " permanently?";
-			var text = action == "kick"
-				? who + " is disconnected now and sees: \"" + reason + "\". They can join again."
-				: action == "banip"
-					? who + " and their network address can't join again until someone lifts the ban. They see: \"" + reason + "\"."
-					: who + " can't join again until someone lifts the ban. They see: \"" + reason + "\".";
-			var confirm = SuperuserLocale.Text( action == "kick" ? "Kick" : action == "banip" ? "IP ban permanently" : "Ban permanently" );
-			System.Action confirmed = () => { Send( action, line, reason, length ); };
-			SuperuserModal.Confirm( this, title, text, confirm, confirmed );
+			if ( button != "enter" && button != "pad_enter" ) return false;
+			submit();
+			return true;
+		};
+		reasonField.Keys = enter;
+		if ( customField is not null ) customField.Keys = enter;
+
+		System.Action cancel = modal.Close;
+		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
+		var destructive = action == "ban" || action == "banip" || action == "kick";
+		modal.AddAction( SuperuserPlayersText.ActionName( action ), destructive ? "destructive danger" : "primary", submit );
+		reasonField.Focus();
+	}
+
+	static void BuildLengthControls( Sandbox.UI.Panel form, out SuperuserSegmented lengthSeg, out SuperuserTextField customField )
+	{
+		form.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Length" ) ) ).AddClass( "player-modal-label" );
+		var seg = form.AddChild( new SuperuserSegmented() );
+		seg.AddClass( "player-length" );
+		var presets = SuperuserPlayersText.Presets.Split( ',' );
+		for ( int i = 0; i < presets.Length; i++ )
+			seg.Add( presets[i], SuperuserPlayersText.PresetName( presets[i] ), "", "" );
+		seg.Add( "custom", SuperuserLocale.Text( "Custom" ), "", SuperuserLocale.Text( "Enter a custom duration like 45m, 3d, 2w" ) );
+
+		var custom = form.AddChild( new SuperuserTextField() );
+		custom.AddClass( "superuser-field player-custom-length hidden" );
+		custom.Placeholder = SuperuserLocale.Text( "Custom length (e.g. 45m, 6h, 3d, 2w, perm)" );
+		custom.MaxLength = 32;
+
+		var saved = SuperuserUiMemory.Get( LengthKey, "1d" );
+		var isCustom = saved != "30m" && saved != "2h" && saved != "1d" && saved != "7d" && saved != "perm";
+		seg.Set( isCustom ? "custom" : saved, false );
+		if ( isCustom )
+		{
+			custom.Text = saved;
+			custom.RemoveClass( "hidden" );
+		}
+		System.Action<string> picked = value =>
+		{
+			custom.SetClass( "hidden", value != "custom" );
+			if ( value == "custom" ) custom.Focus();
+		};
+		seg.Changed = picked;
+		lengthSeg = seg;
+		customField = custom;
+	}
+
+	void SubmitModal( SuperuserModal modal, string action, SuperuserSegmented lengthSeg, SuperuserTextField customField,
+		SuperuserTextField reasonField, Sandbox.UI.Label error )
+	{
+		var reason = (reasonField.Text ?? "").Trim();
+		if ( reason == "" )
+		{
+			reasonField.AddClass( "invalid" );
+			reasonField.Focus();
+			ShowError( error, SuperuserLocale.Text( "Type a reason first: they see it, and it stays in their history." ) );
 			return;
 		}
-		Send( action, line, reason, length );
-	}
+		reasonField.RemoveClass( "invalid" );
 
-	void Send( string action, string line, string reason, string length )
-	{
-		var request = SuperuserMenuSections.Change( this, line, "", Undo( action, length ) );
-		if ( request == 0 ) return;
-		if ( reason != "" ) Remember( reason );
-		_reason.Text = "";
-		_armed = "";
-		for ( int i = 0; i < _shown.Count; i++ ) _shown[i].RemoveClass( "armed" );
-		Hint( "" );
-	}
-
-	// What undoes it: a ban or gag is lifted; a lifted one is put back for what was left of it; a warning's comes from the
-	// host (it names the warning's id); notes and kicks stay
-	string Undo( string action, string length )
-	{
-		if ( action == "ban" || action == "banip" ) return "unban " + _steamId;
-		if ( action == "gag" ) return "ungag " + _steamId;
-		if ( action != "unban" && action != "ungag" ) return "";
-		var kind = action == "unban" ? "ban" : "gag";
-		for ( int i = 0; i < _restrictions.Count; i++ )
+		var length = "";
+		if ( lengthSeg is not null )
 		{
-			var record = _restrictions[i];
-			if ( record.Kind != kind ) continue;
-			return SuperuserPlayersText.Command( kind, _steamId, Remaining( record.ExpiresTicks ), record.Reason );
+			length = lengthSeg.Value == "custom" ? (customField.Text ?? "").Trim() : lengthSeg.Value;
+			if ( length == "" || SuperuserDuration.Parse( length ) is null )
+			{
+				customField.AddClass( "invalid" );
+				customField.Focus();
+				ShowError( error, SuperuserLocale.Text( "Enter a valid duration like 45m, 2h, 3d, 2w or perm." ) );
+				return;
+			}
+			customField.RemoveClass( "invalid" );
+			SuperuserUiMemory.Set( LengthKey, length );
 		}
+
+		var line = SuperuserPlayersText.Command( action, _steamId, length, SuperuserMenuLines.Clean( reason ) );
+		var request = SuperuserMenuSections.Change( this, line, "", "" );
+		if ( request == 0 ) return;
+		Remember( reason );
+		modal.Close();
+	}
+
+	static void ShowError( Sandbox.UI.Label error, string text )
+	{
+		error.Text = text;
+		error.RemoveClass( "hidden" );
+	}
+
+	static string ActionDisclaimer( string action, string who )
+	{
+		if ( action == "kick" ) return who + " is disconnected immediately and can join again.";
+		if ( action == "banip" ) return "Bans this Steam ID and their network address until lifted.";
+		if ( action == "ban" ) return "Bans this Steam ID for the selected duration.";
 		return "";
 	}
 
@@ -257,7 +335,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		SuperuserUiMemory.Set( ReasonsKey, string.Join( "\n", list ) );
 	}
 
-	void ShowRecent()
+	void ShowRecent( SuperuserTextField targetField )
 	{
 		var reasons = Reasons();
 		var menu = SuperuserContextMenu.OpenAt( this, Mouse.Position );
@@ -272,9 +350,9 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 			var reason = reasons[i];
 			System.Action use = () =>
 			{
-				_reason.Text = reason;
-				_reason.RemoveClass( "invalid" );
-				_reason.Focus();
+				targetField.Text = reason;
+				targetField.RemoveClass( "invalid" );
+				targetField.Focus();
 			};
 			menu.Add( "", reason, "", true, "", use );
 		}

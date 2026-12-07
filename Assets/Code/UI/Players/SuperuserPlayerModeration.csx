@@ -1,42 +1,44 @@
 /// <summary>
-/// A profile's Moderation section: the ban and gag in force (each with how long is left and Lift when this admin may),
-/// the warning points counting now, the history as a table 20 a page (Kind coloured: red ban and kick, amber gag and
-/// warning; a kick says "Intent only" until the host confirms it), and the staff notes 20 a page with a field to add
-/// one. History and notes are asked from the host only while the section is open.
+/// A profile's Moderation tab content: active bans and gags (each with time left and Lift when permitted), active
+/// warning points, paginated moderation history table (20 a page), and paginated staff notes with one-click delete
+/// (<c>/unnote</c>) and an inline field to add a note. Also exposes the loaded history items for the Overview graphs.
 /// </summary>
 public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 {
 	const int MostRestrictions = 4;
 	const int HistoryColumns = 6;
 
-	SuperuserPropertySection _section;
+	Sandbox.UI.Panel _restrictionsWrap;
 	Sandbox.UI.Panel _restrictions;
 	Sandbox.UI.Label _points;
 	SuperuserPlayerList _history;
 	SuperuserTable _table;
 	List<SuperuserTableRow> _rows = new List<SuperuserTableRow>();
+	List<SuperuserMenuRecord> _recentHistory = new List<SuperuserMenuRecord>();
 	SuperuserPlayerList _notes;
 	Sandbox.UI.Panel _noteRow;
 	SuperuserTextField _note;
 	string _steamId = "";
 	string _name = "";
+	bool _canNote;
 
-	/// <summary>Told when the section opens or closes (the profile asks for what it shows then).</summary>
-	public System.Action Toggled { get; set; }
+	/// <summary>The records from the most recently loaded history page (used by the Overview timeline graph).</summary>
+	public List<SuperuserMenuRecord> RecentHistory => _recentHistory;
+
+	/// <summary>Called when history finishes loading so the Overview graph can redraw.</summary>
+	public System.Action HistoryLoaded { get; set; }
 
 	public SuperuserPlayerModeration()
 	{
 		AddClass( "player-moderation" );
-		_section = AddChild( new SuperuserPropertySection( "Moderation", true ) );
-		System.Action<SuperuserPropertySection> toggled = section => { if ( Toggled is not null ) Toggled.Invoke(); };
-		_section.Toggled = toggled;
-		var into = _section.Content;
-		Heading( into, SuperuserLocale.Text( "In force" ) );
-		_restrictions = into.AddChild<Sandbox.UI.Panel>( "player-restrictions" );
-		_points = into.AddChild( new Sandbox.UI.Label( "" ) );
+		_restrictionsWrap = AddChild<Sandbox.UI.Panel>( "player-mod-block" );
+		Heading( _restrictionsWrap, SuperuserLocale.Text( "In force" ) );
+		_restrictions = _restrictionsWrap.AddChild<Sandbox.UI.Panel>( "player-restrictions" );
+		_points = _restrictionsWrap.AddChild( new Sandbox.UI.Label( "" ) );
 		_points.AddClass( "player-points" );
-		Heading( into, SuperuserLocale.Text( "History" ) );
-		_history = into.AddChild( new SuperuserPlayerList( "history", SuperuserLocale.Text( "Nothing on record." ) ) );
+
+		Heading( this, SuperuserLocale.Text( "History" ) );
+		_history = AddChild( new SuperuserPlayerList( "history", SuperuserLocale.Text( "Nothing on record." ) ) );
 		_history.KeepsRows = true;
 		_table = _history.Rows.AddChild( new SuperuserTable() );
 		_table.AddClass( "player-history" );
@@ -46,13 +48,14 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		_table.AddColumn( SuperuserLocale.Text( "Length" ), 112f, false, false );
 		_table.AddColumn( SuperuserLocale.Text( "Reason" ), 0f, false, false );
 		_table.AddPlayerColumn( SuperuserLocale.Text( "By" ), 120f, false );
-		System.Action<SuperuserMenuPage> history = page => { History( page ); };
+		System.Action<SuperuserMenuPage> history = History;
 		_history.Filled = history;
-		Heading( into, SuperuserLocale.Text( "Notes" ) );
-		_notes = into.AddChild( new SuperuserPlayerList( "notes", SuperuserLocale.Text( "No notes." ) ) );
-		System.Action<SuperuserMenuPage> notes = page => { Notes( page ); };
+
+		Heading( this, SuperuserLocale.Text( "Notes" ) );
+		_notes = AddChild( new SuperuserPlayerList( "notes", SuperuserLocale.Text( "No notes." ) ) );
+		System.Action<SuperuserMenuPage> notes = Notes;
 		_notes.Filled = notes;
-		BuildNote( into );
+		BuildNote( this );
 	}
 
 	void BuildNote( Sandbox.UI.Panel into )
@@ -61,11 +64,11 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		_note = _noteRow.AddChild( new SuperuserTextField() );
 		_note.AddClass( "superuser-field" );
 		_note.AddClass( "player-note" );
-		_note.Placeholder = "A note for staff: the player isn't told";
+		_note.Placeholder = SuperuserLocale.Text( "A note for staff: the player isn't told" );
 		_note.MaxLength = 256;
 		System.Func<string, bool> keys = NoteKey;
 		_note.Keys = keys;
-		System.Action add = () => { AddNote(); };
+		System.Action add = AddNote;
 		var button = _noteRow.AddChild( new SuperuserButton( SuperuserLocale.Text( "Add note" ), "secondary", add ) );
 		button.Tooltip = SuperuserPlayersText.ActionHint( "note" ) + "\n/note <steamid> <text>";
 	}
@@ -74,9 +77,6 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	{
 		into.AddChild( new Sandbox.UI.Label( text ) ).AddClass( "player-subheading" );
 	}
-
-	/// <summary>Whether the section is open (its lists are asked for only then).</summary>
-	public bool IsOpen => _section.IsOpen;
 
 	/// <summary>Empties it for another player (the note typed goes).</summary>
 	public void Show( string steamId )
@@ -87,102 +87,93 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		_points.SetClass( "hidden", true );
 		_history.Show( _steamId );
 		_notes.Show( _steamId );
+		_recentHistory.Clear();
 		_rows.Clear();
 		_table.SetRows( _rows );
 		_table.SetClass( "hidden", true );
 	}
 
-	/// <summary>Shows the head's part: the restrictions in force, the warning points, and whether a note may be added.</summary>
+	/// <summary>Shows the head's part: the restrictions in force, the warning points, and whether notes may be edited.</summary>
 	public void Fill( SuperuserMenuProfile head )
 	{
 		_name = head.Name != "" ? head.Name : head.SteamId;
-		Restrictions( head );
+		_canNote = head.Actions.Contains( "note" );
+		FillRestrictions( _restrictions, head, _steamId, _name );
 		_points.Text = head.WarningPoints > 0 ? "Warning points counting now: " + head.WarningPoints : "";
 		_points.SetClass( "warn", head.WarningPoints > 0 );
 		_points.SetClass( "hidden", _points.Text == "" );
-		_noteRow.SetClass( "hidden", !head.Actions.Contains( "note" ) );
+		_noteRow.SetClass( "hidden", !_canNote );
 	}
 
-	/// <summary>On a data change: history and notes are asked for while the section is open.</summary>
-	public void Refresh( SuperuserMenuData data )
+	/// <summary>Asks the host for history and/or notes when requested.</summary>
+	public void Refresh( SuperuserMenuData data, bool fetchHistory, bool fetchNotes )
 	{
-		_history.Refresh( data, IsOpen );
-		_notes.Refresh( data, IsOpen );
+		_history.Refresh( data, fetchHistory );
+		_notes.Refresh( data, fetchNotes );
 	}
 
-	void Restrictions( SuperuserMenuProfile head )
+	/// <summary>Builds active restriction rows (used on both Overview and Moderation tabs).</summary>
+	public static void FillRestrictions( Sandbox.UI.Panel into, SuperuserMenuProfile head, string steamId, string name )
 	{
-		_restrictions.DeleteChildren( true );
-		if ( head.Restrictions.Count == 0 ) SuperuserPlayerProfile.Quiet( _restrictions, SuperuserLocale.Text( "No ban or gag in force." ) );
-		var now = System.DateTime.UtcNow.Ticks;
-		var data = SuperuserMenuSections.Data( this );
-		for ( int i = 0; i < head.Restrictions.Count && i < MostRestrictions; i++ )
+		into.DeleteChildren( true );
+		if ( head.Restrictions.Count == 0 )
 		{
-			var row = _restrictions.AddChild<Sandbox.UI.Panel>( "player-restriction" );
-			AddRestrictionRow( row, head, data, head.Restrictions[i], now );
+			SuperuserPlayerProfile.Quiet( into, SuperuserLocale.Text( "No ban or gag in force." ) );
+			return;
 		}
+		var now = System.DateTime.UtcNow.Ticks;
+		for ( int i = 0; i < head.Restrictions.Count && i < MostRestrictions; i++ )
+			RestrictionRow( into, head, head.Restrictions[i], steamId, name, now );
 	}
 
-	void AddRestrictionRow( Sandbox.UI.Panel row, SuperuserMenuProfile head, SuperuserMenuData data, SuperuserMenuRecord record, long now )
+	static void RestrictionRow( Sandbox.UI.Panel into, SuperuserMenuProfile head, SuperuserMenuRecord record, string steamId, string name, long now )
 	{
+		var ban = record.Kind == "ban";
+		var row = into.AddChild<Sandbox.UI.Panel>( "player-restriction" );
 		var kind = row.AddChild( new Sandbox.UI.Label( SuperuserPlayersText.KindName( record.Kind ) ) );
 		kind.AddClass( "player-kind" );
-		var tone = SuperuserPlayersText.KindTone( record.Kind );
-		kind.SetClass( "error", tone == "red" );
-		kind.SetClass( "warn", tone == "amber" );
-		if ( record.Ip )
+		kind.AddClass( ban ? "error" : "warn" );
+		if ( ban && record.Ip )
 		{
-			var ip = row.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "IP" ) ) );
+			var ip = row.AddChild( new Sandbox.UI.Label( "IP" ) );
 			ip.AddClass( "player-restriction-ip" );
 			ip.Tooltip = "IP ban: also keeps out players joining from their network address.";
-			ip.TooltipClass = "superuser-tooltip";
 		}
 		if ( record.ShortId != "" )
 		{
 			var id = row.AddChild( new Sandbox.UI.Label( "#" + record.ShortId ) );
 			id.AddClass( "player-restriction-id" );
 			id.Tooltip = "Punishment ID: " + record.Id;
-			id.TooltipClass = "superuser-tooltip";
 		}
 		var left = row.AddChild( new Sandbox.UI.Label( SuperuserPlayersText.Left( record.ExpiresTicks, now ) ) );
 		left.AddClass( "player-left" );
-		left.Tooltip = record.ExpiresTicks > 0 ? "Ends " + SuperuserPlayersText.Utc( record.ExpiresTicks ) : "Until someone lifts it";
-		var edited = record.Edits is not null && record.Edits.Count > 0;
-		var reason = SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( edited ? record.Reason + " (edited)" : record.Reason ) ) );
-		reason.AddClass( "player-restriction-reason" );
-		reason.Tooltip = ReasonTip( record );
-		reason.TooltipClass = "superuser-tooltip";
-		ActorTag( row, record.ActorSteamId, record.ActorName );
-		var lift = record.Kind == "ban" ? "unban" : "ungag";
-		if ( CanLift( head, data, record, lift ) ) LiftButton( row, record, lift );
-	}
-
-	static bool CanLift( SuperuserMenuProfile head, SuperuserMenuData data, SuperuserMenuRecord record, string lift )
-	{
-		if ( !head.Actions.Contains( lift ) ) return false;
-		if ( lift != "unban" || data.Has( SuperuserPermissions.Unban ) ) return true;
-		return data.Has( SuperuserPermissions.UnbanOwn ) && !record.Policy && data.SteamId() != "" && record.ActorSteamId == data.SteamId();
-	}
-
-	void LiftButton( Sandbox.UI.Panel row, SuperuserMenuRecord record, string lift )
-	{
-		var line = lift + " " + _steamId;
-		var undo = SuperuserPlayersText.Command( record.Kind, _steamId, SuperuserPlayerActions.Remaining( record.ExpiresTicks ), record.Reason );
-		var done = (lift == "unban" ? "Unbanned " : "Ungagged ") + _name;
-		System.Action run = () => { SuperuserMenuSections.Change( this, line, done, undo ); };
+		left.Tooltip = record.ExpiresTicks > 0 ? "Ends " + SuperuserPlayersText.Utc( record.ExpiresTicks ) : "Permanent";
+		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( record.Reason ) ) ).AddClass( "player-restriction-reason" );
+		var by = ActorTag( row, record.ActorSteamId, record.ActorName );
+		by.Tooltip = SuperuserPlayersText.Utc( record.CreatedTicks );
+		var lift = ban ? "unban" : "ungag";
+		if ( !head.Actions.Contains( lift ) ) return;
+		var targetId = steamId;
+		var targetName = name;
+		System.Action run = () =>
+		{
+			var done = (ban ? "Unbanned " : "Ungagged ") + targetName;
+			SuperuserMenuSections.Change( row, lift + " " + targetId, done, "" );
+		};
 		var button = row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Lift" ), "ghost", run ) );
-		button.Tooltip = SuperuserPlayersText.ActionHint( lift ) + " Undo puts it back for what was left.\n/" + line;
+		button.Tooltip = SuperuserPlayersText.ActionHint( lift ) + "\n/" + lift + " " + targetId;
 	}
 
-	// One page of history from the host, shown whole by the table (at most 20)
 	void History( SuperuserMenuPage page )
 	{
 		var now = System.DateTime.UtcNow.Ticks;
 		var count = 0;
-		for ( int i = 0; i < page.Items.Count && count < SuperuserMenuPage.PageSize; i++ )
+		if ( page.Query.Page == 0 ) _recentHistory.Clear();
+		for ( int i = 0; i < page.Items.Count && i < SuperuserMenuPage.PageSize; i++ )
 		{
 			var record = page.Items[i] as SuperuserMenuRecord;
 			if ( record is null ) continue;
+			if ( page.Query.Page == 0 ) _recentHistory.Add( record );
 			if ( count >= _rows.Count ) _rows.Add( NewRow() );
 			Row( _rows[count], record, now );
 			count++;
@@ -190,6 +181,8 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		while ( _rows.Count > count ) _rows.RemoveAt( _rows.Count - 1 );
 		_table.SetRows( _rows );
 		_table.SetClass( "hidden", count == 0 );
+		var loaded = HistoryLoaded;
+		if ( loaded is not null ) loaded.Invoke();
 	}
 
 	static SuperuserTableRow NewRow()
@@ -227,7 +220,6 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		row.SteamIds[5] = record.ActorSteamId;
 	}
 
-	// A ban or gag: active ("in 2h 14m"), expired or revoked; a removed warning says Revoked; a kick: only its intent is on record
 	static string Length( SuperuserMenuRecord record, long now )
 	{
 		if ( record.Kind == "kick" ) return SuperuserLocale.Text( "Intent only" );
@@ -271,16 +263,25 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		for ( int i = 0; i < page.Items.Count && i < SuperuserMenuPage.PageSize; i++ )
 		{
 			var note = page.Items[i] as SuperuserMenuRecord;
-			if ( note is null ) continue;
-			var row = into.AddChild<Sandbox.UI.Panel>( "player-note-line" );
-			row.AddChild( new Sandbox.UI.Label( note.Reason ) ).AddClass( "player-note-text" );
-			var by = ActorTag( row, note.ActorSteamId, note.ActorName + ", " + SuperuserMenuTime.Ago( note.CreatedTicks ) );
-			by.Tooltip = SuperuserPlayersText.Utc( note.CreatedTicks );
+			if ( note is not null ) NoteRow( into, note );
 		}
 	}
 
-	/// <summary>Who did it: their avatar, then the words.</summary>
-	Sandbox.UI.Panel ActorTag( Sandbox.UI.Panel row, string steamId, string words )
+	void NoteRow( Sandbox.UI.Panel into, SuperuserMenuRecord note )
+	{
+		var row = into.AddChild<Sandbox.UI.Panel>( "player-note-card" );
+		var main = row.AddChild<Sandbox.UI.Panel>( "player-note-main" );
+		main.AddChild( new Sandbox.UI.Label( note.Reason ) ).AddClass( "player-note-text" );
+		var by = ActorTag( main, note.ActorSteamId, note.ActorName + ", " + SuperuserMenuTime.Ago( note.CreatedTicks ) );
+		by.Tooltip = SuperuserPlayersText.Utc( note.CreatedTicks );
+		if ( !_canNote || string.IsNullOrEmpty( note.Id ) ) return;
+		var noteId = note.Id;
+		System.Action remove = () => { DeleteNote( noteId ); };
+		var del = row.AddChild( new SuperuserIconButton( "delete", SuperuserLocale.Text( "Delete note" ) + "\n/unnote <steamid> <id>", "", remove ) );
+		del.AddClass( "player-note-delete" );
+	}
+
+	static Sandbox.UI.Panel ActorTag( Sandbox.UI.Panel row, string steamId, string words )
 	{
 		var by = row.AddChild<Sandbox.UI.Panel>( "player-by" );
 		by.AddChild( new SuperuserAvatar() ).Show( steamId );
@@ -290,7 +291,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 
 	bool NoteKey( string button )
 	{
-		if ( button != "enter" ) return false;
+		if ( button != "enter" && button != "pad_enter" ) return false;
 		AddNote();
 		return true;
 	}
@@ -298,12 +299,14 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	void AddNote()
 	{
 		var text = (_note.Text ?? "").Trim();
-		if ( text == "" || _steamId == "" )
-		{
-			_note.Focus();
-			return;
-		}
-		var request = SuperuserMenuSections.Change( this, "note " + _steamId + " " + text, "Note added to " + _name, "" );
+		if ( text == "" || _steamId == "" ) return;
+		var request = SuperuserMenuSections.Change( this, "note " + _steamId + " " + SuperuserMenuLines.Clean( text ), "", "" );
 		if ( request != 0 ) _note.Text = "";
+	}
+
+	void DeleteNote( string noteId )
+	{
+		if ( string.IsNullOrEmpty( noteId ) || _steamId == "" ) return;
+		SuperuserMenuSections.Change( this, "unnote " + _steamId + " " + SuperuserMenuLines.Clean( noteId ), "", "" );
 	}
 }

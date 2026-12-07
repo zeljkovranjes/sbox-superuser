@@ -120,6 +120,21 @@ public static class SuperuserModerationActions
 		if ( refused is not null ) return refused;
 		return SuperuserCommandResult.Success( $"Noted on {state.Who( target )}." );
 	}
+	/// <summary>Removes one staff note by its id (revoked in the ledger so it leaves the notes list while staying audited).</summary>
+	public static SuperuserCommandResult Unnote( SuperuserHostState state, string actor, SuperuserArguments arguments )
+	{
+		var target = arguments.Player( "target" );
+		var id = arguments.Text( "note" ).Trim();
+		var record = state.Data.Ledger.Find( id );
+		if ( record is null || record.Kind != SuperuserModerationKind.Note || record.Target != target )
+			return SuperuserCommandResult.Refused( "notfound", $"No note '{id}' exists on {state.Who( target )}." );
+		if ( record.IsRevoked )
+			return SuperuserCommandResult.Refused( "nochange", "That note was already removed." );
+		var now = SuperuserHostState.Now();
+		var refused = state.Commit( SuperuserJournalChange.Moderation( SuperuserModerationChanges.Revoke( record.Id, actor, "Removed by staff.", now ) ) );
+		if ( refused is not null ) return refused;
+		return SuperuserCommandResult.Success( $"Removed note from {state.Who( target )}." );
+	}
 
 	public static SuperuserCommandResult History( SuperuserHostState state, SuperuserArguments arguments )
 	{

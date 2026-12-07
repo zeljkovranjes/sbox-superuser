@@ -53,6 +53,7 @@ public static class SuperuserCommands
 			case "warn": return SuperuserModerationActions.Warn( state, host, actor, arguments );
 			case "unwarn": return SuperuserModerationActions.Unwarn( state, actor, arguments );
 			case "note": return SuperuserModerationActions.Note( state, actor, arguments );
+			case "unnote": return SuperuserModerationActions.Unnote( state, actor, arguments );
 			case "history": return SuperuserModerationActions.History( state, arguments );
 			case "record": return SuperuserPunishmentEditActions.Show( state, actor, arguments );
 			case "amend": return SuperuserPunishmentEditActions.Amend( state, actor, arguments );
@@ -111,6 +112,8 @@ public static class SuperuserCommands
 				.Argument( SuperuserArgumentDescriptor.Text( "warning", "The warning's id, from their history." ) ).Argument( Reason() ),
 			Change( "note", SuperuserPermissions.Note, "Leave a note on a player for staff; they never see it.", anyone )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "text", "The note." ) ),
+			Change( "unnote", SuperuserPermissions.Note, "Remove one of a player's staff notes.", anyone )
+				.Argument( SuperuserArgumentDescriptor.Text( "note", "The note's id." ) ),
 			Change( "screenshot", SuperuserPermissions.Screenshot, "See what a player's game shows: their machine sends a screenshot of its own rendered frame.", players )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "reason", "Why, for the record." ).Optional() ),
 			Read( "screenshots", SuperuserPermissions.Screenshot, "Open a player's kept screenshots in the viewer, online or not." )
