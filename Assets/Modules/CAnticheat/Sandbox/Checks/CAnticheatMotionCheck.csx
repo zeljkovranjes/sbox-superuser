@@ -1,11 +1,11 @@
 /// <summary>
 /// Shared base of the Sandbox movement checks (teleport, speed, fly, fake lag, air jump); not a check itself (no id).
 /// Looks at a few players each tick, tells its check when a player can move in ways walking can't, and why:
-/// seated or driving (the host moves them), held by a physgun or touched by a moving prop someone else holds, thrown
-/// by an explosion (a blast nearby whose knockback shows in their movement, god mode or not) or hit by a prop or vehicle, put back by CAnticheat
-/// (kept in the player's history, so every movement check sees them), or a new body (respawn). A player another
-/// module moved on purpose (a staff bring, goto, slap: <see cref="CAnticheatCheck.OnMoved"/>) is noted, so a jump right
-/// after it is forgiven for them alone.
+/// seated or driving (the host moves them), held by a physgun or shoved by a moving, thrown or fast dynamic prop
+/// someone else moved, thrown by an explosion (a blast nearby whose knockback shows in their movement, god mode or
+/// not) or hit by a prop or vehicle, put back by CAnticheat (kept in the player's history, so every movement check
+/// sees them), or a new body (respawn). A player another module moved on purpose (a staff bring, goto, slap:
+/// <see cref="CAnticheatCheck.OnMoved"/>) is noted, so a jump right after it is forgiven for them alone.
 /// </summary>
 public class CAnticheatMotionCheck : CAnticheatCheck
 {
@@ -13,20 +13,25 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	const double LaunchSeconds = 3;
 	const double SeatSeconds = 1.5;
 	const double HeldSeconds = 2;
+	const double ThrownSeconds = 5;
 	// A map push trigger this close to a player may throw them
 	const float ShoveReach = 64f;
 	// A prop someone else holds shoves a player only when it touches their body (this close) while moving this fast
 	const float ContactReach = 16f;
+	// A thrown prop sweeps across network interpolation: forgive when its step path passes this close to a player
+	const float ThrowContactReach = 32f;
+	const float FastPropReach = 64f;
 	const float ShoveSpeed = 40f;
+	const float FastPropSpeed = 120f;
 	const float BodyRadius = 16f;
 	const float BodyHeight = 72f;
 	const int MostHeld = 64;
+	const int MostNearby = 32;
 	// A blast's reach is its radius (at most MostBlastReach: Sandbox's default dynamite radius; a client may set 4096)
 	// and this much more (bodies are big, knockback spreads)
 	const float BlastMargin = 64f;
 	const float MostBlastReach = 1024f;
 	const double PushSeconds = 5;
-
 	// Public properties with private setters, made on first use: Breen refuses a base method writing a private field of a
 	// derived instance, and base field initializers (see CAnticheatCheck). Its helpers are public too: Breen refuses a base
 	// method calling the base's non-public ones with an object argument on a derived instance ("Call 'Held' is unavailable").
@@ -64,20 +69,38 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	/// <summary>The component on CAnticheat's object that hears Sandbox's explosions (one, shared by the movement checks).</summary>
 	public Component BlastHook { get; private set; }
 
+	/// <summary>Recently physgun-held or carried props watched across physics steps so thrown prop launches excuse the victim.</summary>
+	public List<GameObject> ThrownRoots { get; private set; }
+	public List<Connection> ThrownBy { get; private set; }
+	public List<double> ThrownUntil { get; private set; }
+	public List<Vector3> ThrownWas { get; private set; }
+	public List<float> ThrownSpeed { get; private set; }
+	public double ThrownAt { get; private set; }
+
 	public virtual void Ready()
 	{
-		if ( Players is not null ) return;
-		Players = new List<Player>();
-		HeldRoots = new HashSet<Guid>();
-		HeldBounds = new List<BBox>();
-		HeldBy = new List<Connection>();
-		HeldWas = new Dictionary<Guid, Vector3>();
-		Pushes = new List<BBox>();
-		MovedAt = new Dictionary<Guid, double>();
-		Bodies = new Dictionary<Guid, Guid>();
-		ExcusedUntil = new Dictionary<Guid, double>();
-	}
+		if ( Players is null )
+		{
+			Players = new List<Player>();
+			HeldRoots = new HashSet<Guid>();
+			HeldBounds = new List<BBox>();
+			HeldBy = new List<Connection>();
+			HeldWas = new Dictionary<Guid, Vector3>();
+			Pushes = new List<BBox>();
+			MovedAt = new Dictionary<Guid, double>();
+			Bodies = new Dictionary<Guid, Guid>();
+			ExcusedUntil = new Dictionary<Guid, double>();
+		}
 
+		if ( ThrownRoots is null )
+		{
+			ThrownRoots = new List<GameObject>();
+			ThrownBy = new List<Connection>();
+			ThrownUntil = new List<double>();
+			ThrownWas = new List<Vector3>();
+			ThrownSpeed = new List<float>();
+		}
+	}
 	/// <summary>
 	/// One look at a player: <paramref name="body"/> is their Player's object; <paramref name="excused"/> when they may
 	/// move in ways walking can't (see the class), <paramref name="fresh"/> on the first look at a new body.
@@ -166,8 +189,8 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		return false;
 	}
 
-	/// <summary>Whether a moving prop someone else holds touches the player's body (it may push or lift them).</summary>
-	public virtual bool Shoved( Connection owner, Vector3 at )
+	/// <summary>Whether a moving prop someone else holds, or a fast dynamic prop nearby, shoves the player's body.</summary>
+	public virtual bool Shoved( Connection owner, GameObject body, Vector3 at )
 	{
 		var middle = at + Vector3.Up * (BodyHeight / 2);
 		for ( int i = 0; i < HeldBounds.Count; i++ )
@@ -177,9 +200,199 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 			if ( CAnticheatHistory.BodyGap( at.x, at.y, at.z, touch.x, touch.y, touch.z, BodyRadius, BodyHeight ) <= ContactReach ) return true;
 		}
 
+		return FastPropNearby( owner, body, middle );
+	}
+
+	/// <summary>Whether a fast-moving dynamic prop the player doesn't own or hold is right next to them.</summary>
+	public virtual bool FastPropNearby( Connection owner, GameObject body, Vector3 middle )
+	{
+		var scene = Game.ActiveScene;
+		if ( scene is null ) return false;
+		var bodyRoot = body.Root;
+		var seen = 0;
+		foreach ( var go in scene.FindInPhysics( new Sphere( middle, FastPropReach ) ) )
+		{
+			if ( ++seen > MostNearby ) break;
+			if ( go is null || !go.IsValid() ) continue;
+			var root = go.Root;
+			if ( root == bodyRoot || root.Network.Owner == owner || root.Components.Get<Player>() is not null ) continue;
+			if ( HeldByPlayer( owner, root ) ) continue;
+			var rb = go.Components.GetInAncestorsOrSelf<Rigidbody>();
+			if ( rb is null || !rb.MotionEnabled ) continue;
+			var speed = rb.Velocity.Length;
+			if ( DamageBlame.GetThrownVelocity( root ) is { } thrown ) speed = Math.Max( speed, thrown.Length );
+			if ( speed >= FastPropSpeed ) return true;
+		}
+
 		return false;
 	}
 
+	/// <summary>Whether <paramref name="owner"/> is currently holding <paramref name="root"/> with their physgun or hands.</summary>
+	public virtual bool HeldByPlayer( Connection owner, GameObject root )
+	{
+		var rootId = root.Id;
+		if ( HeldRoots.Contains( rootId ) )
+		{
+			var gun = CAnticheatReach.PhysgunOf( owner );
+			if ( gun is not null && CAnticheatReach.ActivelyHolds( gun, root ) ) return true;
+		}
+
+		var player = Player.FindForConnection( owner );
+		var carry = player is null ? null : player.Components.Get<PlayerCarry>();
+		return carry is not null && carry.Held is not null && carry.Held.IsValid() && carry.Held.Root.Id == rootId;
+	}
+
+	/// <summary>
+	/// Once a physics step on the host (<see cref="CAnticheatBlastHook"/>): keeps watching props held by a physgun or
+	/// hand for <see cref="ThrownSeconds"/> after release and excuses any other player their swept path touches while
+	/// moving fast, even when the shove deals no impact damage.
+	/// </summary>
+	public virtual void StepProps()
+	{
+		Ready();
+		var module = Runtime as CAnticheatModule;
+		var scene = Game.ActiveScene;
+		if ( module is null || module.Config is null || !module.Config.On || scene is null )
+		{
+			ClearThrown();
+			return;
+		}
+
+		var now = RealTime.Now;
+		var dt = now - ThrownAt;
+		ThrownAt = now;
+		if ( dt <= 0 || dt > 1 ) dt = 0;
+		CollectHeldProps( scene, now );
+		if ( ThrownRoots.Count == 0 ) return;
+		SweepThrownProps( scene, now, dt );
+	}
+
+	public virtual void ClearThrown()
+	{
+		if ( ThrownRoots.Count == 0 ) return;
+		ThrownRoots.Clear();
+		ThrownBy.Clear();
+		ThrownUntil.Clear();
+		ThrownWas.Clear();
+		ThrownSpeed.Clear();
+	}
+
+	public virtual void CollectHeldProps( Scene scene, double now )
+	{
+		var until = now + ThrownSeconds;
+		var seen = 0;
+		foreach ( var gun in scene.GetAllComponents<Physgun>() )
+		{
+			if ( ++seen > MostPlayers ) break;
+			if ( gun is null || !gun.IsValid() || gun.Network is null ) continue;
+			var state = gun._state;
+			if ( (state.Active || state.Pulling) && state.GameObject is not null && state.GameObject.IsValid() && state.GameObject.Root is not null )
+				TrackProp( state.GameObject.Root, gun.Network.Owner, until );
+		}
+
+		seen = 0;
+		foreach ( var carry in scene.GetAllComponents<PlayerCarry>() )
+		{
+			if ( ++seen > MostPlayers ) break;
+			if ( carry is null || !carry.IsValid() || carry.Network is null ) continue;
+			if ( carry.Held is not null && carry.Held.IsValid() && carry.Held.Root is not null )
+				TrackProp( carry.Held.Root, carry.Network.Owner, until );
+		}
+	}
+
+	public virtual void TrackProp( GameObject root, Connection by, double until )
+	{
+		if ( root.Components.Get<Player>() is not null ) return;
+		for ( int i = 0; i < ThrownRoots.Count; i++ )
+		{
+			if ( ThrownRoots[i] != root ) continue;
+			ThrownBy[i] = by;
+			ThrownUntil[i] = until;
+			return;
+		}
+
+		if ( ThrownRoots.Count >= MostHeld ) return;
+		ThrownRoots.Add( root );
+		ThrownBy.Add( by );
+		ThrownUntil.Add( until );
+		ThrownWas.Add( root.WorldPosition );
+		ThrownSpeed.Add( 0f );
+	}
+
+	public virtual void SweepThrownProps( Scene scene, double now, double dt )
+	{
+		Players.Clear();
+		foreach ( var player in scene.GetAllComponents<Player>() )
+		{
+			if ( Players.Count >= MostPlayers ) break;
+			var owner = player.Network.Owner;
+			if ( owner is not null && !owner.IsHost && Watching( owner ) ) Players.Add( player );
+		}
+
+		for ( int i = ThrownRoots.Count - 1; i >= 0; i-- )
+		{
+			var root = ThrownRoots[i];
+			if ( root is null || !root.IsValid() || root.IsDestroyed || now > ThrownUntil[i] )
+			{
+				DropProp( i );
+				continue;
+			}
+
+			var pos = root.WorldPosition;
+			var prev = ThrownWas[i];
+			ThrownWas[i] = pos;
+			var speed = PropSpeed( root, pos, prev, dt );
+			var impact = Math.Max( speed, ThrownSpeed[i] );
+			ThrownSpeed[i] = speed;
+			if ( impact < ShoveSpeed || Players.Count == 0 ) continue;
+			ExcuseNearProp( root, ThrownBy[i], prev - pos, now );
+		}
+	}
+
+	public virtual float PropSpeed( GameObject root, Vector3 pos, Vector3 prev, double dt )
+	{
+		var rb = root.Components.Get<Rigidbody>( FindMode.EverythingInSelfAndDescendants );
+		var speed = rb is null ? 0f : rb.Velocity.Length;
+		if ( dt > 0 ) speed = Math.Max( speed, (pos - prev).Length / (float)dt );
+		if ( DamageBlame.GetThrownVelocity( root ) is { } thrown ) speed = Math.Max( speed, thrown.Length );
+		return speed;
+	}
+
+	public virtual void ExcuseNearProp( GameObject root, Connection by, Vector3 delta, double now )
+	{
+		var bounds = root.GetBounds();
+		var swept = new BBox( Vector3.Min( bounds.Mins, bounds.Mins + delta ), Vector3.Max( bounds.Maxs, bounds.Maxs + delta ) );
+		for ( int p = 0; p < Players.Count; p++ )
+		{
+			var owner = Players[p].Network.Owner;
+			if ( owner is null || owner == by ) continue;
+			var at = Players[p].WorldPosition;
+			var middle = at + Vector3.Up * (BodyHeight / 2);
+			var touch = swept.ClosestPoint( middle );
+			if ( CAnticheatHistory.BodyGap( at.x, at.y, at.z, touch.x, touch.y, touch.z, BodyRadius, BodyHeight ) > ThrowContactReach ) continue;
+			var history = History( owner ) as CAnticheatHistory;
+			if ( history is not null ) history.Excuse( now + LaunchSeconds );
+		}
+	}
+
+	public virtual void DropProp( int index )
+	{
+		var last = ThrownRoots.Count - 1;
+		if ( index != last )
+		{
+			ThrownRoots[index] = ThrownRoots[last];
+			ThrownBy[index] = ThrownBy[last];
+			ThrownUntil[index] = ThrownUntil[last];
+			ThrownWas[index] = ThrownWas[last];
+			ThrownSpeed[index] = ThrownSpeed[last];
+		}
+
+		ThrownRoots.RemoveAt( last );
+		ThrownBy.RemoveAt( last );
+		ThrownUntil.RemoveAt( last );
+		ThrownWas.RemoveAt( last );
+		ThrownSpeed.RemoveAt( last );
+	}
 	/// <summary>Puts the one explosion listener on CAnticheat's object, if no movement check did yet.</summary>
 	public virtual void Hook()
 	{
@@ -223,15 +436,16 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		// Seated: Sandbox parents a sitting player to the seat, so their body is no longer a root object
 		var seated = player.GameObject.Root != player.GameObject || (player.Driving is not null && player.Driving.IsValid() && player.Driving.Components.Get<DrivenProp>() is not null);
 		var at = player.WorldPosition;
-		var held = HeldRoots.Contains( player.GameObject.Root.Id ) || Shoved( owner, at ) || Pushed( at );
+		var shoved = Shoved( owner, player.GameObject, at );
+		var held = HeldRoots.Contains( player.GameObject.Root.Id ) || shoved || Pushed( at );
 		if ( seated ) Excuse( id, now + SeatSeconds );
 		if ( held ) Excuse( id, now + HeldSeconds );
 		var history = History( owner ) as CAnticheatHistory;
+		if ( shoved && history is not null ) history.Excuse( now + LaunchSeconds );
 		if ( history is not null ) history.Thrown( now, LaunchSeconds );
 		var shared = history is not null && now < history.ExcusedUntil;
 		return seated || held || shared || (ExcusedUntil.ContainsKey( id ) && now < ExcusedUntil[id]);
 	}
-
 	public virtual void Excuse( Guid id, double until )
 	{
 		Ready();
