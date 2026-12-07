@@ -149,6 +149,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 	void Run( string line, bool undo )
 	{
 		var data = Data();
+		if ( !undo && SuperuserMenuCommand.TryRun( line, data, Panel ) ) return;
 		var request = data is null ? 0 : data.Run( line );
 		if ( request == 0 )
 		{

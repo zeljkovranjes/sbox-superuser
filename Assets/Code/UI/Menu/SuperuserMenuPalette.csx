@@ -15,6 +15,8 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 	Sandbox.UI.Label _hint;
 	List<SuperuserPlayerCandidate> _candidates = new List<SuperuserPlayerCandidate>();
 	int _candidatesVersion = -1;
+	List<SuperuserCommandDescriptor> _catalog = new List<SuperuserCommandDescriptor>();
+	int _catalogVersion = -1;
 
 	/// <summary>Opens the palette over <paramref name="root"/> with the field focused.</summary>
 	public static void Open( SuperuserMenuRoot root )
@@ -83,42 +85,54 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 	}
 
 	// "/anything", or a known command's name followed by a space
-	static bool IsCommandLine( string line, SuperuserMenuData data )
+	bool IsCommandLine( string line, SuperuserMenuData data )
 	{
 		if ( line.StartsWith( "/" ) ) return true;
 		var space = line.IndexOf( ' ' );
 		if ( space <= 0 ) return false;
 		var name = line.Substring( 0, space ).ToLowerInvariant();
-		var commands = data.Commands();
-		for ( int i = 0; i < commands.Count; i++ )
+		var commands = Catalog( data );
+		for ( int i = 0; i < commands.Count && i < SuperuserCompletion.MaximumCommands; i++ )
 			if ( commands[i].Answers( name ) ) return true;
 		return false;
 	}
 
 	void CompleteLine( string line, SuperuserMenuData data, List<SuperuserSuggestion> items )
 	{
-		var result = SuperuserCompletion.Suggest( line, line.Length, data.Commands(), Candidates( data ) );
+		var result = SuperuserCompletion.Suggest( line, line.Length, Catalog( data ), Candidates( data ) );
 		var usage = result.Hint != "" ? "/" + result.Hint : "Type a command; Enter runs it";
 		ShowHint( result.ArgumentHint != "" ? usage + "    " + result.ArgumentHint : usage );
 		var before = line.Substring( 0, Math.Clamp( result.ReplaceStart, 0, line.Length ) );
-		for ( int i = 0; i < result.Suggestions.Count; i++ )
+		var menuKey = result.ArgumentIndex == 1 && SuperuserMenuCommand.IsMenuLine( line );
+		for ( int i = 0; i < result.Suggestions.Count && i < SuperuserCompletion.MaximumSuggestions; i++ )
 		{
 			var item = new SuperuserSuggestion();
 			item.Kind = "complete";
 			item.Name = result.Suggestions[i];
 			item.Key = before + result.Suggestions[i];
 			item.Icon = result.ArgumentIndex < 0 ? "code" : "chevron-right";
-			item.Sub = result.ArgumentIndex < 0 ? Description( data, result.Suggestions[i] ) : "";
+			item.Sub = result.ArgumentIndex < 0 ? Description( data, result.Suggestions[i] ) : menuKey ? SuperuserMenuCommand.KeyHint( result.Suggestions[i] ) : "";
 			items.Add( item );
 		}
 	}
 
-	static string Description( SuperuserMenuData data, string name )
+	string Description( SuperuserMenuData data, string name )
 	{
-		var commands = data.Commands();
-		for ( int i = 0; i < commands.Count; i++ )
+		var commands = Catalog( data );
+		for ( int i = 0; i < commands.Count && i < SuperuserCompletion.MaximumCommands; i++ )
 			if ( commands[i].Answers( name ) ) return commands[i].Description;
 		return "";
+	}
+
+	List<SuperuserCommandDescriptor> Catalog( SuperuserMenuData data )
+	{
+		var version = data.Version();
+		if ( version != _catalogVersion )
+		{
+			_catalogVersion = version;
+			SuperuserMenuCommand.FillCatalog( data, _catalog );
+		}
+		return _catalog;
 	}
 
 	// Who completion may name: the players online, remade only when the data changed
@@ -170,9 +184,9 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 
 	void FindCommands( string typed, SuperuserMenuData data, List<SuperuserSuggestion> items )
 	{
-		var commands = data.Commands();
+		var commands = Catalog( data );
 		var found = 0;
-		for ( int i = 0; i < commands.Count && found < MostPerKind; i++ )
+		for ( int i = 0; i < commands.Count && i < SuperuserCompletion.MaximumCommands && found < MostPerKind; i++ )
 		{
 			var command = commands[i];
 			if ( !Matches( command.Name, typed ) ) continue;

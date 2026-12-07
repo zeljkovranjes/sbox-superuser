@@ -56,6 +56,41 @@ public sealed class SuperuserMenu : PanelComponent
 		return holder;
 	}
 
+	/// <summary>Opens the admin menu on <paramref name="scene"/> when this player has admin access; false otherwise.</summary>
+	public static bool OpenIn( Scene scene )
+	{
+		if ( scene is null ) return false;
+		foreach ( var menu in scene.GetAllComponents<SuperuserMenu>() )
+			if ( menu.IsValid() ) return menu.OpenNow();
+		return false;
+	}
+
+	/// <summary>Re-reads the saved menu key on <paramref name="scene"/> immediately after <c>/menu key</c> changes it.</summary>
+	public static void RefreshKeyIn( Scene scene )
+	{
+		if ( scene is null ) return;
+		foreach ( var menu in scene.GetAllComponents<SuperuserMenu>() )
+			if ( menu.IsValid() ) menu.RefreshKey();
+	}
+
+	public bool OpenNow()
+	{
+		if ( !Data.IsAdmin() ) return false;
+		if ( _root is null || !_root.IsValid() )
+		{
+			if ( Panel is null ) return false;
+			MakeRoot();
+		}
+		_root.SetOpen( true );
+		return true;
+	}
+
+	public void RefreshKey()
+	{
+		_key = SuperuserMenuKey.Key();
+		_readAt = RealTime.Now;
+	}
+
 	/// <summary>The menu's root panel; null on machines without admin access.</summary>
 	public SuperuserMenuRoot Root => _root;
 

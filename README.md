@@ -71,7 +71,8 @@ becomes its owner.
 ## Quick start
 
 Press **Insert** to open the admin menu (tap to toggle, hold to peek) or **/**
-to open the command bar. Both keys can be changed in settings.
+to open the command bar. Without an Insert key, run `/menu` or
+`/menu key <key>` from the command bar, or change either key in settings.
 
 ```console
 /claim 3f9c2a7e1b04
