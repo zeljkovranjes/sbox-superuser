@@ -42,6 +42,9 @@ public static class SuperuserCoreSettings
 	/// <summary>Whether staff hear when a returning offender or a flagged account joins.</summary>
 	public const string AlertsJoin = "alerts.join";
 
+	/// <summary>Whether Superuser posts alerts and status notices (CAnticheat alerts, join alerts, save notices) to staff chat.</summary>
+	public const string AlertsChat = "alerts.chat";
+
 	/// <summary>How far back a join alert looks for an ended ban and kicks, in days.</summary>
 	public const string AlertsDays = "alerts.days";
 
@@ -55,12 +58,15 @@ public static class SuperuserCoreSettings
 		var appeal = new SuperuserSettingDefinition( ModerationModule, Appeal, "text", "", 0, 0, "", "Moderation", SuperuserSettingDefinition.SharedSection,
 			"How to appeal a ban", "Shown to banned players under their punishment ID: a link (a Discord invite, a forum) or a sentence. Empty: they are told to quote the ID if they contact staff.", false ).ForOwners();
 		state.Settings.Registry.Declare( appeal, state.Data.Settings );
+		var chat = new SuperuserSettingDefinition( AlertsModule, AlertsChat, "bool", "true", 0, 0, "", "Alerts", SuperuserSettingDefinition.SharedSection,
+			"Staff chat alerts", "Send Superuser alerts and status notices (CAnticheat alerts, join alerts, save confirmations) to staff chat. Turn off to keep chat quiet and check them in the menu and logs instead.", false );
+		state.Settings.Registry.Declare( chat, state.Data.Settings );
 		var alerts = new List<SuperuserSettingDefinition>
 		{
-			new SuperuserSettingDefinition( AlertsModule, AlertsJoin, "bool", "true", 0, 0, "", "Join alerts", SuperuserSettingDefinition.SharedSection,
+			new SuperuserSettingDefinition( AlertsModule, AlertsJoin, "bool", "true", 0, 0, "", "Alerts", SuperuserSettingDefinition.SharedSection,
 				"Alert staff about returning offenders", "When a player joins whose ban ended lately, who has active warning points or recent kicks, whom staff linked to a banned account, or whom ban evasion or a module (such as CAnticheat) flags, staff who can read player history hear it and see it on Home.", false ),
 			new SuperuserSettingDefinition( AlertsModule, AlertsDays, "integer", "30", SuperuserReturningOffender.MinimumDays, SuperuserReturningOffender.MaximumDays, "",
-				"Join alerts", SuperuserSettingDefinition.SharedSection, "Look back days", "A ban that ended, or kicks, within this many days make a joining player a returning offender.", true ),
+				"Alerts", SuperuserSettingDefinition.SharedSection, "Look back days", "A ban that ended, or kicks, within this many days make a joining player a returning offender.", true ),
 		};
 		foreach ( var definition in alerts ) state.Settings.Registry.Declare( definition.ForOwners(), state.Data.Settings );
 	}
