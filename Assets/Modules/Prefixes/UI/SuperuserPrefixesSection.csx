@@ -31,6 +31,9 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	float _watchedAt;
 	bool _askNow;
 	string _savedNew = "";
+	string _savingId = "";
+	string _syncEditor = "";
+	int _saveStateVersion = -1;
 	int _page;
 	int _shownVersion = -1;
 	int _shownAnswers;
@@ -130,7 +133,12 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		if ( RealTime.Now - _foundAt < FindSeconds ) return null;
 		_foundAt = RealTime.Now;
 		_net = SuperuserPrefixesNet.Find( Game.ActiveScene );
-		if ( _net is not null ) _askedAt = -100f;
+		if ( _net is not null )
+		{
+			_askedAt = -100f;
+			_shownVersion = -1;
+			_shownAnswers = _net.Seen.Answers;
+		}
 		return _net;
 	}
 
@@ -179,16 +187,16 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 			net.Watch( true );
 		}
 
-		if ( seen.Version != _shownVersion )
-		{
-			_shownVersion = seen.Version;
-			Fill( seen );
-		}
-
 		if ( seen.Answers != _shownAnswers )
 		{
 			_shownAnswers = seen.Answers;
 			Answered( seen );
+		}
+
+		if ( seen.Version != _shownVersion )
+		{
+			_shownVersion = seen.Version;
+			Fill( seen );
 		}
 
 		_editor.Refresh( net.View );
@@ -219,6 +227,17 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		_new.SetEnabled( seen.Manage, "Making prefixes needs prefixes.manage." );
 		if ( _ranks is not null ) _ranks.Show( seen );
 		if ( _players is not null ) _players.Show( seen );
+		if ( _syncEditor != "" && seen.StateVersion > _saveStateVersion )
+		{
+			var synced = Find( seen, _syncEditor );
+			if ( synced is not null )
+			{
+				_syncEditor = "";
+				_picked = synced.Id;
+				foreach ( var row in _rows ) row.Pick( row.Prefix is not null && row.Prefix.Id == _picked );
+				if ( _editor is not null ) _editor.SyncLoaded( synced, seen.Manage );
+			}
+		}
 		if ( !_loadedOnce || (_picked != "" && Find( seen, _picked ) is null && !seen.Ids.Contains( _picked )) )
 		{
 			_loadedOnce = true;
@@ -236,6 +255,9 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	void Pick( SuperuserPrefix prefix )
 	{
 		_picked = prefix is null ? "" : prefix.Id;
+		_savedNew = "";
+		_savingId = "";
+		_syncEditor = "";
 		foreach ( var row in _rows ) row.Pick( row.Prefix is not null && row.Prefix.Id == _picked );
 		var net = Net();
 		if ( _editor is not null ) _editor.Load( prefix, net is not null && net.Seen.Manage );
@@ -253,16 +275,21 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	{
 		var net = Net();
 		if ( net is null ) return;
+		_editor.ShowProblem( "" );
 		_savedNew = "";
+		_savingId = _editor.LoadedId;
+		_saveStateVersion = net.Seen.StateVersion;
 		if ( _editor.IsNew )
 		{
 			try
 			{
 				_savedNew = _editor.Draft().Id;
+				_savingId = _savedNew;
 			}
 			catch ( Exception )
 			{
 				_savedNew = "";
+				_savingId = "";
 			}
 		}
 
@@ -281,13 +308,27 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	{
 		if ( !seen.AnswerOk )
 		{
+			_savedNew = "";
+			_savingId = "";
+			_syncEditor = "";
+			_editor.ShowProblem( seen.AnswerText );
 			SuperuserToasts.ShowReplacing( _body, "prefixes-save", seen.AnswerText, "error", "", null );
 			return;
 		}
 
+		_editor.ShowProblem( "" );
 		SuperuserToasts.Show( _body, seen.AnswerText, "ok", "", null );
-		if ( _savedNew != "" ) _picked = _savedNew;
+		if ( _savedNew != "" )
+		{
+			_picked = _savedNew;
+			_syncEditor = _savedNew;
+		}
+		else if ( _savingId != "" )
+		{
+			_syncEditor = _savingId;
+		}
 		_savedNew = "";
+		_savingId = "";
 	}
 
 	void Delete( string id )

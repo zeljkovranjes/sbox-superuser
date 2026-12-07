@@ -8,6 +8,7 @@ public sealed class SuperuserPrefixesSeen
 	const string Where = "prefixes page";
 
 	public int Version { get; private set; }
+	public int StateVersion { get; private set; }
 	public bool Heard { get; private set; }
 	public bool Manage { get; private set; }
 	public bool Assign { get; private set; }
@@ -58,6 +59,7 @@ public sealed class SuperuserPrefixesSeen
 			Overrides = (int)SuperuserJson.Long( root, "overrides", Where );
 			Read( root );
 			Heard = true;
+			StateVersion++;
 			Version++;
 		}
 		catch ( Exception e )
