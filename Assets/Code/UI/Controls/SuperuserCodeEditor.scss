@@ -49,7 +49,7 @@
 		&.hidden { display: none; }
 	}
 
-	.find-label { width: 40px; font-size: $fs-kbd; letter-spacing: $track; text-transform: uppercase; color: $text-2; }
+	.find-label { width: 40px; font-family: $font-body; font-size: $fs-label; color: $text-2; }
 
 	.find-entry
 	{

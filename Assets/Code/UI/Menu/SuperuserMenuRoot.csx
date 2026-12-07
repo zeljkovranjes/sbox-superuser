@@ -547,7 +547,7 @@ public sealed class SuperuserMenuRoot : Sandbox.UI.Panel
 		_done.Add( doneText ?? "" );
 		_undo.Add( undoLines ?? "" );
 		_hostUndo.Add( hostUndo );
-		SuperuserToasts.ShowReplacing( this, "request-" + request, "Working on it", "info", "", null );
+		SuperuserToasts.ShowReplacing( this, "request-" + request, "Saving...", "info", "", null );
 		return request;
 	}
 

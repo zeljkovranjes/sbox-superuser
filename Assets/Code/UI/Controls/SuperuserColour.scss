@@ -56,10 +56,9 @@
 
 	.colour-caption, .colour-heading
 	{
-		font-family: $font-ui;
+		font-family: $font-body;
 		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-weight: 600;
 		color: $text-2;
 	}
 

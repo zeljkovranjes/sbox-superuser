@@ -258,10 +258,9 @@
 
 	.cell-label
 	{
-		font-family: $font-ui;
+		font-family: $font-body;
 		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-weight: 500;
 		color: $text-2;
 		white-space: nowrap;
 		text-overflow: ellipsis;

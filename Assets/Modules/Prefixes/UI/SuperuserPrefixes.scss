@@ -70,10 +70,9 @@
 .prefixes-heading
 {
 	flex-shrink: 0;
-	font-family: $font-ui;
-	font-size: $fs-label;
-	letter-spacing: $track;
-	text-transform: uppercase;
+	font-family: $font-body;
+	font-size: $fs-body;
+	font-weight: 600;
 	color: $text-2;
 }
 
@@ -115,7 +114,7 @@
 	&.alt { background-color: $tone-alt; }
 	&:hover { background-color: $tone-hover; }
 
-	.prefixes-assign-rank { width: 160px; flex-shrink: 0; font-family: $font-ui; font-size: $fs-label; letter-spacing: $track; text-transform: uppercase; color: $text; }
+	.prefixes-assign-rank { width: 160px; flex-shrink: 0; font-family: $font-body; font-size: $fs-body; font-weight: 600; color: $text; }
 	.prefixes-assign-name { width: 200px; flex-shrink: 0; font-family: $font-body; font-size: $fs-body; color: $text; }
 	.prefixes-quiet { flex-grow: 1; min-width: 0; }
 	.prefixes-assign-picker { width: 200px; flex-shrink: 0; &.disabled { opacity: 0.45; } }

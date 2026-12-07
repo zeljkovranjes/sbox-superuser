@@ -118,7 +118,7 @@ public sealed class SuperuserRanksCheck : Sandbox.UI.Panel
 		if ( !SuperuserKey.IsValid( permission ) ) { Answer( "Pick a permission first.", "error" ); return; }
 		_request = SuperuserMenuSections.Run( this, "explain " + _steamId + " " + permission );
 		_permission = "";
-		Answer( _request == 0 ? "Couldn't ask the server." : "Asking the server", _request == 0 ? "error" : "muted" );
+		Answer( _request == 0 ? "Couldn't send request." : "Checking...", _request == 0 ? "error" : "muted" );
 	}
 
 	void Answer( string text, string tone )

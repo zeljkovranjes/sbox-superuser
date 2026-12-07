@@ -40,20 +40,20 @@ public sealed class SuperuserSettingsSection : SuperuserMenuSection
 		_search.MaxLength = 64;
 		var scroll = body.AddChild<Sandbox.UI.Panel>( "settings-scroll" );
 		_menu = scroll.AddChild( new SuperuserPropertySection( "Menu", true ) );
-		_menu.SetTip( "Yours alone: kept on this machine." );
+		_menu.SetTip( "Local preferences for this menu." );
 		var key = _menu.Add( new SuperuserPropertyRow( "Menu key", "key" ) );
 		key.AddControl( new SuperuserMenuKeyField() );
-		key.SetTip( "Tap it to open or close the menu. Function keys belong to the game." );
+		key.SetTip( "Tap to open or close the menu. Function keys are reserved by the game." );
 		System.Action<bool> peek = on => { SuperuserUiMemory.SetFlag( PeekKey, on ); };
-		AddToggle( "Hold the key to peek", PeekKey, true, "Holding the menu key opens the menu until you let go.", peek );
+		AddToggle( "Hold key to peek", PeekKey, true, "Hold the menu key to keep the menu open until released.", peek );
 		System.Action<bool> freeze = on => { SuperuserUiMemory.SetFlag( FreezeKey, on ); };
-		AddToggle( "Freeze movement while open", FreezeKey, false, "Off: you can still walk with the menu open.", freeze );
+		AddToggle( "Freeze movement while open", FreezeKey, false, "Lock player movement while the menu is open.", freeze );
 		System.Action<bool> calm = on =>
 		{
 			var root = SuperuserMenuSections.Root( _body );
 			if ( root is not null ) root.SetReduceMotion( on );
 		};
-		AddToggle( "Reduce motion", ReduceMotionKey, false, "Fades instead of movement; no glows or counting.", calm );
+		AddToggle( "Reduce motion", ReduceMotionKey, false, "Use simple fades instead of slide animations.", calm );
 		_server = scroll.AddChild<Sandbox.UI.Panel>( "settings-server" );
 	}
 

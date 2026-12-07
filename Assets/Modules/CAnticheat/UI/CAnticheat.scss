@@ -25,10 +25,8 @@
 
 	.ac-switch-label
 	{
-		font-family: $font-ui;
-		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-family: $font-body;
+		font-size: $fs-body;
 		color: $text;
 	}
 
@@ -52,10 +50,9 @@
 
 	.ac-count
 	{
-		font-family: $font-ui;
+		font-family: $font-body;
 		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-variant-numeric: tabular-nums;
 		color: $text-2;
 
 		&.warn { color: $amber; }
@@ -102,10 +99,8 @@
 	.ac-state
 	{
 		flex-shrink: 0;
-		font-family: $font-ui;
+		font-family: $font-body;
 		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
 		color: $text-2;
 		&.ok { color: $green; }
 		&.warn { color: $amber; }
@@ -127,10 +122,9 @@
 		height: $row;
 		margin-top: $s-3;
 		align-items: center;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-family: $font-body;
+		font-size: $fs-body;
+		font-weight: 600;
 		color: $text-2;
 	}
 

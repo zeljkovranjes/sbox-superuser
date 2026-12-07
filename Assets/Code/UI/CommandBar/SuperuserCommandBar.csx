@@ -191,7 +191,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 	void Answered( int request, SuperuserMenuResult result, bool undo )
 	{
 		var ok = result.State == "ok";
-		var text = result.Text != "" ? result.Text : ok ? (undo ? "Undone." : "Done.") : "It didn't work.";
+		var text = result.Text != "" ? result.Text : ok ? (undo ? "Undone." : "Done.") : "Command failed.";
 		var lines = result.Undo ?? "";
 		if ( !ok || undo || lines == "" )
 		{

@@ -56,19 +56,19 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 		_table.AddColumn( "Sensitivity", 110, true, false );
 		_table.AddColumn( "Flags 24h", 90, true, true );
 		_table.AddColumn( "Last flag", 110, true, false );
-		_table.Empty = "Asking the server for its checks";
+		_table.Empty = "Loading checks...";
 		System.Action<string> picked = Picked;
 		_table.SelectionChanged = picked;
 	}
 
 	void BuildBar( Sandbox.UI.Panel bar )
 	{
-		_on = Switch( bar, "CAnticheat", "Off: no check looks at anyone.", "canticheat.on", "CAnticheat" );
+		_on = Switch( bar, "CAnticheat", "Disable all checks when off.", "canticheat.on", "CAnticheat" );
 		_preset = bar.AddChild( new SuperuserSegmented() );
 		_preset.AddClass( "ac-preset" );
-		_preset.Add( "off", "Off", "", "Every check rests (CAnticheat off)." );
+		_preset.Add( "off", "Off", "", "Disable all checks." );
 		_preset.Add( "lenient", "Lenient", "", "High limits: only blatant abuse is flagged." );
-		_preset.Add( "standard", "Standard", "", "The limits most servers want." );
+		_preset.Add( "standard", "Standard", "", "Balanced defaults for most servers." );
 		_preset.Add( "strict", "Strict", "", "Low limits and lasting strikes: more flags, more false alarms." );
 		_preset.Add( "", "Custom", "", "Settings differ from every preset; pick one to put them all back." ).AddClass( "ac-custom" );
 		System.Action<string> preset = Preset;

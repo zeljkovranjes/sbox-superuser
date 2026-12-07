@@ -37,7 +37,7 @@ public sealed class SuperuserMapsCurrent : Sandbox.UI.Panel
 	/// <summary>Shows the map being played (null: not known yet).</summary>
 	public void Show( SuperuserMapsInfo map )
 	{
-		_title.Text = map is null ? "Asking the server" : map.Title;
+		_title.Text = map is null ? "Loading..." : map.Title;
 		_ident.Text = map is null ? "" : map.Ident;
 		var thumb = map is null ? "" : map.Thumb;
 		_glyph.SetClass( "hidden", map is null || thumb != "" );

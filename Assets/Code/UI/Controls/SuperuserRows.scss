@@ -28,11 +28,9 @@
 	{
 		flex-grow: 1;
 		min-width: 0;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		font-weight: 500;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-family: $font-body;
+		font-size: $fs-body;
+		font-weight: 600;
 		color: $text-2;
 		white-space: nowrap;
 		text-overflow: ellipsis;
@@ -82,10 +80,8 @@
 
 	.row-name
 	{
-		font-family: $font-ui;
-		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-family: $font-body;
+		font-size: $fs-body;
 		color: $text-2;
 		white-space: nowrap;
 		text-overflow: ellipsis;

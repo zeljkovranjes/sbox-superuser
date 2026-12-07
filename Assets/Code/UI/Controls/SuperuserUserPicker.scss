@@ -49,10 +49,8 @@
 	{
 		flex-shrink: 0;
 		max-width: 120px;
-		font-family: $font-ui;
-		font-size: $fs-kbd;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-family: $font-body;
+		font-size: $fs-label;
 		color: $text-2;
 		white-space: nowrap;
 		overflow: hidden;

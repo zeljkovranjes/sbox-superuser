@@ -85,18 +85,23 @@
 	min-height: 20px;
 }
 
-.player-rank, .player-id, .player-state
+.player-rank, .player-state
+{
+	font-family: $font-body;
+	font-size: $fs-label;
+	color: $text-2;
+	white-space: nowrap;
+}
+
+.player-id
 {
 	font-family: $font-ui;
 	font-size: $fs-label;
-	letter-spacing: $track;
-	text-transform: uppercase;
 	color: $text-2;
 	white-space: nowrap;
 }
 
 .player-state.ok { color: $green; }
-.player-id { text-transform: none; }
 .player-copy { width: 20px; height: 20px; }
 
 .player-family
@@ -190,10 +195,9 @@
 .player-subheading
 {
 	margin-top: $s-2;
-	font-family: $font-ui;
-	font-size: $fs-kbd;
-	letter-spacing: $track;
-	text-transform: uppercase;
+	font-family: $font-body;
+	font-size: $fs-label;
+	font-weight: 600;
 	color: $text-2;
 }
 
@@ -229,10 +233,9 @@
 {
 	flex-shrink: 0;
 	width: 64px;
-	font-family: $font-ui;
+	font-family: $font-body;
 	font-size: $fs-label;
-	letter-spacing: $track;
-	text-transform: uppercase;
+	font-weight: 600;
 	color: $text-2;
 
 	&.error { color: $red-text; }
@@ -340,7 +343,7 @@
 	padding: $s-3;
 	width: 280px;
 
-	.players-copy-title { font-family: $font-ui; font-size: $fs-kbd; letter-spacing: $track; text-transform: uppercase; color: $text-2; }
+	.players-copy-title { font-family: $font-body; font-size: $fs-label; font-weight: 600; color: $text-2; }
 	.players-copy-hint { font-size: $fs-body; color: $text-2; }
 }
 

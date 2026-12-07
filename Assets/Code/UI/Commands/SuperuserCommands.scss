@@ -42,10 +42,9 @@
 
 .commands-group-title
 {
-	font-family: $font-ui;
-	font-size: $fs-kbd;
-	letter-spacing: $track;
-	text-transform: uppercase;
+	font-family: $font-body;
+	font-size: $fs-label;
+	font-weight: 600;
 	color: $text-2;
 }
 
@@ -84,7 +83,7 @@
 	.menu-key-field { width: 112px; }
 }
 
-.commands-bar-name { font-family: $font-ui; font-size: $fs-kbd; letter-spacing: $track; text-transform: uppercase; color: $text-2; }
+.commands-bar-name { font-family: $font-body; font-size: $fs-label; color: $text-2; }
 
 .commands-detail
 {

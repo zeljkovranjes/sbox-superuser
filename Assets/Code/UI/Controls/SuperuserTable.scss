@@ -35,11 +35,9 @@
 		.header-title
 		{
 			flex-shrink: 0;
-			font-family: $font-ui;
-			font-size: $fs-kbd;
-			font-weight: 500;
-			letter-spacing: $track;
-			text-transform: uppercase;
+			font-family: $font-body;
+			font-size: $fs-label;
+			font-weight: 600;
 			color: $text-2;
 			white-space: nowrap;
 		}

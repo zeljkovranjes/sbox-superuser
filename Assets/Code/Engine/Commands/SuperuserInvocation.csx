@@ -56,7 +56,7 @@ public sealed class SuperuserInvocation
 		if ( !known ) Log.Warning( $"Superuser: a module refused with the outcome '{outcome}', which isn't one; recorded as failed." );
 		if ( Refusal != "" ) return;
 		Refusal = known ? outcome : "failed";
-		Reason = string.IsNullOrWhiteSpace( text ) ? "It didn't work." : text;
+		Reason = string.IsNullOrWhiteSpace( text ) ? "Command failed." : text;
 	}
 
 	/// <summary>
