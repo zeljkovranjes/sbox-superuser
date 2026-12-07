@@ -6,9 +6,15 @@
 /// </summary>
 public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 {
+	const int CollapseAboveGroups = 3;
+	const int SearchAboveSettings = 8;
+	const int MostSettings = 512;
+	const int MostSections = 16;
+
 	SuperuserModulesSection _section;
 	Sandbox.UI.Label _title;
 	Sandbox.UI.Label _facts;
+	Sandbox.UI.Panel _sectionActions;
 	Sandbox.UI.Label _state;
 	Sandbox.UI.Label _description;
 	SuperuserToggle _toggle;
@@ -16,15 +22,16 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	Sandbox.UI.Panel _problems;
 	Sandbox.UI.Panel _info;
 	Sandbox.UI.Panel _settingsHolder;
-	SuperuserPropertySection _settings;
+	SuperuserTextField _search;
+	List<SuperuserPropertySection> _groups = new List<SuperuserPropertySection>();
 	List<SuperuserMenuSettingRow> _settingRows = new List<SuperuserMenuSettingRow>();
 	List<string> _settingKeys = new List<string>();
 	string _module = "";
 	string _settingsShape = "";
+	string _query = "";
 	string _tone = "";
 	int _stamp = -1;
 	bool _other;
-
 	public SuperuserModulesDetail( SuperuserModulesSection section )
 	{
 		_section = section;
@@ -37,13 +44,13 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_title.AddClass( "modules-title" );
 		_facts = SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( "" ) ) );
 		_facts.AddClass( "modules-facts" );
+		_sectionActions = head.AddChild<Sandbox.UI.Panel>( "modules-head-actions" );
 		var switchHolder = head.AddChild<Sandbox.UI.Panel>( "modules-head-switch" );
 		_state = switchHolder.AddChild( new Sandbox.UI.Label( "" ) );
 		_state.AddClass( "modules-state-words" );
 		_toggle = switchHolder.AddChild( new SuperuserToggle() );
 		System.Action<bool> flipped = on => { _section.Switched( _module, on ); };
 		_toggle.Changed = flipped;
-		_scroll = AddChild<Sandbox.UI.Panel>( "modules-scroll" );
 		_scroll.AddClass( "superuser-scroll" );
 		_description = _scroll.AddChild( new Sandbox.UI.Label( "" ) );
 		_description.AddClass( "modules-text" );
@@ -62,14 +69,37 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		var data = SuperuserMenuSections.Data( this );
 		var summary = SuperuserModulesRules.Find( data, id );
 		_title.Text = summary is null ? id : summary.Title;
-		_facts.Text = "Asking the server";
+		_facts.Text = "Loading...";
 		_description.Text = "";
+		_sectionActions.DeleteChildren( true );
 		_problems.DeleteChildren( true );
 		_info.DeleteChildren( true );
 		_settingsHolder.DeleteChildren( true );
+		_search = null;
+		_query = "";
+		_groups.Clear();
 		_settingRows.Clear();
 		_settingKeys.Clear();
 		_settingsShape = "";
+	}
+
+	/// <summary>Updates the settings filter as the user types.</summary>
+	public void FilterSearch()
+	{
+		if ( _search is null ) return;
+		var query = (_search.Text ?? "").Trim().ToLowerInvariant();
+		if ( query == _query ) return;
+		_query = query;
+		for ( int i = 0; i < _groups.Count; i++ ) _groups[i].Filter( _query );
+	}
+
+	/// <summary>Clears the settings search if non-empty; true when cleared.</summary>
+	public bool ClearSearch()
+	{
+		if ( _search is null || (_search.Text ?? "") == "" ) return false;
+		_search.Text = "";
+		FilterSearch();
+		return true;
 	}
 
 	/// <summary>The data changed: the module's details (asked again when its list changed) and its settings show it.</summary>
@@ -94,7 +124,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	void Show( SuperuserMenuData data, SuperuserMenuModule module )
 	{
 		_title.Text = module.Title != "" ? module.Title : module.Id;
-		_facts.Text = "Version " + module.Version + ", by " + module.Author + ", " + (module.Source == "workshop" ? "from another addon on the Workshop" : "comes with Superuser");
+		_facts.Text = "Version " + module.Version + ", by " + module.Author + " (" + (module.Source == "workshop" ? "Workshop" : "Bundled") + ")";
 		_description.Text = module.Description;
 		_state.Text = SuperuserModulesRules.StateWords( module );
 		var tone = SuperuserModulesRules.Tone( module );
@@ -103,12 +133,26 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_tone = tone;
 		_toggle.Set( module.Enabled, false );
 		_toggle.SetClass( "hidden", !data.Has( SuperuserPermissions.ModulesManage ) );
+		ShowSectionActions( module );
 		_problems.DeleteChildren( true );
 		_info.DeleteChildren( true );
 		Problems( module );
 		SuperuserModulesParts.Needs( _info, data, module );
 		SuperuserModulesParts.Added( _info, this, module );
 		SuperuserModulesParts.Docs( _info, this, module );
+	}
+
+	void ShowSectionActions( SuperuserMenuModule module )
+	{
+		_sectionActions.DeleteChildren( true );
+		if ( !module.Running || module.Sections.Count == 0 ) return;
+		for ( int i = 0; i < module.Sections.Count && i < MostSections; i++ )
+		{
+			var id = module.Sections[i];
+			var title = SuperuserModulesParts.SectionTitle( this, id );
+			System.Action go = () => { SuperuserMenuSections.Go( this, id, "" ); };
+			_sectionActions.AddChild( new SuperuserButton( "Open " + title, "secondary", go ) );
+		}
 	}
 
 	// Why it failed and its errors, in red, before anything else
@@ -125,8 +169,8 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	{
 		var settings = data.Settings();
 		var shape = id;
-		for ( int i = 0; i < settings.Count && i < 512; i++ )
-			if ( settings[i].Section == id ) shape += "|" + settings[i].Key;
+		for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
+			if ( settings[i].Section == id ) shape += "|" + settings[i].Key + ":" + settings[i].Group;
 		if ( other || shape != _settingsShape || _settingRows.Count == 0 && shape != id )
 		{
 			_settingsShape = shape;
@@ -143,18 +187,61 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	void Rebuild( List<SuperuserMenuSetting> settings, string id )
 	{
 		_settingsHolder.DeleteChildren( true );
+		_search = null;
+		_query = "";
+		_groups.Clear();
 		_settingRows.Clear();
 		_settingKeys.Clear();
-		_settings = null;
-		for ( int i = 0; i < settings.Count && i < 512; i++ )
+		var matching = Collect( settings, id );
+		if ( matching.Count == 0 ) return;
+		var groupCount = CountGroups( matching );
+		if ( matching.Count > SearchAboveSettings ) BuildSearch();
+		var collapseRest = groupCount > CollapseAboveGroups;
+		for ( int i = 0; i < matching.Count && i < MostSettings; i++ )
 		{
-			if ( settings[i].Section != id ) continue;
-			if ( _settings is null ) _settings = _settingsHolder.AddChild( new SuperuserPropertySection( "Settings", true ) );
-			var keeper = Keeper( SuperuserMenuSettingRow.Make( settings[i], _settings ) );
+			var title = matching[i].Group != "" ? matching[i].Group : "Settings";
+			var group = Group( title, collapseRest );
+			var keeper = Keeper( SuperuserMenuSettingRow.Make( matching[i], group ) );
 			if ( keeper is null ) continue;
 			_settingRows.Add( keeper );
-			_settingKeys.Add( settings[i].Key );
+			_settingKeys.Add( matching[i].Key );
 		}
+	}
+
+	void BuildSearch()
+	{
+		var well = _settingsHolder.AddChild<Sandbox.UI.Panel>( "superuser-search-field modules-settings-search" );
+		SuperuserIcons.Add( well, "search" );
+		_search = well.AddChild( new SuperuserTextField() );
+		_search.AddClass( "superuser-search" );
+		_search.Placeholder = "Search settings";
+		_search.MaxLength = 64;
+	}
+
+	static List<SuperuserMenuSetting> Collect( List<SuperuserMenuSetting> settings, string id )
+	{
+		var matching = new List<SuperuserMenuSetting>();
+		for ( int i = 0; i < settings.Count && i < MostSettings; i++ )
+			if ( settings[i].Section == id ) matching.Add( settings[i] );
+		return matching;
+	}
+
+	static int CountGroups( List<SuperuserMenuSetting> matching )
+	{
+		var seen = new HashSet<string>();
+		for ( int i = 0; i < matching.Count && i < MostSettings; i++ )
+			seen.Add( matching[i].Group != "" ? matching[i].Group : "Settings" );
+		return seen.Count;
+	}
+
+	SuperuserPropertySection Group( string title, bool collapseRest )
+	{
+		for ( int i = 0; i < _groups.Count; i++ )
+			if ( _groups[i].Title == title ) return _groups[i];
+		var open = !collapseRest || _groups.Count == 0;
+		var group = _settingsHolder.AddChild( new SuperuserPropertySection( title, open ) );
+		_groups.Add( group );
+		return group;
 	}
 
 	// The SuperuserMenuSettingRow inside a setting's property row (it takes new values from the host)

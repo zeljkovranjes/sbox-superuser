@@ -202,7 +202,7 @@ public static class SuperuserSettingActions
 		var inGroup = 0;
 		foreach ( var definition in registry.Definitions( module ) )
 		{
-			if ( group != "" && definition.Group != group ) continue;
+			if ( !SuperuserSettingRegistry.InGroup( definition, module, group ) ) continue;
 			inGroup++;
 			if ( !preset.ContainsKey( definition.Key ) || definition.Refusal( preset[definition.Key] ) is not null ) continue;
 			var value = definition.Canonical( preset[definition.Key] );

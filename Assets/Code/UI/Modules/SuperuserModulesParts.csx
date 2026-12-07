@@ -46,13 +46,8 @@ public static class SuperuserModulesParts
 	/// <summary>What it added while running: its menu sections (each opens), commands and permission keys.</summary>
 	public static void Added( Sandbox.UI.Panel parent, Sandbox.UI.Panel anyPanel, SuperuserMenuModule module )
 	{
-		if ( !module.Running ) return;
+		if ( !module.Running || module.Commands.Count + module.Permissions.Count + module.Sections.Count == 0 ) return;
 		var part = Part( parent, "Added" );
-		if ( module.Commands.Count + module.Permissions.Count + module.Sections.Count == 0 )
-		{
-			Line( part, "Nothing the menu lists.", "muted" );
-			return;
-		}
 		Sections( part, anyPanel, module );
 		if ( module.Commands.Count > 0 ) Keys( part, "Commands", module.Commands );
 		if ( module.Permissions.Count > 0 ) Keys( part, "Permissions", module.Permissions );
@@ -72,7 +67,7 @@ public static class SuperuserModulesParts
 	}
 
 	// A section's title from the menu ("" sections not loaded show their id)
-	static string SectionTitle( Sandbox.UI.Panel anyPanel, string id )
+	public static string SectionTitle( Sandbox.UI.Panel anyPanel, string id )
 	{
 		var slot = Slot( anyPanel, id );
 		return slot is null ? id : slot.Section.Title();
