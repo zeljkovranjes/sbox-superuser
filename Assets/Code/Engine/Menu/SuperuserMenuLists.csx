@@ -22,6 +22,7 @@ public static class SuperuserMenuLists
 			case "addresses": return Addresses( state, actor, request );
 			case "linked": return Linked( state, actor, request );
 			case "evidence": return Evidence( state, actor, request );
+			case "reports": return Reports( state, actor, request );
 			case "ranks":
 			case "rank":
 			case "members":
@@ -168,5 +169,53 @@ public static class SuperuserMenuLists
 		}
 
 		return SuperuserMenuJson.Page( items, rows.Count );
+	}
+
+	// Open player reports, newest first: only for staff with admin.reports.read; vanished players never leak online names
+	static JsonObject Reports( SuperuserHostState state, string actor, SuperuserMenuRequest request )
+	{
+		if ( !state.Has( actor, SuperuserPermissions.ReportsRead ) ) return Failed( "You can't read player reports." );
+		var all = state.Data.Reports.All();
+		var matches = new List<SuperuserReport>();
+		for ( var i = all.Count - 1; i >= 0 && matches.Count < SuperuserReportBook.MaximumReports; i-- )
+		{
+			var report = all[i];
+			if ( !report.IsOpen ) continue;
+			if ( request.Search != "" && !MatchesReport( state, actor, report, request.Search ) ) continue;
+			matches.Add( report );
+		}
+
+		var items = new JsonArray();
+		var first = SuperuserMenuJson.First( matches.Count, request.Page );
+		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ ) items.Add( ReportRow( state, actor, matches[i] ) );
+		return SuperuserMenuJson.Page( items, matches.Count );
+	}
+
+	static bool MatchesReport( SuperuserHostState state, string actor, SuperuserReport report, string search )
+	{
+		if ( SuperuserMenuJson.Matches( search, VisibleName( state, actor, report.Target ), report.Target ) ) return true;
+		if ( SuperuserMenuJson.Matches( search, VisibleName( state, actor, report.Reporter ), report.Reporter ) ) return true;
+		var lower = search.ToLowerInvariant();
+		return report.Text.ToLowerInvariant().Contains( lower ) || report.Id.StartsWith( lower );
+	}
+
+	static JsonObject ReportRow( SuperuserHostState state, string actor, SuperuserReport report )
+	{
+		var row = new JsonObject();
+		row["id"] = JsonValue.Create( report.Id );
+		row["shortId"] = JsonValue.Create( report.ShortId );
+		row["reporterSteamId"] = JsonValue.Create( report.Reporter );
+		row["reporterName"] = JsonValue.Create( VisibleName( state, actor, report.Reporter ) );
+		row["targetSteamId"] = JsonValue.Create( report.Target );
+		row["targetName"] = JsonValue.Create( VisibleName( state, actor, report.Target ) );
+		row["text"] = JsonValue.Create( report.Text );
+		row["created"] = JsonValue.Create( SuperuserMenuJson.Ticks( report.Created ) );
+		return row;
+	}
+
+	static string VisibleName( SuperuserHostState state, string actor, string steamId )
+	{
+		if ( state.Vanish.IsVanished( steamId ) && !state.Vanish.MayFind( state, actor ) ) return state.Menu.Seen.Name( steamId );
+		return SuperuserMenuJson.Name( state, steamId );
 	}
 }

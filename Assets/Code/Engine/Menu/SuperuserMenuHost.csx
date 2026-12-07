@@ -95,6 +95,7 @@ public sealed class SuperuserMenuHost
 		Bump( "addresses" );
 		Bump( "linked" );
 		Bump( "evidence" );
+		Bump( "reports" );
 		foreach ( var list in _lists ) Bump( list );
 	}
 
@@ -110,6 +111,7 @@ public sealed class SuperuserMenuHost
 		Bump( "recent" );
 		Bump( "profile" );
 		Bump( "addresses" );
+		Bump( "reports" );
 		_changed = true;
 	}
 
@@ -128,6 +130,7 @@ public sealed class SuperuserMenuHost
 		Bump( "players" );
 		Bump( "recent" );
 		Bump( "profile" );
+		Bump( "reports" );
 		_changed = true;
 	}
 

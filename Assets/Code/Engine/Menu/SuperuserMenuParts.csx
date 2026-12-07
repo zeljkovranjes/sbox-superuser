@@ -93,6 +93,16 @@ public static class SuperuserMenuParts
 			if ( state.BackupError != "" ) problems.Add( Problem( "storage.backup", "amber", "Today's backup failed", state.BackupError, "", "" ) );
 		}
 
+		if ( state.Has( id, SuperuserPermissions.ReportsRead ) && problems.Count < MostProblems )
+		{
+			var waiting = state.Data.Reports.OpenCount();
+			if ( waiting > 0 )
+			{
+				var title = waiting == 1 ? "1 report waiting" : $"{waiting} reports waiting";
+				problems.Add( Problem( "reports.open", "amber", title, "Review open player reports below.", "home", "reports" ) );
+			}
+		}
+
 		foreach ( var problem in state.Menu.ModuleProblems() )
 		{
 			if ( problems.Count >= MostProblems ) break;

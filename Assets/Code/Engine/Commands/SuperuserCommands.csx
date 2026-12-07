@@ -20,9 +20,19 @@ public static class SuperuserCommands
 	/// </summary>
 	public static void NameTargets( SuperuserHostState state, SuperuserDispatch dispatch )
 	{
-		if ( dispatch.Command.Name != "amend" || dispatch.Targets is null ) return;
-		var record = state.Data.Ledger.Find( dispatch.Arguments.Text( "id" ) );
-		if ( record is not null && !dispatch.Targets.Contains( record.Target ) ) dispatch.Targets.Add( record.Target );
+		if ( dispatch.Targets is null ) return;
+		if ( dispatch.Command.Name == "amend" )
+		{
+			var record = state.Data.Ledger.Find( dispatch.Arguments.Text( "id" ) );
+			if ( record is not null && !dispatch.Targets.Contains( record.Target ) ) dispatch.Targets.Add( record.Target );
+			return;
+		}
+
+		if ( dispatch.Command.Name != "reports" || !dispatch.Arguments.Has( "id" ) ) return;
+		var what = dispatch.Arguments.Text( "what" ).Trim().ToLowerInvariant();
+		if ( what != "handle" && what != "dismiss" ) return;
+		var report = state.Data.Reports.Find( dispatch.Arguments.Text( "id" ) );
+		if ( report is not null && !dispatch.Targets.Contains( report.Target ) ) dispatch.Targets.Add( report.Target );
 	}
 
 	public static SuperuserCommandResult Run( SuperuserHostState state, SuperuserHost host, Connection caller, string actor, SuperuserDispatch dispatch )
@@ -50,6 +60,8 @@ public static class SuperuserCommands
 			case "rollback": return SuperuserRollbackActions.Run( state, host, actor, arguments );
 			case "recent": return SuperuserCommandResult.Success( string.Join( "\n", state.Departures.Page( arguments.Has( "page" ) ? (int)arguments.Integer( "page" ) - 1 : 0, SuperuserHostState.Now(), state.Vanish.MayFind( state, actor ) ) ) );
 			case "alerts": return Alerts( state, actor, arguments );
+			case "report": return SuperuserReportActions.File( state, host, caller, actor, arguments );
+			case "reports": return SuperuserReportActions.Reports( state, host, actor, arguments );
 			case "punish": return SuperuserPunishActions.Punish( state, host, actor, arguments );
 			case "punishments": return SuperuserPunishActions.Rules( state );
 			case "punishment": return SuperuserPunishActions.Edit( state, arguments );
@@ -124,6 +136,14 @@ public static class SuperuserCommands
 			Read( "alerts", SuperuserPermissions.History, "Join alerts of players online now (returning offenders, flagged accounts), or dismiss one." )
 				.Argument( SuperuserArgumentDescriptor.Text( "what", "A page (from 1), or dismiss to take a player's alert away." ).Optional() )
 				.Argument( SuperuserArgumentDescriptor.Player( "target", "After dismiss: whose alert.", SuperuserTargetPolicy.AnyPlayer ).Optional() ),
+			new SuperuserCommandDescriptor( "report", SuperuserPermissions.Report, "Report a player to staff.", SuperuserExecutionPolicy.ChangesState )
+				.Argument( SuperuserArgumentDescriptor.Player( "target", "The player to report: their exact name, or a Steam ID.", SuperuserTargetPolicy.AnyPlayer ) )
+				.Argument( SuperuserArgumentDescriptor.Remainder( "reason", $"What happened (1-{SuperuserModerationRecord.MaximumReasonLength} characters)." ) ),
+			new SuperuserCommandDescriptor( "reports", SuperuserPermissions.ReportsRead, "List open player reports, or mark one handled or dismissed.",
+					SuperuserExecutionPolicy.ChangesState )
+				.OrNarrow( SuperuserPermissions.ReportsHandle )
+				.Argument( SuperuserArgumentDescriptor.Text( "what", "A page (from 1), or handle or dismiss." ).Optional() )
+				.Argument( SuperuserArgumentDescriptor.Text( "id", "After handle or dismiss: the report ID." ).Optional() ),
 			Change( "punish", SuperuserPermissions.Punish, "Punish a player by a template: their next step on its ladder, within your rank's limits.", anyone )
 				.Argument( SuperuserArgumentDescriptor.Text( "template", "The template, e.g. harassment (see /punishments)." ) )
 				.Argument( SuperuserArgumentDescriptor.Remainder( "note", "Added to the template's reason." ).Optional() ),
