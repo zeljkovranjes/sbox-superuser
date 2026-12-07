@@ -99,7 +99,7 @@ public sealed class SuperuserTableRowView : Sandbox.UI.Panel
 		var tip = row.TipAt( c );
 		if ( (label.Tooltip ?? "") != tip )
 		{
-			label.Tooltip = tip == "" ? null : tip;
+			label.Tooltip = tip;
 			label.TooltipClass = "superuser-tooltip";
 		}
 		var tone = row.ToneAt( c );

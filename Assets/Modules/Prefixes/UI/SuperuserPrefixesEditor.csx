@@ -29,6 +29,7 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 	string _tagStyle = "preset:white";
 	string _nameStyle = "preset:white";
 	string _shape = "";
+	string _serverProblem = "";
 	float _changedAt = -1f;
 	bool _isNew;
 	bool _canManage;
@@ -104,6 +105,7 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 		_loaded = prefix;
 		_isNew = prefix is null;
 		_canManage = manage;
+		_serverProblem = "";
 		_heading.Text = _isNew ? "New prefix" : "Prefix " + prefix.Id;
 		_id.Text = _isNew ? "" : prefix.Id;
 		_id.SetClass( "disabled", !_isNew );
@@ -116,10 +118,32 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 		_nameStyle = _isNew ? "preset:white" : prefix.NameStyle.Text();
 		ShowStyle( _tagEffect, _tagStyle );
 		ShowStyle( _nameEffect, _nameStyle );
-		_save.SetEnabled( manage, "Changing prefixes needs prefixes.manage." );
 		_delete.SetEnabled( manage && !_isNew, _isNew ? "Not saved yet." : "Deleting prefixes needs prefixes.manage." );
-		_shape = "";
+		_shape = Shape();
+		Validate();
 		_changedAt = 0f;
+	}
+
+	/// <summary>Updates the saved baseline after the host confirms a save without wiping further typing.</summary>
+	public void SyncLoaded( SuperuserPrefix prefix, bool manage )
+	{
+		if ( prefix is null ) return;
+		_loaded = prefix;
+		_isNew = false;
+		_canManage = manage;
+		_serverProblem = "";
+		_heading.Text = "Prefix " + prefix.Id;
+		_id.Text = prefix.Id;
+		_id.SetClass( "disabled", true );
+		_delete.SetEnabled( manage, "Deleting prefixes needs prefixes.manage." );
+		Validate();
+	}
+
+	/// <summary>Shows a refusal from the host right above the Save button ("" clears it).</summary>
+	public void ShowProblem( string message )
+	{
+		_serverProblem = message ?? "";
+		Validate();
 	}
 
 	static void ShowStyle( SuperuserDropdown dropdown, string style )
@@ -189,6 +213,8 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 		if ( shape != _shape )
 		{
 			_shape = shape;
+			_serverProblem = "";
+			Validate();
 			_changedAt = RealTime.Now;
 		}
 
@@ -197,10 +223,8 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 		Repreview( view );
 	}
 
-	void Repreview( SuperuserPrefixesView view )
+	SuperuserPrefix Validate()
 	{
-		if ( view is not null ) view.ReleasePreview( _previewEntry );
-		_previewEntry = null;
 		SuperuserPrefix draft = null;
 		var problem = "";
 		try
@@ -213,8 +237,16 @@ public sealed class SuperuserPrefixesEditor : Sandbox.UI.Panel
 			problem = e.Message;
 		}
 
-		_problem.Text = problem;
+		_problem.Text = problem != "" ? problem : _serverProblem;
 		_save.SetEnabled( _canManage && problem == "", !_canManage ? "Changing prefixes needs prefixes.manage." : problem );
+		return problem == "" ? draft : null;
+	}
+
+	void Repreview( SuperuserPrefixesView view )
+	{
+		if ( view is not null ) view.ReleasePreview( _previewEntry );
+		_previewEntry = null;
+		var draft = Validate();
 		if ( draft is not null && view is not null ) _previewEntry = view.Preview( draft, _previewAs.Text );
 		_preview.Follow( _previewEntry, draft is null ? _tag.Text + " " + _previewAs.Text : draft.Format( _previewAs.Text ) );
 	}

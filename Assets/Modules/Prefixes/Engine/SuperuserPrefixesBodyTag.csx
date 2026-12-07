@@ -209,7 +209,8 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	void Avatar( SuperuserPrefixesView view, Player player )
 	{
 		var owner = player.Network.Owner;
-		var steamId = owner is null || owner.SteamId == 0 ? "" : owner.SteamId.ToString();
+		var steamId = owner is null ? "" : owner.SteamId.ToString();
+		if ( !SuperuserSteamId.IsValid( steamId ) ) steamId = "";
 		var show = view.Settings.BodyTagAvatar && steamId != "";
 		if ( show != _avatarShown )
 		{
