@@ -247,7 +247,7 @@
 	position: absolute;
 	left: 0;
 	right: 0;
-	bottom: 24px;
+	bottom: 28px;
 	flex-direction: column-reverse;
 	align-items: center;
 	gap: 8px;
@@ -257,34 +257,73 @@
 
 .superuser-toast
 {
-	width: 400px;
+	min-width: 240px;
+	max-width: 440px;
 	min-height: 36px;
 	flex-direction: row;
 	align-items: center;
 	gap: 10px;
-	padding: 0 4px 0 12px;
+	padding: 8px 8px 8px 12px;
 	background-color: $bg-raised;
 	border: 1px solid $line-outline;
+	box-shadow: 0px 8px 24px rgba( #000000, 0.45 );
 	pointer-events: all;
 	animation: superuser-rise $t-toast-in $ease-out 1;
 
-	// The outcome colours the message itself (no dot, pill or stripe)
-	&.ok .toast-text { color: $green; }
-	&.warn .toast-text { color: $amber; }
-	&.error .toast-text { color: $red-text; }
+	.toast-icon
+	{
+		flex-shrink: 0;
+		font-family: $font-icons;
+		font-size: 14px;
+		color: $text-2;
+	}
+
+	&.ok .toast-icon { color: $green; }
+	&.warn .toast-icon { color: $amber; }
+	&.error .toast-icon { color: $red-text; }
 
 	.toast-text
 	{
 		flex-grow: 1;
 		flex-shrink: 1;
 		min-width: 0;
-		max-height: 54px;
+		max-height: 56px;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		font-family: $font-body;
 		font-size: $fs-body;
 		line-height: 18px;
 		color: $text;
 	}
 
-	&.leaving { opacity: 0; transition: opacity $t-toast-out $ease-in; }
+	.toast-action
+	{
+		flex-shrink: 0;
+		height: 24px;
+		padding: 0 10px;
+		background-color: $tone-hover;
+		font-size: $fs-label;
+		color: $text;
+
+		&:hover { background-color: $tone-active; }
+		&:active { background-color: $tone-press; }
+	}
+
+	.toast-close
+	{
+		flex-shrink: 0;
+		width: 24px;
+		height: 24px;
+		color: $text-2;
+
+		.superuser-icon { font-size: 12px; }
+		&:hover { color: $text; background-color: $tone-hover; }
+	}
+
+	&.leaving
+	{
+		opacity: 0;
+		transform: translateY( 4px );
+		transition: all $t-toast-out $ease-in;
+	}
 }

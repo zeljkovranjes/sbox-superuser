@@ -1,7 +1,7 @@
 /// <summary>
-/// Toasts at the bottom centre of the root: 400 wide on a raised surface (no rule down a side), the message in the
-/// outcome's colour (nothing beside it) and an optional action (Undo) inside. At most three stacked; each stays 4s,
-/// 8s with an action (and while hovered), rises 6px as it enters (150ms) and fades out (200ms).
+/// Toasts at the bottom centre of the root: flat raised bars matching Superuser's surface and hairline outline,
+/// with an outcome-coloured icon, body text, optional action button (Undo) and dismiss button. At most three
+/// stacked; each stays 4s, 8s with an action (and while hovered), rises as it enters (150ms) and glides out (200ms).
 /// </summary>
 public sealed class SuperuserToasts : Sandbox.UI.Panel
 {
@@ -17,7 +17,7 @@ public sealed class SuperuserToasts : Sandbox.UI.Panel
 	/// Shows a toast over the menu that <paramref name="anyPanel"/> is in. Does nothing when that panel has left the
 	/// tree (an answer that arrives after its page closed).
 	/// </summary>
-	/// <param name="kind">"info" (neutral), "ok" (green), "warn" (amber) or "error" (red): the message's colour, for outcomes only.</param>
+	/// <param name="kind">"info" (neutral), "ok" (green), "warn" (amber) or "error" (red): picks the badge colour and icon.</param>
 	/// <param name="actionLabel">The action's words ("Undo"), or "" for none; ignored without an action.</param>
 	public static void Show( Sandbox.UI.Panel anyPanel, string text, string kind, string actionLabel, System.Action action )
 	{
@@ -57,10 +57,18 @@ public sealed class SuperuserToasts : Sandbox.UI.Panel
 		AddClass( "superuser-toasts" );
 	}
 
+	static string IconFor( string kind )
+	{
+		if ( kind == "ok" ) return "check";
+		if ( kind == "warn" || kind == "error" ) return "warning";
+		return "superuser-mark";
+	}
+
 	Sandbox.UI.Panel Add( string text, string kind, string actionLabel, System.Action action )
 	{
 		var toast = AddChild<Sandbox.UI.Panel>( "superuser-toast" );
 		toast.AddClass( kind );
+		SuperuserIcons.Add( toast, IconFor( kind ) ).AddClass( "toast-icon" );
 		toast.AddChild( new Sandbox.UI.Label( text ) ).AddClass( "toast-text" );
 		if ( actionLabel != "" && action is not null )
 		{
@@ -69,8 +77,13 @@ public sealed class SuperuserToasts : Sandbox.UI.Panel
 				action();
 				Leave( toast );
 			};
-			toast.AddChild( new SuperuserButton( actionLabel, "ghost", run ) );
+			var button = toast.AddChild( new SuperuserButton( actionLabel, "ghost", run ) );
+			button.AddClass( "toast-action" );
 		}
+
+		System.Action dismiss = () => Leave( toast );
+		var close = toast.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "", dismiss ) );
+		close.AddClass( "toast-close" );
 		_toasts.Add( toast );
 		_until.Add( RealTime.Now + (actionLabel != "" ? ActionSeconds : Seconds) );
 
@@ -84,7 +97,6 @@ public sealed class SuperuserToasts : Sandbox.UI.Panel
 		}
 		return toast;
 	}
-
 	int Live()
 	{
 		var live = 0;
