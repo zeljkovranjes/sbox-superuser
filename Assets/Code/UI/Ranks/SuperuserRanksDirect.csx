@@ -1,11 +1,13 @@
 /// <summary>
 /// One player in the Players tab, asked from the host when picked: avatar, name, rank and Change rank, then the
 /// permissions given to them directly (Allowed in green, Denied in red; these win over every rank), a field to find
-/// another key, and Allow, Deny and Clear for the picked one. Every change says so with an Undo.
+/// another key, and Allow, Deny and Clear for the picked one. Shows a balanced empty state when nobody is picked.
 /// </summary>
 public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 {
 	SuperuserRanksContext _context;
+	Sandbox.UI.Panel _empty;
+	Sandbox.UI.Panel _content;
 	SuperuserAvatar _avatar;
 	Sandbox.UI.Label _name;
 	Sandbox.UI.Label _rank;
@@ -26,12 +28,29 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 	int _stamp = -1;
 	int _keysStamp = -1;
 
+	/// <summary>The player currently shown on the right, or "" when none is picked.</summary>
+	public string SteamId => _steamId;
+
 	public SuperuserRanksDirect( SuperuserRanksContext context )
 	{
 		_context = context;
 		AddClass( "ranks-detail" );
-		AddClass( "hidden" );
-		var head = AddChild<Sandbox.UI.Panel>( "ranks-person" );
+		BuildEmpty();
+		BuildContent();
+	}
+
+	void BuildEmpty()
+	{
+		_empty = AddChild<Sandbox.UI.Panel>( "ranks-direct-empty" );
+		SuperuserIcons.Add( _empty, "person" ).AddClass( "ranks-empty-icon" );
+		_empty.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Select a player" ) ) ).AddClass( "ranks-empty-title" );
+		_empty.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Pick someone from the list or search above to manage their rank and direct permissions." ) ) ).AddClass( "ranks-empty-text" );
+	}
+
+	void BuildContent()
+	{
+		_content = AddChild<Sandbox.UI.Panel>( "ranks-direct-content hidden" );
+		var head = _content.AddChild<Sandbox.UI.Panel>( "ranks-person" );
 		_avatar = head.AddChild( new SuperuserAvatar() );
 		_avatar.AddClass( "large" );
 		var words = head.AddChild<Sandbox.UI.Panel>( "ranks-person-words" );
@@ -42,20 +61,20 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 		System.Action change = () => { if ( _member is not null ) SuperuserRanksGrant.Open( this, _context, "", _member ); };
 		_change = head.AddChild( new SuperuserButton( SuperuserLocale.Text( "Change rank" ), "secondary", change ) );
 		_change.Tooltip = "/rank <player> <rank> [length]";
-		var find = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
+		var find = _content.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
 		_add = find.AddChild( new SuperuserSuggestField( SuperuserLocale.Text( "Find a permission to give or deny" ) ) );
 		_add.AddClass( "ranks-add-key" );
 		System.Action<string> asked = text => { _asked = text; _keysStamp = -1; _version = -1; };
 		_add.Asked = asked;
 		System.Action<SuperuserSuggestion> picked = item => { Extra( item.Key ); };
 		_add.Picked = picked;
-		var bar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
+		var bar = _content.AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
 		_allow = Button( bar, SuperuserLocale.Text( "Allow" ), "secondary", "allow" );
 		_deny = Button( bar, SuperuserLocale.Text( "Deny" ), "ghost destructive", "deny" );
 		_clear = Button( bar, SuperuserLocale.Text( "Clear" ), "ghost", "unset" );
-		_none = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Nothing given to this player directly: their rank decides. Find a permission above to give or deny it." ) ) );
+		_none = _content.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Nothing given to this player directly: their rank decides. Find a permission above to give or deny it." ) ) );
 		_none.AddClass( "ranks-note" );
-		_table = AddChild( new SuperuserTable() );
+		_table = _content.AddChild( new SuperuserTable() );
 		_table.AddColumn( SuperuserLocale.Text( "Permission" ), 0f, true, false );
 		_table.AddColumn( SuperuserLocale.Text( "Effect" ), 100f, true, false );
 		System.Action<string> selected = key => { Buttons(); };
@@ -71,13 +90,14 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 	/// <summary>Shows player <paramref name="steamId"/> (asked from the host).</summary>
 	public void Open( string steamId )
 	{
-		if ( steamId == _steamId && !HasClass( "hidden" ) ) return;
+		if ( steamId == _steamId && !_content.HasClass( "hidden" ) ) return;
 		_steamId = steamId;
 		_extra = "";
 		_member = null;
 		_version = -1;
 		_stamp = -1;
-		RemoveClass( "hidden" );
+		_empty.AddClass( "hidden" );
+		_content.RemoveClass( "hidden" );
 		_avatar.Show( steamId );
 		_name.Text = steamId;
 		_rank.Text = SuperuserLocale.Text( "Loading..." );
@@ -189,12 +209,13 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 		SuperuserMenuSections.Change( this, "user " + how + " " + _steamId + " " + key, done, "user " + undo + " " + _steamId + " " + key );
 	}
 
-	/// <summary>Escape: closes the player.</summary>
+	/// <summary>Escape: clears the picked player.</summary>
 	public bool Back()
 	{
-		if ( _steamId == "" || HasClass( "hidden" ) ) return false;
+		if ( _steamId == "" ) return false;
 		_steamId = "";
-		AddClass( "hidden" );
+		_content.AddClass( "hidden" );
+		_empty.RemoveClass( "hidden" );
 		return true;
 	}
 }

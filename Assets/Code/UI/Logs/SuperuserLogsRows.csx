@@ -46,7 +46,9 @@ public static class SuperuserLogsRows
 		row.Key = entry.Id;
 		Set( row, 0, SuperuserLogsTime.Clock( entry.AtTicks, nowTicks ), "", "", SuperuserLogsTime.Exact( entry.AtTicks ) );
 		Set( row, 1, Actor( entry ), entry.ActorSteamId, "", entry.ActorSteamId );
-		Set( row, 2, entry.Command, "", "", "/" + entry.Command + (entry.Text != "" ? " " + entry.Text : "") );
+		var cmdTip = "/" + entry.Command + (entry.Text != "" ? " " + entry.Text : "");
+		if ( entry.Command == "screenshot" || entry.Command == "screenshots" ) cmdTip += "\nDouble-click row to open screenshot";
+		Set( row, 2, entry.Command, "", "", cmdTip );
 		Set( row, 3, Target( entry ), entry.TargetSteamId, "", entry.TargetSteamId );
 		// Details are often longer than their column: the whole line on hover
 		var details = entry.Message != "" && entry.Text != "" ? entry.Text + ": " + entry.Message : entry.Text + entry.Message;
