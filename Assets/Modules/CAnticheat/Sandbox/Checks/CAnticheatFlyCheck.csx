@@ -41,7 +41,7 @@ public sealed class CAnticheatFlyCheck : CAnticheatMotionCheck
 		{
 			air.Ground( at.z );
 			_insideSince.Remove( id );
-			if ( !excused && !fresh ) Noclipping( player, body, now, id );
+			if ( !fresh ) Noclipping( player, body, now, id );
 			return;
 		}
 
