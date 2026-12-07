@@ -16,6 +16,8 @@ public sealed class SuperuserPrefixesModule : SuperuserModule
 	public const string DistanceSetting = "prefixes.distance";
 	public const string ScoreboardSetting = "prefixes.scoreboard";
 	public const string NameplatesSetting = "prefixes.nameplates";
+	public const string BodyTagAvatarSetting = "prefixes.bodytag_avatar";
+	public const string HideNameplatesSetting = "prefixes.hide_nameplates";
 
 	public override string Id() => "prefixes";
 	public override string Title() => "Prefixes";
@@ -41,6 +43,8 @@ public sealed class SuperuserPrefixesModule : SuperuserModule
 			SuperuserPrefixesSettings.MostDistance, "", "Display", "", "Body tag distance", "How near a player must be for their body tag to show, in world units (about 40 a metre).", false );
 		Superuser.Setting( ScoreboardSetting, "bool", "true", 0, 0, "", "Display", "", "On the scoreboard", "Shows prefixes before names on the scoreboard.", false );
 		Superuser.Setting( NameplatesSetting, "bool", "true", 0, 0, "", "Display", "", "On nameplates", "Shows prefixes before names on the nameplates over players.", false );
+		Superuser.Setting( BodyTagAvatarSetting, "bool", "true", 0, 0, "", "Display", "", "Avatar on body tag", "Shows the player's Steam avatar to the left of their name on the body tag.", false );
+		Superuser.Setting( HideNameplatesSetting, "bool", "true", 0, 0, "", "Display", "", "Hide default nameplates", "Hides Sandbox's default overhead nameplates above players' heads.", false );
 	}
 
 	public override void Stop()

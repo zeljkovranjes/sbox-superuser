@@ -104,14 +104,18 @@ public static class SuperuserPrefixesBookTests
 	{
 		var good = new SuperuserPrefix( "vip", "VIP", "[VIP]", null, null, null, null );
 		var players = new Dictionary<string, string> { [Alice] = "vip" };
-		var text = SuperuserPrefixesFormat.WriteDisplay( new SuperuserPrefixesSettings(), new List<SuperuserPrefix> { good }, players );
+		var settings = new SuperuserPrefixesSettings { BodyTagAvatar = false, HideNameplates = false };
+		var text = SuperuserPrefixesFormat.WriteDisplay( settings, new List<SuperuserPrefix> { good }, players );
 		var broken = text.Replace( "\"prefixes\":[", "\"prefixes\":[{\"id\":\"BAD\"}," );
 		var display = new SuperuserPrefixesDisplay();
 		SuperuserPrefixesFormat.ReadDisplay( broken, display );
 		Check( failures, "a prefix that can't be read is left out, the rest show", display.Of( Alice ) is not null && display.Problem != ""
-			&& display.Settings.Distance == SuperuserPrefixesSettings.DefaultDistance );
+			&& display.Settings.Distance == SuperuserPrefixesSettings.DefaultDistance
+			&& !display.Settings.BodyTagAvatar && !display.Settings.HideNameplates );
+		var defaults = new SuperuserPrefixesDisplay();
+		SuperuserPrefixesFormat.ReadDisplay( SuperuserPrefixesFormat.WriteDisplay( new SuperuserPrefixesSettings(), new List<SuperuserPrefix>(), players ), defaults );
+		Check( failures, "body tag avatar and hide nameplates default to true", defaults.Settings.BodyTagAvatar && defaults.Settings.HideNameplates );
 	}
-
 	static bool Throws( System.Action action )
 	{
 		try

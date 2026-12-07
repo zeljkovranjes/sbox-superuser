@@ -1,9 +1,9 @@
 /// <summary>
 /// One player's body tag, in Picasso's callout look: a small ring on their chest, a thin leader line up and out to a
-/// label with a monospace type line (the prefix's name, or PLAYER) over their prefixed name. Shown only within the
-/// distance and only when a trace from the camera reaches the chest (never through walls, run by
-/// <see cref="SuperuserPrefixesBodyTags"/>); it fades out towards the edge of the distance. Built and styled in code
-/// once; each frame it moves one holder, and changes the opacity and the text, only when they changed.
+/// label with an optional Steam avatar on the left and a monospace type line (the prefix's name, or PLAYER) over their
+/// prefixed name. Shown only within the distance and only when a trace from the camera reaches the chest (never through
+/// walls, run by <see cref="SuperuserPrefixesBodyTags"/>); it fades out towards the edge of the distance. Built and
+/// styled in code once; each frame it moves one holder, and changes the opacity and the text, only when they changed.
 /// </summary>
 public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 {
@@ -13,11 +13,14 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	const int MostReuses = 10;
 
 	Sandbox.UI.Panel _at;
+	Sandbox.UI.Panel _avatar;
 	Sandbox.UI.Label _role;
 	Sandbox.UI.Label _name;
 	int _serial = -2;
 	int _stamp = -1;
 	string _plainName = "";
+	string _avatarId = "";
+	bool _avatarShown = true;
 	float _alpha;
 	float _shownAlpha = -1f;
 	float _x = -10000f;
@@ -66,14 +69,34 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 		tag.Style.Position = Sandbox.UI.PositionMode.Absolute;
 		tag.Style.Left = Sandbox.UI.Length.Pixels( 49f );
 		tag.Style.Top = Sandbox.UI.Length.Pixels( -50f );
-		tag.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
-		tag.Style.PaddingLeft = Sandbox.UI.Length.Pixels( 8f );
+		tag.Style.FlexDirection = Sandbox.UI.FlexDirection.Row;
+		tag.Style.AlignItems = Sandbox.UI.Align.Center;
+		tag.Style.Set( "gap", "10px" );
+		tag.Style.PaddingLeft = Sandbox.UI.Length.Pixels( 6f );
 		tag.Style.PaddingRight = Sandbox.UI.Length.Pixels( 8f );
-		_role = tag.AddChild<Sandbox.UI.Label>();
+		_avatar = BuildAvatar( tag );
+		var words = tag.AddChild<Sandbox.UI.Panel>();
+		words.Style.FlexDirection = Sandbox.UI.FlexDirection.Column;
+		_role = words.AddChild<Sandbox.UI.Label>();
 		Font( _role, "Roboto Mono", 14f, 500, new Color( 0.74f, 0.75f, 0.78f, 1f ), 18f );
 		_role.Style.Set( "letter-spacing", "0.08em" );
-		_name = tag.AddChild<Sandbox.UI.Label>();
+		_name = words.AddChild<Sandbox.UI.Label>();
 		Font( _name, "Gothic A1", 22f, 600, new Color( 0.925f, 0.925f, 0.933f, 1f ), 28f );
+	}
+
+	static Sandbox.UI.Panel BuildAvatar( Sandbox.UI.Panel parent )
+	{
+		var box = parent.AddChild<Sandbox.UI.Panel>();
+		box.Style.FlexShrink = 0;
+		box.Style.Width = Sandbox.UI.Length.Pixels( 36f );
+		box.Style.Height = Sandbox.UI.Length.Pixels( 36f );
+		box.Style.BackgroundColor = new Color( 0.11f, 0.114f, 0.129f, 0.9f );
+		box.Style.BorderWidth = Sandbox.UI.Length.Pixels( 1f );
+		box.Style.BorderColor = new Color( 1f, 1f, 1f, 0.2f );
+		box.Style.Set( "background-size", "cover" );
+		box.Style.Set( "background-position", "center" );
+		box.Style.Set( "box-shadow", "0px 2px 6px rgba( 0, 0, 0, 0.7 )" );
+		return box;
 	}
 
 	static Sandbox.UI.Panel Part( Sandbox.UI.Panel parent, float left, float top, float width, float height )
@@ -179,7 +202,25 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 			Style.Opacity = _alpha;
 		}
 
+		Avatar( view, player );
 		Words( view, player );
+	}
+
+	void Avatar( SuperuserPrefixesView view, Player player )
+	{
+		var owner = player.Network.Owner;
+		var steamId = owner is null || owner.SteamId == 0 ? "" : owner.SteamId.ToString();
+		var show = view.Settings.BodyTagAvatar && steamId != "";
+		if ( show != _avatarShown )
+		{
+			_avatarShown = show;
+			_avatar.Style.Display = show ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
+		}
+		if ( show && steamId != _avatarId )
+		{
+			_avatarId = steamId;
+			_avatar.Style.SetBackgroundImage( "avatar:" + steamId );
+		}
 	}
 
 	// The holder moves only when the point moved half a pixel or more

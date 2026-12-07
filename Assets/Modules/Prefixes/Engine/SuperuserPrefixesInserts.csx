@@ -1,7 +1,8 @@
 /// <summary>
 /// Puts a <see cref="SuperuserPrefixesLabel"/> into every row of Sandbox's scoreboard and every nameplate (each label
-/// then keeps itself in place and up to date). Looked for four times a second, and every frame while the scoreboard
-/// is open and its row count changed, so a new row gets its prefix at once. Nothing is allocated between scans.
+/// then keeps itself in place and up to date), and hides Sandbox's default overhead nameplates when configured.
+/// Looked for four times a second, and every frame while the scoreboard is open and its row count changed, so a new
+/// row gets its prefix at once. Nothing is allocated between scans.
 /// </summary>
 public sealed class SuperuserPrefixesInserts
 {
@@ -11,6 +12,7 @@ public sealed class SuperuserPrefixesInserts
 	const int MostDepth = 8;
 
 	List<SuperuserPrefixesLabel> _labels = new List<SuperuserPrefixesLabel>();
+	List<Sandbox.UI.Panel> _hiddenPlates = new List<Sandbox.UI.Panel>();
 	Sandbox.UI.Panel _rows;
 	int _rowCount = -1;
 	float _scannedAt = -100f;
@@ -38,6 +40,13 @@ public sealed class SuperuserPrefixesInserts
 			var label = _labels[i];
 			if ( label.IsValid() && label.Parent is not null && !label.IsDeleting ) continue;
 			_labels.RemoveAt( i );
+		}
+
+		for ( var i = _hiddenPlates.Count - 1; i >= 0; i-- )
+		{
+			var plate = _hiddenPlates[i];
+			if ( plate is not null && plate.IsValid() && !plate.IsDeleting ) continue;
+			_hiddenPlates.RemoveAt( i );
 		}
 	}
 
@@ -67,16 +76,44 @@ public sealed class SuperuserPrefixesInserts
 
 	void InsertPlates( SuperuserPrefixesView view, Scene scene )
 	{
+		var hide = view.Settings.HideNameplates;
+		if ( !hide ) RestorePlates();
+		var seen = 0;
 		foreach ( var plate in scene.GetAllComponents<Nameplate>() )
 		{
+			if ( ++seen > MostRows ) break;
+			var panel = plate.Panel;
+			if ( panel is null || !panel.IsValid() ) continue;
+			if ( hide )
+			{
+				HidePlate( panel );
+				continue;
+			}
+
 			if ( _labels.Count >= MostLabels ) break;
 			var player = plate.Player;
 			var owner = player is null || !player.IsValid() ? null : player.Network.Owner;
 			if ( owner is null ) continue;
-			var card = Find( plate.Panel, "card" );
+			var card = Find( panel, "card" );
 			if ( card is null || Has( card ) ) continue;
 			Add( card, new SuperuserPrefixesLabel( view, null, owner ) );
 		}
+	}
+
+	void HidePlate( Sandbox.UI.Panel panel )
+	{
+		if ( panel.Style.Display != Sandbox.UI.DisplayMode.None ) panel.Style.Display = Sandbox.UI.DisplayMode.None;
+		if ( _hiddenPlates.Count < MostRows && _hiddenPlates.IndexOf( panel ) < 0 ) _hiddenPlates.Add( panel );
+	}
+
+	void RestorePlates()
+	{
+		for ( var i = 0; i < _hiddenPlates.Count; i++ )
+		{
+			var panel = _hiddenPlates[i];
+			if ( panel is not null && panel.IsValid() ) panel.Style.Display = null;
+		}
+		_hiddenPlates.Clear();
 	}
 
 	void Add( Sandbox.UI.Panel parent, SuperuserPrefixesLabel label )
@@ -113,9 +150,10 @@ public sealed class SuperuserPrefixesInserts
 		return null;
 	}
 
-	/// <summary>Every label out, Sandbox's names back.</summary>
+	/// <summary>Every label out, Sandbox's names and nameplates back.</summary>
 	public void Clear()
 	{
+		RestorePlates();
 		foreach ( var label in _labels )
 			if ( label.IsValid() ) label.Remove();
 		_labels.Clear();

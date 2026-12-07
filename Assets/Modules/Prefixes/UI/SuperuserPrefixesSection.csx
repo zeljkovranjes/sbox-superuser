@@ -253,7 +253,6 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	{
 		var net = Net();
 		if ( net is null ) return;
-		SuperuserToasts.ShowReplacing( _body, "prefixes-save", SuperuserLocale.Text( "Saving" ), "info", "", null );
 		_savedNew = "";
 		if ( _editor.IsNew )
 		{
@@ -275,7 +274,6 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	{
 		var net = Net();
 		if ( net is null || line == "" ) return;
-		SuperuserToasts.ShowReplacing( _body, "prefixes-save", SuperuserLocale.Text( "Saving..." ), "info", "", null );
 		net.AskRun( line );
 	}
 
@@ -287,9 +285,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 			return;
 		}
 
-		var undo = seen.AnswerUndo;
-		System.Action action = () => { Run( undo ); };
-		SuperuserToasts.ShowReplacing( _body, "prefixes-save", seen.AnswerText, "ok", undo == "" ? "" : SuperuserLocale.Text( "Undo" ), undo == "" ? null : action );
+		SuperuserToasts.Show( _body, seen.AnswerText, "ok", "", null );
 		if ( _savedNew != "" ) _picked = _savedNew;
 		_savedNew = "";
 	}
@@ -298,7 +294,6 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	{
 		var net = Net();
 		if ( net is null ) return;
-		SuperuserToasts.ShowReplacing( _body, "prefixes-save", "Deleting", "info", "", null );
 		net.AskDelete( id );
 	}
 
