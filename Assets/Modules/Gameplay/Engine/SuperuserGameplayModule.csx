@@ -14,6 +14,7 @@ public sealed class SuperuserGameplayModule : SuperuserModule
 	public override void Start()
 	{
 		SuperuserGameplaySettings.Declare();
+		SuperuserGameplayCommands.Register();
 		SuperuserGameplayNet.Create( Game.ActiveScene );
 	}
 
@@ -21,6 +22,8 @@ public sealed class SuperuserGameplayModule : SuperuserModule
 	{
 		SuperuserGameplayNet.Remove( Game.ActiveScene );
 	}
+
+	public override void OnCommand( string command, Connection caller ) => SuperuserGameplayCommands.Run( command, caller );
 
 	public override void OnSettingChanged( string key )
 	{

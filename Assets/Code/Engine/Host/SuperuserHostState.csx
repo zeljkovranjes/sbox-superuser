@@ -1095,6 +1095,7 @@ public sealed class SuperuserHostState
 		}
 
 		Log.Info( "Superuser: " + text );
+		if ( !ChatAlertsOn() ) return;
 		foreach ( var connection in _online.Values )
 		{
 			var id = PlayerId( connection );
@@ -1105,12 +1106,16 @@ public sealed class SuperuserHostState
 	public void TellHolders( SuperuserHost host, string permission, string text )
 	{
 		Log.Info( "Superuser: " + text );
+		if ( !ChatAlertsOn() ) return;
 		foreach ( var connection in _online.Values )
 		{
 			var id = PlayerId( connection );
 			if ( id is not null && Has( id, permission ) ) host.SendNotice( connection, "Superuser: " + text );
 		}
 	}
+
+	/// <summary>Whether staff chat notifications (<see cref="SuperuserCoreSettings.AlertsChat"/>) are on.</summary>
+	public bool ChatAlertsOn() => Settings.Registry.Value( SuperuserCoreSettings.AlertsChat ) != "false";
 
 	/// <summary>
 	/// Records what a join showed for ban evasion (<see cref="SuperuserEvasionChanges.Identity"/>): journaled like
@@ -1131,13 +1136,13 @@ public sealed class SuperuserHostState
 	{
 		_notices.Add( text );
 		if ( _notices.Count > KeptNotices ) _notices.RemoveAt( 0 );
+		if ( !ChatAlertsOn() ) return;
 		foreach ( var connection in _online.Values )
 		{
 			var id = PlayerId( connection );
 			if ( id is not null && Has( id, SuperuserPermissions.AuditRead ) ) host.SendNotice( connection, "Superuser: " + text );
 		}
 	}
-
 	void Save( SuperuserHost host, float now )
 	{
 		if ( !_data.IsDirty || now < _saveAt ) return;
@@ -1180,7 +1185,7 @@ public sealed class SuperuserHostState
 			if ( _awaitingKinds[i] != kind || _data.LastSaveStarted <= _awaitingSince[i] ) continue;
 			if ( failed is null )
 			{
-				Notify( host, _awaiting[i], $"Saved ({kind})." );
+				if ( ChatAlertsOn() ) Notify( host, _awaiting[i], $"Saved ({kind})." );
 				_awaiting.RemoveAt( i );
 				_awaitingKinds.RemoveAt( i );
 				_awaitingSince.RemoveAt( i );

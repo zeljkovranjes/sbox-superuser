@@ -14,10 +14,12 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	SuperuserTextField _field;
 	SuperuserStepper _stepper;
 	SuperuserListEditor _list;
+	string _hostValue = "";
 	string _sent = "";
 	string _waiting = "";
 	float _changedAt = -1f;
 	int _request;
+	bool _hostUpdated;
 
 	/// <summary>Adds <paramref name="setting"/>'s row to <paramref name="section"/> and returns it.</summary>
 	public static SuperuserPropertyRow Make( SuperuserMenuSetting setting, SuperuserPropertySection section )
@@ -35,7 +37,9 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	{
 		_setting = setting;
 		_row = row;
-		_sent = setting.Value ?? "";
+		_hostValue = setting.Value ?? "";
+		_sent = _hostValue;
+		_waiting = _hostValue;
 		AddClass( "setting-keeper" );
 		var kind = setting.Kind ?? "text";
 		if ( kind == "bool" ) MakeToggle();
@@ -136,9 +140,13 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 	public override void Tick()
 	{
 		base.Tick();
-		if ( _changedAt > 0f && RealTime.Now - _changedAt >= SettleSeconds ) Send();
+		if ( _changedAt > 0f && !Dragging() && RealTime.Now - _changedAt >= SettleSeconds ) Send();
 		if ( _request != 0 ) Follow();
 	}
+
+	bool Dragging() => _row.Slider is not null && _row.Slider.IsDragging;
+
+	bool Busy() => _changedAt > 0f || _request != 0 || Dragging();
 
 	void Send()
 	{
@@ -146,11 +154,12 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		var value = _waiting;
 		if ( value == _sent ) return;
 		var old = _sent;
+		_hostUpdated = false;
 		var key = SuperuserMenuLines.Clean( _setting.Key );
 		// The host's answer and Undo as they are: it offers none where the change can't be undone (lower audit retention)
 		_request = SuperuserMenuSections.Change( this, "set " + key + " " + SuperuserMenuLines.Clean( value ), "", "" );
 		if ( _request != 0 ) _sent = value;
-		else Show( old );
+		else Apply( old );
 	}
 
 	// The host's answer: refused, the control goes back to the value the host has
@@ -159,14 +168,35 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		var result = SuperuserMenuSections.Data( this ).Result( _request );
 		if ( result is not null && result.State == "pending" ) return;
 		_request = 0;
-		if ( result is not null && result.State == "ok" ) return;
-		Show( _setting.Value ?? "" );
+		if ( result is null || result.State != "ok" )
+		{
+			_hostUpdated = false;
+			Apply( _hostValue );
+			return;
+		}
+		if ( _hostUpdated && !Busy() )
+		{
+			_hostUpdated = false;
+			Apply( _hostValue );
+		}
 	}
 
 	/// <summary>Shows <paramref name="value"/> (from the host) without sending it.</summary>
 	public void Show( string value )
 	{
 		value = value ?? "";
+		if ( value == _hostValue ) return;
+		_hostValue = value;
+		if ( Busy() )
+		{
+			_hostUpdated = true;
+			return;
+		}
+		Apply( value );
+	}
+
+	void Apply( string value )
+	{
 		_sent = value;
 		_waiting = value;
 		_changedAt = -1f;

@@ -11,6 +11,8 @@ public static class SuperuserGameplaySettings
 	public const string JumpSpeed = "gameplay.jump_speed";
 	public const string Acceleration = "gameplay.acceleration_time";
 	public const string Deceleration = "gameplay.deceleration_time";
+	public const string AllowNoclip = "gameplay.allow_noclip";
+	public const string AllowCarry = "gameplay.allow_carry";
 
 	public const string MaxHealth = "gameplay.max_health";
 	public const string SpawnHealth = "gameplay.spawn_health";
@@ -66,9 +68,13 @@ public static class SuperuserGameplaySettings
 		Superuser.SettingPreset( "standard", DamageScale, "1" );
 		Superuser.SettingPreset( "standard", FallScale, "1" );
 		Superuser.SettingPreset( "standard", GameSpeed, "1" );
+		Superuser.SettingPreset( "standard", AllowNoclip, "true" );
+		Superuser.SettingPreset( "standard", AllowCarry, "true" );
 		Superuser.SettingPreset( "build", DamageScale, "0" );
 		Superuser.SettingPreset( "build", FallScale, "0" );
 		Superuser.SettingPreset( "build", GameSpeed, "1" );
+		Superuser.SettingPreset( "build", AllowNoclip, "true" );
+		Superuser.SettingPreset( "build", AllowCarry, "true" );
 		foreach ( var key in new[] { SpawnProps, SpawnEntities, SpawnNpcs, SpawnVehicles, SpawnDupes, SpawnCloud } )
 		{
 			Superuser.SettingPreset( "standard", key, "true" );
@@ -85,8 +91,9 @@ public static class SuperuserGameplaySettings
 		Superuser.Setting( JumpSpeed, "integer", "0", 0, 3000, "", group, Section, "Jump strength", "Upward speed of a jump. 0 keeps the game's own (300 in Sandbox).", false );
 		Superuser.Setting( Acceleration, "number", "0", 0, 5, "", group, Section, "Acceleration time", "Seconds to reach full speed. 0 keeps the game's own.", true );
 		Superuser.Setting( Deceleration, "number", "0", 0, 5, "", group, Section, "Deceleration time", "Seconds to come to a stop. 0 keeps the game's own.", true );
+		Superuser.Setting( AllowNoclip, "bool", "true", 0, 0, "", group, Section, "Noclip", "Players can toggle noclip (while the server's Allow Noclip is on).", false );
+		Superuser.Setting( AllowCarry, "bool", "true", 0, 0, "", group, Section, "Carry props", "Players can pick up and carry props with their hands (while the server's Carry Props is on).", false );
 	}
-
 	static void DeclareHealth()
 	{
 		const string group = "Health";

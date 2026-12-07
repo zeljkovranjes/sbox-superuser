@@ -110,11 +110,10 @@ public sealed class CAnticheatEnforcer
 	/// <summary>A chat line to every online player holding canticheat.alerts, unless one went for this key lately.</summary>
 	public void Alert( CAnticheatSettings settings, string key, string text )
 	{
-		if ( !settings.Alerts || !Due( _alertedAt, key, settings.AlertSeconds ) ) return;
+		if ( !settings.Alerts || Superuser.SettingValue( SuperuserCoreSettings.AlertsChat ) == "false" || !Due( _alertedAt, key, settings.AlertSeconds ) ) return;
 		foreach ( var connection in Connection.All )
 			if ( Superuser.Has( connection, "canticheat.alerts" ) ) Superuser.Notify( connection, text );
 	}
-
 	/// <summary>A chat line to the player (not in silent mode), at most once every few seconds.</summary>
 	public void Tell( CAnticheatSettings settings, Connection player, string text )
 	{

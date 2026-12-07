@@ -127,7 +127,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 			_bar.Parent = Panel;
 			Panel.SetClass( "open", true );
 		}
-		_bar.RefreshLocale();
+		_bar.Begin( text );
 		return true;
 	}
 

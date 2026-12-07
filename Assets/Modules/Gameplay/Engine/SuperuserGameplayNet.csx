@@ -16,6 +16,8 @@ public sealed class SuperuserGameplayNet : Component
 	/// <summary>Steam IDs of online players whose rank is protected from lower ranks' toolguns, comma separated.</summary>
 	[Sync( SyncFlags.FromHost )] public string ToolProtected { get; set; } = "";
 
+	/// <summary>Steam IDs of online players whose rank denies noclip, comma separated (empty when everyone may noclip).</summary>
+	[Sync( SyncFlags.FromHost )] public string NoNoclip { get; set; } = "";
 	[Sync( SyncFlags.FromHost )] public bool EqualRankMayAct { get; set; }
 
 	[Sync( SyncFlags.FromHost )] public float GameSpeed { get; set; } = 1f;
@@ -26,6 +28,9 @@ public sealed class SuperuserGameplayNet : Component
 	float _hookedAt = -100f;
 	bool _speedApplied;
 	string _protectedText;
+	string _noNoclipText;
+	bool _noNoclipLocal;
+	bool _noclipCleared;
 	Dictionary<Guid, string> _ids = new Dictionary<Guid, string>();
 	HashSet<string> _protected = new HashSet<string>();
 
@@ -130,6 +135,7 @@ public sealed class SuperuserGameplayNet : Component
 	{
 		var movement = new List<string>();
 		var protectedIds = new List<string>();
+		var noNoclipIds = new List<string>();
 		var values = new int[SuperuserGameplayMovement.Values];
 		foreach ( var player in Scene.GetAllComponents<Player>() )
 		{
@@ -139,17 +145,63 @@ public sealed class SuperuserGameplayNet : Component
 			SuperuserGameplayMover.Values( owner, values );
 			movement.Add( SuperuserGameplayMovement.Entry( id, values ) );
 			if ( Superuser.SettingBoolFor( SuperuserGameplaySettings.ProtectTool, owner ) ) protectedIds.Add( id );
+			if ( !Superuser.SettingBoolFor( SuperuserGameplaySettings.AllowNoclip, owner ) ) noNoclipIds.Add( id );
 		}
 
 		var text = string.Join( ";", movement );
 		if ( Movement != text ) Movement = text;
 		var tools = string.Join( ",", protectedIds );
 		if ( ToolProtected != tools ) ToolProtected = tools;
+		var noNoclip = string.Join( ",", noNoclipIds );
+		if ( NoNoclip != noNoclip ) NoNoclip = noNoclip;
 		var equal = Superuser.SettingBool( SuperuserGameplaySettings.EqualRankMayAct );
 		if ( EqualRankMayAct != equal ) EqualRankMayAct = equal;
 		var speed = (float)Math.Clamp( Superuser.SettingNumber( SuperuserGameplaySettings.GameSpeed ), 0.1, 4.0 );
 		if ( GameSpeed != speed ) GameSpeed = speed;
 		SuperuserGameplayHooks.Cap( Scene );
+	}
+
+	/// <summary>At the start of each tick on every machine: blocks noclip when this player's rank denies it.</summary>
+	public void HoldNoclip()
+	{
+		if ( NoNoclip != _noNoclipText )
+		{
+			_noNoclipText = NoNoclip;
+			var local = Connection.Local is null ? "" : Connection.Local.SteamId.ToString();
+			_noNoclipLocal = local != "" && !string.IsNullOrEmpty( _noNoclipText ) && ("," + _noNoclipText + ",").Contains( "," + local + "," );
+		}
+		if ( !_noNoclipLocal )
+		{
+			_noclipCleared = false;
+			return;
+		}
+		var player = Player.FindLocalPlayer();
+		if ( player is null || !player.IsValid() )
+		{
+			Input.Clear( "noclip" );
+			return;
+		}
+		if ( player.IsNoclipping )
+		{
+			// Rising edge on "noclip" triggers Sandbox's Player.ToggleNoclip() -> SetNoclip(false), clearing synced IsNoclipping too
+			if ( !_noclipCleared )
+			{
+				Input.Clear( "noclip" );
+				_noclipCleared = true;
+			}
+			else
+			{
+				Input.SetAction( "noclip", true );
+				_noclipCleared = false;
+			}
+		}
+		else
+		{
+			_noclipCleared = false;
+			Input.Clear( "noclip" );
+		}
+		var noclip = player.Components.Get<NoclipMoveMode>( true );
+		if ( noclip is not null && noclip.Enabled ) noclip.Enabled = false;
 	}
 
 	/// <summary>On the tool user's machine: whether their toolgun is refused on this player (by rank).</summary>

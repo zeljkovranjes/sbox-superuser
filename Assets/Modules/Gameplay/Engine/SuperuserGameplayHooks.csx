@@ -399,6 +399,14 @@ public sealed class SuperuserGameplayHooks : Component, Component.IDamageable.IE
 		Tell( owner, "weapon", $"You can't use the {name} here." );
 	}
 
+	public void OnPlayerCarry( PlayerCarryEvent e )
+	{
+		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Player is null ) return;
+		var owner = e.Player.Network.Owner;
+		if ( owner is null || Superuser.SettingBoolFor( SuperuserGameplaySettings.AllowCarry, owner ) ) return;
+		e.Cancelled = true;
+		Tell( owner, "carry", "You can't carry props here." );
+	}
 	public void OnSpawn( Global.ISpawnEvents.SpawnData e )
 	{
 		if ( e.Cancelled || !SuperuserHost.IsHostMachine() || e.Player is null || e.Spawner is null ) return;
