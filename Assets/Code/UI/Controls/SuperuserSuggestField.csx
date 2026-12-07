@@ -87,11 +87,13 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 
 	public bool IsOpen => _popover is not null && _popover.IsOpen;
 
+	/// <summary>Whether the inner text field currently owns keyboard focus.</summary>
+	public bool HasFieldFocus => _field.HasFocus;
+
 	public void FocusField()
 	{
 		_field.Focus();
 	}
-
 	/// <summary>Gives the keyboard back: a field taken out of the panel tree keeps the focus (and every key) otherwise.</summary>
 	public void BlurField()
 	{
