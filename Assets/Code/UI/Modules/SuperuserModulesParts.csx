@@ -43,34 +43,45 @@ public static class SuperuserModulesParts
 		for ( int i = 0; i < dependents.Count && i < 32; i++ ) Named( needed, data, dependents[i].Id );
 	}
 
+	/// <summary>Real menu sections belonging to <paramref name="moduleId"/> that this admin may open.</summary>
+	public static List<SuperuserMenuSlot> ModuleSections( Sandbox.UI.Panel anyPanel, string moduleId )
+	{
+		var found = new List<SuperuserMenuSlot>();
+		if ( string.IsNullOrEmpty( moduleId ) ) return found;
+		var root = SuperuserMenuSections.Root( anyPanel );
+		if ( root is null ) return found;
+		var slots = root.Slots;
+		for ( int i = 0; i < slots.Count && i < 64; i++ )
+		{
+			var slot = slots[i];
+			if ( slot.Allowed && slot.Section.Module() == moduleId ) found.Add( slot );
+		}
+		return found;
+	}
+
 	/// <summary>What it added while running: its menu sections (each opens), commands and permission keys.</summary>
 	public static void Added( Sandbox.UI.Panel parent, Sandbox.UI.Panel anyPanel, SuperuserMenuModule module )
 	{
-		if ( !module.Running || module.Commands.Count + module.Permissions.Count + module.Sections.Count == 0 ) return;
+		if ( !module.Running ) return;
+		var sections = ModuleSections( anyPanel, module.Id );
+		if ( module.Commands.Count + module.Permissions.Count + sections.Count == 0 ) return;
 		var part = Part( parent, "Added" );
-		Sections( part, anyPanel, module );
+		Sections( part, anyPanel, sections );
 		if ( module.Commands.Count > 0 ) Keys( part, "Commands", module.Commands );
 		if ( module.Permissions.Count > 0 ) Keys( part, "Permissions", module.Permissions );
 	}
 
-	static void Sections( Sandbox.UI.Panel part, Sandbox.UI.Panel anyPanel, SuperuserMenuModule module )
+	static void Sections( Sandbox.UI.Panel part, Sandbox.UI.Panel anyPanel, List<SuperuserMenuSlot> sections )
 	{
-		if ( module.Sections.Count == 0 ) return;
+		if ( sections.Count == 0 ) return;
 		var row = part.AddChild<Sandbox.UI.Panel>( "modules-keys" );
 		row.AddChild( new Sandbox.UI.Label( "Sections" ) ).AddClass( "modules-keys-name" );
-		for ( int i = 0; i < module.Sections.Count && i < 16; i++ )
+		for ( int i = 0; i < sections.Count && i < 16; i++ )
 		{
-			var id = module.Sections[i];
+			var id = sections[i].Id;
 			System.Action go = () => { SuperuserMenuSections.Go( anyPanel, id, "" ); };
-			row.AddChild( new SuperuserButton( SectionTitle( anyPanel, id ), "secondary", go ) );
+			row.AddChild( new SuperuserButton( sections[i].Section.Title(), "secondary", go ) );
 		}
-	}
-
-	// A section's title from the menu ("" sections not loaded show their id)
-	public static string SectionTitle( Sandbox.UI.Panel anyPanel, string id )
-	{
-		var slot = Slot( anyPanel, id );
-		return slot is null ? id : slot.Section.Title();
 	}
 
 	static SuperuserMenuSlot Slot( Sandbox.UI.Panel anyPanel, string id )

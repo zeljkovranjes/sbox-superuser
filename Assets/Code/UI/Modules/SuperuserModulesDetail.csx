@@ -51,6 +51,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_toggle = switchHolder.AddChild( new SuperuserToggle() );
 		System.Action<bool> flipped = on => { _section.Switched( _module, on ); };
 		_toggle.Changed = flipped;
+		_scroll = AddChild<Sandbox.UI.Panel>( "modules-scroll" );
 		_scroll.AddClass( "superuser-scroll" );
 		_description = _scroll.AddChild( new Sandbox.UI.Label( "" ) );
 		_description.AddClass( "modules-text" );
@@ -145,11 +146,12 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	void ShowSectionActions( SuperuserMenuModule module )
 	{
 		_sectionActions.DeleteChildren( true );
-		if ( !module.Running || module.Sections.Count == 0 ) return;
-		for ( int i = 0; i < module.Sections.Count && i < MostSections; i++ )
+		if ( !module.Running ) return;
+		var sections = SuperuserModulesParts.ModuleSections( this, module.Id );
+		for ( int i = 0; i < sections.Count && i < MostSections; i++ )
 		{
-			var id = module.Sections[i];
-			var title = SuperuserModulesParts.SectionTitle( this, id );
+			var id = sections[i].Id;
+			var title = sections[i].Section.Title();
 			System.Action go = () => { SuperuserMenuSections.Go( this, id, "" ); };
 			_sectionActions.AddChild( new SuperuserButton( "Open " + title, "secondary", go ) );
 		}
