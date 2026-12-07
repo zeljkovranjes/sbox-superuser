@@ -44,7 +44,7 @@ public sealed class SuperuserModal : Sandbox.UI.Panel
 		if ( subtitle != "" ) titles.AddChild( new Sandbox.UI.Label( subtitle ) ).AddClass( "modal-subtitle" );
 		Tools = header.AddChild<Sandbox.UI.Panel>( "modal-tools" );
 		System.Action back = Close;
-		header.AddChild( new SuperuserIconButton( "close", "Close", "Esc", back ) ).AddClass( "modal-close" );
+		header.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "Esc", back ) ).AddClass( "modal-close" );
 
 		Body = AddChild<Sandbox.UI.Panel>( "modal-body superuser-scroll" );
 		Footer = AddChild<Sandbox.UI.Panel>( "modal-footer" );
@@ -68,7 +68,7 @@ public sealed class SuperuserModal : Sandbox.UI.Panel
 		modal.AddClass( "confirm" );
 		modal.Body.AddChild( new Sandbox.UI.Label( text ) ).AddClass( "modal-text" );
 		System.Action cancel = modal.Close;
-		modal.AddAction( "Cancel", "secondary", cancel );
+		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
 		System.Action yes = () =>
 		{
 			modal.Close();

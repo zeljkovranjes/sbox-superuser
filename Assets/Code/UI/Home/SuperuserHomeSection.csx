@@ -26,7 +26,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 	float _tickedAt = -100f;
 
 	public override string Id() => "home";
-	public override string Title() => "Home";
+	public override string Title() => SuperuserLocale.Text( "Home" );
 	public override string Icon() => "home";
 	public override int Order() => 0;
 	public override float PopWidth() => 760f;
@@ -38,20 +38,20 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		body.AddClass( "home" );
 		var columns = body.AddChild<Sandbox.UI.Panel>( "home-columns" );
 		var main = columns.AddChild<Sandbox.UI.Panel>( "home-main" );
-		Heading( main, "Needs attention" );
+		Heading( main, SuperuserLocale.Text( "Needs attention" ) );
 		_problems = main.AddChild<Sandbox.UI.Panel>( "home-problems" );
 		_reports = main.AddChild( new SuperuserHomeReports() );
-		var recent = Heading( main, "Recent activity" );
+		var recent = Heading( main, SuperuserLocale.Text( "Recent activity" ) );
 		System.Action logs = () => { SuperuserMenuSections.Go( _body, "logs", "" ); };
-		recent.AddChild( new SuperuserButton( "All activity", "ghost", logs ) ).AddClass( "home-more" );
+		recent.AddChild( new SuperuserButton( SuperuserLocale.Text( "All activity" ), "ghost", logs ) ).AddClass( "home-more" );
 		_activity = main.AddChild<Sandbox.UI.Panel>( "home-activity" );
 		var side = columns.AddChild<Sandbox.UI.Panel>( "home-side" );
-		Heading( side, "Server" );
-		_server = Fact( side, "Name" );
-		_map = Fact( side, "Map" );
-		_players = Fact( side, "Players" );
-		_staff = Fact( side, "Staff online" );
-		_uptime = Fact( side, "Uptime" );
+		Heading( side, SuperuserLocale.Text( "Server" ) );
+		_server = Fact( side, SuperuserLocale.Text( "Name" ) );
+		_map = Fact( side, SuperuserLocale.Text( "Map" ) );
+		_players = Fact( side, SuperuserLocale.Text( "Players" ) );
+		_staff = Fact( side, SuperuserLocale.Text( "Staff online" ) );
+		_uptime = Fact( side, SuperuserLocale.Text( "Uptime" ) );
 		_version = Fact( side, "Superuser" );
 	}
 
@@ -113,12 +113,12 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		{
 			var calm = _problems.AddChild<Sandbox.UI.Panel>( "home-calm" );
 			SuperuserIcons.Add( calm, "superuser-mark" ).AddClass( "home-calm-mark" );
-			calm.AddChild( new Sandbox.UI.Label( "No active issues" ) ).AddClass( "home-calm-text" );
+			calm.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "No active issues" ) ) ).AddClass( "home-calm-text" );
 			return;
 		}
 		for ( int i = 0; i < problems.Count && i < MostProblems; i++ ) AddProblem( problems[i] );
 		if ( problems.Count > MostProblems )
-			_problems.AddChild( new Sandbox.UI.Label( "and " + (problems.Count - MostProblems) + " more" ) ).AddClass( "home-more-text" );
+			_problems.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "and {0} more", (problems.Count - MostProblems).ToString() ) ) ).AddClass( "home-more-text" );
 	}
 
 	void AddProblem( SuperuserMenuProblem problem )
@@ -126,16 +126,16 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		var row = _problems.AddChild<Sandbox.UI.Panel>( "home-problem" );
 		var words = row.AddChild<Sandbox.UI.Panel>( "home-problem-words" );
 		// The state is the title's colour (red broken or lost, amber waiting), never a dot beside it
-		var title = SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( problem.Title ) ) );
+		var title = SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( problem.Title ) ) ) );
 		title.AddClass( "home-problem-title" );
 		title.AddClass( problem.Severity == "red" ? "red" : "amber" );
 		if ( (problem.Detail ?? "") != "" )
-			words.AddChild( new Sandbox.UI.Label( problem.Detail ) ).AddClass( "home-problem-detail" );
+			words.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( problem.Detail ) ) ).AddClass( "home-problem-detail" );
 		if ( (problem.Section ?? "") == "" ) return;
 		var section = problem.Section;
 		var key = problem.Key ?? "";
 		System.Action open = () => { SuperuserMenuSections.Go( _body, section, key ); };
-		row.AddChild( new SuperuserButton( "Open", "secondary", open ) ).AddClass( "home-problem-open" );
+		row.AddChild( new SuperuserButton( SuperuserLocale.Text( "Open" ), "secondary", open ) ).AddClass( "home-problem-open" );
 	}
 
 	void ShowActivity( SuperuserMenuData data )
@@ -146,7 +146,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		var activity = data.Activity();
 		if ( activity.Count == 0 )
 		{
-			_activity.AddChild( new Sandbox.UI.Label( "No staff actions yet" ) ).AddClass( "home-quiet" );
+			_activity.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "No staff actions yet" ) ) ).AddClass( "home-quiet" );
 			return;
 		}
 		for ( int i = 0; i < activity.Count && i < MostActivity; i++ ) AddActivity( activity[i] );
@@ -169,27 +169,27 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		// The command it ran shows on hover only
 		row.TooltipClass = "superuser-tooltip";
 		row.Tooltip = entry.Command ?? "";
-		if ( entry.Outcome == "failed" ) row.AddChild( new SuperuserChip( "Failed", "error" ) ).AddClass( "home-entry-chip" );
+		if ( entry.Outcome == "failed" ) row.AddChild( new SuperuserChip( SuperuserLocale.Text( "Failed" ), "error" ) ).AddClass( "home-entry-chip" );
 	}
 
 	void ShowServer( SuperuserMenuData data )
 	{
 		var server = data.Server();
-		_server.Text = server.Name != "" ? server.Name : "Unnamed server";
+		_server.Text = server.Name != "" ? server.Name : SuperuserLocale.Text( "Unnamed server" );
 		_map.Text = MapName( server.Map );
 		_players.Text = server.MaxPlayers > 0 ? server.Players + " / " + server.MaxPlayers : server.Players.ToString();
 		_staff.Text = StaffOnline( data );
 		_uptime.Text = SuperuserMenuTime.Since( server.StartedTicks );
-		_version.Text = server.Version != "" ? server.Version : "Unknown";
+		_version.Text = server.Version != "" ? server.Version : SuperuserLocale.Text( "Unknown" );
 	}
 
 	// A map loaded by its Workshop number reads as one ("Workshop map 3819030036"), as the Maps page names it
 	static string MapName( string map )
 	{
-		if ( string.IsNullOrEmpty( map ) ) return "Unknown";
+		if ( string.IsNullOrEmpty( map ) ) return SuperuserLocale.Text( "Unknown" );
 		if ( map.Length > 20 ) return map;
 		for ( int i = 0; i < map.Length; i++ ) if ( map[i] < '0' || map[i] > '9' ) return map;
-		return "Workshop map " + map;
+		return SuperuserLocale.Format( "Workshop map {0}", map );
 	}
 
 	static string StaffOnline( SuperuserMenuData data )
@@ -203,8 +203,8 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 			count++;
 			if ( count <= 3 ) names += (names == "" ? "" : ", ") + players[i].Name;
 		}
-		if ( count == 0 ) return "None";
-		return count > 3 ? names + " and " + (count - 3) + " more" : names;
+		if ( count == 0 ) return SuperuserLocale.Text( "None" );
+		return count > 3 ? SuperuserLocale.Format( "{0} and {1} more", names, (count - 3).ToString() ) : names;
 	}
 
 	public override void Open( string key )

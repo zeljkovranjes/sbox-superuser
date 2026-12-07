@@ -16,16 +16,17 @@ public static class SuperuserLocalizationTests
 		CheckPrecedenceAndVersions( failures );
 		CheckLazyLoadingAndFormat( failures );
 		CheckAllPacks( failures );
+		CheckEnabledGate( failures );
 		ResetState();
 		return failures;
 	}
 
 	static void ResetState()
 	{
+		SuperuserLocale.SetEnabled( true );
 		SuperuserLocale.SetOverride( "" );
 		SuperuserLocale.SetServerDefault( SuperuserLocale.DefaultCode );
 	}
-
 	static void CheckNormalization( List<string> failures )
 	{
 		var codes = SuperuserLocale.Codes();
@@ -142,6 +143,28 @@ public static class SuperuserLocalizationTests
 			&& SuperuserLocale.Format( "Open reports ({0})", "3" ) == "未対応の通報 (3)" );
 	}
 
+	static void CheckEnabledGate( List<string> failures )
+	{
+		ResetState();
+		SuperuserLocalizationPacks.RegisterAll();
+		SuperuserLocale.SetOverride( "ja" );
+		Check( failures, "enabled gate starts enabled with chosen language", SuperuserLocale.IsEnabled() && SuperuserLocale.Code() == "ja" && SuperuserLocale.Text( "Players" ) == "プレイヤー" );
+		var v0 = SuperuserLocale.Version();
+		SuperuserLocale.SetEnabled( false );
+		Check( failures, "SetEnabled(false) falls back to English and bumps Version",
+			!SuperuserLocale.IsEnabled() && SuperuserLocale.Code() == SuperuserLocale.DefaultCode
+			&& SuperuserLocale.Text( "Players" ) == "Players" && SuperuserLocale.Text( null ) == ""
+			&& SuperuserLocale.Version() == v0 + 1 );
+		SuperuserLocale.SetEnabled( false );
+		Check( failures, "redundant SetEnabled(false) does not bump Version", SuperuserLocale.Version() == v0 + 1 );
+		SuperuserLocale.SetEnabled( true );
+		Check( failures, "SetEnabled(true) restores chosen language and bumps Version",
+			SuperuserLocale.IsEnabled() && SuperuserLocale.Code() == "ja" && SuperuserLocale.Text( "Players" ) == "プレイヤー"
+			&& SuperuserLocale.Version() == v0 + 2 );
+		SuperuserLocale.SetEnabled( true );
+		Check( failures, "redundant SetEnabled(true) does not bump Version", SuperuserLocale.Version() == v0 + 2 );
+		ResetState();
+	}
 	static void VerifyPack( List<string> failures, string code, Dictionary<string, string> baseline )
 	{
 		var entries = SuperuserLocale.Entries( code );

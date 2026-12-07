@@ -57,19 +57,19 @@ public sealed class CAnticheatCheckPanel : Sandbox.UI.Panel
 		_exempt.SetKeys( new List<string> { group + ".exempt.groups", group + ".exempt.players" } );
 		BuildFlags( scroll );
 		System.Action reset = Reset;
-		_reset = window.Footer.AddChild( new SuperuserButton( "Reset", "secondary", reset ) );
+		_reset = window.Footer.AddChild( new SuperuserButton( SuperuserLocale.Text( "Reset" ), "secondary", reset ) );
 		_reset.Tooltip = "Puts this check's settings back to the preset in force (Standard when custom). Its switch, action and exemptions stay.";
 	}
 
 	void BuildFlags( Sandbox.UI.Panel scroll )
 	{
-		scroll.AddChild( new Sandbox.UI.Label( "Recent flags" ) ).AddClass( "ac-heading" );
+		scroll.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Recent flags" ) ) ).AddClass( "ac-heading" );
 		_flags = scroll.AddChild( new SuperuserTable() );
-		_flags.AddColumn( "When", 90, false, false );
-		_flags.AddPlayerColumn( "Player", 170, false );
-		_flags.AddColumn( "Reason", 0, false, false );
-		_flags.AddColumn( "Outcome", 150, false, false );
-		_flags.Empty = "No flags yet";
+		_flags.AddColumn( SuperuserLocale.Text( "When" ), 90, false, false );
+		_flags.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 170, false );
+		_flags.AddColumn( SuperuserLocale.Text( "Reason" ), 0, false, false );
+		_flags.AddColumn( SuperuserLocale.Text( "Outcome" ), 150, false, false );
+		_flags.Empty = SuperuserLocale.Text( "No flags yet" );
 		System.Action<string> open = Evidence;
 		_flags.SelectionChanged = open;
 		_pager = scroll.AddChild( new SuperuserPager() );
@@ -99,7 +99,7 @@ public sealed class CAnticheatCheckPanel : Sandbox.UI.Panel
 		}
 
 		if ( row is null ) return;
-		_window.Title = "CAnticheat: " + CAnticheatUi.Text( row, "title" );
+		_window.Title = "CAnticheat: " + SuperuserLocale.Text( CAnticheatUi.Text( row, "title" ) );
 		_description.Text = CAnticheatUi.Text( row, "description" );
 		var sensitivity = CAnticheatUi.Text( row, "sensitivity" );
 		var flags = (long)CAnticheatUi.Number( row, "flags24h" );

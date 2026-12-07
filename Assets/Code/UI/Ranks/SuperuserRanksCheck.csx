@@ -21,9 +21,9 @@ public sealed class SuperuserRanksCheck : Sandbox.UI.Panel
 	{
 		_context = context;
 		AddClass( "ranks-check" );
-		AddChild( new Sandbox.UI.Label( "Shows whether a player has a permission, and which rank or entry decides it." ) ).AddClass( "ranks-note" );
-		AddChild( new Sandbox.UI.Label( "Player" ) ).AddClass( "ranks-field-title" );
-		_player = AddChild( new SuperuserUserPicker( "Name or Steam ID" ) );
+		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Shows whether a player has a permission, and which rank or entry decides it." ) ) ).AddClass( "ranks-note" );
+		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Player" ) ) ).AddClass( "ranks-field-title" );
+		_player = AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Name or Steam ID" ) ) );
 		System.Action<string> asked = Find;
 		_player.Asked = asked;
 		System.Action<SuperuserUserSuggestion> picked = user => { Chosen( user.SteamId ); };
@@ -31,7 +31,7 @@ public sealed class SuperuserRanksCheck : Sandbox.UI.Panel
 		System.Action<string> resolved = id => { Chosen( id ); };
 		_player.Resolved = resolved;
 		_who = AddChild<Sandbox.UI.Panel>( "ranks-who" );
-		AddChild( new Sandbox.UI.Label( "Permission" ) ).AddClass( "ranks-field-title" );
+		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Permission" ) ) ).AddClass( "ranks-field-title" );
 		_key = AddChild( new SuperuserSuggestField( "admin.players.ban" ) );
 		_key.KeepText = true;
 		System.Action<string> keys = text => { _asked = text; _keysStamp = -1; _version = -1; };
@@ -41,7 +41,7 @@ public sealed class SuperuserRanksCheck : Sandbox.UI.Panel
 		System.Action<string> entered = text => { _permission = text; Check(); };
 		_key.Entered = entered;
 		System.Action check = Check;
-		var button = AddChild( new SuperuserButton( "Check", "primary", check ) );
+		var button = AddChild( new SuperuserButton( SuperuserLocale.Text( "Check" ), "primary", check ) );
 		button.Tooltip = "/explain <player> <permission>";
 		_answer = AddChild( new Sandbox.UI.Label( "" ) );
 		_answer.AddClass( "ranks-answer" );
@@ -114,11 +114,11 @@ public sealed class SuperuserRanksCheck : Sandbox.UI.Panel
 	void Check()
 	{
 		var permission = _permission != "" ? _permission : (_key.Text ?? "").Trim().ToLowerInvariant();
-		if ( !SuperuserSteamId.IsValid( _steamId ) ) { Answer( "Pick a player first.", "error" ); return; }
-		if ( !SuperuserKey.IsValid( permission ) ) { Answer( "Pick a permission first.", "error" ); return; }
+		if ( !SuperuserSteamId.IsValid( _steamId ) ) { Answer( SuperuserLocale.Text( "Pick a player first." ), "error" ); return; }
+		if ( !SuperuserKey.IsValid( permission ) ) { Answer( SuperuserLocale.Text( "Pick a permission first." ), "error" ); return; }
 		_request = SuperuserMenuSections.Run( this, "explain " + _steamId + " " + permission );
 		_permission = "";
-		Answer( _request == 0 ? "Couldn't send request." : "Checking...", _request == 0 ? "error" : "muted" );
+		Answer( SuperuserLocale.Text( _request == 0 ? "Couldn't send request." : "Checking..." ), _request == 0 ? "error" : "muted" );
 	}
 
 	void Answer( string text, string tone )

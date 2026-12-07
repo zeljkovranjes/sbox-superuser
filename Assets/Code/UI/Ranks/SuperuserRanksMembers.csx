@@ -26,20 +26,20 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		_context = context;
 		AddClass( "ranks-members" );
 		var bar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_search = SuperuserRanksUi.Search( bar, "Search members" );
+		_search = SuperuserRanksUi.Search( bar, SuperuserLocale.Text( "Search members" ) );
 		System.Action add = () => { SuperuserRanksGrant.Open( this, _context, _rank.Id, null ); };
-		_add = bar.AddChild( new SuperuserButton( "Add player", "secondary", add ) );
+		_add = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Add player" ), "secondary", add ) );
 		System.Action length = () => { ChangeLength( _list.Table.Selected ); };
-		_length = bar.AddChild( new SuperuserButton( "Length", "ghost", length ) );
+		_length = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Length" ), "ghost", length ) );
 		System.Action remove = () => { Remove( _list.Table.Selected ); };
-		_remove = bar.AddChild( new SuperuserButton( "Remove", "ghost destructive", remove ) );
-		_note = AddChild( new Sandbox.UI.Label( "Everyone without a rank is a player: give a rank from that rank's members." ) );
+		_remove = bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Remove" ), "ghost destructive", remove ) );
+		_note = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Everyone without a rank is a player: give a rank from that rank's members." ) ) );
 		_note.AddClass( "ranks-note" );
 		_list = AddChild( new SuperuserRanksPaged() );
 		var table = _list.Table;
-		table.AddPlayerColumn( "Player", 0f, false );
-		table.AddColumn( "Steam ID", 150f, false, false );
-		table.SetQuiet( table.AddColumn( "Rank ends", 130f, false, false ) );
+		table.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 0f, false );
+		table.AddColumn( SuperuserLocale.Text( "Steam ID" ), 150f, false, false );
+		table.SetQuiet( table.AddColumn( SuperuserLocale.Text( "Rank ends" ), 130f, false, false ) );
 		System.Func<object, SuperuserTableRow> make = Row;
 		_list.MakeRow = make;
 		System.Action<string> selected = key => { Buttons(); };
@@ -60,7 +60,7 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		_note.SetClass( "hidden", !everyone );
 		_list.SetClass( "hidden", everyone );
 		_add.SetClass( "hidden", everyone || _refusal != "" );
-		_list.Table.Empty = "Nobody has this rank yet";
+		_list.Table.Empty = SuperuserLocale.Text( "Nobody has this rank yet" );
 		_typed = _search.Text ?? "";
 		if ( !everyone ) _list.Ask( "members", rank.Id, _typed, 0 );
 		Buttons();
@@ -73,7 +73,7 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		var row = new SuperuserTableRow();
 		row.Key = member.SteamId;
 		// The Steam ID has its own column: a player never seen is said to be unknown, not named twice by number
-		row.Cells.Add( member.Name != "" ? member.Name : "Unknown player" );
+		row.Cells.Add( member.Name != "" ? member.Name : SuperuserLocale.Text( "Unknown player" ) );
 		row.Cells.Add( member.SteamId );
 		row.Cells.Add( SuperuserRanksRules.Until( member.ExpiresTicks ) );
 		row.SteamIds.Add( member.SteamId );
@@ -90,8 +90,8 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		var may = _refusal == "" && _rank is not null && _rank.Id != SuperuserRanksRules.Player;
 		_remove.SetClass( "hidden", !may );
 		_length.SetClass( "hidden", !may );
-		_remove.SetEnabled( picked, "Pick a member first." );
-		_length.SetEnabled( picked, "Pick a member first." );
+		_remove.SetEnabled( picked, SuperuserLocale.Text( "Pick a member first." ) );
+		_length.SetEnabled( picked, SuperuserLocale.Text( "Pick a member first." ) );
 		if ( !picked ) return;
 		_remove.Tooltip = "Takes the rank away (they become a player).\n/rank <player> player";
 		_length.Tooltip = "How long they keep it: for good, or until a time.\n/rank <player> <rank> <length>";
@@ -105,11 +105,11 @@ public sealed class SuperuserRanksMembers : Sandbox.UI.Panel
 		menu.AddPlayerHeading( steamId, SuperuserRanksRules.Name( member ) );
 		var may = _refusal == "";
 		System.Action open = () => { SuperuserMenuSections.Go( this, "players", steamId ); };
-		menu.Add( "person", "Open profile", "", true, "", open );
+		menu.Add( "person", SuperuserLocale.Text( "Open profile" ), "", true, "", open );
 		System.Action length = () => { ChangeLength( steamId ); };
-		menu.Add( "timer", "Change length", "/rank " + steamId + " " + _rank.Id + " <length>", may, _refusal, length );
+		menu.Add( "timer", SuperuserLocale.Text( "Change length" ), "/rank " + steamId + " " + _rank.Id + " <length>", may, _refusal, length );
 		System.Action remove = () => { Remove( steamId ); };
-		menu.Add( "remove", "Remove from rank", "/rank " + steamId + " player", may, _refusal, remove );
+		menu.Add( "remove", SuperuserLocale.Text( "Remove from rank" ), "/rank " + steamId + " player", may, _refusal, remove );
 	}
 
 	void ChangeLength( string steamId )

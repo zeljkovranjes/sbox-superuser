@@ -66,7 +66,7 @@ public sealed class SuperuserPlayerList : Sandbox.UI.Panel
 		if ( page is null || page.Stamp == _stamp && _stamp >= 0 ) return;
 		if ( page.State == "pending" )
 		{
-			if ( _stamp < 0 ) Quiet( "Loading" );
+			if ( _stamp < 0 ) Quiet( SuperuserLocale.Text( "Loading" ) );
 			return;
 		}
 		_stamp = page.Stamp;

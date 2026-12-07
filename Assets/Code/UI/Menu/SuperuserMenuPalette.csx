@@ -17,6 +17,7 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 	int _candidatesVersion = -1;
 	List<SuperuserCommandDescriptor> _catalog = new List<SuperuserCommandDescriptor>();
 	int _catalogVersion = -1;
+	int _catalogLocale = -1;
 
 	/// <summary>Opens the palette over <paramref name="root"/> with the field focused.</summary>
 	public static void Open( SuperuserMenuRoot root )
@@ -48,12 +49,12 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		_hint = AddChild( new Sandbox.UI.Label( "" ) );
 		_hint.AddClass( "palette-hint" );
 		ShowHint( "" );
-		_field = AddChild( new SuperuserSuggestField( "Go to a section, player, command or setting" ) );
+		_field = AddChild( new SuperuserSuggestField( SuperuserLocale.Text( "Go to a section, player, command or setting" ) ) );
 		// Command text only in tooltips (UI rule)
-		_field.Tooltip = "Start with / to run a command: /kick, /ban …";
+		_field.Tooltip = SuperuserLocale.Text( "Start with / to run a command: /kick, /ban …" );
 		_field.AddClass( "palette-field" );
 		_field.Limit( 256 );
-		_field.Empty = "Nothing matches.";
+		_field.Empty = SuperuserLocale.Text( "Nothing matches" );
 		System.Action<string> asked = Ask;
 		_field.Asked = asked;
 		System.Action<SuperuserSuggestion> picked = Pick;
@@ -66,7 +67,7 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 
 	void ShowHint( string text )
 	{
-		_hint.Text = text != "" ? text : "↑ ↓ to choose, Enter to pick, Esc to close";
+		_hint.Text = text != "" ? text : SuperuserLocale.Text( "↑ ↓ to choose, Enter to pick, Esc to close" );
 	}
 
 	// The field asks for its text (trimmed); a command line is read untrimmed, so "kick " completes the next argument
@@ -100,10 +101,11 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 	void CompleteLine( string line, SuperuserMenuData data, List<SuperuserSuggestion> items )
 	{
 		var result = SuperuserCompletion.Suggest( line, line.Length, Catalog( data ), Candidates( data ) );
-		var usage = result.Hint != "" ? "/" + result.Hint : "Type a command; Enter runs it";
+		var usage = result.Hint != "" ? "/" + result.Hint : SuperuserLocale.Text( "Type a command; Enter runs it" );
 		ShowHint( result.ArgumentHint != "" ? usage + "    " + result.ArgumentHint : usage );
 		var before = line.Substring( 0, Math.Clamp( result.ReplaceStart, 0, line.Length ) );
 		var menuKey = result.ArgumentIndex == 1 && SuperuserMenuCommand.IsMenuLine( line );
+		var language = result.ArgumentIndex == 0 && SuperuserLocale.IsEnabled() && SuperuserLocalizationCommand.IsLanguageLine( line );
 		for ( int i = 0; i < result.Suggestions.Count && i < SuperuserCompletion.MaximumSuggestions; i++ )
 		{
 			var item = new SuperuserSuggestion();
@@ -111,7 +113,9 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 			item.Name = result.Suggestions[i];
 			item.Key = before + result.Suggestions[i];
 			item.Icon = result.ArgumentIndex < 0 ? "code" : "chevron-right";
-			item.Sub = result.ArgumentIndex < 0 ? Description( data, result.Suggestions[i] ) : menuKey ? SuperuserMenuCommand.KeyHint( result.Suggestions[i] ) : "";
+			item.Sub = result.ArgumentIndex < 0 ? Description( data, result.Suggestions[i] )
+				: menuKey ? SuperuserMenuCommand.KeyHint( result.Suggestions[i] )
+				: language ? SuperuserLocalizationCommand.LanguageHint( result.Suggestions[i] ) : "";
 			items.Add( item );
 		}
 	}
@@ -127,10 +131,13 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 	List<SuperuserCommandDescriptor> Catalog( SuperuserMenuData data )
 	{
 		var version = data.Version();
-		if ( version != _catalogVersion )
+		var locale = SuperuserLocale.Version();
+		if ( version != _catalogVersion || locale != _catalogLocale )
 		{
 			_catalogVersion = version;
+			_catalogLocale = locale;
 			SuperuserMenuCommand.FillCatalog( data, _catalog );
+			if ( SuperuserLocale.IsEnabled() ) SuperuserLocalizationCommand.FillCatalog( data, _catalog );
 		}
 		return _catalog;
 	}
@@ -157,7 +164,7 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 			if ( !slots[i].Allowed ) continue;
 			var title = slots[i].Section.Title() ?? slots[i].Id;
 			if ( !Matches( title, typed ) ) continue;
-			items.Add( Item( "section", slots[i].Id, title, "Section", slots[i].Section.Icon() ) );
+			items.Add( Item( "section", slots[i].Id, title, SuperuserLocale.Text( "Section" ), slots[i].Section.Icon() ) );
 			sections++;
 		}
 		if ( typed == "" ) return;
@@ -202,8 +209,9 @@ public sealed class SuperuserMenuPalette : Sandbox.UI.Panel
 		for ( int i = 0; i < settings.Count && found < MostPerKind; i++ )
 		{
 			var setting = settings[i];
-			if ( !Matches( setting.Title, typed ) && !Matches( setting.Key, typed ) ) continue;
-			items.Add( Item( "setting:" + setting.Section, setting.Key, setting.Title, setting.Group + "   " + setting.Value, "settings" ) );
+			var title = SuperuserLocale.Text( setting.Title );
+			if ( !Matches( title, typed ) && !Matches( setting.Title, typed ) && !Matches( setting.Key, typed ) ) continue;
+			items.Add( Item( "setting:" + setting.Section, setting.Key, title, SuperuserLocale.Text( setting.Group ) + "   " + setting.Value, "settings" ) );
 			found++;
 		}
 	}

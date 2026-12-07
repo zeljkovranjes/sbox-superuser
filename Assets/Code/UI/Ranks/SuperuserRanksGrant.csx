@@ -60,16 +60,16 @@ public sealed class SuperuserRanksGrant : Sandbox.UI.Panel
 		_problem = AddChild( new Sandbox.UI.Label( "" ) );
 		_problem.AddClass( "ranks-problem" );
 		System.Action cancel = modal.Close;
-		modal.AddAction( "Cancel", "secondary", cancel );
+		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
 		System.Action send = Send;
-		var label = member is not null && rankId != "" ? "Save" : "Give rank";
+		var label = SuperuserLocale.Text( member is not null && rankId != "" ? "Save" : "Give rank" );
 		modal.AddAction( label, "primary", send ).Tooltip = "/rank <player> <rank> [length]";
 	}
 
 	void AddPicker()
 	{
-		Field( "Player" );
-		_picker = AddChild( new SuperuserUserPicker( "Name or Steam ID" ) );
+		Field( SuperuserLocale.Text( "Player" ) );
+		_picker = AddChild( new SuperuserUserPicker( SuperuserLocale.Text( "Name or Steam ID" ) ) );
 		System.Action<string> asked = text => { _asked = text; _foundStamp = -1; _seen = -1; };
 		_picker.Asked = asked;
 		System.Action<SuperuserUserSuggestion> picked = user => { Chosen( user.SteamId, user.Name ); };
@@ -128,7 +128,7 @@ public sealed class SuperuserRanksGrant : Sandbox.UI.Panel
 		_who.DeleteChildren( true );
 		_who.AddChild( new SuperuserAvatar() ).Show( steamId );
 		_who.AddChild( new Sandbox.UI.Label( name ) ).AddClass( "player-name" );
-		_whoRank = _who.AddChild( new Sandbox.UI.Label( "Asking for their rank" ) );
+		_whoRank = _who.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Asking for their rank" ) ) );
 		_whoRank.AddClass( "ranks-who-rank" );
 		if ( _picker is not null ) _picker.Text = "";
 	}
@@ -149,7 +149,7 @@ public sealed class SuperuserRanksGrant : Sandbox.UI.Panel
 			_member = new SuperuserMenuRankMember();
 			_member.SteamId = _steamId;
 		}
-		_whoRank.Text = _member.Rank == SuperuserRanksRules.Player ? "No rank" : _context.Title( _member.Rank ) + ", " + SuperuserRanksRules.Until( _member.ExpiresTicks ).ToLowerInvariant();
+		_whoRank.Text = _member.Rank == SuperuserRanksRules.Player ? SuperuserLocale.Text( "No rank" ) : _context.Title( _member.Rank ) + ", " + SuperuserRanksRules.Until( _member.ExpiresTicks ).ToLowerInvariant();
 		if ( _rankChoice is not null ) _rankChoice.Set( _member.Rank, false );
 	}
 
@@ -161,7 +161,7 @@ public sealed class SuperuserRanksGrant : Sandbox.UI.Panel
 	// The ranks this admin may give, highest first, and "No rank"
 	void AddRankChoice()
 	{
-		Field( "Rank" );
+		Field( SuperuserLocale.Text( "Rank" ) );
 		_rankChoice = AddChild( new SuperuserDropdown() );
 		var ranks = _context.Ranks;
 		for ( int i = 0; i < ranks.Count; i++ )
@@ -169,13 +169,13 @@ public sealed class SuperuserRanksGrant : Sandbox.UI.Panel
 			if ( ranks[i].Id == SuperuserRanksRules.Player || SuperuserRanksRules.AssignRefusal( _context.Data, ranks[i] ) != "" ) continue;
 			_rankChoice.Add( ranks[i].Id, SuperuserRanksRules.Title( ranks[i] ) );
 		}
-		_rankChoice.Add( SuperuserRanksRules.Player, "No rank" );
+		_rankChoice.Add( SuperuserRanksRules.Player, SuperuserLocale.Text( "No rank" ) );
 		_rankChoice.Set( SuperuserRanksRules.Player, false );
 	}
 
 	void AddLength()
 	{
-		Field( "Length" );
+		Field( SuperuserLocale.Text( "Length" ) );
 		_lengths = AddChild( new SuperuserSegmented() );
 		SuperuserRanksUi.AddLengths( _lengths );
 		_lengths.Set( "", false );
@@ -201,7 +201,7 @@ public sealed class SuperuserRanksGrant : Sandbox.UI.Panel
 	{
 		var rank = _rankChoice is null ? _rank : _rankChoice.Value;
 		var length = Length();
-		if ( !SuperuserSteamId.IsValid( _steamId ) ) { _problem.Text = "Pick a player first."; return; }
+		if ( !SuperuserSteamId.IsValid( _steamId ) ) { _problem.Text = SuperuserLocale.Text( "Pick a player first." ); return; }
 		if ( _member is null ) { _problem.Text = "Still asking the server for their rank."; return; }
 		if ( length is null ) { _problem.Text = "That isn't a length: use a number and m, h, d or w (30m, 12h, 3d)."; return; }
 		if ( rank == SuperuserRanksRules.Player ) length = "";

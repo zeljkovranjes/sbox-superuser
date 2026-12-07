@@ -76,7 +76,7 @@ public sealed class SuperuserRanksPaged : Sandbox.UI.Panel
 	{
 		var failed = _page.State == "failed";
 		var waiting = _page.State == "pending";
-		_state.Text = failed ? (_page.Problem != "" ? _page.Problem : "The server couldn't send this list.") : "Loading";
+		_state.Text = failed ? (_page.Problem != "" ? _page.Problem : SuperuserLocale.Text( "The server couldn't send this list." )) : SuperuserLocale.Text( "Loading" );
 		_state.SetClass( "hidden", !failed && !(waiting && _rows.Count == 0) );
 		_state.SetClass( "error", failed );
 		if ( waiting ) return;

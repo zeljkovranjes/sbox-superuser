@@ -15,25 +15,25 @@ public static class SuperuserLogsStore
 		var data = SuperuserMenuSections.Data( anyPanel );
 		if ( !data.IsOwner() ) return;
 		var store = data.AuditStore();
-		var modal = SuperuserModal.Open( anyPanel, "m", "Audit log", "Kept on the server" );
+		var modal = SuperuserModal.Open( anyPanel, "m", SuperuserLocale.Text( "Audit log" ), SuperuserLocale.Text( "Kept on the server" ) );
 		modal.StyleSheet.Load( StyleSheetPath );
 		Retention( modal, anyPanel, store );
 		var range = Export( modal, store );
 		System.Action close = modal.Close;
-		modal.AddAction( "Close", "secondary", close );
+		modal.AddAction( SuperuserLocale.Text( "Close" ), "secondary", close );
 		System.Action export = () =>
 		{
 			SuperuserMenuSections.Change( anyPanel, "audit export " + range.Value, "", "" );
 			modal.Close();
 		};
-		modal.AddAction( "Export", "primary", export ).Tooltip = "/audit export";
+		modal.AddAction( SuperuserLocale.Text( "Export" ), "primary", export ).Tooltip = "/audit export";
 	}
 
 	static void Retention( SuperuserModal modal, Sandbox.UI.Panel anyPanel, SuperuserMenuAuditStore store )
 	{
 		var section = modal.Body.AddChild( new SuperuserPropertySection( "Retention", true ) );
-		var row = section.Add( new SuperuserPropertyRow( "Keep for", "days" ) );
-		row.SetTip( "Days older than this are deleted at the next daily cleanup." );
+		var row = section.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Keep for" ), "days" ) );
+		row.SetTip( SuperuserLocale.Text( "Days older than this are deleted at the next daily cleanup." ) );
 		var days = row.AddDropdown();
 		days.Mono = true;
 		var current = store.RetentionDays.ToString();
@@ -51,14 +51,14 @@ public static class SuperuserLogsStore
 	static SuperuserDropdown Export( SuperuserModal modal, SuperuserMenuAuditStore store )
 	{
 		var section = modal.Body.AddChild( new SuperuserPropertySection( "Export", true ) );
-		var row = section.Add( new SuperuserPropertyRow( "Range", "range" ) );
-		row.SetTip( "Writes the entries as JSON to the server's data folder (superuser/exports)." );
+		var row = section.Add( new SuperuserPropertyRow( SuperuserLocale.Text( "Range" ), "range" ) );
+		row.SetTip( SuperuserLocale.Text( "Writes the entries as JSON to the server's data folder (superuser/exports)." ) );
 		var range = row.AddDropdown();
 		range.Mono = true;
-		range.Add( "24h", "Last 24 hours" );
-		range.Add( "7d", "Last 7 days" );
-		range.Add( "30d", "Last 30 days" );
-		range.Add( "all", "Everything kept" );
+		range.Add( "24h", SuperuserLocale.Text( "Last 24 hours" ) );
+		range.Add( "7d", SuperuserLocale.Text( "Last 7 days" ) );
+		range.Add( "30d", SuperuserLocale.Text( "Last 30 days" ) );
+		range.Add( "all", SuperuserLocale.Text( "Everything kept" ) );
 		range.Default = "7d";
 		range.Set( "7d", false );
 		if ( store.LastExport != "" )

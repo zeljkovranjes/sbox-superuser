@@ -57,7 +57,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 	bool _menuOpen = true;
 
 	public override string Id() => "bans";
-	public override string Title() => "Bans";
+	public override string Title() => SuperuserLocale.Text( "Bans" );
 	public override string Icon() => "ban";
 	public override int Order() => 20;
 	public override string Permission() => SuperuserPermissions.Ban + "|" + SuperuserPermissions.Unban + "|" + SuperuserPermissions.UnbanOwn + "|"
@@ -72,11 +72,11 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		body.StyleSheet.Load( StyleSheetPath );
 		BuildTools( body.AddChild<Sandbox.UI.Panel>( "bans-tools" ) );
 		_table = body.AddChild( new SuperuserTable() );
-		_table.AddPlayerColumn( "Player", 200f, false );
-		_table.AddIconColumn( "Kind", 48f, false );
-		_table.AddColumn( "Reason", 0f, false, false );
-		_table.AddPlayerColumn( "By", 140f, false );
-		_table.AddColumn( "Time left", 116f, false, true );
+		_table.AddPlayerColumn( SuperuserLocale.Text( "Player" ), 200f, false );
+		_table.AddIconColumn( SuperuserLocale.Text( "Kind" ), 48f, false );
+		_table.AddColumn( SuperuserLocale.Text( "Reason" ), 0f, false, false );
+		_table.AddPlayerColumn( SuperuserLocale.Text( "By" ), 140f, false );
+		_table.AddColumn( SuperuserLocale.Text( "Time left" ), 116f, false, true );
 		_table.SetQuiet( ColumnKind );
 		_table.SetQuiet( ColumnLeft );
 		System.Action<string> selected = key => { ShowDetail(); };
@@ -112,12 +112,12 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		SuperuserIcons.Add( field, "search" );
 		_search = field.AddChild( new SuperuserTextField() );
 		_search.AddClass( "superuser-search" );
-		_search.Placeholder = "Search name, Steam ID, ID, reason or issuer";
+		_search.Placeholder = SuperuserLocale.Text( "Search name, Steam ID, ID, reason or issuer" );
 		_kind = tools.AddChild( new SuperuserSegmented() );
 		_kind.AddClass( "bans-kind" );
-		_kind.Add( "", "All", "", "Bans and gags" );
-		_kind.Add( "ban", "Bans", "ban", "Can't join the server" );
-		_kind.Add( "gag", "Gags", "mic-off", "Can't use voice chat" );
+		_kind.Add( "", SuperuserLocale.Text( "All" ), "", SuperuserLocale.Text( "Bans and gags" ) );
+		_kind.Add( "ban", SuperuserLocale.Text( "Bans" ), "ban", SuperuserLocale.Text( "Can't join the server" ) );
+		_kind.Add( "gag", SuperuserLocale.Text( "Gags" ), "mic-off", SuperuserLocale.Text( "Can't use voice chat" ) );
 		_kind.Set( SuperuserUiMemory.Get( KindMemory, "" ), false );
 		System.Action<string> kind = value =>
 		{
@@ -269,7 +269,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		if ( pending )
 		{
 			if ( _waitingSince < 0f ) _waitingSince = RealTime.Now;
-			if ( _shown.Count == 0 ) _table.Empty = "Loading…";
+			if ( _shown.Count == 0 ) _table.Empty = SuperuserLocale.Text( "Loading…" );
 			return;
 		}
 		_waitingSince = -1f;
@@ -322,11 +322,11 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 
 	string Empty()
 	{
-		if ( !SeesAny() ) return "You can't see bans or gags.";
-		if ( _query.Search != "" ) return "No bans or gags match.";
-		if ( _query.Key == "ban" ) return "No one is banned.";
-		if ( _query.Key == "gag" ) return "No one is gagged.";
-		return "No one is banned or gagged.";
+		if ( !SeesAny() ) return SuperuserLocale.Text( "You can't see bans or gags." );
+		if ( _query.Search != "" ) return SuperuserLocale.Text( "No bans or gags match." );
+		if ( _query.Key == "ban" ) return SuperuserLocale.Text( "No one is banned." );
+		if ( _query.Key == "gag" ) return SuperuserLocale.Text( "No one is gagged." );
+		return SuperuserLocale.Text( "No one is banned or gagged." );
 	}
 
 	bool SeesAny() => _data.Has( SuperuserPermissions.Ban ) || _data.Has( SuperuserPermissions.Unban ) || _data.Has( SuperuserPermissions.UnbanOwn )
@@ -360,7 +360,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		row.Cells[ColumnBy] = By( restriction );
 		row.SteamIds[ColumnBy] = restriction.ActorSteamId;
 		row.Tips[ColumnBy] = "Issued " + SuperuserLogsTime.Exact( restriction.CreatedTicks );
-		row.Tips[ColumnLeft] = restriction.ExpiresTicks == 0 ? "Never ends" : "Ends " + SuperuserLogsTime.Exact( restriction.ExpiresTicks );
+		row.Tips[ColumnLeft] = restriction.ExpiresTicks == 0 ? SuperuserLocale.Text( "Never ends" ) : "Ends " + SuperuserLogsTime.Exact( restriction.ExpiresTicks );
 		var step = restriction.ExpiresTicks == 0 ? -1L : SuperuserLogsTime.LeftStep( SuperuserLogsTime.SecondsUntil( restriction.ExpiresTicks, now ) );
 		_steps.Add( step );
 		Timed( row, restriction, now );
@@ -371,16 +371,16 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 	{
 		var lifting = _liftIds.Contains( restriction.Id );
 		row.Tones[ColumnLeft] = lifting ? "warn" : "";
-		row.Cells[ColumnLeft] = lifting ? "Lifting…" : LeftText( restriction, now );
+		row.Cells[ColumnLeft] = lifting ? SuperuserLocale.Text( "Lifting…" ) : LeftText( restriction, now );
 		var what = restriction.Kind == "ban" ? (restriction.Ip ? "IP banned: " : "Banned: ") : "Gagged: ";
 		var left = restriction.ExpiresTicks == 0 ? "permanent" : LeftText( restriction, now ) + " left";
 		row.Tips[ColumnKind] = what + left + ", by " + By( restriction );
 	}
 
-	static string By( SuperuserMenuRestriction restriction ) => restriction.ActorName != "" ? restriction.ActorName : "Server";
+	static string By( SuperuserMenuRestriction restriction ) => restriction.ActorName != "" ? restriction.ActorName : SuperuserLocale.Text( "Server" );
 
 	static string LeftText( SuperuserMenuRestriction restriction, long now )
-		=> restriction.ExpiresTicks == 0 ? "Permanent" : SuperuserLogsTime.Left( SuperuserLogsTime.SecondsUntil( restriction.ExpiresTicks, now ) );
+		=> restriction.ExpiresTicks == 0 ? SuperuserLocale.Text( "Permanent" ) : SuperuserLogsTime.Left( SuperuserLogsTime.SecondsUntil( restriction.ExpiresTicks, now ) );
 
 	// Twice a second: each time left on the visible page that would now read differently gets its new text; one that
 	// ran out asks the host for the page again
@@ -481,14 +481,14 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		menu.AddPlayerHeading( restriction.SteamId, name );
 		var refusal = LiftRefusal( restriction );
 		System.Action lift = () => { Lift( restriction, "" ); };
-		menu.Add( "unlock", restriction.Kind == "ban" ? "Lift ban" : "Ungag", "/" + SuperuserBansLines.Lift( restriction, "" ),
-			refusal == "" && !_liftIds.Contains( restriction.Id ), refusal != "" ? refusal : "Already being lifted", lift );
+		menu.Add( "unlock", SuperuserLocale.Text( restriction.Kind == "ban" ? "Lift ban" : "Ungag" ), "/" + SuperuserBansLines.Lift( restriction, "" ),
+			refusal == "" && !_liftIds.Contains( restriction.Id ), refusal != "" ? refusal : SuperuserLocale.Text( "Already being lifted" ), lift );
 		menu.AddSeparator();
 		var steamId = restriction.SteamId;
 		System.Action player = () => { OpenPlayer( id ); };
-		menu.Add( "person", "Open player", "", true, "", player );
+		menu.Add( "person", SuperuserLocale.Text( "Open player" ), "", true, "", player );
 		System.Action logs = () => { SuperuserMenuSections.Go( _body, "logs", steamId ); };
-		menu.Add( "search", "Show in logs", "", true, "", logs );
+		menu.Add( "search", SuperuserLocale.Text( "Show in logs" ), "", true, "", logs );
 	}
 
 	void OpenPlayer( string id )

@@ -16,7 +16,7 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 		AddChild<Sandbox.UI.Panel>( "rail-spacer" );
 		var search = AddChild<Sandbox.UI.Panel>( "rail-entry rail-search" );
 		SuperuserIcons.Add( search, "search" ).AddClass( "rail-icon" );
-		SuperuserText.Clip( search.AddChild( new Sandbox.UI.Label( "Search" ) ) ).AddClass( "rail-name" );
+		SuperuserText.Clip( search.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Search" ) ) ) ).AddClass( "rail-name" );
 		search.AddChild( new Sandbox.UI.Label( "Ctrl+K" ) ).AddClass( "rail-key" );
 		System.Action palette = () =>
 		{
@@ -63,7 +63,7 @@ public sealed class SuperuserMenuRail : Sandbox.UI.Panel
 			entry.SetClass( "hidden", !slots[i].Allowed );
 			entry.SetClass( "current", !popped && slots[i].Id == current );
 			entry.SetClass( "popped", popped );
-			entry.Tooltip = popped ? "In its own window: click to bring it to the front" : "";
+			entry.Tooltip = popped ? SuperuserLocale.Text( "In its own window: click to bring it to the front" ) : "";
 		}
 	}
 }

@@ -32,16 +32,17 @@ public sealed class SuperuserPropertySection : Sandbox.UI.Panel
 	public SuperuserPropertySection( string title, bool open )
 	{
 		Title = title;
-		_searchText = title.ToLowerInvariant();
+		var display = SuperuserLocale.Text( title );
+		_searchText = (display + " " + title).ToLowerInvariant();
 		AddClass( "superuser-section" );
 		SetClass( "open", SuperuserUiMemory.GetFlag( MemoryKey(), open ) );
 
 		_header = AddChild<Sandbox.UI.Panel>( "section-header" );
 		var header = _header;
 		SuperuserIcons.Add( header, "chevron-right" ).AddClass( "section-chevron" );
-		header.AddChild( new Sandbox.UI.Label( title ) ).AddClass( "section-title" );
+		header.AddChild( new Sandbox.UI.Label( display ) ).AddClass( "section-title" );
 		System.Action reset = ResetAll;
-		_reset = header.AddChild( new SuperuserIconButton( "reset", "Reset " + title, "", reset ) );
+		_reset = header.AddChild( new SuperuserIconButton( "reset", SuperuserLocale.Format( "Reset {0}", display ), "", reset ) );
 		_reset.AddClass( "section-reset" );
 		_count = header.AddChild( new Sandbox.UI.Label( "" ) );
 		_count.AddClass( "section-count" );

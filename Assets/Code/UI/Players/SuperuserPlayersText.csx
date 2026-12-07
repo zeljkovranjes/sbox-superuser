@@ -54,11 +54,11 @@ public static class SuperuserPlayersText
 	{
 		switch ( preset )
 		{
-			case "30m": return "30 min";
-			case "2h": return "2 hours";
-			case "1d": return "1 day";
-			case "7d": return "7 days";
-			case "perm": return "Permanent";
+			case "30m": return SuperuserLocale.Text( "30 min" );
+			case "2h": return SuperuserLocale.Text( "2 hours" );
+			case "1d": return SuperuserLocale.Text( "1 day" );
+			case "7d": return SuperuserLocale.Text( "7 days" );
+			case "perm": return SuperuserLocale.Text( "Permanent" );
 		}
 		return preset ?? "";
 	}
@@ -68,11 +68,11 @@ public static class SuperuserPlayersText
 	{
 		switch ( kind )
 		{
-			case "ban": return "Ban";
-			case "gag": return "Gag";
-			case "warn": return "Warning";
-			case "note": return "Note";
-			case "kick": return "Kick";
+			case "ban": return SuperuserLocale.Text( "Ban" );
+			case "gag": return SuperuserLocale.Text( "Gag" );
+			case "warn": return SuperuserLocale.Text( "Warning" );
+			case "note": return SuperuserLocale.Text( "Note" );
+			case "kick": return SuperuserLocale.Text( "Kick" );
 		}
 		return kind ?? "";
 	}
@@ -109,16 +109,16 @@ public static class SuperuserPlayersText
 	{
 		switch ( action )
 		{
-			case "kick": return "Kick";
-			case "gag": return "Gag";
-			case "ungag": return "Ungag";
-			case "warn": return "Warn";
-			case "ban": return "Ban";
-			case "banip": return "IP ban";
-			case "unban": return "Unban";
-			case "note": return "Add note";
-			case "screenshot": return "Screenshot";
-			case "screenshots": return "Screenshots";
+			case "kick": return SuperuserLocale.Text( "Kick" );
+			case "gag": return SuperuserLocale.Text( "Gag" );
+			case "ungag": return SuperuserLocale.Text( "Ungag" );
+			case "warn": return SuperuserLocale.Text( "Warn" );
+			case "ban": return SuperuserLocale.Text( "Ban" );
+			case "banip": return SuperuserLocale.Text( "IP ban" );
+			case "unban": return SuperuserLocale.Text( "Unban" );
+			case "note": return SuperuserLocale.Text( "Add note" );
+			case "screenshot": return SuperuserLocale.Text( "Screenshot" );
+			case "screenshots": return SuperuserLocale.Text( "Screenshots" );
 		}
 		return action ?? "";
 	}

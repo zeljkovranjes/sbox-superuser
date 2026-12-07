@@ -67,26 +67,26 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		_shortId = names.AddChild( new Sandbox.UI.Label( "" ) );
 		_shortId.AddClass( "bans-detail-short" );
 		_shortId.AddClass( "hidden" );
-		_ip = names.AddChild( new Sandbox.UI.Label( "IP" ) );
+		_ip = names.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "IP" ) ) );
 		_ip.AddClass( "bans-detail-badge" );
 		_ip.AddClass( "hidden" );
-		_ip.Tooltip = "IP ban: also keeps out players joining from their network address.";
+		_ip.Tooltip = SuperuserLocale.Text( "IP ban: also keeps out players joining from their network address." );
 		_ip.TooltipClass = "superuser-tooltip";
 		var actions = top.AddChild<Sandbox.UI.Panel>( "bans-detail-actions" );
 		_why = actions.AddChild( new SuperuserTextField() );
 		_why.AddClass( "superuser-field" );
 		_why.AddClass( "bans-detail-why" );
-		_why.Placeholder = "Reason (optional)";
+		_why.Placeholder = SuperuserLocale.Text( "Reason (optional)" );
 		System.Func<string, bool> keys = Typed;
 		_why.Keys = keys;
 		System.Action lift = Pressed;
-		_lift = actions.AddChild( new SuperuserButton( "Lift ban", "secondary", lift ) );
+		_lift = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Lift ban" ), "secondary", lift ) );
 		System.Action open = () =>
 		{
 			var told = Open;
 			if ( told is not null ) told();
 		};
-		actions.AddChild( new SuperuserButton( "Open player", "ghost", open ) );
+		actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Open player" ), "ghost", open ) );
 	}
 
 	void BuildEdits()
@@ -112,25 +112,25 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		_amendRow.AddClass( "hidden" );
 		_amendField = _amendRow.AddChild( new SuperuserSegmented() );
 		_amendField.AddClass( "bans-detail-amend-field" );
-		_amendField.Add( "reason", "Reason", "", "Change the reason" );
-		_amendField.Add( "length", "Length", "", "Change the length from when it was issued" );
+		_amendField.Add( "reason", SuperuserLocale.Text( "Reason" ), "", SuperuserLocale.Text( "Change the reason" ) );
+		_amendField.Add( "length", SuperuserLocale.Text( "Length" ), "", SuperuserLocale.Text( "Change the length from when it was issued" ) );
 		_amendField.Set( "reason", false );
 		System.Action<string> fieldChanged = AmendFieldChanged;
 		_amendField.Changed = fieldChanged;
 		_amendValue = _amendRow.AddChild( new SuperuserTextField() );
 		_amendValue.AddClass( "superuser-field" );
 		_amendValue.AddClass( "bans-detail-amend-value" );
-		_amendValue.Placeholder = "New reason";
+		_amendValue.Placeholder = SuperuserLocale.Text( "New reason" );
 		_amendValue.MaxLength = SuperuserModerationRecord.MaximumReasonLength;
 		System.Func<string, bool> amendKeys = AmendTyped;
 		_amendValue.Keys = amendKeys;
 		System.Action amend = AmendPressed;
-		_amend = _amendRow.AddChild( new SuperuserButton( "Amend", "secondary", amend ) );
+		_amend = _amendRow.AddChild( new SuperuserButton( SuperuserLocale.Text( "Amend" ), "secondary", amend ) );
 	}
 
 	void AmendFieldChanged( string value )
 	{
-		_amendValue.Placeholder = value == "length" ? "New length (30m, 2h, 7d, perm)" : "New reason";
+		_amendValue.Placeholder = SuperuserLocale.Text( value == "length" ? "New length (30m, 2h, 7d, perm)" : "New reason" );
 		_amendValue.RemoveClass( "invalid" );
 		if ( _shown is not null ) _amend.Tooltip = "/" + SuperuserBansLines.Amend( _shown, value, "<value>" );
 	}
@@ -191,7 +191,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		RemoveClass( "hidden" );
 		if ( other ) _why.Text = "";
 		_avatar.Show( restriction.SteamId );
-		_name.Text = restriction.Name != "" ? restriction.Name : "Unknown player";
+		_name.Text = restriction.Name != "" ? restriction.Name : SuperuserLocale.Text( "Unknown player" );
 		_steamId.Text = restriction.SteamId;
 		_shortId.Text = restriction.ShortId != "" ? "#" + restriction.ShortId : "";
 		_shortId.SetClass( "hidden", restriction.ShortId == "" );
@@ -200,8 +200,8 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 		_ip.SetClass( "hidden", !restriction.Ip );
 		_reason.Text = restriction.Reason;
 		var ban = restriction.Kind == "ban";
-		_lift.Text = lifting ? "Lifting…" : ban ? "Lift ban" : "Ungag";
-		_lift.SetEnabled( !lifting && _refusal == "", lifting ? "Waiting for the server" : _refusal );
+		_lift.Text = SuperuserLocale.Text( lifting ? "Lifting…" : ban ? "Lift ban" : "Ungag" );
+		_lift.SetEnabled( !lifting && _refusal == "", lifting ? SuperuserLocale.Text( "Waiting for the server" ) : _refusal );
 		if ( !lifting && _refusal == "" ) _lift.Tooltip = "/" + SuperuserBansLines.Lift( restriction, "" );
 		_why.SetClass( "hidden", _refusal != "" );
 		ShowEdits( restriction );
@@ -249,7 +249,7 @@ public sealed class SuperuserBansDetail : Sandbox.UI.Panel
 	public void ShowTime( long nowTicks )
 	{
 		if ( _shown is null ) return;
-		var by = _shown.ActorName != "" ? _shown.ActorName : "Server";
+		var by = _shown.ActorName != "" ? _shown.ActorName : SuperuserLocale.Text( "Server" );
 		var policy = _shown.Policy ? " (warning policy)" : "";
 		var what = (_shown.Kind == "ban" ? "Banned by " : "Gagged by ") + by + policy + " " + SuperuserMenuTime.Ago( _shown.CreatedTicks );
 		var ends = _shown.ExpiresTicks == 0 ? "Permanent."

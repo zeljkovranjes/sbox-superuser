@@ -59,9 +59,9 @@ public static class CAnticheatUi
 	/// <summary>"just now", "4 min ago", "3 h ago", "2 d ago"; "never" for 0.</summary>
 	public static string Ago( long unix )
 	{
-		if ( unix <= 0 ) return "never";
+		if ( unix <= 0 ) return SuperuserLocale.Text( "never" );
 		var seconds = Now() - unix;
-		if ( seconds < 60 ) return "just now";
+		if ( seconds < 60 ) return SuperuserLocale.Text( "just now" );
 		if ( seconds < 3600 ) return (seconds / 60) + " min ago";
 		if ( seconds < 86400 ) return (seconds / 3600) + " h ago";
 		return (seconds / 86400) + " d ago";
@@ -80,18 +80,18 @@ public static class CAnticheatUi
 	/// <summary>A check's action for people: its own, or "Default (Log only)".</summary>
 	public static string Action( string own, string fallback )
 	{
-		if ( own == "" || own == "default" ) return "Default (" + CAnticheatActions.Title( fallback ) + ")";
-		return CAnticheatActions.Title( own );
+		if ( own == "" || own == "default" ) return SuperuserLocale.Format( "Default ({0})", SuperuserLocale.Text( CAnticheatActions.Title( fallback ) ) );
+		return SuperuserLocale.Text( CAnticheatActions.Title( own ) );
 	}
 
 	/// <summary>"Lenient", "Standard", "Strict", "Off"; "Custom" for "".</summary>
 	public static string Preset( string preset )
 	{
-		if ( preset == "lenient" ) return "Lenient";
-		if ( preset == "standard" ) return "Standard";
-		if ( preset == "strict" ) return "Strict";
-		if ( preset == "off" ) return "Off";
-		return "Custom";
+		if ( preset == "lenient" ) return SuperuserLocale.Text( "Lenient" );
+		if ( preset == "standard" ) return SuperuserLocale.Text( "Standard" );
+		if ( preset == "strict" ) return SuperuserLocale.Text( "Strict" );
+		if ( preset == "off" ) return SuperuserLocale.Text( "Off" );
+		return SuperuserLocale.Text( "Custom" );
 	}
 
 	/// <summary>The tone of an outcome: enforced red, dry run amber, a log entry muted.</summary>

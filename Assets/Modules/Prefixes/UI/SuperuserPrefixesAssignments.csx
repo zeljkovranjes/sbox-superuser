@@ -77,7 +77,7 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 		{
 			var rank = seen.Ranks[i];
 			var row = Row( rank, "rank" );
-			var picker = Picker( row, seen, seen.RankPrefixes[i], "No prefix" );
+			var picker = Picker( row, seen, seen.RankPrefixes[i], SuperuserLocale.Text( "No prefix" ) );
 			System.Action<string> changed = value => { ChangeRank( rank, value ); };
 			picker.Changed = changed;
 			Enable( picker, seen.Manage && seen.RankMine[i], !seen.Manage ? "Giving ranks prefixes needs prefixes.manage." : $"{SuperuserPrefixesCommands.Only( rank )} can give the {rank} rank a prefix." );
@@ -96,17 +96,17 @@ public sealed class SuperuserPrefixesAssignments : Sandbox.UI.Panel
 		{
 			var steamId = seen.PlayerIds[i];
 			var row = Row( seen.PlayerNames[i], "player" );
-			var worn = row.AddChild( new Sandbox.UI.Label( seen.PlayerWorn[i] == "" ? "no prefix" : "wears " + seen.LabelOf( seen.PlayerWorn[i] ) ) );
+			var worn = row.AddChild( new Sandbox.UI.Label( seen.PlayerWorn[i] == "" ? SuperuserLocale.Text( "No prefix" ) : "wears " + seen.LabelOf( seen.PlayerWorn[i] ) ) );
 			worn.AddClass( "prefixes-quiet" );
 			var own = seen.PlayerOwn[i];
-			var picker = Picker( row, seen, own, "Rank's prefix" );
+			var picker = Picker( row, seen, own, SuperuserLocale.Text( "Rank's prefix" ) );
 			System.Action<string> changed = value => { ChangePlayer( steamId, value ); };
 			picker.Changed = changed;
 			var self = Connection.Local is not null && Connection.Local.SteamId.ToString() == steamId;
 			Enable( picker, seen.Assign && !self, self ? "Players can't set their own prefix." : "Setting players' prefixes needs prefixes.assign." );
 		}
 
-		_empty.Text = seen.PlayerIds.Count == 0 ? "Nobody is online." : "";
+		_empty.Text = seen.PlayerIds.Count == 0 ? SuperuserLocale.Text( "Nobody is online" ) : "";
 	}
 
 	Sandbox.UI.Panel Row( string title, string kind )

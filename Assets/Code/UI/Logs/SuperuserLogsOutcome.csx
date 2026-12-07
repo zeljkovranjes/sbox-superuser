@@ -8,18 +8,18 @@ public static class SuperuserLogsOutcome
 	{
 		switch ( outcome ?? "" )
 		{
-			case "success": return "Success";
-			case "nochange": return "No change";
-			case "invalid": return "Invalid";
-			case "denied": return "Denied";
-			case "notfound": return "Not found";
-			case "unsupported": return "Unsupported";
-			case "cancelled": return "Cancelled";
-			case "conflict": return "Conflict";
-			case "failed": return "Failed";
-			case "storage": return "Not saved";
+			case "success": return SuperuserLocale.Text( "Success" );
+			case "nochange": return SuperuserLocale.Text( "No change" );
+			case "invalid": return SuperuserLocale.Text( "Invalid" );
+			case "denied": return SuperuserLocale.Text( "Denied" );
+			case "notfound": return SuperuserLocale.Text( "Not found" );
+			case "unsupported": return SuperuserLocale.Text( "Unsupported" );
+			case "cancelled": return SuperuserLocale.Text( "Cancelled" );
+			case "conflict": return SuperuserLocale.Text( "Conflict" );
+			case "failed": return SuperuserLocale.Text( "Failed" );
+			case "storage": return SuperuserLocale.Text( "Not saved" );
 		}
-		return "Unknown";
+		return SuperuserLocale.Text( "Unknown" );
 	}
 
 	/// <summary>The table tone: "ok" (green), "muted", "warn" (amber) or "error" (red).</summary>

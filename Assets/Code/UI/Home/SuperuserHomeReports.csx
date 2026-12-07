@@ -27,7 +27,7 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 		AddClass( "hidden" );
 		_query.List = "reports";
 		var header = AddChild<Sandbox.UI.Panel>( "home-heading" );
-		_heading = header.AddChild( new Sandbox.UI.Label( "Open reports" ) );
+		_heading = header.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Open reports" ) ) );
 		_heading.AddClass( "home-heading-text" );
 		_rows = AddChild<Sandbox.UI.Panel>( "home-reports-list" );
 		_pager = AddChild( new SuperuserPager() );
@@ -108,7 +108,7 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 	void Rebuild( SuperuserMenuData data, SuperuserMenuPage page, bool canHandle )
 	{
 		RemoveClass( "hidden" );
-		_heading.Text = page.Count == 1 ? "Open reports (1)" : "Open reports (" + page.Count + ")";
+		_heading.Text = SuperuserLocale.Format( "Open reports ({0})", page.Count.ToString() );
 		_rows.DeleteChildren( true );
 		_ago.Clear();
 		_agoTicks.Clear();
@@ -148,7 +148,7 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 		target.AddClass( canView ? "home-report-link" : "home-report-name" );
 		if ( canView && (report.TargetSteamId ?? "") != "" ) LinkClick( target, report.TargetSteamId );
 
-		meta.AddChild( new Sandbox.UI.Label( "reported by" ) ).AddClass( "home-report-by" );
+		meta.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "reported by" ) ) ).AddClass( "home-report-by" );
 		var reporterName = report.ReporterName != "" ? report.ReporterName : report.ReporterSteamId;
 		var reporter = meta.AddChild( new Sandbox.UI.Label( reporterName ) );
 		reporter.AddClass( canView ? "home-report-link" : "home-report-name" );
@@ -168,13 +168,13 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 		var id = report.Id;
 		var shortId = report.ShortId;
 		System.Action handle = () => { Resolve( id, shortId, true ); };
-		var handleButton = actions.AddChild( new SuperuserButton( busy ? "Working…" : "Handle", "secondary", handle ) );
-		handleButton.SetEnabled( !busy, "Waiting for the server" );
+		var handleButton = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( busy ? "Working…" : "Handle" ), "secondary", handle ) );
+		handleButton.SetEnabled( !busy, SuperuserLocale.Text( "Waiting for the server" ) );
 		if ( !busy ) handleButton.Tooltip = "/reports handle " + shortId;
 
 		System.Action dismiss = () => { Resolve( id, shortId, false ); };
-		var dismissButton = actions.AddChild( new SuperuserButton( "Dismiss", "ghost", dismiss ) );
-		dismissButton.SetEnabled( !busy, "Waiting for the server" );
+		var dismissButton = actions.AddChild( new SuperuserButton( SuperuserLocale.Text( "Dismiss" ), "ghost", dismiss ) );
+		dismissButton.SetEnabled( !busy, SuperuserLocale.Text( "Waiting for the server" ) );
 		if ( !busy ) dismissButton.Tooltip = "/reports dismiss " + shortId;
 	}
 
@@ -182,7 +182,7 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 	{
 		if ( IsPending( id ) ) return;
 		var verb = handle ? "handle" : "dismiss";
-		var done = (handle ? "Handled report #" : "Dismissed report #") + shortId;
+		var done = SuperuserLocale.Format( handle ? "Handled report #{0}" : "Dismissed report #{0}", shortId );
 		var request = SuperuserMenuSections.Change( this, "reports " + verb + " " + id, done, "" );
 		if ( request <= 0 ) return;
 		if ( _pendingIds.Count >= MaximumPending )
@@ -200,7 +200,7 @@ public sealed class SuperuserHomeReports : Sandbox.UI.Panel
 	{
 		var target = steamId;
 		panel.TooltipClass = "superuser-tooltip";
-		panel.Tooltip = "Open player profile";
+		panel.Tooltip = SuperuserLocale.Text( "Open player profile" );
 		System.Action open = () => { SuperuserMenuSections.Go( this, "players", target ); };
 		panel.AddEventListener( "onclick", open );
 	}

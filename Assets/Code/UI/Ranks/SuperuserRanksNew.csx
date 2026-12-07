@@ -14,7 +14,7 @@ public sealed class SuperuserRanksNew : Sandbox.UI.Panel
 	public static void Open( Sandbox.UI.Panel anyPanel, SuperuserRanksContext context )
 	{
 		if ( !SuperuserRanksRules.MayEdit( context.Data ) ) return;
-		var modal = SuperuserModal.Open( anyPanel, "m", "New rank", "Give it permissions and members once it exists." );
+		var modal = SuperuserModal.Open( anyPanel, "m", SuperuserLocale.Text( "New rank" ), SuperuserLocale.Text( "Give it permissions and members once it exists." ) );
 		var maker = modal.Body.AddChild( new SuperuserRanksNew() );
 		maker.Fill( modal, context );
 	}
@@ -29,21 +29,21 @@ public sealed class SuperuserRanksNew : Sandbox.UI.Panel
 	{
 		_modal = modal;
 		_context = context;
-		AddChild( new Sandbox.UI.Label( "Name" ) ).AddClass( "ranks-field-title" );
+		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Name" ) ) ).AddClass( "ranks-field-title" );
 		_id = AddChild( new SuperuserTextField() );
 		_id.AddClass( "superuser-field" );
-		_id.Placeholder = "Lowercase, e.g. trusted or senior-mod";
+		_id.Placeholder = SuperuserLocale.Text( "Lowercase, e.g. trusted or senior-mod" );
 		_id.MaxLength = 32;
-		AddChild( new Sandbox.UI.Label( "Immunity" ) ).AddClass( "ranks-field-title" );
+		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Immunity" ) ) ).AddClass( "ranks-field-title" );
 		_immunity = AddChild( new SuperuserSlider() );
 		_immunity.Min = 0f;
 		_immunity.Max = 99f;
 		_immunity.Step = 1f;
 		_immunity.Decimals = 0;
 		_immunity.Set( 5f, false );
-		AddChild( new Sandbox.UI.Label( "Inherits" ) ).AddClass( "ranks-field-title" );
+		AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Inherits" ) ) ).AddClass( "ranks-field-title" );
 		_parent = AddChild( new SuperuserDropdown() );
-		_parent.Add( "", "Nothing" );
+		_parent.Add( "", SuperuserLocale.Text( "Nothing" ) );
 		var ranks = context.Ranks;
 		for ( int i = 0; i < ranks.Count; i++ )
 			if ( ranks[i].Id != SuperuserRanksRules.Owner ) _parent.Add( ranks[i].Id, SuperuserRanksRules.Title( ranks[i] ) );
@@ -51,9 +51,9 @@ public sealed class SuperuserRanksNew : Sandbox.UI.Panel
 		_problem = AddChild( new Sandbox.UI.Label( "" ) );
 		_problem.AddClass( "ranks-problem" );
 		System.Action cancel = modal.Close;
-		modal.AddAction( "Cancel", "secondary", cancel );
+		modal.AddAction( SuperuserLocale.Text( "Cancel" ), "secondary", cancel );
 		System.Action create = Create;
-		modal.AddAction( "Create rank", "primary", create ).Tooltip = "/group create <rank> <immunity> [inherits]";
+		modal.AddAction( SuperuserLocale.Text( "Create rank" ), "primary", create ).Tooltip = "/group create <rank> <immunity> [inherits]";
 		_id.Focus();
 	}
 

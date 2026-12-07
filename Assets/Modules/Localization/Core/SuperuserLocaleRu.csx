@@ -18,6 +18,11 @@ public static class SuperuserLocaleRu
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
 		Common( d );
+		UiStrings1( d );
+		UiStrings2( d );
+		UiStrings3( d );
+		UiStrings4( d );
+		UiStrings5( d );
 	}
 
 	static void Nav( Dictionary<string, string> d )
@@ -419,5 +424,254 @@ public static class SuperuserLocaleRu
 		d["Language reset to server default ({0})."] = "Язык сброшен на значение сервера ({0}).";
 		d["Current language: {0} ({1}). Supported: {2}."] = "Текущий язык: {0} ({1}). Доступные: {2}.";
 		d["{0} of {1}"] = "{0} из {1}";
+	}
+
+	static void UiStrings1( Dictionary<string, string> d )
+	{
+		d["1 day"] = "1 день";
+		d["2 hours"] = "2 часа";
+		d["3 days"] = "3 дня";
+		d["30 days"] = "30 дней";
+		d["30 min"] = "30 мин";
+		d["7 days"] = "7 дней";
+		d["A map change is under way"] = "Идёт смена карты";
+		d["A player name to try the prefix with."] = "Имя игрока для проверки префикса.";
+		d["Activity"] = "Активность";
+		d["Actor: name or Steam ID"] = "Инициатор: имя или Steam ID";
+		d["Add an item, then Enter"] = "Введите элемент и нажмите Enter";
+		d["Add player"] = "Добавить игрока";
+		d["Already allowed to this player."] = "Уже разрешено этому игроку.";
+		d["Already being lifted"] = "Уже снимается";
+		d["Already denied to this player."] = "Уже запрещено этому игроку.";
+		d["Amend"] = "Изменить";
+		d["An effect script, written in the code editor."] = "Скрипт эффекта, написанный в редакторе кода.";
+		d["Asking for their rank"] = "Запрос ранга игрока";
+		d["Backspace: understood"] = "Backspace: понятно";
+		d["Balanced defaults for most servers."] = "Сбалансированные настройки для большинства серверов.";
+		d["Banned"] = "Забанен";
+		d["Block"] = "Блокировать";
+		d["Can't join the server"] = "Не может зайти на сервер";
+		d["Can't use voice chat"] = "Не может говорить в голосовом чате";
+		d["Cancelled"] = "Отменено";
+		d["Change it at once"] = "Сменить немедленно";
+		d["Change length"] = "Изменить срок";
+		d["Change the length from when it was issued"] = "Изменить срок с момента выдачи";
+		d["Change the reason"] = "Изменить причину";
+		d["Checking..."] = "Проверка...";
+		d["Click, then press a key. Escape cancels."] = "Нажмите, затем выберите клавишу. Escape — отмена.";
+		d["Command failed."] = "Не удалось выполнить команду.";
+		d["Conflict"] = "Конфликт";
+		d["Copies stay on the server; they never travel with the addon."] = "Копии хранятся на сервере и не передаются с аддоном.";
+		d["Couldn't reach sbox.game. Check the connection, then try again."] = "Не удалось связаться с sbox.game. Проверьте соединение и повторите попытку.";
+		d["Couldn't send request."] = "Не удалось отправить запрос.";
+		d["Countdown"] = "Обратный отсчёт";
+		d["Days older than this are deleted at the next daily cleanup."] = "Записи старше этого срока удаляются при следующей ежедневной очистке.";
+		d["Default"] = "По умолчанию";
+		d["Default ({0})"] = "По умолчанию ({0})";
+		d["Default action: what a flag does when its check has none of its own."] = "Действие по умолчанию, если у проверки не задано своё.";
+		d["Denied by {0}"] = "Запрещено рангом {0}";
+		d["Disable all checks when off."] = "При выключении останавливает все проверки.";
+		d["Disable all checks."] = "Отключить все проверки.";
+		d["Display language for this admin menu."] = "Язык интерфейса этого меню администратора.";
+		d["Distance"] = "Дистанция";
+	}
+
+	static void UiStrings2( Dictionary<string, string> d )
+	{
+		d["Double-click to reset"] = "Двойной клик для сброса";
+		d["Each rank's immunity, members and permissions."] = "Иммунитет, участники и права каждого ранга.";
+		d["Earlier"] = "Ранее";
+		d["Effect"] = "Эффект";
+		d["Ending"] = "Завершается";
+		d["Ends on its own after 30 days."] = "Истекает автоматически через 30 дней.";
+		d["Ends on its own after a day."] = "Истекает автоматически через день.";
+		d["Ends on its own after a week."] = "Истекает автоматически через неделю.";
+		d["Ends on its own after an hour."] = "Истекает автоматически через час.";
+		d["Every permission the server knows."] = "Все права, известные серверу.";
+		d["Everyone"] = "Все";
+		d["Everyone on the server reloads into this map."] = "Все игроки на сервере перезагрузятся на эту карту.";
+		d["Everyone on the server reloads, and the map starts over."] = "Все игроки перезагрузятся, и карта начнётся заново.";
+		d["Everyone without a rank is a player: give a rank from that rank's members."] = "Все без ранга считаются игроками: назначьте ранг в списке участников нужного ранга.";
+		d["Exemptions"] = "Исключения";
+		d["Favourite"] = "В избранное";
+		d["Find a permission to give or deny"] = "Найдите право, чтобы выдать или запретить";
+		d["Flags are recorded and staff alerted; nothing is done to anyone."] = "Флаги записываются, админы уведомляются, меры к игрокам не применяются.";
+		d["From {0}"] = "От {0}";
+		d["Game lent by"] = "Игра предоставлена";
+		d["Give it permissions and members once it exists."] = "После создания вы сможете задать ему права и участников.";
+		d["High limits: only blatant abuse is flagged."] = "Высокие пороги: фиксируются только явные нарушения.";
+		d["Hit"] = "Попадание";
+		d["Hits claimed"] = "Заявленные попадания";
+		d["Hold key to peek"] = "Удерживать клавишу для просмотра";
+		d["Hold the menu key to keep the menu open until released."] = "Удерживайте клавишу меню, чтобы держать его открытым, пока не отпустите.";
+		d["ID"] = "ID";
+		d["IP"] = "IP";
+		d["IP ban"] = "Бан по IP";
+		d["IP ban permanently"] = "Забанить по IP навсегда";
+		d["IP ban: also keeps out players joining from their network address."] = "Бан по IP: также не пускает игроков с того же сетевого адреса.";
+		d["Immunity, inheritance and length limits."] = "Иммунитет, наследование и лимиты сроков.";
+		d["Intent only"] = "Только намерение";
+		d["Invalid"] = "Неверно";
+		d["Keep for"] = "Хранить";
+		d["Kept on the server"] = "Хранится на сервере";
+		d["Keys this rank allows or denies, itself or through the ranks it inherits."] = "Права, разрешённые или запрещённые этому рангу напрямую или по наследованию.";
+		d["Last known"] = "Последний известный";
+		d["Leave out"] = "Не указывать";
+		d["Left"] = "Вышел";
+		d["Loading checks..."] = "Загрузка проверок...";
+		d["Loading evidence..."] = "Загрузка доказательств...";
+		d["Loading maps"] = "Загрузка карт";
+		d["Loading rank..."] = "Загрузка ранга...";
+		d["Loading..."] = "Загрузка...";
+		d["Local preferences for this menu."] = "Локальные настройки этого меню.";
+	}
+
+	static void UiStrings3( Dictionary<string, string> d )
+	{
+		d["Lock player movement while the menu is open."] = "Блокировать движение игрока, пока меню открыто.";
+		d["Log only"] = "Только журнал";
+		d["Low limits and lasting strikes: more flags, more false alarms."] = "Низкие пороги и длительные нарушения: больше флагов и ложных срабатываний.";
+		d["Lowercase letters, digits, - or _; it can't change later."] = "Строчные буквы, цифры, - или _; изменить позже нельзя.";
+		d["Lowercase, e.g. trusted or senior-mod"] = "В нижнем регистре, напр. trusted или senior-mod";
+		d["Make and edit prefixes"] = "Создание и редактирование префиксов";
+		d["Maps isn't running on the server."] = "Модуль карт не запущен на сервере.";
+		d["Name, e.g. weekend"] = "Название, напр. weekend";
+		d["Needs attention"] = "Требует внимания";
+		d["New length (30m, 2h, 7d, perm)"] = "Новый срок (30m, 2h, 7d, perm)";
+		d["New reason"] = "Новая причина";
+		d["No active issues"] = "Активных проблем нет";
+		d["No address known."] = "Адрес неизвестен.";
+		d["No answer from the server yet."] = "Сервер пока не ответил.";
+		d["No favourite maps yet."] = "Избранных карт пока нет.";
+		d["No maps loaded yet."] = "Карты ещё не загружались.";
+		d["No maps match."] = "Подходящих карт не найдено.";
+		d["No matches for \"{0}\""] = "Нет совпадений для «{0}»";
+		d["No modules match \"{0}\""] = "Нет модулей по запросу «{0}»";
+		d["No movement was recorded"] = "Движение не записано";
+		d["No name known"] = "Имя неизвестно";
+		d["No one is banned."] = "Забаненных игроков нет.";
+		d["No one is gagged."] = "Заглушённых игроков нет.";
+		d["No permissions match"] = "Подходящих прав нет";
+		d["No rank"] = "Без ранга";
+		d["No ranks"] = "Рангов нет";
+		d["Nobody has a rank or permissions of their own yet"] = "Пока ни у кого нет ранга или личных прав";
+		d["Nobody has this rank yet"] = "Этим рангом пока никто не обладает";
+		d["Nobody matches \"{0}\""] = "Никто не найден по запросу «{0}»";
+		d["None yet"] = "Пока нет";
+		d["Not found"] = "Не найдено";
+		d["Not saved"] = "Не сохранено";
+		d["Not set"] = "Не задано";
+		d["Note"] = "Заметка";
+		d["Nothing given to this player directly: their rank decides. Find a permission above to give or deny it."] = "Личных прав этому игроку не задано: действуют права его ранга. Найдите право выше, чтобы выдать или запретить его.";
+		d["Nothing is set for this player."] = "Для этого игрока ничего не задано.";
+		d["Nothing is set on this rank for it."] = "Для этого ранга это право не задано.";
+		d["Nothing logged yet."] = "Записей пока нет.";
+		d["Nothing matches these filters."] = "По этим фильтрам ничего не найдено.";
+		d["Nothing to list."] = "Список пуст.";
+		d["Nothing yet. You see only your own actions."] = "Пока пусто. Вы видите только свои действия.";
+		d["Now"] = "Сейчас";
+		d["Only staff with admin.players.ip see this."] = "Видно только админам с правом admin.players.ip.";
+		d["Open a player online, or paste a Steam ID"] = "Откройте игрока в сети или вставьте Steam ID";
+		d["Open {0}"] = "Открыть {0}";
+		d["Palette"] = "Палитра";
+	}
+
+	static void UiStrings4( Dictionary<string, string> d )
+	{
+		d["Permission"] = "Право";
+		d["Permissions given to one player directly."] = "Права, выданные конкретному игроку напрямую.";
+		d["Pick a map to see it here."] = "Выберите карту, чтобы увидеть её здесь.";
+		d["Pick a member first."] = "Сначала выберите участника.";
+		d["Pick a permission first."] = "Сначала выберите право.";
+		d["Pick a player first."] = "Сначала выберите игрока.";
+		d["Pin: keep it on screen while the menu is closed"] = "Закрепить: оставить на экране при закрытом меню";
+		d["Pitch"] = "Тангаж";
+		d["Player: name or Steam ID"] = "Игрок: имя или Steam ID";
+		d["Players aren't told why they were stopped, kicked or banned."] = "Игрокам не сообщается причина блокировки, кика или бана.";
+		d["Players who left lately: ban, warn or note them by Steam ID"] = "Недавно вышедшие игроки: бан, предупреждение или заметка по Steam ID";
+		d["Players' own prefixes"] = "Личные префиксы игроков";
+		d["Pop out: this section in its own window"] = "Вынести в отдельное окно";
+		d["Prefix"] = "Префикс";
+		d["Preparing"] = "Подготовка";
+		d["Press Ctrl+C to copy"] = "Нажмите Ctrl+C, чтобы скопировать";
+		d["Problems"] = "Проблемы";
+		d["Puts back every CAnticheat setting saved under this name (Undo restores the current ones)."] = "Восстанавливает все настройки CAnticheat с этим именем (Отмена вернёт текущие).";
+		d["Rank ends"] = "Ранг до";
+		d["Rank's prefix"] = "Префикс ранга";
+		d["Reason: they see it, and it stays in their history"] = "Причина: игрок её увидит, и она останется в истории";
+		d["Reasons you use are kept here (the last 8)."] = "Здесь сохраняются последние 8 использованных причин.";
+		d["Reset {0}"] = "Сбросить {0}";
+		d["Retention"] = "Хранение";
+		d["Revoked"] = "Отозвано";
+		d["Rising now"] = "Набирающие популярность";
+		d["Saves every CAnticheat setting under this name in the server's data folder."] = "Сохраняет все настройки CAnticheat под этим именем в папке данных сервера.";
+		d["Saving..."] = "Сохранение...";
+		d["Screenshot"] = "Скриншот";
+		d["Screenshot captured"] = "Скриншот получен";
+		d["Screenshot: capture failed"] = "Скриншот: ошибка захвата";
+		d["Screenshot: no answer"] = "Скриншот: нет ответа";
+		d["Screenshot: no longer kept"] = "Скриншот: больше не хранится";
+		d["Screenshot: player left first"] = "Скриншот: игрок уже вышел";
+		d["Screenshot: waiting for player's game…"] = "Скриншот: ожидание клиента игрока…";
+		d["Search by name or Steam ID (Ctrl+F). A full Steam ID opens that player, online or not."] = "Поиск по имени или Steam ID (Ctrl+F). Полный Steam ID открывает профиль, даже если игрок офлайн.";
+		d["Search name, Steam ID, ID, reason or issuer"] = "Поиск по имени, Steam ID, ID, причине или админу";
+		d["Search these players"] = "Поиск среди этих игроков";
+		d["Searching…"] = "Поиск…";
+		d["Section"] = "Раздел";
+		d["Sections"] = "Разделы";
+		d["Server default ({0})"] = "По умолчанию сервера ({0})";
+		d["Settings differ from every preset; pick one to put them all back."] = "Настройки отличаются от пресетов; выберите пресет, чтобы сбросить их.";
+		d["Shown on the body tag's type line and in lists."] = "Отображается в строке нагрудного тега и в списках.";
+		d["Shows whether a player has a permission, and which rank or entry decides it."] = "Показывает, есть ли у игрока право и какой ранг или запись это определяет.";
+		d["Start with / to run a command: /kick, /ban …"] = "Начните с /, чтобы выполнить команду: /kick, /ban …";
+	}
+
+	static void UiStrings5( Dictionary<string, string> d )
+	{
+		d["Storage warning"] = "Предупреждение хранилища";
+		d["Strikes, alerts, exemptions, export and import."] = "Нарушения, оповещения, исключения, экспорт и импорт.";
+		d["Tap to open or close the menu. Function keys are reserved by the game."] = "Нажмите для открытия или закрытия меню. Функциональные клавиши заняты игрой.";
+		d["Target: name or Steam ID"] = "Цель: имя или Steam ID";
+		d["Template"] = "Шаблон";
+		d["That command is empty or too long."] = "Команда пуста или слишком длинная.";
+		d["The last maps the server loaded"] = "Последние карты, загруженные сервером";
+		d["The latest published first"] = "Сначала недавно опубликованные";
+		d["The most played first"] = "Сначала самые популярные";
+		d["The server couldn't send this list."] = "Сервер не смог отправить этот список.";
+		d["The server refused it."] = "Сервер отклонил запрос.";
+		d["The server's favourite maps"] = "Избранные карты сервера";
+		d["The text before the name, such as [VIP]."] = "Текст перед именем, например [VIP].";
+		d["This is the first page"] = "Это первая страница";
+		d["This is the last page"] = "Это последняя страница";
+		d["This rank already allows it."] = "Этот ранг уже разрешает это право.";
+		d["This rank already denies it."] = "Этот ранг уже запрещает это право.";
+		d["This rank grants nothing yet: show All to allow one"] = "Этому рангу пока ничего не выдано: откройте «Все», чтобы разрешить право";
+		d["Unban"] = "Разбанить";
+		d["Unfavourite"] = "Убрать из избранного";
+		d["Unknown"] = "Неизвестно";
+		d["Unsupported"] = "Не поддерживается";
+		d["Until someone takes it away."] = "Пока кто-нибудь не снимет.";
+		d["Up to 16 colours like #ff3333, separated by commas; effects read them as palette[0], palette[1]…"] = "До 16 цветов вида #ff3333 через запятую; эффекты читают их как palette[0], palette[1]…";
+		d["Use simple fades instead of slide animations."] = "Использовать плавное появление вместо анимаций сдвига.";
+		d["Version {0}, by {1} ({2})"] = "Версия {0}, автор {1} ({2})";
+		d["What happened"] = "Событие";
+		d["What this rank may do."] = "Что разрешено этому рангу.";
+		d["Where the tag and the name go: %prefix% %name%."] = "Расположение тега и имени: %prefix% %name%.";
+		d["Whether a player has a permission, and why."] = "Есть ли у игрока право и почему.";
+		d["Which rank wears which prefix"] = "Какой ранг носит какой префикс";
+		d["Who holds this rank, and until when."] = "Кто носит этот ранг и до какого времени.";
+		d["Writes the entries as JSON to the server's data folder (superuser/exports)."] = "Записывает записи в формате JSON в папку данных сервера (superuser/exports).";
+		d["Yaw"] = "Рыскание";
+		d["Your own"] = "Свой";
+		d["and {0} more"] = "и ещё {0}";
+		d["just now"] = "только что";
+		d["never"] = "никогда";
+		d["reported by"] = "жалоба от";
+		d["sbox.game's maps"] = "Карты с sbox.game";
+		d["temporary"] = "временно";
+		d["{0} (current)"] = "{0} (текущий)";
+		d["{0} and {1} more"] = "{0} и ещё {1}";
+		d["{0} is in its own window."] = "Раздел «{0}» открыт в отдельном окне.";
+		d["↑ ↓ to choose, Enter to pick, Esc to close"] = "↑ ↓ — выбор, Enter — открыть, Esc — закрыть";
 	}
 }

@@ -50,6 +50,7 @@ public sealed class SuperuserSuggestField : Sandbox.UI.Panel
 
 	public SuperuserSuggestField( string placeholder )
 	{
+		Empty = SuperuserLocale.Text( "Nothing matches" );
 		AddClass( "superuser-suggest" );
 		StyleSheet.Load( StyleSheetPath );
 		SuperuserIcons.Add( this, "search" ).AddClass( "suggest-search-icon" );

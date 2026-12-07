@@ -14,8 +14,9 @@ public static class SuperuserLocale
 	// Breen forbids mutable static fields; keep mutable state inside static readonly holders
 	// Slots: [0] = client override ("" = none), [1] = server default ("en"), [2] = cached active code
 	static readonly string[] Slots = new string[3];
-	// Counters: [0] = version bumped on language or active-pack change
+	// Counters: [0] = version bumped on language or active-pack change; Flags: [0] = enabled (true by default for tests)
 	static readonly int[] Counters = new int[1];
+	static readonly bool[] Flags = new bool[] { true };
 	static readonly Dictionary<string, string>[] ActiveTable = new Dictionary<string, string>[1];
 	static readonly Dictionary<string, System.Action<Dictionary<string, string>>> Loaders = new Dictionary<string, System.Action<Dictionary<string, string>>>();
 	static readonly Dictionary<string, Dictionary<string, string>> Cache = new Dictionary<string, Dictionary<string, string>>();
@@ -110,9 +111,23 @@ public static class SuperuserLocale
 		return "";
 	}
 
-	/// <summary>Active language code: client override if set, else server default, else English.</summary>
+	/// <summary>Whether the localization module is enabled (true by default for engine-free tests).</summary>
+	public static bool IsEnabled() => Flags[0];
+
+	/// <summary>Enables or disables localization; disabling falls back to English and bumps <see cref="Version"/>.</summary>
+	public static void SetEnabled( bool enabled )
+	{
+		if ( Flags[0] == enabled ) return;
+		Flags[0] = enabled;
+		Slots[2] = "";
+		ActiveTable[0] = null;
+		Counters[0] = Counters[0] + 1;
+	}
+
+	/// <summary>Active language code: English when disabled, else client override if set, else server default, else English.</summary>
 	public static string Code()
 	{
+		if ( !Flags[0] ) return DefaultCode;
 		var chosen = Slots[0];
 		if ( !string.IsNullOrEmpty( chosen ) ) return chosen;
 		var fallback = Slots[1];
@@ -125,10 +140,8 @@ public static class SuperuserLocale
 	/// <summary>Server default language code ("en" when unset).</summary>
 	public static string ServerDefault() => string.IsNullOrEmpty( Slots[1] ) ? DefaultCode : Slots[1];
 
-	/// <summary>Increments whenever the active language or its loaded pack changes.</summary>
+	/// <summary>Increments whenever the active language, enabled state or loaded pack changes.</summary>
 	public static int Version() => Counters[0];
-
-	/// <summary>Sets or clears ("", "default", "auto") the client override. Returns false for an unknown code.</summary>
 	public static bool SetOverride( string code )
 	{
 		var target = IsDefaultKeyword( code ) ? "" : Normalize( code );
@@ -173,6 +186,7 @@ public static class SuperuserLocale
 	public static string Text( string english )
 	{
 		if ( string.IsNullOrEmpty( english ) ) return english ?? "";
+		if ( !Flags[0] ) return english;
 		var code = Code();
 		if ( code == DefaultCode ) return english;
 		var table = TableFor( code );

@@ -38,7 +38,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	bool _loadedOnce;
 
 	public override string Id() => "prefixes";
-	public override string Title() => "Prefixes";
+	public override string Title() => SuperuserLocale.Text( "Prefixes" );
 	public override string Icon() => "edit";
 	public override int Order() => 110;
 	public override string Permission() => SuperuserPrefixesModule.ManagePermission + "|" + SuperuserPrefixesModule.AssignPermission;
@@ -54,14 +54,14 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		_tabs = body.AddChild( new SuperuserSegmented() );
 		_tabs.AddClass( "tabs" );
 		_tabs.AddClass( "prefixes-tabs" );
-		_tabs.Add( "prefixes", "Prefixes", "", "Make and edit prefixes" );
-		_tabs.Add( "ranks", "Ranks", "", "Which rank wears which prefix" );
-		_tabs.Add( "players", "Players", "", "Players' own prefixes" );
+		_tabs.Add( "prefixes", SuperuserLocale.Text( "Prefixes" ), "", SuperuserLocale.Text( "Make and edit prefixes" ) );
+		_tabs.Add( "ranks", SuperuserLocale.Text( "Ranks" ), "", SuperuserLocale.Text( "Which rank wears which prefix" ) );
+		_tabs.Add( "players", SuperuserLocale.Text( "Players" ), "", SuperuserLocale.Text( "Players' own prefixes" ) );
 		_tabs.Set( "prefixes", false );
 		System.Action<string> tab = Tab;
 		_tabs.Changed = tab;
 		_state = body.AddChild<Sandbox.UI.Panel>( "prefixes-state" );
-		_stateText = _state.AddChild( new Sandbox.UI.Label( "Loading the prefixes…" ) );
+		_stateText = _state.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Loading..." ) ) );
 		_stateText.AddClass( "prefixes-quiet" );
 		BuildPrefixes( body );
 		Tab( "prefixes" );
@@ -72,7 +72,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 		_prefixesPane = body.AddChild<Sandbox.UI.Panel>( "prefixes-columns" );
 		var main = _prefixesPane.AddChild<Sandbox.UI.Panel>( "prefixes-main" );
 		System.Action create = () => { Pick( null ); };
-		_new = main.AddChild( new SuperuserButton( "New prefix", "secondary", create ) );
+		_new = main.AddChild( new SuperuserButton( SuperuserLocale.Text( "New prefix" ), "secondary", create ) );
 		_new.AddClass( "prefixes-new" );
 		var list = main.AddChild<Sandbox.UI.Panel>( "prefixes-list" );
 		for ( var i = 0; i < SuperuserMenuPage.PageSize; i++ ) _rows.Add( Row( list.AddChild( new SuperuserPrefixesRow() ) ) );
@@ -204,7 +204,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	void Fill( SuperuserPrefixesSeen seen )
 	{
 		_state.SetClass( "hidden", seen.Heard && seen.Problem == "" );
-		_stateText.Text = seen.Problem != "" ? seen.Problem : "Loading the prefixes…";
+		_stateText.Text = seen.Problem != "" ? seen.Problem : SuperuserLocale.Text( "Loading..." );
 		_stateText.SetClass( "red", seen.Problem != "" );
 		if ( !seen.Heard ) return;
 		var view = View();
@@ -253,7 +253,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	{
 		var net = Net();
 		if ( net is null ) return;
-		SuperuserToasts.ShowReplacing( _body, "prefixes-save", "Saving", "info", "", null );
+		SuperuserToasts.ShowReplacing( _body, "prefixes-save", SuperuserLocale.Text( "Saving" ), "info", "", null );
 		_savedNew = "";
 		if ( _editor.IsNew )
 		{
@@ -275,7 +275,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	{
 		var net = Net();
 		if ( net is null || line == "" ) return;
-		SuperuserToasts.ShowReplacing( _body, "prefixes-save", "Saving...", "info", "", null );
+		SuperuserToasts.ShowReplacing( _body, "prefixes-save", SuperuserLocale.Text( "Saving..." ), "info", "", null );
 		net.AskRun( line );
 	}
 
@@ -289,7 +289,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 
 		var undo = seen.AnswerUndo;
 		System.Action action = () => { Run( undo ); };
-		SuperuserToasts.ShowReplacing( _body, "prefixes-save", seen.AnswerText, "ok", undo == "" ? "" : "Undo", undo == "" ? null : action );
+		SuperuserToasts.ShowReplacing( _body, "prefixes-save", seen.AnswerText, "ok", undo == "" ? "" : SuperuserLocale.Text( "Undo" ), undo == "" ? null : action );
 		if ( _savedNew != "" ) _picked = _savedNew;
 		_savedNew = "";
 	}

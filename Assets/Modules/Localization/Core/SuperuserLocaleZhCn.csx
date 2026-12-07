@@ -18,6 +18,11 @@ public static class SuperuserLocaleZhCn
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
 		Common( d );
+		UiStrings1( d );
+		UiStrings2( d );
+		UiStrings3( d );
+		UiStrings4( d );
+		UiStrings5( d );
 	}
 
 	static void Nav( Dictionary<string, string> d )
@@ -419,5 +424,254 @@ public static class SuperuserLocaleZhCn
 		d["Language reset to server default ({0})."] = "语言已重置为服务器默认（{0}）。";
 		d["Current language: {0} ({1}). Supported: {2}."] = "当前语言：{0}（{1}）。支持：{2}。";
 		d["{0} of {1}"] = "{0} / {1}";
+	}
+
+	static void UiStrings1( Dictionary<string, string> d )
+	{
+		d["1 day"] = "1 天";
+		d["2 hours"] = "2 小时";
+		d["3 days"] = "3 天";
+		d["30 days"] = "30 天";
+		d["30 min"] = "30 分钟";
+		d["7 days"] = "7 天";
+		d["A map change is under way"] = "正在切换地图";
+		d["A player name to try the prefix with."] = "用于预览前缀的玩家名称。";
+		d["Activity"] = "活动";
+		d["Actor: name or Steam ID"] = "操作者：名称或 Steam ID";
+		d["Add an item, then Enter"] = "输入项目后按 Enter";
+		d["Add player"] = "添加玩家";
+		d["Already allowed to this player."] = "已对该玩家允许。";
+		d["Already being lifted"] = "正在解除中";
+		d["Already denied to this player."] = "已对该玩家拒绝。";
+		d["Amend"] = "修改";
+		d["An effect script, written in the code editor."] = "在代码编辑器中编写的效果脚本。";
+		d["Asking for their rank"] = "正在查询其职级";
+		d["Backspace: understood"] = "Backspace：知道了";
+		d["Balanced defaults for most servers."] = "适用于大多数服务器的均衡默认设置。";
+		d["Banned"] = "已封禁";
+		d["Block"] = "拦截";
+		d["Can't join the server"] = "无法加入服务器";
+		d["Can't use voice chat"] = "无法使用语音聊天";
+		d["Cancelled"] = "已取消";
+		d["Change it at once"] = "立即切换";
+		d["Change length"] = "修改时长";
+		d["Change the length from when it was issued"] = "从生效时间起修改时长";
+		d["Change the reason"] = "修改原因";
+		d["Checking..."] = "正在检查...";
+		d["Click, then press a key. Escape cancels."] = "点击后按任意键，按 Escape 取消。";
+		d["Command failed."] = "命令执行失败。";
+		d["Conflict"] = "冲突";
+		d["Copies stay on the server; they never travel with the addon."] = "副本仅保存在服务器本地，不会随插件分发。";
+		d["Couldn't reach sbox.game. Check the connection, then try again."] = "无法连接 sbox.game。请检查网络后重试。";
+		d["Couldn't send request."] = "无法发送请求。";
+		d["Countdown"] = "倒计时";
+		d["Days older than this are deleted at the next daily cleanup."] = "超过此天数的记录将在下次每日清理时删除。";
+		d["Default"] = "默认";
+		d["Default ({0})"] = "默认（{0}）";
+		d["Default action: what a flag does when its check has none of its own."] = "默认处理方式：当某项检测未单独设置时使用。";
+		d["Denied by {0}"] = "由 {0} 拒绝";
+		d["Disable all checks when off."] = "关闭时停用所有检测。";
+		d["Disable all checks."] = "停用所有检测。";
+		d["Display language for this admin menu."] = "此管理菜单的显示语言。";
+		d["Distance"] = "距离";
+	}
+
+	static void UiStrings2( Dictionary<string, string> d )
+	{
+		d["Double-click to reset"] = "双击重置";
+		d["Each rank's immunity, members and permissions."] = "各职级的免疫等级、成员与权限。";
+		d["Earlier"] = "更早";
+		d["Effect"] = "生效状态";
+		d["Ending"] = "即将到期";
+		d["Ends on its own after 30 days."] = "30 天后自动到期。";
+		d["Ends on its own after a day."] = "1 天后自动到期。";
+		d["Ends on its own after a week."] = "1 周后自动到期。";
+		d["Ends on its own after an hour."] = "1 小时后自动到期。";
+		d["Every permission the server knows."] = "服务器已知的所有权限。";
+		d["Everyone"] = "所有人";
+		d["Everyone on the server reloads into this map."] = "服务器上的所有玩家都将重新加载到此地图。";
+		d["Everyone on the server reloads, and the map starts over."] = "服务器上的所有玩家都将重新加载，地图将重新开始。";
+		d["Everyone without a rank is a player: give a rank from that rank's members."] = "所有无职级用户默认为普通玩家：请在目标职级的成员列表中分配。";
+		d["Exemptions"] = "豁免";
+		d["Favourite"] = "收藏";
+		d["Find a permission to give or deny"] = "搜索要允许或拒绝的权限";
+		d["Flags are recorded and staff alerted; nothing is done to anyone."] = "仅记录标记并通知管理员，不对玩家采取任何操作。";
+		d["From {0}"] = "继承自 {0}";
+		d["Game lent by"] = "游戏借自";
+		d["Give it permissions and members once it exists."] = "创建后即可为其配置权限和成员。";
+		d["High limits: only blatant abuse is flagged."] = "高阈值：仅标记明显作弊行为。";
+		d["Hit"] = "命中";
+		d["Hits claimed"] = "客户端上报命中";
+		d["Hold key to peek"] = "按住快捷键临时查看";
+		d["Hold the menu key to keep the menu open until released."] = "按住菜单键保持打开，松开后自动关闭。";
+		d["ID"] = "ID";
+		d["IP"] = "IP";
+		d["IP ban"] = "封禁 IP";
+		d["IP ban permanently"] = "永久封禁 IP";
+		d["IP ban: also keeps out players joining from their network address."] = "IP 封禁：同时阻止来自同一网络地址的玩家加入。";
+		d["Immunity, inheritance and length limits."] = "免疫等级、继承关系与时长限制。";
+		d["Intent only"] = "仅记录意图";
+		d["Invalid"] = "无效";
+		d["Keep for"] = "保留时长";
+		d["Kept on the server"] = "保存在服务器上";
+		d["Keys this rank allows or denies, itself or through the ranks it inherits."] = "此职级自身或通过继承允许/拒绝的权限键。";
+		d["Last known"] = "最近记录";
+		d["Leave out"] = "留空";
+		d["Left"] = "离开";
+		d["Loading checks..."] = "正在加载检测...";
+		d["Loading evidence..."] = "正在加载证据...";
+		d["Loading maps"] = "正在加载地图";
+		d["Loading rank..."] = "正在加载职级...";
+		d["Loading..."] = "加载中...";
+		d["Local preferences for this menu."] = "此菜单的本地偏好设置。";
+	}
+
+	static void UiStrings3( Dictionary<string, string> d )
+	{
+		d["Lock player movement while the menu is open."] = "打开菜单时锁定玩家移动。";
+		d["Log only"] = "仅记录";
+		d["Low limits and lasting strikes: more flags, more false alarms."] = "低阈值与持久违规记录：更多标记，也更容易误报。";
+		d["Lowercase letters, digits, - or _; it can't change later."] = "小写字母、数字、- 或 _；创建后不可更改。";
+		d["Lowercase, e.g. trusted or senior-mod"] = "小写字母，例如 trusted 或 senior-mod";
+		d["Make and edit prefixes"] = "创建和编辑前缀";
+		d["Maps isn't running on the server."] = "服务器未运行地图模块。";
+		d["Name, e.g. weekend"] = "名称，例如 weekend";
+		d["Needs attention"] = "需要处理";
+		d["New length (30m, 2h, 7d, perm)"] = "新时长（30m、2h、7d、perm）";
+		d["New reason"] = "新原因";
+		d["No active issues"] = "当前无异常";
+		d["No address known."] = "无已知地址。";
+		d["No answer from the server yet."] = "服务器尚未响应。";
+		d["No favourite maps yet."] = "暂无收藏地图。";
+		d["No maps loaded yet."] = "尚无已加载的地图。";
+		d["No maps match."] = "没有匹配的地图。";
+		d["No matches for \"{0}\""] = "没有与“{0}”匹配的结果";
+		d["No modules match \"{0}\""] = "没有与“{0}”匹配的模块";
+		d["No movement was recorded"] = "未记录移动数据";
+		d["No name known"] = "未知名称";
+		d["No one is banned."] = "当前没有被封禁的玩家。";
+		d["No one is gagged."] = "当前没有被禁言的玩家。";
+		d["No permissions match"] = "没有匹配的权限";
+		d["No rank"] = "无职级";
+		d["No ranks"] = "暂无职级";
+		d["Nobody has a rank or permissions of their own yet"] = "尚无玩家拥有职级或直接权限";
+		d["Nobody has this rank yet"] = "尚无玩家拥有此职级";
+		d["Nobody matches \"{0}\""] = "没有与“{0}”匹配的玩家";
+		d["None yet"] = "暂无";
+		d["Not found"] = "未找到";
+		d["Not saved"] = "未保存";
+		d["Not set"] = "未设置";
+		d["Note"] = "备注";
+		d["Nothing given to this player directly: their rank decides. Find a permission above to give or deny it."] = "尚未为此玩家单独设置权限：由其职级决定。请在上方搜索权限进行允许或拒绝。";
+		d["Nothing is set for this player."] = "未为此玩家设置此权限。";
+		d["Nothing is set on this rank for it."] = "此职级未设置该权限。";
+		d["Nothing logged yet."] = "暂无日志记录。";
+		d["Nothing matches these filters."] = "没有符合筛选条件的记录。";
+		d["Nothing to list."] = "没有可列出的内容。";
+		d["Nothing yet. You see only your own actions."] = "暂无记录。您只能看到自己的操作。";
+		d["Now"] = "现在";
+		d["Only staff with admin.players.ip see this."] = "仅拥有 admin.players.ip 权限的管理员可见。";
+		d["Open a player online, or paste a Steam ID"] = "选择在线玩家，或粘贴 Steam ID";
+		d["Open {0}"] = "打开 {0}";
+		d["Palette"] = "调色板";
+	}
+
+	static void UiStrings4( Dictionary<string, string> d )
+	{
+		d["Permission"] = "权限";
+		d["Permissions given to one player directly."] = "直接赋予单个玩家的权限。";
+		d["Pick a map to see it here."] = "选择一张地图以在此查看。";
+		d["Pick a member first."] = "请先选择一名成员。";
+		d["Pick a permission first."] = "请先选择一项权限。";
+		d["Pick a player first."] = "请先选择一名玩家。";
+		d["Pin: keep it on screen while the menu is closed"] = "固定：关闭菜单时保持显示在屏幕上";
+		d["Pitch"] = "俯仰角";
+		d["Player: name or Steam ID"] = "玩家：名称或 Steam ID";
+		d["Players aren't told why they were stopped, kicked or banned."] = "不向玩家告知拦截、踢出或封禁原因。";
+		d["Players who left lately: ban, warn or note them by Steam ID"] = "最近离开的玩家：可通过 Steam ID 封禁、警告或添加备注";
+		d["Players' own prefixes"] = "玩家个人前缀";
+		d["Pop out: this section in its own window"] = "弹出：在独立窗口中打开此栏目";
+		d["Prefix"] = "前缀";
+		d["Preparing"] = "正在准备";
+		d["Press Ctrl+C to copy"] = "按 Ctrl+C 复制";
+		d["Problems"] = "问题";
+		d["Puts back every CAnticheat setting saved under this name (Undo restores the current ones)."] = "还原以此名称保存的所有 CAnticheat 设置（撤销可恢复当前设置）。";
+		d["Rank ends"] = "职级到期";
+		d["Rank's prefix"] = "跟随职级前缀";
+		d["Reason: they see it, and it stays in their history"] = "原因：玩家可见，并保留在历史记录中";
+		d["Reasons you use are kept here (the last 8)."] = "这里会保留您最近使用过的 8 条原因。";
+		d["Reset {0}"] = "重置 {0}";
+		d["Retention"] = "保留策略";
+		d["Revoked"] = "已撤销";
+		d["Rising now"] = "正在升温";
+		d["Saves every CAnticheat setting under this name in the server's data folder."] = "将所有 CAnticheat 设置以此名称保存到服务器数据文件夹中。";
+		d["Saving..."] = "正在保存...";
+		d["Screenshot"] = "截图";
+		d["Screenshot captured"] = "已获取截图";
+		d["Screenshot: capture failed"] = "截图：捕获失败";
+		d["Screenshot: no answer"] = "截图：无响应";
+		d["Screenshot: no longer kept"] = "截图：已过期清除";
+		d["Screenshot: player left first"] = "截图：玩家已离开";
+		d["Screenshot: waiting for player's game…"] = "截图：正在等待玩家客户端响应…";
+		d["Search by name or Steam ID (Ctrl+F). A full Steam ID opens that player, online or not."] = "按名称或 Steam ID 搜索（Ctrl+F）。输入完整 Steam ID 可直接打开玩家档案（无论是否在线）。";
+		d["Search name, Steam ID, ID, reason or issuer"] = "搜索名称、Steam ID、编号、原因或操作者";
+		d["Search these players"] = "搜索这些玩家";
+		d["Searching…"] = "搜索中…";
+		d["Section"] = "栏目";
+		d["Sections"] = "栏目";
+		d["Server default ({0})"] = "服务器默认（{0}）";
+		d["Settings differ from every preset; pick one to put them all back."] = "当前设置与所有预设均不同；选择一个预设即可恢复。";
+		d["Shown on the body tag's type line and in lists."] = "显示在角色名牌的类型行和列表中。";
+		d["Shows whether a player has a permission, and which rank or entry decides it."] = "查看玩家是否拥有某项权限，以及由哪个职级或规则决定。";
+		d["Start with / to run a command: /kick, /ban …"] = "以 / 开头运行命令：/kick、/ban …";
+	}
+
+	static void UiStrings5( Dictionary<string, string> d )
+	{
+		d["Storage warning"] = "存储警告";
+		d["Strikes, alerts, exemptions, export and import."] = "违规计数、警报、豁免、导出和导入。";
+		d["Tap to open or close the menu. Function keys are reserved by the game."] = "点按打开或关闭菜单。功能键由游戏保留。";
+		d["Target: name or Steam ID"] = "目标：名称或 Steam ID";
+		d["Template"] = "模板";
+		d["That command is empty or too long."] = "该命令为空或过长。";
+		d["The last maps the server loaded"] = "服务器最近加载的地图";
+		d["The latest published first"] = "按最新发布排序";
+		d["The most played first"] = "按游玩人数最多排序";
+		d["The server couldn't send this list."] = "服务器无法发送此列表。";
+		d["The server refused it."] = "服务器已拒绝该请求。";
+		d["The server's favourite maps"] = "服务器收藏的地图";
+		d["The text before the name, such as [VIP]."] = "显示在名称前的文本，例如 [VIP]。";
+		d["This is the first page"] = "这已是第一页";
+		d["This is the last page"] = "这已是最后一页";
+		d["This rank already allows it."] = "此职级已允许该权限。";
+		d["This rank already denies it."] = "此职级已拒绝该权限。";
+		d["This rank grants nothing yet: show All to allow one"] = "此职级尚未授予任何权限：请切换到“全部”以允许权限";
+		d["Unban"] = "解封";
+		d["Unfavourite"] = "取消收藏";
+		d["Unknown"] = "未知";
+		d["Unsupported"] = "不支持";
+		d["Until someone takes it away."] = "直到有人手动移除。";
+		d["Up to 16 colours like #ff3333, separated by commas; effects read them as palette[0], palette[1]…"] = "最多 16 个颜色（如 #ff3333），以逗号分隔；效果脚本通过 palette[0]、palette[1]… 读取。";
+		d["Use simple fades instead of slide animations."] = "使用简单淡入淡出代替滑动动画。";
+		d["Version {0}, by {1} ({2})"] = "版本 {0}，作者 {1}（{2}）";
+		d["What happened"] = "事件";
+		d["What this rank may do."] = "此职级允许执行的操作。";
+		d["Where the tag and the name go: %prefix% %name%."] = "标签与名称的位置：%prefix% %name%。";
+		d["Whether a player has a permission, and why."] = "检查玩家是否拥有权限及原因。";
+		d["Which rank wears which prefix"] = "各职级使用的前缀";
+		d["Who holds this rank, and until when."] = "拥有此职级的玩家及到期时间。";
+		d["Writes the entries as JSON to the server's data folder (superuser/exports)."] = "将日志以 JSON 格式写入服务器数据文件夹（superuser/exports）。";
+		d["Yaw"] = "偏航角";
+		d["Your own"] = "自定义";
+		d["and {0} more"] = "以及另外 {0} 项";
+		d["just now"] = "刚刚";
+		d["never"] = "从未";
+		d["reported by"] = "举报人";
+		d["sbox.game's maps"] = "sbox.game 上的地图";
+		d["temporary"] = "临时";
+		d["{0} (current)"] = "{0}（当前）";
+		d["{0} and {1} more"] = "{0} 等共多出 {1} 人";
+		d["{0} is in its own window."] = "“{0}”已在独立窗口中打开。";
+		d["↑ ↓ to choose, Enter to pick, Esc to close"] = "↑ ↓ 选择，Enter 确认，Esc 关闭";
 	}
 }

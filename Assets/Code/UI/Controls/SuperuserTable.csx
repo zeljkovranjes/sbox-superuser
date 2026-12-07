@@ -63,6 +63,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 
 	public SuperuserTable()
 	{
+		Empty = SuperuserLocale.Text( "Nothing here yet" );
 		AddClass( "superuser-table" );
 		_header = AddChild<Sandbox.UI.Panel>( "table-header" );
 		_body = AddChild<Sandbox.UI.Panel>( "table-body" );
@@ -284,7 +285,7 @@ public sealed class SuperuserTable : Sandbox.UI.Panel
 		_changed.Clear();
 		var none = _order.Count == 0;
 		_empty.SetClass( "hidden", !none );
-		if ( none ) _empty.Text = _query != "" ? "No matches for \"" + _query + "\"" : Empty;
+		if ( none ) _empty.Text = _query != "" ? SuperuserLocale.Format( "No matches for \"{0}\"", _query ) : Empty;
 	}
 
 	// The row panels, made once (after the columns are known)

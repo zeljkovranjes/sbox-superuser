@@ -40,24 +40,24 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 		_rank = words.AddChild( new Sandbox.UI.Label( "" ) );
 		_rank.AddClass( "ranks-facts" );
 		System.Action change = () => { if ( _member is not null ) SuperuserRanksGrant.Open( this, _context, "", _member ); };
-		_change = head.AddChild( new SuperuserButton( "Change rank", "secondary", change ) );
+		_change = head.AddChild( new SuperuserButton( SuperuserLocale.Text( "Change rank" ), "secondary", change ) );
 		_change.Tooltip = "/rank <player> <rank> [length]";
 		var find = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_add = find.AddChild( new SuperuserSuggestField( "Find a permission to give or deny" ) );
+		_add = find.AddChild( new SuperuserSuggestField( SuperuserLocale.Text( "Find a permission to give or deny" ) ) );
 		_add.AddClass( "ranks-add-key" );
 		System.Action<string> asked = text => { _asked = text; _keysStamp = -1; _version = -1; };
 		_add.Asked = asked;
 		System.Action<SuperuserSuggestion> picked = item => { Extra( item.Key ); };
 		_add.Picked = picked;
 		var bar = AddChild<Sandbox.UI.Panel>( "ranks-toolbar" );
-		_allow = Button( bar, "Allow", "secondary", "allow" );
-		_deny = Button( bar, "Deny", "ghost destructive", "deny" );
-		_clear = Button( bar, "Clear", "ghost", "unset" );
-		_none = AddChild( new Sandbox.UI.Label( "Nothing given to this player directly: their rank decides. Find a permission above to give or deny it." ) );
+		_allow = Button( bar, SuperuserLocale.Text( "Allow" ), "secondary", "allow" );
+		_deny = Button( bar, SuperuserLocale.Text( "Deny" ), "ghost destructive", "deny" );
+		_clear = Button( bar, SuperuserLocale.Text( "Clear" ), "ghost", "unset" );
+		_none = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Nothing given to this player directly: their rank decides. Find a permission above to give or deny it." ) ) );
 		_none.AddClass( "ranks-note" );
 		_table = AddChild( new SuperuserTable() );
-		_table.AddColumn( "Permission", 0f, true, false );
-		_table.AddColumn( "Effect", 100f, true, false );
+		_table.AddColumn( SuperuserLocale.Text( "Permission" ), 0f, true, false );
+		_table.AddColumn( SuperuserLocale.Text( "Effect" ), 100f, true, false );
 		System.Action<string> selected = key => { Buttons(); };
 		_table.SelectionChanged = selected;
 	}
@@ -80,8 +80,8 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 		RemoveClass( "hidden" );
 		_avatar.Show( steamId );
 		_name.Text = steamId;
-		_rank.Text = "Loading...";
-		_change.SetEnabled( false, "Loading rank..." );
+		_rank.Text = SuperuserLocale.Text( "Loading..." );
+		_change.SetEnabled( false, SuperuserLocale.Text( "Loading rank..." ) );
 		_rows.Clear();
 		_table.SetRows( _rows );
 	}
@@ -107,7 +107,7 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 			return;
 		}
 		_name.Text = SuperuserRanksRules.Name( _member );
-		_rank.Text = _member.Rank == SuperuserRanksRules.Player ? "No rank" : _context.Title( _member.Rank ) + ", " + SuperuserRanksRules.Until( _member.ExpiresTicks ).ToLowerInvariant();
+		_rank.Text = _member.Rank == SuperuserRanksRules.Player ? SuperuserLocale.Text( "No rank" ) : _context.Title( _member.Rank ) + ", " + SuperuserRanksRules.Until( _member.ExpiresTicks ).ToLowerInvariant();
 		_change.SetEnabled( true, "" );
 		_change.Tooltip = "/rank <player> <rank> [length]";
 		_rows.Clear();
@@ -125,7 +125,7 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 		var row = new SuperuserTableRow();
 		row.Key = key;
 		row.Cells.Add( key );
-		row.Cells.Add( effect == "allow" ? "Allowed" : effect == "deny" ? "Denied" : "Not set" );
+		row.Cells.Add( SuperuserLocale.Text( effect == "allow" ? "Allowed" : effect == "deny" ? "Denied" : "Not set" ) );
 		row.Tones.Add( "" );
 		row.Tones.Add( effect == "allow" ? "ok" : effect == "deny" ? "error" : "muted" );
 		return row;
@@ -172,10 +172,10 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 	{
 		var key = _table.Selected;
 		var effect = key == "" ? "-" : Effect( key );
-		var pick = "Pick a permission first.";
-		_allow.SetEnabled( effect != "-" && effect != "allow", effect == "-" ? pick : "Already allowed to this player." );
-		_deny.SetEnabled( effect != "-" && effect != "deny", effect == "-" ? pick : "Already denied to this player." );
-		_clear.SetEnabled( effect == "allow" || effect == "deny", effect == "-" ? pick : "Nothing is set for this player." );
+		var pick = SuperuserLocale.Text( "Pick a permission first." );
+		_allow.SetEnabled( effect != "-" && effect != "allow", effect == "-" ? pick : SuperuserLocale.Text( "Already allowed to this player." ) );
+		_deny.SetEnabled( effect != "-" && effect != "deny", effect == "-" ? pick : SuperuserLocale.Text( "Already denied to this player." ) );
+		_clear.SetEnabled( effect == "allow" || effect == "deny", effect == "-" ? pick : SuperuserLocale.Text( "Nothing is set for this player." ) );
 	}
 
 	void Set( string key, string how )

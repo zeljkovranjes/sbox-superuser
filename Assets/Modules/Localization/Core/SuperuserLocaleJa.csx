@@ -18,6 +18,11 @@ public static class SuperuserLocaleJa
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
 		Common( d );
+		UiStrings1( d );
+		UiStrings2( d );
+		UiStrings3( d );
+		UiStrings4( d );
+		UiStrings5( d );
 	}
 
 	static void Nav( Dictionary<string, string> d )
@@ -419,5 +424,254 @@ public static class SuperuserLocaleJa
 		d["Language reset to server default ({0})."] = "言語をサーバーのデフォルト ({0}) に戻しました。";
 		d["Current language: {0} ({1}). Supported: {2}."] = "現在の言語: {0} ({1})。対応言語: {2}。";
 		d["{0} of {1}"] = "{0} / {1}";
+	}
+
+	static void UiStrings1( Dictionary<string, string> d )
+	{
+		d["1 day"] = "1日";
+		d["2 hours"] = "2時間";
+		d["3 days"] = "3日";
+		d["30 days"] = "30日";
+		d["30 min"] = "30分";
+		d["7 days"] = "7日";
+		d["A map change is under way"] = "マップの変更が進行中です";
+		d["A player name to try the prefix with."] = "プレフィックスを試すプレイヤー名。";
+		d["Activity"] = "アクティビティ";
+		d["Actor: name or Steam ID"] = "実行者: 名前または Steam ID";
+		d["Add an item, then Enter"] = "項目を入力して Enter";
+		d["Add player"] = "プレイヤーを追加";
+		d["Already allowed to this player."] = "このプレイヤーには既に許可されています。";
+		d["Already being lifted"] = "既に解除処理中です";
+		d["Already denied to this player."] = "このプレイヤーには既に拒否されています。";
+		d["Amend"] = "変更";
+		d["An effect script, written in the code editor."] = "コードエディタで記述するエフェクトスクリプト。";
+		d["Asking for their rank"] = "ランクを照会中";
+		d["Backspace: understood"] = "Backspace: 了解";
+		d["Balanced defaults for most servers."] = "多くのサーバー向けの標準的な設定です。";
+		d["Banned"] = "BAN済み";
+		d["Block"] = "ブロック";
+		d["Can't join the server"] = "サーバーに参加できません";
+		d["Can't use voice chat"] = "ボイスチャットを使用できません";
+		d["Cancelled"] = "キャンセル済み";
+		d["Change it at once"] = "すぐに変更";
+		d["Change length"] = "期間を変更";
+		d["Change the length from when it was issued"] = "適用時刻からの期間を変更";
+		d["Change the reason"] = "理由を変更";
+		d["Checking..."] = "確認中...";
+		d["Click, then press a key. Escape cancels."] = "クリックしてからキーを押してください。Esc でキャンセル。";
+		d["Command failed."] = "コマンドの実行に失敗しました。";
+		d["Conflict"] = "競合";
+		d["Copies stay on the server; they never travel with the addon."] = "コピーはサーバーにのみ保存され、アドオンには含まれません。";
+		d["Couldn't reach sbox.game. Check the connection, then try again."] = "sbox.game に接続できませんでした。接続を確認して再試行してください。";
+		d["Couldn't send request."] = "リクエストを送信できませんでした。";
+		d["Countdown"] = "カウントダウン";
+		d["Days older than this are deleted at the next daily cleanup."] = "これより古い記録は次の日次クリーンアップで削除されます。";
+		d["Default"] = "デフォルト";
+		d["Default ({0})"] = "デフォルト ({0})";
+		d["Default action: what a flag does when its check has none of its own."] = "個別設定がない検出に適用されるデフォルトの対処です。";
+		d["Denied by {0}"] = "{0} により拒否";
+		d["Disable all checks when off."] = "オフにするとすべての検出を停止します。";
+		d["Disable all checks."] = "すべての検出を無効にします。";
+		d["Display language for this admin menu."] = "この管理メニューの表示言語です。";
+		d["Distance"] = "距離";
+	}
+
+	static void UiStrings2( Dictionary<string, string> d )
+	{
+		d["Double-click to reset"] = "ダブルクリックでリセット";
+		d["Each rank's immunity, members and permissions."] = "各ランクの優先度・メンバー・権限を管理します。";
+		d["Earlier"] = "以前";
+		d["Effect"] = "状態";
+		d["Ending"] = "まもなく終了";
+		d["Ends on its own after 30 days."] = "30日後に自動で終了します。";
+		d["Ends on its own after a day."] = "1日後に自動で終了します。";
+		d["Ends on its own after a week."] = "1週間後に自動で終了します。";
+		d["Ends on its own after an hour."] = "1時間後に自動で終了します。";
+		d["Every permission the server knows."] = "サーバーに登録されているすべての権限。";
+		d["Everyone"] = "全員";
+		d["Everyone on the server reloads into this map."] = "サーバー上の全員がこのマップを再読み込みします。";
+		d["Everyone on the server reloads, and the map starts over."] = "サーバー上の全員が再読み込みし、マップを最初から開始します。";
+		d["Everyone without a rank is a player: give a rank from that rank's members."] = "ランクのない全員がプレイヤー扱いです。各ランクのメンバー一覧から付与してください。";
+		d["Exemptions"] = "除外設定";
+		d["Favourite"] = "お気に入り";
+		d["Find a permission to give or deny"] = "許可または拒否する権限を検索";
+		d["Flags are recorded and staff alerted; nothing is done to anyone."] = "検出を記録しスタッフに通知しますが、プレイヤーへの対処は行いません。";
+		d["From {0}"] = "{0} から継承";
+		d["Game lent by"] = "ゲーム共有元";
+		d["Give it permissions and members once it exists."] = "作成後に権限とメンバーを設定できます。";
+		d["High limits: only blatant abuse is flagged."] = "高いしきい値：明白な不正のみ検出します。";
+		d["Hit"] = "命中";
+		d["Hits claimed"] = "申告された命中";
+		d["Hold key to peek"] = "キー長押しで一時表示";
+		d["Hold the menu key to keep the menu open until released."] = "メニューキーを押している間だけメニューを開いたままにします。";
+		d["ID"] = "ID";
+		d["IP"] = "IP";
+		d["IP ban"] = "IP BAN";
+		d["IP ban permanently"] = "永久 IP BAN";
+		d["IP ban: also keeps out players joining from their network address."] = "IP BAN: 同じネットワークアドレスからの参加も拒否します。";
+		d["Immunity, inheritance and length limits."] = "優先度・継承・期間制限を設定します。";
+		d["Intent only"] = "意図のみ";
+		d["Invalid"] = "無効";
+		d["Keep for"] = "保持期間";
+		d["Kept on the server"] = "サーバーに保存";
+		d["Keys this rank allows or denies, itself or through the ranks it inherits."] = "このランク自体または継承によって許可・拒否されている権限です。";
+		d["Last known"] = "最後に確認";
+		d["Leave out"] = "省略";
+		d["Left"] = "退出";
+		d["Loading checks..."] = "検出項目を読み込み中...";
+		d["Loading evidence..."] = "証拠を読み込み中...";
+		d["Loading maps"] = "マップを読み込み中";
+		d["Loading rank..."] = "ランクを読み込み中...";
+		d["Loading..."] = "読み込み中...";
+		d["Local preferences for this menu."] = "このメニューのローカル設定です。";
+	}
+
+	static void UiStrings3( Dictionary<string, string> d )
+	{
+		d["Lock player movement while the menu is open."] = "メニューが開いている間、プレイヤーの移動をロックします。";
+		d["Log only"] = "記録のみ";
+		d["Low limits and lasting strikes: more flags, more false alarms."] = "低いしきい値と長めの違反保持：検出が増えますが誤検出も増えます。";
+		d["Lowercase letters, digits, - or _; it can't change later."] = "小文字・数字・-・_ のみ。後から変更できません。";
+		d["Lowercase, e.g. trusted or senior-mod"] = "小文字（例: trusted や senior-mod）";
+		d["Make and edit prefixes"] = "プレフィックスの作成と編集";
+		d["Maps isn't running on the server."] = "サーバーでマップモジュールが動作していません。";
+		d["Name, e.g. weekend"] = "名前（例: weekend）";
+		d["Needs attention"] = "対応が必要";
+		d["New length (30m, 2h, 7d, perm)"] = "新しい期間 (30m, 2h, 7d, perm)";
+		d["New reason"] = "新しい理由";
+		d["No active issues"] = "現在問題はありません";
+		d["No address known."] = "不明なアドレスです。";
+		d["No answer from the server yet."] = "サーバーからの応答がまだありません。";
+		d["No favourite maps yet."] = "お気に入りマップはまだありません。";
+		d["No maps loaded yet."] = "まだ読み込まれたマップはありません。";
+		d["No maps match."] = "一致するマップがありません。";
+		d["No matches for \"{0}\""] = "「{0}」に一致する項目はありません";
+		d["No modules match \"{0}\""] = "「{0}」に一致するモジュールはありません";
+		d["No movement was recorded"] = "移動履歴は記録されていません";
+		d["No name known"] = "名前不明";
+		d["No one is banned."] = "BANされているプレイヤーはいません。";
+		d["No one is gagged."] = "ボイスミュート中のプレイヤーはいません。";
+		d["No permissions match"] = "一致する権限がありません";
+		d["No rank"] = "ランクなし";
+		d["No ranks"] = "ランクがありません";
+		d["Nobody has a rank or permissions of their own yet"] = "ランクまたは個別権限を持つプレイヤーはまだいません";
+		d["Nobody has this rank yet"] = "このランクのメンバーはまだいません";
+		d["Nobody matches \"{0}\""] = "「{0}」に一致するプレイヤーはいません";
+		d["None yet"] = "まだありません";
+		d["Not found"] = "見つかりません";
+		d["Not saved"] = "未保存";
+		d["Not set"] = "未設定";
+		d["Note"] = "メモ";
+		d["Nothing given to this player directly: their rank decides. Find a permission above to give or deny it."] = "このプレイヤーへの個別権限はありません。ランクの権限が適用されます。上で権限を検索して設定できます。";
+		d["Nothing is set for this player."] = "このプレイヤーには何も設定されていません。";
+		d["Nothing is set on this rank for it."] = "このランクには何も設定されていません。";
+		d["Nothing logged yet."] = "まだログがありません。";
+		d["Nothing matches these filters."] = "条件に一致する項目がありません。";
+		d["Nothing to list."] = "表示する項目がありません。";
+		d["Nothing yet. You see only your own actions."] = "まだありません。自分の操作のみ表示されます。";
+		d["Now"] = "現在";
+		d["Only staff with admin.players.ip see this."] = "admin.players.ip 権限を持つスタッフのみ閲覧できます。";
+		d["Open a player online, or paste a Steam ID"] = "オンラインのプレイヤーを開くか Steam ID を貼り付け";
+		d["Open {0}"] = "{0} を開く";
+		d["Palette"] = "パレット";
+	}
+
+	static void UiStrings4( Dictionary<string, string> d )
+	{
+		d["Permission"] = "権限";
+		d["Permissions given to one player directly."] = "特定のプレイヤーに直接付与された権限です。";
+		d["Pick a map to see it here."] = "マップを選ぶとここに表示されます。";
+		d["Pick a member first."] = "先にメンバーを選択してください。";
+		d["Pick a permission first."] = "先に権限を選択してください。";
+		d["Pick a player first."] = "先にプレイヤーを選択してください。";
+		d["Pin: keep it on screen while the menu is closed"] = "ピン留め: メニューを閉じても画面に残す";
+		d["Pitch"] = "ピッチ";
+		d["Player: name or Steam ID"] = "プレイヤー: 名前または Steam ID";
+		d["Players aren't told why they were stopped, kicked or banned."] = "ブロック・キック・BANの理由をプレイヤーに通知しません。";
+		d["Players who left lately: ban, warn or note them by Steam ID"] = "最近退出したプレイヤー：Steam ID で BAN・警告・メモが可能です";
+		d["Players' own prefixes"] = "プレイヤー個別のプレフィックス";
+		d["Pop out: this section in its own window"] = "別ウィンドウで開く";
+		d["Prefix"] = "プレフィックス";
+		d["Preparing"] = "準備中";
+		d["Press Ctrl+C to copy"] = "Ctrl+C でコピー";
+		d["Problems"] = "問題";
+		d["Puts back every CAnticheat setting saved under this name (Undo restores the current ones)."] = "この名前で保存された CAnticheat 設定をすべて復元します（元に戻すで現在値に戻せます）。";
+		d["Rank ends"] = "ランク期限";
+		d["Rank's prefix"] = "ランクのプレフィックス";
+		d["Reason: they see it, and it stays in their history"] = "理由：プレイヤーに表示され、履歴に残ります";
+		d["Reasons you use are kept here (the last 8)."] = "直近8件の使用した理由がここに保存されます。";
+		d["Reset {0}"] = "{0} をリセット";
+		d["Retention"] = "保持期間";
+		d["Revoked"] = "取り消し済み";
+		d["Rising now"] = "急上昇中";
+		d["Saves every CAnticheat setting under this name in the server's data folder."] = "すべての CAnticheat 設定をこの名前でサーバーのデータフォルダに保存します。";
+		d["Saving..."] = "保存中...";
+		d["Screenshot"] = "スクリーンショット";
+		d["Screenshot captured"] = "スクリーンショット取得済み";
+		d["Screenshot: capture failed"] = "スクリーンショット: 取得失敗";
+		d["Screenshot: no answer"] = "スクリーンショット: 応答なし";
+		d["Screenshot: no longer kept"] = "スクリーンショット: 保存期限切れ";
+		d["Screenshot: player left first"] = "スクリーンショット: プレイヤーが退出済み";
+		d["Screenshot: waiting for player's game…"] = "スクリーンショット: プレイヤーの応答待ち…";
+		d["Search by name or Steam ID (Ctrl+F). A full Steam ID opens that player, online or not."] = "名前または Steam ID で検索 (Ctrl+F)。完全な Steam ID ならオフラインでも開けます。";
+		d["Search name, Steam ID, ID, reason or issuer"] = "名前・Steam ID・ID・理由・実行者で検索";
+		d["Search these players"] = "これらのプレイヤーを検索";
+		d["Searching…"] = "検索中…";
+		d["Section"] = "セクション";
+		d["Sections"] = "セクション";
+		d["Server default ({0})"] = "サーバーのデフォルト ({0})";
+		d["Settings differ from every preset; pick one to put them all back."] = "設定がプリセットと異なります。いずれかを選ぶと元に戻ります。";
+		d["Shown on the body tag's type line and in lists."] = "ボディタグの種別行や一覧に表示されます。";
+		d["Shows whether a player has a permission, and which rank or entry decides it."] = "プレイヤーが権限を持つか、どのランクまたは設定で決まるかを表示します。";
+		d["Start with / to run a command: /kick, /ban …"] = "/ で始めるとコマンドを実行できます: /kick, /ban …";
+	}
+
+	static void UiStrings5( Dictionary<string, string> d )
+	{
+		d["Storage warning"] = "ストレージ警告";
+		d["Strikes, alerts, exemptions, export and import."] = "違反回数・通知・除外・エクスポート/インポート。";
+		d["Tap to open or close the menu. Function keys are reserved by the game."] = "短押しでメニューを開閉します。ファンクションキーはゲーム側で予約されています。";
+		d["Target: name or Steam ID"] = "対象: 名前または Steam ID";
+		d["Template"] = "テンプレート";
+		d["That command is empty or too long."] = "コマンドが空か長すぎます。";
+		d["The last maps the server loaded"] = "サーバーが最近読み込んだマップ";
+		d["The latest published first"] = "公開が新しい順";
+		d["The most played first"] = "プレイ数が多い順";
+		d["The server couldn't send this list."] = "サーバーはこの一覧を送信できませんでした。";
+		d["The server refused it."] = "サーバーに拒否されました。";
+		d["The server's favourite maps"] = "サーバーのお気に入りマップ";
+		d["The text before the name, such as [VIP]."] = "名前の前に表示する文字（例: [VIP]）。";
+		d["This is the first page"] = "これが最初のページです";
+		d["This is the last page"] = "これが最後のページです";
+		d["This rank already allows it."] = "このランクでは既に許可されています。";
+		d["This rank already denies it."] = "このランクでは既に拒否されています。";
+		d["This rank grants nothing yet: show All to allow one"] = "このランクにはまだ権限がありません。「すべて」から許可してください";
+		d["Unban"] = "BAN解除";
+		d["Unfavourite"] = "お気に入り解除";
+		d["Unknown"] = "不明";
+		d["Unsupported"] = "未対応";
+		d["Until someone takes it away."] = "誰かが解除するまで有効です。";
+		d["Up to 16 colours like #ff3333, separated by commas; effects read them as palette[0], palette[1]…"] = "#ff3333 のような色をカンマ区切りで最大16色。エフェクトは palette[0], palette[1]… で参照します。";
+		d["Use simple fades instead of slide animations."] = "スライド演出の代わりにシンプルなフェードを使います。";
+		d["Version {0}, by {1} ({2})"] = "バージョン {0}、作者 {1} ({2})";
+		d["What happened"] = "内容";
+		d["What this rank may do."] = "このランクでできる操作です。";
+		d["Where the tag and the name go: %prefix% %name%."] = "タグと名前の配置: %prefix% %name%。";
+		d["Whether a player has a permission, and why."] = "プレイヤーの権限の有無と理由を確認します。";
+		d["Which rank wears which prefix"] = "各ランクが使用するプレフィックス";
+		d["Who holds this rank, and until when."] = "このランクのメンバーと期限です。";
+		d["Writes the entries as JSON to the server's data folder (superuser/exports)."] = "サーバーのデータフォルダ (superuser/exports) に JSON で書き出します。";
+		d["Yaw"] = "ヨー";
+		d["Your own"] = "カスタム";
+		d["and {0} more"] = "ほか {0} 件";
+		d["just now"] = "たった今";
+		d["never"] = "なし";
+		d["reported by"] = "通報者:";
+		d["sbox.game's maps"] = "sbox.game のマップ";
+		d["temporary"] = "一時的";
+		d["{0} (current)"] = "{0} (現在)";
+		d["{0} and {1} more"] = "{0} ほか {1} 名";
+		d["{0} is in its own window."] = "{0} は別ウィンドウで開いています。";
+		d["↑ ↓ to choose, Enter to pick, Esc to close"] = "↑ ↓ で選択、Enter で決定、Esc で閉じる";
 	}
 }

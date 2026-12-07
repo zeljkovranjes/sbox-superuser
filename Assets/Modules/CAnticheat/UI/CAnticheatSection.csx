@@ -32,7 +32,7 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 	string _lastFlag;
 
 	public override string Id() => "canticheat";
-	public override string Title() => "CAnticheat";
+	public override string Title() => SuperuserLocale.Text( "CAnticheat" );
 	public override string Icon() => "eye";
 	public override int Order() => 100;
 	public override string Permission() => "canticheat.view";
@@ -50,42 +50,42 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 		BuildBar( body.AddChild<Sandbox.UI.Panel>( "ac-bar" ) );
 		_table = body.AddChild( new SuperuserTable() );
 		_table.AddClass( "ac-checks" );
-		_table.AddColumn( "On", 56, true, false );
-		_table.AddColumn( "Check", 0, true, false );
-		_table.AddColumn( "Action", 150, true, false );
-		_table.AddColumn( "Sensitivity", 110, true, false );
-		_table.AddColumn( "Flags 24h", 90, true, true );
-		_table.AddColumn( "Last flag", 110, true, false );
-		_table.Empty = "Loading checks...";
+		_table.AddColumn( SuperuserLocale.Text( "On" ), 56, true, false );
+		_table.AddColumn( SuperuserLocale.Text( "Check" ), 0, true, false );
+		_table.AddColumn( SuperuserLocale.Text( "Action" ), 150, true, false );
+		_table.AddColumn( SuperuserLocale.Text( "Sensitivity" ), 110, true, false );
+		_table.AddColumn( SuperuserLocale.Text( "Flags 24h" ), 90, true, true );
+		_table.AddColumn( SuperuserLocale.Text( "Last flag" ), 110, true, false );
+		_table.Empty = SuperuserLocale.Text( "Loading checks..." );
 		System.Action<string> picked = Picked;
 		_table.SelectionChanged = picked;
 	}
 
 	void BuildBar( Sandbox.UI.Panel bar )
 	{
-		_on = Switch( bar, "CAnticheat", "Disable all checks when off.", "canticheat.on", "CAnticheat" );
+		_on = Switch( bar, SuperuserLocale.Text( "CAnticheat" ), SuperuserLocale.Text( "Disable all checks when off." ), "canticheat.on", "CAnticheat" );
 		_preset = bar.AddChild( new SuperuserSegmented() );
 		_preset.AddClass( "ac-preset" );
-		_preset.Add( "off", "Off", "", "Disable all checks." );
-		_preset.Add( "lenient", "Lenient", "", "High limits: only blatant abuse is flagged." );
-		_preset.Add( "standard", "Standard", "", "Balanced defaults for most servers." );
-		_preset.Add( "strict", "Strict", "", "Low limits and lasting strikes: more flags, more false alarms." );
-		_preset.Add( "", "Custom", "", "Settings differ from every preset; pick one to put them all back." ).AddClass( "ac-custom" );
+		_preset.Add( "off", SuperuserLocale.Text( "Off" ), "", SuperuserLocale.Text( "Disable all checks." ) );
+		_preset.Add( "lenient", SuperuserLocale.Text( "Lenient" ), "", SuperuserLocale.Text( "High limits: only blatant abuse is flagged." ) );
+		_preset.Add( "standard", SuperuserLocale.Text( "Standard" ), "", SuperuserLocale.Text( "Balanced defaults for most servers." ) );
+		_preset.Add( "strict", SuperuserLocale.Text( "Strict" ), "", SuperuserLocale.Text( "Low limits and lasting strikes: more flags, more false alarms." ) );
+		_preset.Add( "", SuperuserLocale.Text( "Custom" ), "", SuperuserLocale.Text( "Settings differ from every preset; pick one to put them all back." ) ).AddClass( "ac-custom" );
 		System.Action<string> preset = Preset;
 		_preset.Changed = preset;
-		_dry = Switch( bar, "Dry run", "Flags are recorded and staff alerted; nothing is done to anyone.", "canticheat.dryrun", "Dry run" );
-		_silent = Switch( bar, "Silent", "Players aren't told why they were stopped, kicked or banned.", "canticheat.silent", "Silent" );
+		_dry = Switch( bar, SuperuserLocale.Text( "Dry run" ), SuperuserLocale.Text( "Flags are recorded and staff alerted; nothing is done to anyone." ), "canticheat.dryrun", "Dry run" );
+		_silent = Switch( bar, SuperuserLocale.Text( "Silent" ), SuperuserLocale.Text( "Players aren't told why they were stopped, kicked or banned." ), "canticheat.silent", "Silent" );
 		_action = bar.AddChild( new SuperuserDropdown() );
 		_action.AddClass( "ac-action" );
-		_action.Tooltip = "Default action: what a flag does when its check has none of its own.";
-		foreach ( var action in CAnticheatActions.All.Split( ',' ) ) _action.Add( action, CAnticheatActions.Title( action ) );
-		System.Action<string> act = value => { Set( "canticheat.action", value, _action.Default, "Default action: " + CAnticheatActions.Title( value ) ); };
+		_action.Tooltip = SuperuserLocale.Text( "Default action: what a flag does when its check has none of its own." );
+		foreach ( var action in CAnticheatActions.All.Split( ',' ) ) _action.Add( action, SuperuserLocale.Text( CAnticheatActions.Title( action ) ) );
+		System.Action<string> act = value => { Set( "canticheat.action", value, _action.Default, "Default action: " + SuperuserLocale.Text( CAnticheatActions.Title( value ) ) ); };
 		_action.Changed = act;
 		bar.AddChild<Sandbox.UI.Panel>( "ac-spacer" );
 		_flags = bar.AddChild( new Sandbox.UI.Label( "" ) );
 		_flags.AddClass( "ac-count" );
 		System.Action options = OpenOptions;
-		bar.AddChild( new SuperuserButton( "Options", "secondary", options ) ).Tooltip = "Strikes, alerts, exemptions, export and import.";
+		bar.AddChild( new SuperuserButton( SuperuserLocale.Text( "Options" ), "secondary", options ) ).Tooltip = SuperuserLocale.Text( "Strikes, alerts, exemptions, export and import." );
 	}
 
 	SuperuserToggle Switch( Sandbox.UI.Panel bar, string label, string tip, string key, string what )
@@ -171,7 +171,7 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 		_lastFlag = id;
 		if ( seen is null || id == "" || id == seen ) return;
 		System.Action open = () => { CAnticheatEvidencePanel.Show( _body, id ); };
-		SuperuserToasts.Show( _body, "CAnticheat: " + text, "warn", "Evidence", open );
+		SuperuserToasts.Show( _body, "CAnticheat: " + text, "warn", SuperuserLocale.Text( "Evidence" ), open );
 	}
 
 	void ShowChecks( SuperuserMenuPage page )
@@ -199,7 +199,7 @@ public sealed class CAnticheatSection : SuperuserMenuSection
 		var last = (long)CAnticheatUi.Number( item, "lastAt" );
 		var lastName = CAnticheatUi.Text( item, "lastName" );
 		var fallback = _action is null ? CAnticheatActions.Log : _action.Default;
-		row.Cells = new List<string> { on ? "On" : "Off", CAnticheatUi.Text( item, "title" ), CAnticheatUi.Action( CAnticheatUi.Text( item, "action" ), fallback ),
+		row.Cells = new List<string> { SuperuserLocale.Text( on ? "On" : "Off" ), SuperuserLocale.Text( CAnticheatUi.Text( item, "title" ) ), CAnticheatUi.Action( CAnticheatUi.Text( item, "action" ), fallback ),
 			CAnticheatUi.Preset( CAnticheatUi.Text( item, "sensitivity" ) ), flags.ToString(), CAnticheatUi.Ago( last ) };
 		row.SortKeys = new List<string> { on ? "1" : "0", null, null, null, flags.ToString().PadLeft( 8, '0' ), last.ToString().PadLeft( 12, '0' ) };
 		row.Tones = new List<string> { on ? "ok" : "muted", "", "", "", flags > 0 ? "warn" : "muted", last > 0 ? "" : "muted" };

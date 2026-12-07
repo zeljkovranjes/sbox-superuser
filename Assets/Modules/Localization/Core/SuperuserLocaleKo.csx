@@ -18,6 +18,11 @@ public static class SuperuserLocaleKo
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
 		Common( d );
+		UiStrings1( d );
+		UiStrings2( d );
+		UiStrings3( d );
+		UiStrings4( d );
+		UiStrings5( d );
 	}
 
 	static void Nav( Dictionary<string, string> d )
@@ -419,5 +424,254 @@ public static class SuperuserLocaleKo
 		d["Language reset to server default ({0})."] = "언어가 서버 기본값({0})으로 초기화되었습니다.";
 		d["Current language: {0} ({1}). Supported: {2}."] = "현재 언어: {0} ({1}). 지원 언어: {2}.";
 		d["{0} of {1}"] = "{0} / {1}";
+	}
+
+	static void UiStrings1( Dictionary<string, string> d )
+	{
+		d["1 day"] = "1일";
+		d["2 hours"] = "2시간";
+		d["3 days"] = "3일";
+		d["30 days"] = "30일";
+		d["30 min"] = "30분";
+		d["7 days"] = "7일";
+		d["A map change is under way"] = "맵 변경이 진행 중입니다";
+		d["A player name to try the prefix with."] = "접두사를 테스트할 플레이어 이름입니다.";
+		d["Activity"] = "활동";
+		d["Actor: name or Steam ID"] = "실행자: 이름 또는 Steam ID";
+		d["Add an item, then Enter"] = "항목 입력 후 Enter";
+		d["Add player"] = "플레이어 추가";
+		d["Already allowed to this player."] = "이 플레이어에게 이미 허용되었습니다.";
+		d["Already being lifted"] = "이미 해제 중입니다";
+		d["Already denied to this player."] = "이 플레이어에게 이미 거부되었습니다.";
+		d["Amend"] = "수정";
+		d["An effect script, written in the code editor."] = "코드 편집기에서 작성한 효과 스크립트입니다.";
+		d["Asking for their rank"] = "등급 조회 중";
+		d["Backspace: understood"] = "Backspace: 확인";
+		d["Balanced defaults for most servers."] = "대부분의 서버에 적합한 균형 잡힌 기본값입니다.";
+		d["Banned"] = "차단됨";
+		d["Block"] = "차단(동작)";
+		d["Can't join the server"] = "서버에 참가할 수 없음";
+		d["Can't use voice chat"] = "음성 채팅을 사용할 수 없음";
+		d["Cancelled"] = "취소됨";
+		d["Change it at once"] = "즉시 변경";
+		d["Change length"] = "기간 변경";
+		d["Change the length from when it was issued"] = "적용 시점 기준 기간 변경";
+		d["Change the reason"] = "사유 변경";
+		d["Checking..."] = "확인 중...";
+		d["Click, then press a key. Escape cancels."] = "클릭한 뒤 키를 누르세요. Esc로 취소합니다.";
+		d["Command failed."] = "명령 실행에 실패했습니다.";
+		d["Conflict"] = "충돌";
+		d["Copies stay on the server; they never travel with the addon."] = "사본은 서버에만 저장되며 애드온과 함께 배포되지 않습니다.";
+		d["Couldn't reach sbox.game. Check the connection, then try again."] = "sbox.game에 연결할 수 없습니다. 연결을 확인한 뒤 다시 시도하세요.";
+		d["Couldn't send request."] = "요청을 보낼 수 없습니다.";
+		d["Countdown"] = "카운트다운";
+		d["Days older than this are deleted at the next daily cleanup."] = "이 기간보다 오래된 기록은 다음 일일 정리 시 삭제됩니다.";
+		d["Default"] = "기본값";
+		d["Default ({0})"] = "기본값 ({0})";
+		d["Default action: what a flag does when its check has none of its own."] = "검사에 개별 동작이 없을 때 적용되는 기본 동작입니다.";
+		d["Denied by {0}"] = "{0}에서 거부됨";
+		d["Disable all checks when off."] = "끄면 모든 검사를 비활성화합니다.";
+		d["Disable all checks."] = "모든 검사를 비활성화합니다.";
+		d["Display language for this admin menu."] = "이 관리자 메뉴의 표시 언어입니다.";
+		d["Distance"] = "거리";
+	}
+
+	static void UiStrings2( Dictionary<string, string> d )
+	{
+		d["Double-click to reset"] = "더블 클릭하여 초기화";
+		d["Each rank's immunity, members and permissions."] = "각 등급의 면역, 구성원 및 권한을 관리합니다.";
+		d["Earlier"] = "이전";
+		d["Effect"] = "효과";
+		d["Ending"] = "만료 임박";
+		d["Ends on its own after 30 days."] = "30일 후 자동으로 만료됩니다.";
+		d["Ends on its own after a day."] = "1일 후 자동으로 만료됩니다.";
+		d["Ends on its own after a week."] = "1주일 후 자동으로 만료됩니다.";
+		d["Ends on its own after an hour."] = "1시간 후 자동으로 만료됩니다.";
+		d["Every permission the server knows."] = "서버에 등록된 모든 권한입니다.";
+		d["Everyone"] = "모두";
+		d["Everyone on the server reloads into this map."] = "서버의 모든 플레이어가 이 맵으로 다시 로드됩니다.";
+		d["Everyone on the server reloads, and the map starts over."] = "서버의 모든 플레이어가 다시 로드되고 맵이 처음부터 시작됩니다.";
+		d["Everyone without a rank is a player: give a rank from that rank's members."] = "등급이 없는 모든 사용자는 일반 플레이어입니다. 해당 등급의 구성원 목록에서 부여하세요.";
+		d["Exemptions"] = "예외";
+		d["Favourite"] = "즐겨찾기";
+		d["Find a permission to give or deny"] = "허용하거나 거부할 권한 검색";
+		d["Flags are recorded and staff alerted; nothing is done to anyone."] = "감지를 기록하고 관리자에게 알리지만 플레이어에게 조치는 취하지 않습니다.";
+		d["From {0}"] = "{0}에서 상속";
+		d["Game lent by"] = "게임 공유자";
+		d["Give it permissions and members once it exists."] = "생성한 뒤 권한과 구성원을 설정할 수 있습니다.";
+		d["High limits: only blatant abuse is flagged."] = "높은 기준: 명백한 악용만 감지합니다.";
+		d["Hit"] = "명중";
+		d["Hits claimed"] = "보고된 명중";
+		d["Hold key to peek"] = "키를 길게 눌러 미리 보기";
+		d["Hold the menu key to keep the menu open until released."] = "메뉴 키를 누르고 있는 동안 메뉴를 열어 둡니다.";
+		d["ID"] = "ID";
+		d["IP"] = "IP";
+		d["IP ban"] = "IP 차단";
+		d["IP ban permanently"] = "영구 IP 차단";
+		d["IP ban: also keeps out players joining from their network address."] = "IP 차단: 같은 네트워크 주소로 접속하는 플레이어도 차단합니다.";
+		d["Immunity, inheritance and length limits."] = "면역, 상속 및 기간 제한을 설정합니다.";
+		d["Intent only"] = "의도만 기록";
+		d["Invalid"] = "잘못됨";
+		d["Keep for"] = "보관 기간";
+		d["Kept on the server"] = "서버에 보관됨";
+		d["Keys this rank allows or denies, itself or through the ranks it inherits."] = "이 등급이 직접 또는 상속으로 허용하거나 거부하는 권한 키입니다.";
+		d["Last known"] = "마지막 확인";
+		d["Leave out"] = "생략";
+		d["Left"] = "퇴장";
+		d["Loading checks..."] = "검사 목록 불러오는 중...";
+		d["Loading evidence..."] = "증거 불러오는 중...";
+		d["Loading maps"] = "맵 불러오는 중";
+		d["Loading rank..."] = "등급 불러오는 중...";
+		d["Loading..."] = "불러오는 중...";
+		d["Local preferences for this menu."] = "이 메뉴의 로컬 환경설정입니다.";
+	}
+
+	static void UiStrings3( Dictionary<string, string> d )
+	{
+		d["Lock player movement while the menu is open."] = "메뉴가 열려 있는 동안 플레이어 이동을 잠급니다.";
+		d["Log only"] = "기록만";
+		d["Low limits and lasting strikes: more flags, more false alarms."] = "낮은 기준과 긴 위반 유지: 감지가 늘지만 오탐도 늘어납니다.";
+		d["Lowercase letters, digits, - or _; it can't change later."] = "소문자, 숫자, -, _만 가능하며 나중에 변경할 수 없습니다.";
+		d["Lowercase, e.g. trusted or senior-mod"] = "소문자, 예: trusted 또는 senior-mod";
+		d["Make and edit prefixes"] = "접두사 생성 및 편집";
+		d["Maps isn't running on the server."] = "서버에서 맵 모듈이 실행 중이지 않습니다.";
+		d["Name, e.g. weekend"] = "이름, 예: weekend";
+		d["Needs attention"] = "확인 필요";
+		d["New length (30m, 2h, 7d, perm)"] = "새 기간 (30m, 2h, 7d, perm)";
+		d["New reason"] = "새 사유";
+		d["No active issues"] = "활성 문제 없음";
+		d["No address known."] = "알려진 주소가 없습니다.";
+		d["No answer from the server yet."] = "서버로부터 아직 응답이 없습니다.";
+		d["No favourite maps yet."] = "즐겨찾는 맵이 아직 없습니다.";
+		d["No maps loaded yet."] = "아직 불러온 맵이 없습니다.";
+		d["No maps match."] = "일치하는 맵이 없습니다.";
+		d["No matches for \"{0}\""] = "\"{0}\"에 대한 검색 결과 없음";
+		d["No modules match \"{0}\""] = "\"{0}\"과(와) 일치하는 모듈 없음";
+		d["No movement was recorded"] = "기록된 이동이 없습니다";
+		d["No name known"] = "알려진 이름 없음";
+		d["No one is banned."] = "차단된 플레이어가 없습니다.";
+		d["No one is gagged."] = "음성 차단된 플레이어가 없습니다.";
+		d["No permissions match"] = "일치하는 권한 없음";
+		d["No rank"] = "등급 없음";
+		d["No ranks"] = "등급 없음";
+		d["Nobody has a rank or permissions of their own yet"] = "등급이나 개별 권한이 있는 플레이어가 아직 없습니다";
+		d["Nobody has this rank yet"] = "이 등급을 가진 플레이어가 아직 없습니다";
+		d["Nobody matches \"{0}\""] = "\"{0}\"과(와) 일치하는 플레이어 없음";
+		d["None yet"] = "아직 없음";
+		d["Not found"] = "찾을 수 없음";
+		d["Not saved"] = "저장되지 않음";
+		d["Not set"] = "설정 안 됨";
+		d["Note"] = "메모";
+		d["Nothing given to this player directly: their rank decides. Find a permission above to give or deny it."] = "이 플레이어에게 직접 설정된 권한이 없습니다. 등급 권한이 적용됩니다. 위에서 권한을 검색해 허용하거나 거부하세요.";
+		d["Nothing is set for this player."] = "이 플레이어에게 설정된 항목이 없습니다.";
+		d["Nothing is set on this rank for it."] = "이 등급에 설정된 항목이 없습니다.";
+		d["Nothing logged yet."] = "기록된 로그가 아직 없습니다.";
+		d["Nothing matches these filters."] = "이 필터와 일치하는 항목이 없습니다.";
+		d["Nothing to list."] = "표시할 항목이 없습니다.";
+		d["Nothing yet. You see only your own actions."] = "아직 항목이 없습니다. 본인의 작업만 표시됩니다.";
+		d["Now"] = "현재";
+		d["Only staff with admin.players.ip see this."] = "admin.players.ip 권한이 있는 관리자만 볼 수 있습니다.";
+		d["Open a player online, or paste a Steam ID"] = "온라인 플레이어를 열거나 Steam ID를 붙여넣으세요";
+		d["Open {0}"] = "{0} 열기";
+		d["Palette"] = "팔레트";
+	}
+
+	static void UiStrings4( Dictionary<string, string> d )
+	{
+		d["Permission"] = "권한";
+		d["Permissions given to one player directly."] = "특정 플레이어에게 직접 부여된 권한입니다.";
+		d["Pick a map to see it here."] = "맵을 선택하면 여기에 표시됩니다.";
+		d["Pick a member first."] = "먼저 구성원을 선택하세요.";
+		d["Pick a permission first."] = "먼저 권한을 선택하세요.";
+		d["Pick a player first."] = "먼저 플레이어를 선택하세요.";
+		d["Pin: keep it on screen while the menu is closed"] = "고정: 메뉴를 닫아도 화면에 유지";
+		d["Pitch"] = "피치";
+		d["Player: name or Steam ID"] = "플레이어: 이름 또는 Steam ID";
+		d["Players aren't told why they were stopped, kicked or banned."] = "차단, 추방 또는 정지 사유를 플레이어에게 알리지 않습니다.";
+		d["Players who left lately: ban, warn or note them by Steam ID"] = "최근 퇴장한 플레이어: Steam ID로 차단, 경고 또는 메모 작성";
+		d["Players' own prefixes"] = "플레이어 개인 접두사";
+		d["Pop out: this section in its own window"] = "새 창으로 분리";
+		d["Prefix"] = "접두사";
+		d["Preparing"] = "준비 중";
+		d["Press Ctrl+C to copy"] = "Ctrl+C를 눌러 복사";
+		d["Problems"] = "문제";
+		d["Puts back every CAnticheat setting saved under this name (Undo restores the current ones)."] = "이 이름으로 저장된 모든 CAnticheat 설정을 복원합니다(실행 취소로 현재 설정 복구).";
+		d["Rank ends"] = "등급 만료";
+		d["Rank's prefix"] = "등급 접두사";
+		d["Reason: they see it, and it stays in their history"] = "사유: 플레이어에게 표시되며 기록에 남습니다";
+		d["Reasons you use are kept here (the last 8)."] = "최근 사용한 사유 8개가 여기에 보관됩니다.";
+		d["Reset {0}"] = "{0} 초기화";
+		d["Retention"] = "보관";
+		d["Revoked"] = "철회됨";
+		d["Rising now"] = "인기 급상승";
+		d["Saves every CAnticheat setting under this name in the server's data folder."] = "모든 CAnticheat 설정을 이 이름으로 서버 데이터 폴더에 저장합니다.";
+		d["Saving..."] = "저장 중...";
+		d["Screenshot"] = "스크린샷";
+		d["Screenshot captured"] = "스크린샷 캡처됨";
+		d["Screenshot: capture failed"] = "스크린샷: 캡처 실패";
+		d["Screenshot: no answer"] = "스크린샷: 응답 없음";
+		d["Screenshot: no longer kept"] = "스크린샷: 보관 만료";
+		d["Screenshot: player left first"] = "스크린샷: 플레이어가 먼저 퇴장함";
+		d["Screenshot: waiting for player's game…"] = "스크린샷: 플레이어 게임 응답 대기 중…";
+		d["Search by name or Steam ID (Ctrl+F). A full Steam ID opens that player, online or not."] = "이름 또는 Steam ID로 검색(Ctrl+F). 전체 Steam ID를 입력하면 오프라인 플레이어도 바로 엽니다.";
+		d["Search name, Steam ID, ID, reason or issuer"] = "이름, Steam ID, ID, 사유 또는 실행자 검색";
+		d["Search these players"] = "이 플레이어 검색";
+		d["Searching…"] = "검색 중…";
+		d["Section"] = "섹션";
+		d["Sections"] = "섹션";
+		d["Server default ({0})"] = "서버 기본값 ({0})";
+		d["Settings differ from every preset; pick one to put them all back."] = "설정이 모든 프리셋과 다릅니다. 프리셋을 선택하면 초기화됩니다.";
+		d["Shown on the body tag's type line and in lists."] = "바디 태그 유형 줄과 목록에 표시됩니다.";
+		d["Shows whether a player has a permission, and which rank or entry decides it."] = "플레이어의 권한 보유 여부와 이를 결정하는 등급 또는 항목을 표시합니다.";
+		d["Start with / to run a command: /kick, /ban …"] = "/로 시작해 명령을 실행하세요: /kick, /ban …";
+	}
+
+	static void UiStrings5( Dictionary<string, string> d )
+	{
+		d["Storage warning"] = "저장소 경고";
+		d["Strikes, alerts, exemptions, export and import."] = "위반 횟수, 알림, 예외, 내보내기 및 가져오기.";
+		d["Tap to open or close the menu. Function keys are reserved by the game."] = "눌러서 메뉴를 열거나 닫습니다. 기능 키는 게임에서 예약되어 있습니다.";
+		d["Target: name or Steam ID"] = "대상: 이름 또는 Steam ID";
+		d["Template"] = "템플릿";
+		d["That command is empty or too long."] = "명령이 비어 있거나 너무 깁니다.";
+		d["The last maps the server loaded"] = "서버가 최근 불러온 맵";
+		d["The latest published first"] = "최신 게시순";
+		d["The most played first"] = "최다 플레이순";
+		d["The server couldn't send this list."] = "서버가 이 목록을 보낼 수 없습니다.";
+		d["The server refused it."] = "서버가 요청을 거부했습니다.";
+		d["The server's favourite maps"] = "서버의 즐겨찾는 맵";
+		d["The text before the name, such as [VIP]."] = "이름 앞에 표시할 텍스트입니다(예: [VIP]).";
+		d["This is the first page"] = "첫 번째 페이지입니다";
+		d["This is the last page"] = "마지막 페이지입니다";
+		d["This rank already allows it."] = "이 등급은 이미 허용하고 있습니다.";
+		d["This rank already denies it."] = "이 등급은 이미 거부하고 있습니다.";
+		d["This rank grants nothing yet: show All to allow one"] = "이 등급에 부여된 권한이 아직 없습니다. '모두'에서 허용하세요";
+		d["Unban"] = "차단 해제";
+		d["Unfavourite"] = "즐겨찾기 해제";
+		d["Unknown"] = "알 수 없음";
+		d["Unsupported"] = "지원되지 않음";
+		d["Until someone takes it away."] = "누군가 해제할 때까지 유지됩니다.";
+		d["Up to 16 colours like #ff3333, separated by commas; effects read them as palette[0], palette[1]…"] = "#ff3333 형식의 색상을 쉼표로 구분해 최대 16개까지 입력합니다. 효과에서 palette[0], palette[1]…로 읽습니다.";
+		d["Use simple fades instead of slide animations."] = "슬라이드 애니메이션 대신 단순 페이드를 사용합니다.";
+		d["Version {0}, by {1} ({2})"] = "버전 {0}, 제작 {1} ({2})";
+		d["What happened"] = "내용";
+		d["What this rank may do."] = "이 등급이 할 수 있는 작업입니다.";
+		d["Where the tag and the name go: %prefix% %name%."] = "태그와 이름의 배치: %prefix% %name%.";
+		d["Whether a player has a permission, and why."] = "플레이어의 권한 보유 여부와 이유를 확인합니다.";
+		d["Which rank wears which prefix"] = "각 등급이 사용하는 접두사";
+		d["Who holds this rank, and until when."] = "이 등급의 구성원과 만료 시점입니다.";
+		d["Writes the entries as JSON to the server's data folder (superuser/exports)."] = "서버 데이터 폴더(superuser/exports)에 JSON으로 내보냅니다.";
+		d["Yaw"] = "요";
+		d["Your own"] = "사용자 지정";
+		d["and {0} more"] = "외 {0}개";
+		d["just now"] = "방금 전";
+		d["never"] = "없음";
+		d["reported by"] = "신고자:";
+		d["sbox.game's maps"] = "sbox.game의 맵";
+		d["temporary"] = "임시";
+		d["{0} (current)"] = "{0} (현재)";
+		d["{0} and {1} more"] = "{0} 외 {1}명";
+		d["{0} is in its own window."] = "{0}이(가) 별도 창에서 열려 있습니다.";
+		d["↑ ↓ to choose, Enter to pick, Esc to close"] = "↑ ↓ 선택, Enter 확인, Esc 닫기";
 	}
 }

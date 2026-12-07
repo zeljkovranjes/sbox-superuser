@@ -106,15 +106,15 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		Tools = _bar.AddChild<Sandbox.UI.Panel>( "window-tools" );
 		var controls = _bar.AddChild<Sandbox.UI.Panel>( "window-controls" );
 		System.Action pin = TogglePinned;
-		_pin = controls.AddChild( new SuperuserIconButton( "window-pin", "Pin", "", pin ) );
+		_pin = controls.AddChild( new SuperuserIconButton( "window-pin", SuperuserLocale.Text( "Pin" ), "", pin ) );
 		_pin.AddClass( "window-pin-button" );
 		System.Action minimise = ToggleMinimised;
-		_minimise = controls.AddChild( new SuperuserIconButton( "window-minimize", "Minimise", "", minimise ) );
+		_minimise = controls.AddChild( new SuperuserIconButton( "window-minimize", SuperuserLocale.Text( "Minimise" ), "", minimise ) );
 		System.Action maximise = ToggleMaximised;
-		_maximise = controls.AddChild( new SuperuserIconButton( "window-maximize", "Maximise", "", maximise ) );
+		_maximise = controls.AddChild( new SuperuserIconButton( "window-maximize", SuperuserLocale.Text( "Maximise" ), "", maximise ) );
 		_maximise.SetClass( "hidden", !_resizable );
 		System.Action close = Close;
-		_close = controls.AddChild( new SuperuserIconButton( "close", "Close", "Esc", close ) );
+		_close = controls.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "Esc", close ) );
 		_close.AddClass( "window-close" );
 		_close.AddClass( "hidden" );
 	}
@@ -198,7 +198,7 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 	{
 		var pinned = _frame.Pinned;
 		_pin.Active = pinned;
-		_pin.Rename( pinned ? "Unpin" : "Pin: keep it on screen while the menu is closed" );
+		_pin.Rename( pinned ? SuperuserLocale.Text( "Unpin" ) : SuperuserLocale.Text( "Pin: keep it on screen while the menu is closed" ) );
 		SetClass( "pinned", pinned );
 		SetClass( "passive", !_menuOpen && pinned );
 		Place( _menuOpen || pinned );
@@ -354,9 +354,9 @@ public sealed class SuperuserWindow : Sandbox.UI.Panel
 		Style.Height = compact ? null : Sandbox.UI.Length.Pixels( maximised ? _screenHeight : minimised ? MinimisedHeight : _frame.Height );
 		Style.MaxHeight = compact ? Sandbox.UI.Length.Pixels( _frame.Height ) : null;
 		_minimise.SetIcon( minimised ? "window-restore" : "window-minimize" );
-		_minimise.Rename( minimised ? "Open" : "Minimise" );
+		_minimise.Rename( minimised ? SuperuserLocale.Text( "Open" ) : SuperuserLocale.Text( "Minimise" ) );
 		_maximise.SetIcon( maximised ? "window-restore" : "window-maximize" );
-		_maximise.Rename( maximised ? "Restore" : "Maximise" );
+		_maximise.Rename( maximised ? SuperuserLocale.Text( "Restore" ) : SuperuserLocale.Text( "Maximise" ) );
 	}
 
 	SuperuserWindowFrame Load()

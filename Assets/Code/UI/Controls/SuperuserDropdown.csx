@@ -191,13 +191,13 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 
 		if ( _query == "" && _values.Count >= SearchFrom && _recent.Count > 0 )
 		{
-			_list.AddChild( new Sandbox.UI.Label( "Recent" ) ).AddClass( "list-heading" );
+			_list.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Recent" ) ) ).AddClass( "list-heading" );
 			foreach ( var value in _recent )
 			{
 				var i = _values.IndexOf( value );
 				if ( i >= 0 ) Row( i );
 			}
-			_list.AddChild( new Sandbox.UI.Label( "All" ) ).AddClass( "list-heading" );
+			_list.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "All" ) ) ).AddClass( "list-heading" );
 		}
 
 		for ( int i = 0; i < _values.Count; i++ )
@@ -208,7 +208,7 @@ public sealed class SuperuserDropdown : Sandbox.UI.Panel
 			Row( i );
 		}
 
-		if ( _rows.Count == 0 ) _list.AddChild( new Sandbox.UI.Label( "No matches for \"" + _query + "\"" ) ).AddClass( "list-empty" );
+		if ( _rows.Count == 0 ) _list.AddChild( new Sandbox.UI.Label( SuperuserLocale.Format( "No matches for \"{0}\"", _query ) ) ).AddClass( "list-empty" );
 
 		_highlight = _rowValues.IndexOf( Value );
 		if ( _highlight < 0 && _rows.Count > 0 && _query != "" ) _highlight = 0;

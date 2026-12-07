@@ -52,6 +52,7 @@ public sealed class SuperuserLocalizationNet : Component
 
 	protected override void OnDestroy()
 	{
+		SuperuserLocale.SetEnabled( false );
 		SuperuserLocale.SetServerDefault( SuperuserLocale.DefaultCode );
 	}
 
@@ -59,6 +60,7 @@ public sealed class SuperuserLocalizationNet : Component
 	{
 		if ( _ready ) return;
 		_ready = true;
+		SuperuserLocale.SetEnabled( true );
 		SuperuserLocalizationPacks.RegisterAll();
 		var local = Connection.Local;
 		if ( local is null || !local.IsDedicatedServer ) SuperuserLocaleMemory.Load();

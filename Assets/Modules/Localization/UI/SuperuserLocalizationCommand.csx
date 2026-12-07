@@ -27,7 +27,11 @@ public static class SuperuserLocalizationCommand
 	{
 		if ( data is null || !data.IsAdmin() ) return;
 		for ( int i = 0; i < into.Count && i < SuperuserCompletion.MaximumCommands; i++ )
-			if ( into[i].Answers( Name ) ) return;
+		{
+			if ( !into[i].Answers( Name ) ) continue;
+			into[i] = Descriptor();
+			return;
+		}
 		if ( into.Count < SuperuserCompletion.MaximumCommands ) into.Add( Descriptor() );
 	}
 
@@ -47,13 +51,13 @@ public static class SuperuserLocalizationCommand
 		var key = (value ?? "").Trim().ToLowerInvariant();
 		if ( key == "default" || key == "auto" )
 		{
-			var label = "Server default (" + SuperuserLocale.NativeName( SuperuserLocale.ServerDefault() ) + ")";
-			return SuperuserLocale.OverrideCode() == "" ? label + " (current)" : label;
+			var label = SuperuserLocale.Format( "Server default ({0})", SuperuserLocale.NativeName( SuperuserLocale.ServerDefault() ) );
+			return SuperuserLocale.OverrideCode() == "" ? SuperuserLocale.Format( "{0} (current)", label ) : label;
 		}
 		var normalized = SuperuserLocale.Normalize( value );
 		if ( normalized == "" ) return value ?? "";
 		var name = SuperuserLocale.NativeName( normalized );
-		return normalized == SuperuserLocale.Code() ? name + " (current)" : name;
+		return normalized == SuperuserLocale.Code() ? SuperuserLocale.Format( "{0} (current)", name ) : name;
 	}
 
 	/// <summary>

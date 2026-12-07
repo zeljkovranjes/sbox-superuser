@@ -20,7 +20,7 @@ public sealed class SuperuserBansProblem : Sandbox.UI.Panel
 			var told = Retry;
 			if ( told is not null ) told();
 		};
-		AddChild( new SuperuserButton( "Retry", "secondary", retry ) );
+		AddChild( new SuperuserButton( SuperuserLocale.Text( "Retry" ), "secondary", retry ) );
 	}
 
 	public void Show( string text )

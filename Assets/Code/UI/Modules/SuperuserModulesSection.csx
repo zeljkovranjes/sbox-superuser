@@ -26,7 +26,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 	int _stamp = -1;
 
 	public override string Id() => "modules";
-	public override string Title() => "Modules";
+	public override string Title() => SuperuserLocale.Text( "Modules" );
 	public override string Icon() => "module";
 	public override int Order() => 60;
 	public override string Permission() => SuperuserPermissions.ModulesManage + "|" + SuperuserPermissions.ModulesView;
@@ -45,7 +45,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		SuperuserIcons.Add( well, "search" );
 		_search = well.AddChild( new SuperuserTextField() );
 		_search.AddClass( "superuser-search" );
-		_search.Placeholder = "Search modules";
+		_search.Placeholder = SuperuserLocale.Text( "Search modules" );
 		_search.MaxLength = 64;
 		_summary = bar.AddChild( new Sandbox.UI.Label( "" ) );
 		_summary.AddClass( "modules-summary" );
@@ -59,13 +59,13 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		var table = _list.AddChild<Sandbox.UI.Panel>( "superuser-table" );
 		table.AddClass( "modules-table" );
 		var header = table.AddChild<Sandbox.UI.Panel>( "table-header" );
-		Header( header, "On", "modules-switch" );
-		Header( header, "Module", "grow" );
-		Header( header, "Author", "modules-author" );
-		Header( header, "Version", "modules-version" );
-		Header( header, "Source", "modules-source" );
-		Header( header, "State", "modules-state" );
-		Header( header, "Added", "modules-added" );
+		Header( header, SuperuserLocale.Text( "On" ), "modules-switch" );
+		Header( header, SuperuserLocale.Text( "Module" ), "grow" );
+		Header( header, SuperuserLocale.Text( "Author" ), "modules-author" );
+		Header( header, SuperuserLocale.Text( "Version" ), "modules-version" );
+		Header( header, SuperuserLocale.Text( "Source" ), "modules-source" );
+		Header( header, SuperuserLocale.Text( "State" ), "modules-state" );
+		Header( header, SuperuserLocale.Text( "Added" ), "modules-added" );
 		_rowsPanel = table.AddChild<Sandbox.UI.Panel>( "table-body" );
 		_empty = _rowsPanel.AddChild( new Sandbox.UI.Label( "" ) );
 		_empty.AddClass( "table-empty" );
@@ -138,7 +138,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		}
 		Forget();
 		var failed = page.State == "failed";
-		_empty.Text = failed ? page.Problem : _query.Search != "" ? "No modules match \"" + _query.Search + "\"" : "No modules are installed";
+		_empty.Text = failed ? page.Problem : _query.Search != "" ? SuperuserLocale.Format( "No modules match \"{0}\"", _query.Search ) : SuperuserLocale.Text( "No modules are installed" );
 		_empty.SetClass( "hidden", shown > 0 && !failed );
 		_empty.SetClass( "error", failed );
 		_pager.Set( _query.Page, Math.Max( 1, page.Pages ) );

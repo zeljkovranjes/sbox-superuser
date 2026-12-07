@@ -37,14 +37,14 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		_reason = row.AddChild( new SuperuserTextField() );
 		_reason.AddClass( "superuser-field" );
 		_reason.AddClass( "player-reason" );
-		_reason.Placeholder = "Reason: they see it, and it stays in their history";
+		_reason.Placeholder = SuperuserLocale.Text( "Reason: they see it, and it stays in their history" );
 		_reason.MaxLength = MostReason;
 		System.Func<string, bool> keys = ReasonKey;
 		_reason.Keys = keys;
 		System.Action recent = () => { ShowRecent(); };
-		_recent = row.AddChild( new SuperuserIconButton( "restore", "Recent reasons", "", recent ) );
+		_recent = row.AddChild( new SuperuserIconButton( "restore", SuperuserLocale.Text( "Recent reasons" ), "", recent ) );
 		_lengthRow = AddChild<Sandbox.UI.Panel>( "player-length-row" );
-		_lengthRow.AddChild( new Sandbox.UI.Label( "Length" ) ).AddClass( "player-length-label" );
+		_lengthRow.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Length" ) ) ).AddClass( "player-length-label" );
 		_length = _lengthRow.AddChild( new SuperuserSegmented() );
 		_length.AddClass( "player-length" );
 		var presets = SuperuserPlayersText.Presets.Split( ',' );
@@ -76,7 +76,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		_actionsText = text;
 		Buttons( list );
 		var none = list.Count == 0;
-		_refused.Text = none ? "You can't act on this player" + ((refused ?? "") != "" ? ": " + refused : ".") : "";
+		_refused.Text = none ? SuperuserLocale.Text( "You can't act on this player" ) + ((refused ?? "") != "" ? ": " + refused : ".") : "";
 		_refused.SetClass( "hidden", !none );
 		_reason.Parent.SetClass( "hidden", none || list.Count == 1 && list[0] == "note" );
 		_lengthRow.SetClass( "hidden", !list.Contains( "ban" ) && !list.Contains( "banip" ) && !list.Contains( "gag" ) );
@@ -192,7 +192,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 				: action == "banip"
 					? who + " and their network address can't join again until someone lifts the ban. They see: \"" + reason + "\"."
 					: who + " can't join again until someone lifts the ban. They see: \"" + reason + "\".";
-			var confirm = action == "kick" ? "Kick" : action == "banip" ? "IP ban permanently" : "Ban permanently";
+			var confirm = SuperuserLocale.Text( action == "kick" ? "Kick" : action == "banip" ? "IP ban permanently" : "Ban permanently" );
 			System.Action confirmed = () => { Send( action, line, reason, length ); };
 			SuperuserModal.Confirm( this, title, text, confirm, confirmed );
 			return;
@@ -261,10 +261,10 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 	{
 		var reasons = Reasons();
 		var menu = SuperuserContextMenu.OpenAt( this, Mouse.Position );
-		menu.AddHeading( "Recent reasons" );
+		menu.AddHeading( SuperuserLocale.Text( "Recent reasons" ) );
 		if ( reasons.Count == 0 )
 		{
-			menu.Add( "", "None yet", "", false, "Reasons you use are kept here (the last 8).", null );
+			menu.Add( "", SuperuserLocale.Text( "None yet" ), "", false, SuperuserLocale.Text( "Reasons you use are kept here (the last 8)." ), null );
 			return;
 		}
 		for ( int i = 0; i < reasons.Count; i++ )

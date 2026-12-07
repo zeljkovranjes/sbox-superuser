@@ -69,7 +69,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		SetClass( "windowed", windowed );
 		BuildHeader();
 		_actions = AddChild( new SuperuserPlayerActions() );
-		_loading = AddChild( new Sandbox.UI.Label( "Loading player" ) );
+		_loading = AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Loading player" ) ) );
 		_loading.AddClass( "player-loading" );
 		_sections = AddChild<Sandbox.UI.Panel>( "player-sections superuser-scroll" );
 		System.Action again = () => { _version = -1; };
@@ -77,14 +77,14 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_moderation.Toggled = again;
 		BuildLinked( again );
 		_flagsSection = Section( "Anticheat flags", true, again );
-		_flags = _flagsSection.Content.AddChild( new SuperuserPlayerList( FlagsList, "No flags." ) );
+		_flags = _flagsSection.Content.AddChild( new SuperuserPlayerList( FlagsList, SuperuserLocale.Text( "No flags." ) ) );
 		_flags.KeyPrefix = "player:";
 		System.Action<SuperuserMenuPage> flags = page => { Flags( page ); };
 		_flags.Filled = flags;
 		_activity = Section( "Activity", false, again );
 		_connectionSection = Section( "Connection", false, again );
-		_connectionSection.SetTip( "Only staff with admin.players.ip see this." );
-		_addresses = _connectionSection.Content.AddChild( new SuperuserPlayerList( "addresses", "No address known." ) );
+		_connectionSection.SetTip( SuperuserLocale.Text( "Only staff with admin.players.ip see this." ) );
+		_addresses = _connectionSection.Content.AddChild( new SuperuserPlayerList( "addresses", SuperuserLocale.Text( "No address known." ) ) );
 		System.Action<SuperuserMenuPage> addresses = page => { Addresses( page ); };
 		_addresses.Filled = addresses;
 	}
@@ -102,11 +102,11 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_linkedSection = Section( "Linked accounts", true, again );
 		_linkedSection.SetTip( "Only staff with admin.evasion.review see this." );
 		var into = _linkedSection.Content;
-		_score = Line( into, "Ban-evasion score", "" );
+		_score = Line( into, SuperuserLocale.Text( "Ban-evasion score" ), "" );
 		_evidence = into.AddChild( new SuperuserPlayerList( "evidence", "" ) );
 		System.Action<SuperuserMenuPage> evidence = page => { Evidence( page ); };
 		_evidence.Filled = evidence;
-		_linked = into.AddChild( new SuperuserPlayerList( "linked", "No linked accounts." ) );
+		_linked = into.AddChild( new SuperuserPlayerList( "linked", SuperuserLocale.Text( "No linked accounts." ) ) );
 		System.Action<SuperuserMenuPage> linked = page => { Linked( page ); };
 		_linked.Filled = linked;
 	}
@@ -117,7 +117,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		if ( !_windowed )
 		{
 			System.Action back = () => { if ( BackTo is not null ) BackTo.Invoke(); };
-			header.AddChild( new SuperuserIconButton( "arrow-left", "Back to the players", "Esc", back ) ).AddClass( "player-back" );
+			header.AddChild( new SuperuserIconButton( "arrow-left", SuperuserLocale.Text( "Back to the players" ), "Esc", back ) ).AddClass( "player-back" );
 		}
 		_avatar = header.AddChild( new SuperuserAvatar() );
 		_avatar.AddClass( "large" );
@@ -134,8 +134,8 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		var ids = words.AddChild<Sandbox.UI.Panel>( "player-line" );
 		_id = ids.AddChild( new Sandbox.UI.Label( "" ) );
 		_id.AddClass( "player-id" );
-		System.Action copy = () => { SuperuserPlayerMenu.Copy( this, "Steam ID", SteamId ); };
-		ids.AddChild( new SuperuserIconButton( "copy", "Copy Steam ID", "", copy ) ).AddClass( "player-copy" );
+		System.Action copy = () => { SuperuserPlayerMenu.Copy( this, SuperuserLocale.Text( "Steam ID" ), SteamId ); };
+		ids.AddChild( new SuperuserIconButton( "copy", SuperuserLocale.Text( "Copy Steam ID" ), "", copy ) ).AddClass( "player-copy" );
 		_family = words.AddChild<Sandbox.UI.Panel>( "player-family" );
 		if ( _windowed ) return;
 		header.AddChild<Sandbox.UI.Panel>( "player-header-spacer" );
@@ -167,7 +167,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_linked.Show( id );
 		_flags.Show( id );
 		_addresses.Show( id );
-		Title( "Player" );
+		Title( SuperuserLocale.Text( "Player" ) );
 	}
 
 	void Title( string title )
@@ -236,7 +236,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_head = head;
 		_loading.SetClass( "hidden", true );
 		_sections.SetClass( "hidden", false );
-		_name.Text = head.Name != "" ? head.Name : "Unknown player";
+		_name.Text = head.Name != "" ? head.Name : SuperuserLocale.Text( "Unknown player" );
 		_rank.Text = SuperuserPlayersText.Rank( head.Prefix, head.RankTitle, head.RankEndsTicks, System.DateTime.UtcNow.Ticks );
 		_rank.Tooltip = SuperuserPlayersText.RankTip( head.RankEndsTicks );
 		_rank.TooltipClass = "superuser-tooltip";
@@ -278,15 +278,15 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		player.LeftTicks = head.LastSeenTicks;
 		SuperuserPlayersText.States( _states, player, !head.Online, now );
 		_stateIcons.Set( _states[0], _states[1], _states[2] );
-		_state.Text = head.Online ? head.Ping + " ms" : head.LastSeenTicks > 0 ? "Last seen " + SuperuserMenuTime.Ago( head.LastSeenTicks ) : "Never seen here";
-		_state.Tooltip = head.Online ? "Ping" : SuperuserPlayersText.Utc( head.LastSeenTicks );
+		_state.Text = head.Online ? head.Ping + " ms" : head.LastSeenTicks > 0 ? SuperuserLocale.Text( "Last seen" ) + " " + SuperuserMenuTime.Ago( head.LastSeenTicks ) : SuperuserLocale.Text( "Never seen here" );
+		_state.Tooltip = head.Online ? SuperuserLocale.Text( "Ping" ) : SuperuserPlayersText.Utc( head.LastSeenTicks );
 	}
 
 	void Family( SuperuserMenuProfile head )
 	{
 		_family.DeleteChildren( true );
 		if ( head.FamilyOwner == "" ) return;
-		_family.AddChild( new Sandbox.UI.Label( "Game lent by" ) ).AddClass( "player-family-words" );
+		_family.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Game lent by" ) ) ).AddClass( "player-family-words" );
 		var lender = _family.AddChild<Sandbox.UI.Panel>( "player-link" );
 		lender.AddChild( new SuperuserAvatar() ).Show( head.FamilyOwner );
 		var who = head.FamilyOwnerName != "" ? head.FamilyOwnerName : head.FamilyOwner;
@@ -310,7 +310,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		_score.Parent.SetClass( "hidden", !scored );
 		if ( !scored ) return;
 		var alert = AlertScore( head );
-		_score.Text = head.EvasionScore <= 100 ? head.EvasionScore + " of 100" : head.EvasionScore.ToString();
+		_score.Text = head.EvasionScore <= 100 ? SuperuserLocale.Format( "{0} of {1}", head.EvasionScore.ToString(), "100" ) : head.EvasionScore.ToString();
 		_score.SetClass( "error", head.EvasionScore >= alert );
 		_score.SetClass( "warn", head.EvasionScore > 0 && head.EvasionScore < alert );
 		_score.SetClass( "ok", head.EvasionScore == 0 );
@@ -369,8 +369,8 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( linked.Why ) ) ).AddClass( "player-linked-why" );
 		var state = row.AddChild( new SuperuserTableIconCell() );
 		state.AddClass( "player-states" );
-		state.Set( linked.Banned ? "ban" : "", linked.Banned ? "error" : "", linked.Banned ? "Banned" : "" );
-		row.Tooltip = "Open " + linked.SteamId;
+		state.Set( linked.Banned ? "ban" : "", linked.Banned ? "error" : "", linked.Banned ? SuperuserLocale.Text( "Banned" ) : "" );
+		row.Tooltip = SuperuserLocale.Format( "Open {0}", linked.SteamId );
 		var id = linked.SteamId;
 		System.Action open = () => { Other( id ); };
 		row.AddEventListener( "onclick", open );
@@ -401,7 +401,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 	void FlagRow( Sandbox.UI.Panel into, JsonObject flag )
 	{
 		var row = into.AddChild<Sandbox.UI.Panel>( "player-flag" );
-		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( Text( flag, "checkTitle" ) ) ) ).AddClass( "player-flag-check" );
+		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( Text( flag, "checkTitle" ) ) ) ) ).AddClass( "player-flag-check" );
 		SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( Text( flag, "reason" ) ) ) ).AddClass( "player-flag-detail" );
 		var ticks = flag["at"] is null ? 0L : 621355968000000000L + flag["at"].GetValue<long>() * 10000000L;
 		var when = row.AddChild( new Sandbox.UI.Label( SuperuserMenuTime.Ago( ticks ) ) );
@@ -430,7 +430,7 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 			var item = page.Items[i];
 			if ( item is null ) continue;
 			var address = item.ToString();
-			Line( into, i == 0 && page.Query.Page == 0 ? "Last known" : "Earlier", address );
+			Line( into, SuperuserLocale.Text( i == 0 && page.Query.Page == 0 ? "Last known" : "Earlier" ), address );
 		}
 	}
 
@@ -443,11 +443,11 @@ public sealed class SuperuserPlayerProfile : Sandbox.UI.Panel
 			Quiet( into, "Never seen on this server. You can still ban, warn or add a note by Steam ID." );
 			return;
 		}
-		Line( into, "First seen", SuperuserMenuTime.Ago( head.FirstSeenTicks ) ).Tooltip = SuperuserPlayersText.Utc( head.FirstSeenTicks );
-		Line( into, "Last seen", head.Online ? "Now" : SuperuserMenuTime.Ago( head.LastSeenTicks ) ).Tooltip = SuperuserPlayersText.Utc( head.LastSeenTicks );
-		Line( into, "Sessions", head.Sessions.ToString() );
-		Line( into, "Playtime", SuperuserPlayersText.Span( head.PlaytimeMinutes ) );
-		if ( head.Names.Count > 0 ) Line( into, "Earlier names", string.Join( ", ", head.Names ) );
+		Line( into, SuperuserLocale.Text( "First seen" ), SuperuserMenuTime.Ago( head.FirstSeenTicks ) ).Tooltip = SuperuserPlayersText.Utc( head.FirstSeenTicks );
+		Line( into, SuperuserLocale.Text( "Last seen" ), head.Online ? SuperuserLocale.Text( "Now" ) : SuperuserMenuTime.Ago( head.LastSeenTicks ) ).Tooltip = SuperuserPlayersText.Utc( head.LastSeenTicks );
+		Line( into, SuperuserLocale.Text( "Sessions" ), head.Sessions.ToString() );
+		Line( into, SuperuserLocale.Text( "Playtime" ), SuperuserPlayersText.Span( head.PlaytimeMinutes ) );
+		if ( head.Names.Count > 0 ) Line( into, SuperuserLocale.Text( "Earlier names" ), string.Join( ", ", head.Names ) );
 	}
 
 	/// <summary>A fact: its name and its value (returned, to colour or give a tooltip).</summary>

@@ -38,7 +38,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		AddClass( "modules-detail" );
 		var head = AddChild<Sandbox.UI.Panel>( "modules-head" );
 		System.Action back = () => { _section.Open( "" ); };
-		head.AddChild( new SuperuserIconButton( "arrow-left", "Back to all modules", "Esc", back ) );
+		head.AddChild( new SuperuserIconButton( "arrow-left", SuperuserLocale.Text( "Back to all modules" ), "Esc", back ) );
 		var words = head.AddChild<Sandbox.UI.Panel>( "modules-head-words" );
 		_title = words.AddChild( new Sandbox.UI.Label( "" ) );
 		_title.AddClass( "modules-title" );
@@ -70,7 +70,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		var data = SuperuserMenuSections.Data( this );
 		var summary = SuperuserModulesRules.Find( data, id );
 		_title.Text = summary is null ? id : summary.Title;
-		_facts.Text = "Loading...";
+		_facts.Text = SuperuserLocale.Text( "Loading..." );
 		_description.Text = "";
 		_sectionActions.DeleteChildren( true );
 		_problems.DeleteChildren( true );
@@ -125,7 +125,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	void Show( SuperuserMenuData data, SuperuserMenuModule module )
 	{
 		_title.Text = module.Title != "" ? module.Title : module.Id;
-		_facts.Text = "Version " + module.Version + ", by " + module.Author + " (" + (module.Source == "workshop" ? "Workshop" : "Bundled") + ")";
+		_facts.Text = SuperuserLocale.Format( "Version {0}, by {1} ({2})", module.Version, module.Author, SuperuserLocale.Text( module.Source == "workshop" ? "Workshop" : "Bundled" ) );
 		_description.Text = module.Description;
 		_state.Text = SuperuserModulesRules.StateWords( module );
 		var tone = SuperuserModulesRules.Tone( module );
@@ -153,7 +153,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 			var id = sections[i].Id;
 			var title = sections[i].Section.Title();
 			System.Action go = () => { SuperuserMenuSections.Go( this, id, "" ); };
-			_sectionActions.AddChild( new SuperuserButton( "Open " + title, "secondary", go ) );
+			_sectionActions.AddChild( new SuperuserButton( SuperuserLocale.Format( "Open {0}", title ), "secondary", go ) );
 		}
 	}
 
@@ -161,7 +161,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	void Problems( SuperuserMenuModule module )
 	{
 		if ( module.Problem == "" && module.Errors.Count == 0 ) return;
-		var part = SuperuserModulesParts.Part( _problems, "Problems" );
+		var part = SuperuserModulesParts.Part( _problems, SuperuserLocale.Text( "Problems" ) );
 		if ( module.Problem != "" ) SuperuserModulesParts.Line( part, module.Problem, "error" );
 		for ( int i = 0; i < module.Errors.Count && i < 16; i++ ) SuperuserModulesParts.Line( part, module.Errors[i], "error" );
 	}
@@ -216,7 +216,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		SuperuserIcons.Add( well, "search" );
 		_search = well.AddChild( new SuperuserTextField() );
 		_search.AddClass( "superuser-search" );
-		_search.Placeholder = "Search settings";
+		_search.Placeholder = SuperuserLocale.Text( "Search settings" );
 		_search.MaxLength = 64;
 	}
 

@@ -18,6 +18,11 @@ public static class SuperuserLocaleFr
 		CAnticheatChecks( d );
 		PrefixesAndMaps( d );
 		Common( d );
+		UiStrings1( d );
+		UiStrings2( d );
+		UiStrings3( d );
+		UiStrings4( d );
+		UiStrings5( d );
 	}
 
 	static void Nav( Dictionary<string, string> d )
@@ -419,5 +424,254 @@ public static class SuperuserLocaleFr
 		d["Language reset to server default ({0})."] = "Langue rétablie sur la valeur du serveur ({0}).";
 		d["Current language: {0} ({1}). Supported: {2}."] = "Langue actuelle : {0} ({1}). Disponibles : {2}.";
 		d["{0} of {1}"] = "{0} sur {1}";
+	}
+
+	static void UiStrings1( Dictionary<string, string> d )
+	{
+		d["1 day"] = "1 jour";
+		d["2 hours"] = "2 heures";
+		d["3 days"] = "3 jours";
+		d["30 days"] = "30 jours";
+		d["30 min"] = "30 min";
+		d["7 days"] = "7 jours";
+		d["A map change is under way"] = "Un changement de carte est en cours";
+		d["A player name to try the prefix with."] = "Nom de joueur pour tester le préfixe.";
+		d["Activity"] = "Activité";
+		d["Actor: name or Steam ID"] = "Auteur : nom ou Steam ID";
+		d["Add an item, then Enter"] = "Ajoutez un élément, puis Entrée";
+		d["Add player"] = "Ajouter un joueur";
+		d["Already allowed to this player."] = "Déjà autorisé pour ce joueur.";
+		d["Already being lifted"] = "Déjà en cours de levée";
+		d["Already denied to this player."] = "Déjà refusé pour ce joueur.";
+		d["Amend"] = "Modifier";
+		d["An effect script, written in the code editor."] = "Un script d'effet écrit dans l'éditeur de code.";
+		d["Asking for their rank"] = "Récupération du rang";
+		d["Backspace: understood"] = "Retour arrière : compris";
+		d["Balanced defaults for most servers."] = "Valeurs équilibrées pour la plupart des serveurs.";
+		d["Banned"] = "Banni";
+		d["Block"] = "Bloquer";
+		d["Can't join the server"] = "Ne peut pas rejoindre le serveur";
+		d["Can't use voice chat"] = "Ne peut pas utiliser le chat vocal";
+		d["Cancelled"] = "Annulé";
+		d["Change it at once"] = "Changer immédiatement";
+		d["Change length"] = "Modifier la durée";
+		d["Change the length from when it was issued"] = "Modifier la durée depuis la date d'émission";
+		d["Change the reason"] = "Modifier la raison";
+		d["Checking..."] = "Vérification...";
+		d["Click, then press a key. Escape cancels."] = "Cliquez puis appuyez sur une touche. Échap annule.";
+		d["Command failed."] = "Échec de la commande.";
+		d["Conflict"] = "Conflit";
+		d["Copies stay on the server; they never travel with the addon."] = "Les copies restent sur le serveur et ne voyagent pas avec l'addon.";
+		d["Couldn't reach sbox.game. Check the connection, then try again."] = "Impossible de joindre sbox.game. Vérifiez la connexion et réessayez.";
+		d["Couldn't send request."] = "Impossible d'envoyer la requête.";
+		d["Countdown"] = "Compte à rebours";
+		d["Days older than this are deleted at the next daily cleanup."] = "Les jours plus anciens sont supprimés lors du prochain nettoyage quotidien.";
+		d["Default"] = "Par défaut";
+		d["Default ({0})"] = "Par défaut ({0})";
+		d["Default action: what a flag does when its check has none of its own."] = "Action par défaut lorsqu'une vérification n'en définit pas.";
+		d["Denied by {0}"] = "Refusé par {0}";
+		d["Disable all checks when off."] = "Désactive toutes les vérifications lorsque désactivé.";
+		d["Disable all checks."] = "Désactiver toutes les vérifications.";
+		d["Display language for this admin menu."] = "Langue d'affichage de ce menu d'administration.";
+		d["Distance"] = "Distance";
+	}
+
+	static void UiStrings2( Dictionary<string, string> d )
+	{
+		d["Double-click to reset"] = "Double-cliquez pour réinitialiser";
+		d["Each rank's immunity, members and permissions."] = "Immunité, membres et permissions de chaque rang.";
+		d["Earlier"] = "Précédente";
+		d["Effect"] = "Effet";
+		d["Ending"] = "Expire bientôt";
+		d["Ends on its own after 30 days."] = "Expire automatiquement après 30 jours.";
+		d["Ends on its own after a day."] = "Expire automatiquement après un jour.";
+		d["Ends on its own after a week."] = "Expire automatiquement après une semaine.";
+		d["Ends on its own after an hour."] = "Expire automatiquement après une heure.";
+		d["Every permission the server knows."] = "Toutes les permissions connues par le serveur.";
+		d["Everyone"] = "Tout le monde";
+		d["Everyone on the server reloads into this map."] = "Tout le monde sur le serveur recharge cette carte.";
+		d["Everyone on the server reloads, and the map starts over."] = "Tout le monde recharge et la carte redémarre.";
+		d["Everyone without a rank is a player: give a rank from that rank's members."] = "Toute personne sans rang est un joueur : attribuez un rang depuis ses membres.";
+		d["Exemptions"] = "Exemptions";
+		d["Favourite"] = "Ajouter aux favoris";
+		d["Find a permission to give or deny"] = "Rechercher une permission à autoriser ou refuser";
+		d["Flags are recorded and staff alerted; nothing is done to anyone."] = "Les alertes sont enregistrées et l'équipe avertie ; aucune sanction n'est appliquée.";
+		d["From {0}"] = "De {0}";
+		d["Game lent by"] = "Jeu prêté par";
+		d["Give it permissions and members once it exists."] = "Attribuez-lui des permissions et des membres une fois créé.";
+		d["High limits: only blatant abuse is flagged."] = "Seuils élevés : seuls les abus évidents sont signalés.";
+		d["Hit"] = "Touché";
+		d["Hits claimed"] = "Coups revendiqués";
+		d["Hold key to peek"] = "Maintenir la touche pour apercevoir";
+		d["Hold the menu key to keep the menu open until released."] = "Maintenez la touche du menu pour le garder ouvert jusqu'au relâchement.";
+		d["ID"] = "ID";
+		d["IP"] = "IP";
+		d["IP ban"] = "Bannir l'IP";
+		d["IP ban permanently"] = "Bannir l'IP définitivement";
+		d["IP ban: also keeps out players joining from their network address."] = "Bannissement IP : bloque aussi les connexions depuis la même adresse réseau.";
+		d["Immunity, inheritance and length limits."] = "Immunité, héritage et limites de durée.";
+		d["Intent only"] = "Intention seule";
+		d["Invalid"] = "Invalide";
+		d["Keep for"] = "Conserver pendant";
+		d["Kept on the server"] = "Conservé sur le serveur";
+		d["Keys this rank allows or denies, itself or through the ranks it inherits."] = "Clés autorisées ou refusées par ce rang, directement ou par héritage.";
+		d["Last known"] = "Dernière connue";
+		d["Leave out"] = "Omettre";
+		d["Left"] = "Parti";
+		d["Loading checks..."] = "Chargement des vérifications...";
+		d["Loading evidence..."] = "Chargement des preuves...";
+		d["Loading maps"] = "Chargement des cartes";
+		d["Loading rank..."] = "Chargement du rang...";
+		d["Loading..."] = "Chargement...";
+		d["Local preferences for this menu."] = "Préférences locales pour ce menu.";
+	}
+
+	static void UiStrings3( Dictionary<string, string> d )
+	{
+		d["Lock player movement while the menu is open."] = "Bloquer le mouvement du joueur tant que le menu est ouvert.";
+		d["Log only"] = "Journaliser seulement";
+		d["Low limits and lasting strikes: more flags, more false alarms."] = "Seuils bas et avertissements durables : plus d'alertes, plus de faux positifs.";
+		d["Lowercase letters, digits, - or _; it can't change later."] = "Lettres minuscules, chiffres, - ou _ ; non modifiable ensuite.";
+		d["Lowercase, e.g. trusted or senior-mod"] = "Minuscules, ex. trusted ou senior-mod";
+		d["Make and edit prefixes"] = "Créer et modifier des préfixes";
+		d["Maps isn't running on the server."] = "Le module Cartes ne tourne pas sur le serveur.";
+		d["Name, e.g. weekend"] = "Nom, ex. weekend";
+		d["Needs attention"] = "À vérifier";
+		d["New length (30m, 2h, 7d, perm)"] = "Nouvelle durée (30m, 2h, 7d, perm)";
+		d["New reason"] = "Nouvelle raison";
+		d["No active issues"] = "Aucun problème actif";
+		d["No address known."] = "Aucune adresse connue.";
+		d["No answer from the server yet."] = "Aucune réponse du serveur pour le moment.";
+		d["No favourite maps yet."] = "Aucune carte favorite pour le moment.";
+		d["No maps loaded yet."] = "Aucune carte chargée pour le moment.";
+		d["No maps match."] = "Aucune carte ne correspond.";
+		d["No matches for \"{0}\""] = "Aucun résultat pour « {0} »";
+		d["No modules match \"{0}\""] = "Aucun module ne correspond à « {0} »";
+		d["No movement was recorded"] = "Aucun mouvement enregistré";
+		d["No name known"] = "Aucun nom connu";
+		d["No one is banned."] = "Personne n'est banni.";
+		d["No one is gagged."] = "Personne n'est rendu muet.";
+		d["No permissions match"] = "Aucune permission ne correspond";
+		d["No rank"] = "Aucun rang";
+		d["No ranks"] = "Aucun rang";
+		d["Nobody has a rank or permissions of their own yet"] = "Personne n'a encore de rang ou de permissions directes";
+		d["Nobody has this rank yet"] = "Personne n'a encore ce rang";
+		d["Nobody matches \"{0}\""] = "Personne ne correspond à « {0} »";
+		d["None yet"] = "Aucun pour l'instant";
+		d["Not found"] = "Introuvable";
+		d["Not saved"] = "Non enregistré";
+		d["Not set"] = "Non défini";
+		d["Note"] = "Note";
+		d["Nothing given to this player directly: their rank decides. Find a permission above to give or deny it."] = "Aucune permission directe pour ce joueur : son rang décide. Recherchez une permission ci-dessus pour l'autoriser ou la refuser.";
+		d["Nothing is set for this player."] = "Rien n'est défini pour ce joueur.";
+		d["Nothing is set on this rank for it."] = "Rien n'est défini sur ce rang pour cette clé.";
+		d["Nothing logged yet."] = "Rien n'est encore journalisé.";
+		d["Nothing matches these filters."] = "Rien ne correspond à ces filtres.";
+		d["Nothing to list."] = "Rien à afficher.";
+		d["Nothing yet. You see only your own actions."] = "Rien pour l'instant. Vous ne voyez que vos propres actions.";
+		d["Now"] = "Maintenant";
+		d["Only staff with admin.players.ip see this."] = "Visible uniquement par le staff ayant admin.players.ip.";
+		d["Open a player online, or paste a Steam ID"] = "Ouvrir un joueur en ligne ou coller un Steam ID";
+		d["Open {0}"] = "Ouvrir {0}";
+		d["Palette"] = "Palette";
+	}
+
+	static void UiStrings4( Dictionary<string, string> d )
+	{
+		d["Permission"] = "Permission";
+		d["Permissions given to one player directly."] = "Permissions accordées directement à un joueur.";
+		d["Pick a map to see it here."] = "Choisissez une carte pour l'afficher ici.";
+		d["Pick a member first."] = "Choisissez d'abord un membre.";
+		d["Pick a permission first."] = "Choisissez d'abord une permission.";
+		d["Pick a player first."] = "Choisissez d'abord un joueur.";
+		d["Pin: keep it on screen while the menu is closed"] = "Épingler : garder à l'écran lorsque le menu est fermé";
+		d["Pitch"] = "Tangage";
+		d["Player: name or Steam ID"] = "Joueur : nom ou Steam ID";
+		d["Players aren't told why they were stopped, kicked or banned."] = "Les joueurs ne connaissent pas la raison de leur blocage, expulsion ou bannissement.";
+		d["Players who left lately: ban, warn or note them by Steam ID"] = "Joueurs partis récemment : bannissez, avertissez ou notez par Steam ID";
+		d["Players' own prefixes"] = "Préfixes personnels des joueurs";
+		d["Pop out: this section in its own window"] = "Détacher : ouvrir cette section dans sa propre fenêtre";
+		d["Prefix"] = "Préfixe";
+		d["Preparing"] = "Préparation";
+		d["Press Ctrl+C to copy"] = "Appuyez sur Ctrl+C pour copier";
+		d["Problems"] = "Problèmes";
+		d["Puts back every CAnticheat setting saved under this name (Undo restores the current ones)."] = "Restaure tous les paramètres CAnticheat enregistrés sous ce nom (Annuler rétablit les actuels).";
+		d["Rank ends"] = "Fin du rang";
+		d["Rank's prefix"] = "Préfixe du rang";
+		d["Reason: they see it, and it stays in their history"] = "Raison : visible par le joueur et conservée dans son historique";
+		d["Reasons you use are kept here (the last 8)."] = "Vos 8 dernières raisons utilisées sont conservées ici.";
+		d["Reset {0}"] = "Réinitialiser {0}";
+		d["Retention"] = "Conservation";
+		d["Revoked"] = "Révoqué";
+		d["Rising now"] = "En hausse maintenant";
+		d["Saves every CAnticheat setting under this name in the server's data folder."] = "Enregistre tous les paramètres CAnticheat sous ce nom dans le dossier de données du serveur.";
+		d["Saving..."] = "Enregistrement...";
+		d["Screenshot"] = "Capture d'écran";
+		d["Screenshot captured"] = "Capture d'écran reçue";
+		d["Screenshot: capture failed"] = "Capture : échec";
+		d["Screenshot: no answer"] = "Capture : aucune réponse";
+		d["Screenshot: no longer kept"] = "Capture : non conservée";
+		d["Screenshot: player left first"] = "Capture : le joueur est parti";
+		d["Screenshot: waiting for player's game…"] = "Capture : en attente du jeu du joueur…";
+		d["Search by name or Steam ID (Ctrl+F). A full Steam ID opens that player, online or not."] = "Recherchez par nom ou Steam ID (Ctrl+F). Un Steam ID complet ouvre le joueur, en ligne ou non.";
+		d["Search name, Steam ID, ID, reason or issuer"] = "Rechercher nom, Steam ID, ID, raison ou auteur";
+		d["Search these players"] = "Rechercher parmi ces joueurs";
+		d["Searching…"] = "Recherche…";
+		d["Section"] = "Section";
+		d["Sections"] = "Sections";
+		d["Server default ({0})"] = "Défaut du serveur ({0})";
+		d["Settings differ from every preset; pick one to put them all back."] = "Les paramètres diffèrent de chaque préréglage ; choisissez-en un pour tout réinitialiser.";
+		d["Shown on the body tag's type line and in lists."] = "Affiché sur l'étiquette corporelle et dans les listes.";
+		d["Shows whether a player has a permission, and which rank or entry decides it."] = "Indique si un joueur dispose d'une permission et quel rang ou règle en décide.";
+		d["Start with / to run a command: /kick, /ban …"] = "Commencez par / pour lancer une commande : /kick, /ban …";
+	}
+
+	static void UiStrings5( Dictionary<string, string> d )
+	{
+		d["Storage warning"] = "Avertissement de stockage";
+		d["Strikes, alerts, exemptions, export and import."] = "Avertissements, alertes, exemptions, export et import.";
+		d["Tap to open or close the menu. Function keys are reserved by the game."] = "Appuyez pour ouvrir ou fermer le menu. Les touches de fonction sont réservées au jeu.";
+		d["Target: name or Steam ID"] = "Cible : nom ou Steam ID";
+		d["Template"] = "Modèle";
+		d["That command is empty or too long."] = "Cette commande est vide ou trop longue.";
+		d["The last maps the server loaded"] = "Les dernières cartes chargées par le serveur";
+		d["The latest published first"] = "Les plus récentes d'abord";
+		d["The most played first"] = "Les plus jouées d'abord";
+		d["The server couldn't send this list."] = "Le serveur n'a pas pu envoyer cette liste.";
+		d["The server refused it."] = "Le serveur l'a refusé.";
+		d["The server's favourite maps"] = "Les cartes favorites du serveur";
+		d["The text before the name, such as [VIP]."] = "Texte devant le nom, par exemple [VIP].";
+		d["This is the first page"] = "C'est la première page";
+		d["This is the last page"] = "C'est la dernière page";
+		d["This rank already allows it."] = "Ce rang l'autorise déjà.";
+		d["This rank already denies it."] = "Ce rang le refuse déjà.";
+		d["This rank grants nothing yet: show All to allow one"] = "Ce rang n'accorde encore rien : affichez Tout pour en autoriser une";
+		d["Unban"] = "Débannir";
+		d["Unfavourite"] = "Retirer des favoris";
+		d["Unknown"] = "Inconnu";
+		d["Unsupported"] = "Non pris en charge";
+		d["Until someone takes it away."] = "Jusqu'à ce que quelqu'un le retire.";
+		d["Up to 16 colours like #ff3333, separated by commas; effects read them as palette[0], palette[1]…"] = "Jusqu'à 16 couleurs comme #ff3333 séparées par des virgules ; lues via palette[0], palette[1]…";
+		d["Use simple fades instead of slide animations."] = "Utiliser de simples fondus au lieu des animations de glissement.";
+		d["Version {0}, by {1} ({2})"] = "Version {0}, par {1} ({2})";
+		d["What happened"] = "Événement";
+		d["What this rank may do."] = "Ce que ce rang peut faire.";
+		d["Where the tag and the name go: %prefix% %name%."] = "Placement de l'étiquette et du nom : %prefix% %name%.";
+		d["Whether a player has a permission, and why."] = "Si un joueur a une permission et pourquoi.";
+		d["Which rank wears which prefix"] = "Quel rang porte quel préfixe";
+		d["Who holds this rank, and until when."] = "Qui détient ce rang et jusqu'à quand.";
+		d["Writes the entries as JSON to the server's data folder (superuser/exports)."] = "Écrit les entrées en JSON dans le dossier de données du serveur (superuser/exports).";
+		d["Yaw"] = "Lacet";
+		d["Your own"] = "Personnalisé";
+		d["and {0} more"] = "et {0} de plus";
+		d["just now"] = "à l'instant";
+		d["never"] = "jamais";
+		d["reported by"] = "signalé par";
+		d["sbox.game's maps"] = "Cartes de sbox.game";
+		d["temporary"] = "temporaire";
+		d["{0} (current)"] = "{0} (actuel)";
+		d["{0} and {1} more"] = "{0} et {1} autres";
+		d["{0} is in its own window."] = "{0} est ouvert dans sa propre fenêtre.";
+		d["↑ ↓ to choose, Enter to pick, Esc to close"] = "↑ ↓ pour choisir, Entrée pour sélectionner, Échap pour fermer";
 	}
 }

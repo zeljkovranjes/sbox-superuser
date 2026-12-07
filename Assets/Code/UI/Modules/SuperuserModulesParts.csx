@@ -24,7 +24,7 @@ public static class SuperuserModulesParts
 		var row = part.AddChild<Sandbox.UI.Panel>( "modules-named-line" );
 		row.AddChild( new Sandbox.UI.Label( SuperuserModulesRules.Title( data, id ) ) ).AddClass( "modules-line" );
 		var module = SuperuserModulesRules.Find( data, id );
-		var state = row.AddChild( new Sandbox.UI.Label( module is null ? "Not installed" : SuperuserModulesRules.StateWords( module ) ) );
+		var state = row.AddChild( new Sandbox.UI.Label( module is null ? SuperuserLocale.Text( "Not installed" ) : SuperuserModulesRules.StateWords( module ) ) );
 		state.AddClass( "modules-line" );
 		state.AddClass( module is null ? "error" : SuperuserModulesRules.Tone( module ) );
 	}
@@ -34,12 +34,12 @@ public static class SuperuserModulesParts
 	{
 		if ( module.Requires.Count > 0 )
 		{
-			var part = Part( parent, "Needs" );
+			var part = Part( parent, SuperuserLocale.Text( "Needs" ) );
 			for ( int i = 0; i < module.Requires.Count && i < 32; i++ ) Named( part, data, module.Requires[i] );
 		}
 		var dependents = SuperuserModulesRules.Dependents( data, module.Id, false );
 		if ( dependents.Count == 0 ) return;
-		var needed = Part( parent, "Needed by" );
+		var needed = Part( parent, SuperuserLocale.Text( "Needed by" ) );
 		for ( int i = 0; i < dependents.Count && i < 32; i++ ) Named( needed, data, dependents[i].Id );
 	}
 
@@ -65,17 +65,17 @@ public static class SuperuserModulesParts
 		if ( !module.Running ) return;
 		var sections = ModuleSections( anyPanel, module.Id );
 		if ( module.Commands.Count + module.Permissions.Count + sections.Count == 0 ) return;
-		var part = Part( parent, "Added" );
+		var part = Part( parent, SuperuserLocale.Text( "Added" ) );
 		Sections( part, anyPanel, sections );
-		if ( module.Commands.Count > 0 ) Keys( part, "Commands", module.Commands );
-		if ( module.Permissions.Count > 0 ) Keys( part, "Permissions", module.Permissions );
+		if ( module.Commands.Count > 0 ) Keys( part, SuperuserLocale.Text( "Commands" ), module.Commands );
+		if ( module.Permissions.Count > 0 ) Keys( part, SuperuserLocale.Text( "Permissions" ), module.Permissions );
 	}
 
 	static void Sections( Sandbox.UI.Panel part, Sandbox.UI.Panel anyPanel, List<SuperuserMenuSlot> sections )
 	{
 		if ( sections.Count == 0 ) return;
 		var row = part.AddChild<Sandbox.UI.Panel>( "modules-keys" );
-		row.AddChild( new Sandbox.UI.Label( "Sections" ) ).AddClass( "modules-keys-name" );
+		row.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Sections" ) ) ).AddClass( "modules-keys-name" );
 		for ( int i = 0; i < sections.Count && i < 16; i++ )
 		{
 			var id = sections[i].Id;
@@ -108,12 +108,12 @@ public static class SuperuserModulesParts
 		var docs = Slot( anyPanel, "docs" );
 		var guide = docs is not null && docs.Allowed;
 		if ( !guide && module.Website == "" ) return;
-		var part = Part( parent, "Documentation" );
+		var part = Part( parent, SuperuserLocale.Text( "Documentation" ) );
 		if ( guide )
 		{
 			var id = module.Id;
 			System.Action read = () => { SuperuserMenuSections.Go( anyPanel, "docs", id ); };
-			part.AddChild( new SuperuserButton( "Read its guide", "secondary", read ) ).AddClass( "modules-guide" );
+			part.AddChild( new SuperuserButton( SuperuserLocale.Text( "Read its guide" ), "secondary", read ) ).AddClass( "modules-guide" );
 		}
 		if ( module.Website != "" ) Line( part, module.Website, "" ).AddClass( "modules-website" );
 	}

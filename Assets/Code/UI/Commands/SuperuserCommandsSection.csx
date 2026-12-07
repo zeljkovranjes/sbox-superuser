@@ -39,7 +39,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 	int _version = -1;
 
 	public override string Id() => "commands";
-	public override string Title() => "Commands";
+	public override string Title() => SuperuserLocale.Text( "Commands" );
 	public override string Icon() => "code";
 	public override int Order() => 30;
 	public override float PopWidth() => 820f;
@@ -55,7 +55,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		_search = side.AddChild( new SuperuserTextField() );
 		_search.AddClass( "superuser-field" );
 		_search.AddClass( "commands-search" );
-		_search.Placeholder = "Search commands";
+		_search.Placeholder = SuperuserLocale.Text( "Search commands" );
 		_search.MaxLength = 64;
 		_list = side.AddChild<Sandbox.UI.Panel>( "commands-list superuser-scroll" );
 		_pager = side.AddChild( new SuperuserPager() );
@@ -66,7 +66,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		MakePool();
 		// The command bar's key, where commands are: typed anywhere in game, rebound here
 		var bar = side.AddChild<Sandbox.UI.Panel>( "commands-bar" );
-		bar.AddChild( new Sandbox.UI.Label( "Command bar key" ) ).AddClass( "commands-bar-name" );
+		bar.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Command bar key" ) ) ).AddClass( "commands-bar-name" );
 		bar.Tooltip = "Press it in game to type a command, with completion. Click the key to change it.";
 		bar.TooltipClass = "superuser-tooltip";
 		bar.AddChild( new SuperuserCommandBarKeyField() );
@@ -186,7 +186,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 			_pageNames.Add( command.Name );
 		}
 		if ( _pageNames.Count > 0 ) return;
-		_emptyText.Text = _page.State == "pending" ? "" : _page.State == "failed" ? _page.Problem : _query.Trim() != "" ? "No command matches." : "No commands you can run.";
+		_emptyText.Text = _page.State == "pending" ? "" : _page.State == "failed" ? _page.Problem : SuperuserLocale.Text( _query.Trim() != "" ? "No command matches." : "No commands you can run." );
 		_empty.Parent = _list;
 	}
 
@@ -249,7 +249,7 @@ public sealed class SuperuserCommandsSection : SuperuserMenuSection
 		var command = Find( data, _selected );
 		if ( command is null )
 		{
-			_detail.AddChild( new Sandbox.UI.Label( data.Commands().Count == 0 ? "" : "Pick a command on the left." ) ).AddClass( "commands-empty" );
+			_detail.AddChild( new Sandbox.UI.Label( data.Commands().Count == 0 ? "" : SuperuserLocale.Text( "Pick a command on the left." ) ) ).AddClass( "commands-empty" );
 			return;
 		}
 		SuperuserUiMemory.Set( LastKey, _selected );

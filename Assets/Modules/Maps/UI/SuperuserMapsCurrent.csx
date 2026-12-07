@@ -22,7 +22,7 @@ public sealed class SuperuserMapsCurrent : Sandbox.UI.Panel
 		_glyph = SuperuserIcons.Add( _thumb, "flag" );
 		_glyph.AddClass( "maps-thumb-glyph" );
 		var words = AddChild<Sandbox.UI.Panel>( "maps-current-words" );
-		words.AddChild( new Sandbox.UI.Label( "Playing now" ) ).AddClass( "maps-current-label" );
+		words.AddChild( new Sandbox.UI.Label( SuperuserLocale.Text( "Playing now" ) ) ).AddClass( "maps-current-label" );
 		_title = SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( "" ) ) );
 		_title.AddClass( "maps-current-title" );
 		_ident = SuperuserText.Clip( words.AddChild( new Sandbox.UI.Label( "" ) ) );
@@ -30,14 +30,14 @@ public sealed class SuperuserMapsCurrent : Sandbox.UI.Panel
 		_status = SuperuserText.Clip( AddChild( new Sandbox.UI.Label( "" ) ) );
 		_status.AddClass( "maps-current-status" );
 		_status.TooltipClass = "superuser-tooltip";
-		_cancel = AddChild( new SuperuserButton( "Cancel", "secondary", cancel ) );
-		_restart = AddChild( new SuperuserButton( "Restart", "secondary", restart ) );
+		_cancel = AddChild( new SuperuserButton( SuperuserLocale.Text( "Cancel" ), "secondary", cancel ) );
+		_restart = AddChild( new SuperuserButton( SuperuserLocale.Text( "Restart" ), "secondary", restart ) );
 	}
 
 	/// <summary>Shows the map being played (null: not known yet).</summary>
 	public void Show( SuperuserMapsInfo map )
 	{
-		_title.Text = map is null ? "Loading..." : map.Title;
+		_title.Text = map is null ? SuperuserLocale.Text( "Loading..." ) : map.Title;
 		_ident.Text = map is null ? "" : map.Ident;
 		var thumb = map is null ? "" : map.Thumb;
 		_glyph.SetClass( "hidden", map is null || thumb != "" );
