@@ -1,118 +1,211 @@
 Superuser
 =========
 
-[<img alt="github" src="https://img.shields.io/badge/github-zeljkovranjes/sbox--superuser-8da0cb?style=for-the-badge&labelColor=555555&logo=github" height="20">](https://github.com/zeljkovranjes/sbox-superuser)
+<img src="Assets/ui/branding/superuser-mark-readme.svg" alt="Superuser" width="88" align="right">
 
-This addon provides server administration for s&box's Sandbox: ranks with
-immunity, moderation, gameplay settings, logs and an admin menu, extended by
-add-ons such as CAnticheat.
+Superuser is an administration addon for s&box's [Sandbox], by chomnr. It adds
+ranks with permissions and immunity, moderation and ban-evasion checks, audit
+logs, an in-game admin menu and command bar, and a module system with gameplay,
+prop protection, and anticheat tools. See the [documentation] for setup guides,
+settings, and commands.
 
-It is a Workshop addon written as Breen scripts (`.csx`) under `Assets/`.
+[Sandbox]: https://sbox.game/facepunch/sandbox
 
-<br>
+Subscribe to the Workshop addon to install it. On a player-hosted server, the
+host is an owner automatically. On a dedicated server, Superuser prints a
+one-time code to the server console; the first player to run `/claim <code>`
+becomes its owner.
 
-## Running it
+- **Ranks & immunity** — Built-in `owner`, `admin`, `moderator`, and `player`
+  ranks plus custom ranks, each with an immunity level and exact permission
+  keys. Lower ranks cannot act on higher ones, temporary ranks expire
+  automatically (`/rank Alex moderator 7d`), and `/explain` shows why a player
+  holds or lacks a permission.
 
-Open `superuser.sbproj` in the s&box editor and press play. The admin menu
-opens with **F6**.
+- **Moderation & punishment ladders** — Kicks, online or offline bans by name
+  or Steam ID, dedicated-server IP bans, voice gags, warnings, and staff notes,
+  each with a punishment ID. Warning points escalate automatically, `/punish`
+  steps through configured ladders within each rank's limits, `/amend` edits
+  records while keeping history, and `/rollback` undoes a staff member's actions
+  over a time window.
 
-<br>
+- **Ban evasion & join alerts** — Scores joining players against banned
+  accounts using family sharing, client tokens, IP addresses, subnets, linked
+  accounts, and similar names (`/evasion`) to alert staff or kick returning
+  alts. Staff receive join alerts for returning offenders and can act on
+  recently disconnected players (`/recent`, `/alerts`).
 
-## Screenshots
+- **Admin menu & command bar** — Tap or hold **Insert** to open the admin menu
+  (Home, Players, Bans, Commands, Settings, Ranks, Server, Logs, Modules, and
+  module sections), pop out pinned windows, search with `Ctrl+K`, and reverse
+  actions from Undo toasts. Press **/** for an autocomplete command bar filtered
+  to the commands you may run.
 
-Staff with `admin.players.screenshot` (moderators by default) see what a
-player's game shows: `/screenshot <player> [reason]`. The player's game
-captures its own rendered frame, scales it to fit 1280×1280 and sends it to the
-server as a JPEG; the viewer opens on the screen of whoever asked as soon as it
-arrives (or with the reason it didn't). `/screenshots <player>` opens the
-viewer on a player's kept screenshots, online or not, 20 to a page. The viewer
-shows who was captured and when, who asked and why. **Save** writes a `.jpg`
-to your own data folder (`superuser/saved-screenshots/`). Whoever took a
-screenshot, and owners, can delete it. Staff see screenshots of players they
-may act on and their own; owners see all.
+- **Audit logs & screenshots** — State-changing actions are logged before
+  execution and again with their outcome, filterable by command, staff member,
+  target, and result, with retention settings and export (`/audit`). Capture and
+  browse player screenshots with `/screenshot` and `/screenshots`.
 
-The server keeps the last 200 screenshots (up to 64 MB on disk) in
-`superuser/screenshots/`, removing the oldest first; every request and result
-is in the audit log. Each staff member may ask for 4 in a row, then one every
-15 s; each player is asked at most twice in a row, then once every 30 s, and
-only once at a time. The server accepts only a whole baseline JPEG of the size
-the player's game announced.
+- **Vanish & staff prefixes** — Hide staff during observation with `/vanish`
+  and `/unvanish` so other players cannot see, hear, target, or hit them. Assign
+  `[OWNER]`, `[ADMIN]`, `[MOD]`, or custom animated prefixes (`/prefix`) on
+  scoreboards, nameplates, and body tags.
 
-What a screenshot can't prove:
+- **Gameplay & prop protection** — Per-rank health, armour, speeds, damage
+  scales, starting and blocked weapons or tools, spawn limits, and rank
+  protection, with `standard` and `build` presets. Prop protection restricts
+  interaction to owners, buddies (`/buddy`), and higher ranks, with owner
+  inspection (`/propowner`) and cleanup (`/cleanprops`).
 
-- It is the game's own rendered frame, without the game's UI. Overlays drawn
-  outside the game (another program's window, a cheat drawing over the screen)
-  never appear in it.
-- A modified game can send any image it likes, so a screenshot that shows
-  nothing wrong clears nobody.
-- A game that doesn't answer within 20 s is recorded as **no answer**. That is
-  worth noting in itself: an unmodified game answers.
+- **Maps & server controls** — Browse and favourite maps with countdown map
+  changes, plus freeze, jail, teleport, slay, god, strip, respawn, spectate,
+  unstuck, announcements, restarts, scheduled actions, and server locking or
+  whitelisting.
 
-Modules can ask for one too, e.g. as evidence for a flag:
-`Superuser.RequestScreenshot( connection, reason )` returns the screenshot's id
-(null when it can't be asked now), and `Superuser.ScreenshotStatus( id )` says
-whether it arrived.
-
-<br>
-
-## Vanish
-
-Staff with `admin.vanish` (moderators by default) can watch a player without
-being seen: `/vanish`, and `/unvanish` to come back. While you are vanished,
-players without `admin.vanish` don't see your body, hear your voice or
-footsteps, or find you on the scoreboard or a nameplate, and they can't hurt
-you. Staff who hold `admin.vanish` still see you, with the vanished icon over
-your head and on your scoreboard row. A reminder shows at the top of your
-screen.
-
-Being vanished also limits what you can do: you deal no damage, and you can't
-spawn, use tools, physgun or carry things, use, sit, drop, spray or kill
-yourself. The server refuses damage, spawns, tools, physgun and carry grabs
-itself; the rest your own game stops. `/vanish` is refused while you sit in a
-seat or vehicle, and sitting down ends a vanish. Superuser commands still
-work. A vanish ends when you leave, sit down or lose `admin.vanish`. It is
-never saved. Both commands are in the audit log. Players without
-`admin.vanish` can't name a vanished player in commands: to them they are
-offline. Vanish needs a game Superuser can hide players in (Sandbox can).
-
-What vanish can't do:
-
-- A modified game can still reveal a vanished staff member: vanish hides you
-  from ordinary players. Each player's own game does the hiding, and your
-  position still reaches every player's game.
-- Anything that isn't your body can still give you away: chat messages, props
-  you spawned before vanishing, and anything another addon announces.
+- **Modules & settings** — Extend Superuser by dropping a `SuperuserModule`
+  script into any addon, with per-rank settings (`/set --rank`) and setting
+  presets (`/preset`). Changes are saved before confirmation.
 
 <br>
 
-## Player-hosted games
+## Quick start
 
-When a player hosts from their own game, that player is an owner while they
-host, and Superuser keeps its data in their data folder (`superuser/`).
+Press **Insert** to open the admin menu (tap to toggle, hold to peek) or **/**
+to open the command bar. Both keys can be changed in settings.
 
-When the host leaves and s&box hands the game to another player, Superuser
-moves with it. The leaving host hands the new host its owners, ranks, bans,
-gags, warnings, punishment rules, module switches and module settings and
-files, unsaved changes included, and the new host enforces them at once.
-Whoever hosted the game before stays an owner of it; the new host keeps the
-rank they had and isn't made an owner for hosting. Menus carry on with the new
-host.
+```console
+/claim 3f9c2a7e1b04
+/rank Alex moderator 7d
+/ban Ralph 1d Prop spam on spawn
+/history Ralph
+/set gameplay.walk_speed 350 --rank admin
+/vanish
+```
 
-The new host keeps that data in memory for the rest of the game: changes made
-after the switch aren't saved to any disk, and the new host's own Superuser
-data is left as it was. The leaving host's data stays as it was when they left.
+<p>
+  <img src="docs/images/command-bar.jpg" alt="The command bar with the ban form and an Undo toast" width="49%">
+  <img src="docs/images/ranks.jpg" alt="The Ranks section with a rank's permissions" width="49%">
+</p>
+<p>
+  <img src="docs/images/logs.jpg" alt="The audit log" width="49%">
+  <img src="docs/images/prefixes.jpg" alt="The prefix editor" width="49%">
+</p>
 
-What doesn't move: the audit and chat logs, backups, screenshots and the
-ban-evasion identities (hashes of players' addresses and machines). The new
-host starts those afresh, in memory. If nothing usable arrives (for example
-the old host's Superuser hadn't finished loading), the new host runs Superuser
-with no owners, ranks or bans until the game ends, and tells staff why.
+<br>
 
-Sandbox itself treats whoever hosts as an admin in its own menus; that is the
-game's rule, not Superuser's.
+## CAnticheat
+
+CAnticheat is Superuser's bundled anticheat module, by chomnr. It monitors
+gameplay, physics, weapons, and network activity on the server, logs evidence
+for each flag, and lets you configure how each check responds.
+
+- **Presets & per-check tuning** — Switch between `off`, `lenient`, `standard`,
+  and `strict` presets, or tune individual checks with actions (`log`, `block`,
+  `kick`, `ban`), strike weights, cooldowns, and rank or player exemptions.
+
+- **Dry run & silent mode** — Record flags and alert staff without acting on
+  players or adding strikes (`canticheat.dryrun`), or enforce without showing
+  detection reasons to players (`canticheat.silent`).
+
+- **Strikes & escalation** — Accumulate weighted strikes that decay over time,
+  trigger kicks or bans at configured thresholds, and review or clear them with
+  `/ac` and `/acforgive`.
+
+- **Evidence & automatic screenshots** — Every flag records measured values and
+  recent samples in the CAnticheat menu, and optionally captures a
+  cooldown-throttled player screenshot for staff with
+  `admin.players.screenshot`.
+
+- **Movement, weapon, prop, spawn & flood checks** — Server-side checks
+  covering speed, fly, air jump, prop surf, teleport, fake lag, impossible
+  angles, shot/ammo/spread validation, prop kill, prop grab/throw/drive and
+  ownership, world and camera bounds, spawn and dupe guards, visual tampering,
+  heartbeat and honeypots, command/spawn/join floods, and name abuse.
+
+- **Optional aim checks** — Statistical `aimbot`, `psilent`, `silentaim`,
+  `triggerbot`, and `wallhack` checks plus invisible bait targets, off by
+  default for competitive servers that want them.
+
+<p>
+  <img src="docs/images/canticheat.jpg" alt="The CAnticheat section with its checks" width="49%">
+</p>
+
+<br>
+
+## Example of a module
+
+A module is a `SuperuserModule` script in any addon. Superuser discovers it
+automatically, saves its settings, checks its permissions, and gives its
+commands autocomplete, audit logging, and menu forms.
+
+```csharp
+public sealed class DocsGreeterModule : SuperuserModule
+{
+	public override string Id() => "greeter";
+	public override string Title() => "Greeter";
+	public override string Description() => "Answers /greet with the server's greeting.";
+	public override string Author() => "chomnr";
+	public override string Version() => "1.0";
+
+	public override void Start()
+	{
+		Superuser.Permission( "greeter.greet", "Greet", "Run /greet.", "player" );
+		Superuser.Setting( "greeter.message", "text", "Hello", 0, 0, "", "Greeting", "", "Greeting",
+			"What /greet says before the name.", false );
+		Superuser.Command( new SuperuserCommandDescriptor( "greet", "greeter.greet", "Say the server's greeting.", SuperuserExecutionPolicy.ReadOnly )
+			.Argument( SuperuserArgumentDescriptor.Text( "name", "Who to greet; you if left out." ).Optional() ) );
+	}
+
+	public override void OnCommand( string command, Connection caller )
+	{
+		var name = Superuser.HasArg( "name" ) ? Superuser.ArgText( "name" ) : caller?.DisplayName ?? "console";
+		Superuser.Reply( $"{Superuser.SettingValue( "greeter.message" )}, {name}!" );
+	}
+}
+```
+
+```console
+/set greeter.message "Welcome aboard"
+/greet Alex
+Welcome aboard, Alex!
+```
+
+See the [documentation] for the module API, command descriptors, and lifecycle
+hooks.
+
+<br>
+
+## Bundled modules
+
+Superuser includes six modules, all enabled by default and toggleable with
+`/module`.
+
+- **`canticheat`** — Server-side anticheat checks, presets, strike escalation,
+  evidence logs, and automatic flag screenshots.
+- **`gameplay`** — Per-rank health, armour, speeds, damage scales, weapon and
+  tool rules, spawn limits, game speed, and rank protection.
+- **`maps`** — Map browser, server favourites, recent maps, and map-change
+  countdowns.
+- **`playercommands`** — Freeze, jail, teleport, slay, god, strip, respawn,
+  spectate, unstuck, announcements, scheduled actions, and server locking.
+- **`prefixes`** — Custom and animated rank or player prefixes on scoreboards,
+  nameplates, and body tags.
+- **`propprotection`** — Prop ownership, buddy sharing (`/buddy`), owner
+  inspection (`/propowner`), and prop cleanup (`/cleanprops`).
+
+<br>
+
+## Documentation
+
+Guides for server setup, permissions, CAnticheat tuning, commands, and writing
+modules are available at [sbox.chomnr.com/superuser][documentation].
+
+[documentation]: https://sbox.chomnr.com/superuser
 
 <br>
 
 #### License
 
-Licensed under the [MIT license](LICENSE).
+<sup>
+Licensed under the <a href="LICENSE">MIT license</a>.
+</sup>
