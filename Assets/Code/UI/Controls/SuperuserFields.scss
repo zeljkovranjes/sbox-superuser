@@ -216,8 +216,9 @@
 
 	&.on
 	{
-		.track { background-color: $text; }
+		.track { background-color: #b8bac2; }
 		.knob { background-color: $on-light; transform: translateX( 14px ); }
+		&:hover .track { background-color: #c8cad0; }
 	}
 
 	&.disabled

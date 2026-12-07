@@ -89,8 +89,10 @@
 		flex-grow: 1;
 		flex-shrink: 1;
 		min-width: 0;
-		font-family: $font-body;
-		font-size: $fs-body;
+		font-family: $font-ui;
+		font-size: $fs-label;
+		letter-spacing: $track;
+		text-transform: uppercase;
 	}
 
 	.rail-popped { display: none; width: 12px; height: 12px; font-size: 12px; flex-shrink: 0; color: $text-2; }
