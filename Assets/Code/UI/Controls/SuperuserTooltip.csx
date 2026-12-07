@@ -74,7 +74,7 @@ public sealed class SuperuserTooltip : Sandbox.UI.Panel
 
 		var text = engineTip.ChildrenCount > 0 && engineTip.GetChild( 0, false ) is Sandbox.UI.Label label ? label.Text : "";
 		var owner = OwnerOf( hovered );
-		if ( text == "" || owner is null )
+		if ( text == "" || owner is null || IsClosing( owner ) )
 		{
 			Hide();
 			return;
@@ -94,6 +94,27 @@ public sealed class SuperuserTooltip : Sandbox.UI.Panel
 
 		SetClass( "shown", true );
 		Place();
+	}
+
+	/// <summary>Hides the tooltip and clears clipped-text state immediately (when the menu or command bar closes).</summary>
+	public void Clear()
+	{
+		Hide();
+		ReleaseClip();
+		_hovered = null;
+		var engineTip = EngineTip();
+		if ( engineTip is not null ) engineTip.Style.Opacity = 0f;
+	}
+
+	bool IsClosing( Sandbox.UI.Panel panel )
+	{
+		var at = panel;
+		for ( int level = 0; at is not null && at != Parent && level < SuperuserUiLimits.MostDepth; level++ )
+		{
+			if ( !at.IsVisible || at.HasClass( "closing" ) ) return true;
+			at = at.Parent;
+		}
+		return false;
 	}
 
 	void Hide()

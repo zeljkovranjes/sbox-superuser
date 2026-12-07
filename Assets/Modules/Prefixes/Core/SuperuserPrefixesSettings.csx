@@ -1,4 +1,4 @@
-/// <summary>Where prefixes show, as the host's settings say: the body tag and its distance, the scoreboard, the nameplates. Plain data.</summary>
+/// <summary>Where prefixes show, as the host's settings say: the body tag, its distance and avatar, the scoreboard, and nameplates. Plain data.</summary>
 public sealed class SuperuserPrefixesSettings
 {
 	public const long LeastDistance = 50;
@@ -8,9 +8,15 @@ public sealed class SuperuserPrefixesSettings
 	/// <summary>The role and name on other players' chests, up close.</summary>
 	public bool BodyTag { get; set; } = true;
 
+	/// <summary>Shows the player's Steam avatar to the left of their name on the body tag.</summary>
+	public bool BodyTagAvatar { get; set; } = true;
+
 	/// <summary>How near (world units) a player must be for their body tag to show.</summary>
 	public long Distance { get; set; } = DefaultDistance;
 
 	public bool Scoreboard { get; set; } = true;
 	public bool Nameplates { get; set; } = true;
+
+	/// <summary>Hides Sandbox's default overhead nameplates above players' heads.</summary>
+	public bool HideNameplates { get; set; } = true;
 }

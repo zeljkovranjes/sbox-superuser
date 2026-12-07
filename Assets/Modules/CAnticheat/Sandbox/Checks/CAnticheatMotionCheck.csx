@@ -10,7 +10,8 @@
 public class CAnticheatMotionCheck : CAnticheatCheck
 {
 	const int MostPlayers = 256;
-	const double LaunchSeconds = 3;
+	const double LaunchSeconds = 5;
+	const double NoclipGraceSeconds = 2.5;
 	const double SeatSeconds = 1.5;
 	const double HeldSeconds = 2;
 	const double ThrownSeconds = 5;
@@ -19,8 +20,8 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	// A prop someone else holds shoves a player only when it touches their body (this close) while moving this fast
 	const float ContactReach = 16f;
 	// A thrown prop sweeps across network interpolation: forgive when its step path passes this close to a player
-	const float ThrowContactReach = 32f;
-	const float FastPropReach = 64f;
+	const float ThrowContactReach = 96f;
+	const float FastPropReach = 112f;
 	const float ShoveSpeed = 40f;
 	const float FastPropSpeed = 120f;
 	const float BodyRadius = 16f;
@@ -76,6 +77,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 	public List<Vector3> ThrownWas { get; private set; }
 	public List<float> ThrownSpeed { get; private set; }
 	public double ThrownAt { get; private set; }
+	public int PropStep { get; private set; }
 
 	public virtual void Ready()
 	{
@@ -215,7 +217,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 			if ( ++seen > MostNearby ) break;
 			if ( go is null || !go.IsValid() ) continue;
 			var root = go.Root;
-			if ( root == bodyRoot || root.Network.Owner == owner || root.Components.Get<Player>() is not null ) continue;
+			if ( root == bodyRoot || root.Components.Get<Player>() is not null ) continue;
 			if ( HeldByPlayer( owner, root ) ) continue;
 			var rb = go.Components.GetInAncestorsOrSelf<Rigidbody>();
 			if ( rb is null || !rb.MotionEnabled ) continue;
@@ -263,8 +265,13 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		ThrownAt = now;
 		if ( dt <= 0 || dt > 1 ) dt = 0;
 		CollectHeldProps( scene, now );
-		if ( ThrownRoots.Count == 0 ) return;
-		SweepThrownProps( scene, now, dt );
+		var sweep = ThrownRoots.Count > 0;
+		PropStep++;
+		var scan = (PropStep & 1) == 0;
+		if ( !sweep && !scan ) return;
+		GatherWatched( scene );
+		if ( sweep ) SweepThrownProps( scene, now, dt );
+		if ( scan ) ScanFastProps( now );
 	}
 
 	public virtual void ClearThrown()
@@ -319,7 +326,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		ThrownSpeed.Add( 0f );
 	}
 
-	public virtual void SweepThrownProps( Scene scene, double now, double dt )
+	public virtual void GatherWatched( Scene scene )
 	{
 		Players.Clear();
 		foreach ( var player in scene.GetAllComponents<Player>() )
@@ -328,7 +335,24 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 			var owner = player.Network.Owner;
 			if ( owner is not null && !owner.IsHost && Watching( owner ) ) Players.Add( player );
 		}
+	}
 
+	public virtual void ScanFastProps( double now )
+	{
+		for ( int p = 0; p < Players.Count; p++ )
+		{
+			var player = Players[p];
+			var owner = player.Network.Owner;
+			if ( owner is null ) continue;
+			var middle = player.WorldPosition + Vector3.Up * (BodyHeight / 2);
+			if ( !FastPropNearby( owner, player.GameObject, middle ) ) continue;
+			var history = History( owner ) as CAnticheatHistory;
+			if ( history is not null ) history.Excuse( now + LaunchSeconds );
+		}
+	}
+
+	public virtual void SweepThrownProps( Scene scene, double now, double dt )
+	{
 		for ( int i = ThrownRoots.Count - 1; i >= 0; i-- )
 		{
 			var root = ThrownRoots[i];
@@ -437,11 +461,14 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		var seated = player.GameObject.Root != player.GameObject || (player.Driving is not null && player.Driving.IsValid() && player.Driving.Components.Get<DrivenProp>() is not null);
 		var at = player.WorldPosition;
 		var shoved = Shoved( owner, player.GameObject, at );
+		var noclip = NoclipAllowed( player.GameObject );
 		var held = HeldRoots.Contains( player.GameObject.Root.Id ) || shoved || Pushed( at );
 		if ( seated ) Excuse( id, now + SeatSeconds );
 		if ( held ) Excuse( id, now + HeldSeconds );
+		if ( noclip ) Excuse( id, now + NoclipGraceSeconds );
 		var history = History( owner ) as CAnticheatHistory;
 		if ( shoved && history is not null ) history.Excuse( now + LaunchSeconds );
+		else if ( noclip && history is not null ) history.Excuse( now + NoclipGraceSeconds );
 		if ( history is not null ) history.Thrown( now, LaunchSeconds );
 		var shared = history is not null && now < history.ExcusedUntil;
 		return seated || held || shared || (ExcusedUntil.ContainsKey( id ) && now < ExcusedUntil[id]);

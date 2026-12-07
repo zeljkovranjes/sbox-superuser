@@ -2,10 +2,8 @@
 /// Logs: the audit log newest first (who ran which command against whom, and how it ended: the outcome in its colour,
 /// Unknown in amber and never success), filtered by command, actor, target and outcome, 20 a page from the host. Tabs
 /// for the server's other logs (connections, kills, spawns, tools) appear only when the host offers them. Selecting a
-/// line shows it whole under the table. Owners get the audit log's retention and export (<see cref="SuperuserLogsStore"/>).
-/// One page per host request, asked for on a change of tab, filter, page or data (never per frame), the next page
-/// fetched in the background; a tab's table is made and loaded on its first open; the pages go when the section leaves
-/// the screen or the menu closes.
+/// line shows it whole under the table; double-clicking a screenshot entry opens it in the screenshot viewer. Owners
+/// get the audit log's retention and export (<see cref="SuperuserLogsStore"/>).
 /// </summary>
 public sealed class SuperuserLogsSection : SuperuserMenuSection
 {
@@ -69,6 +67,8 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		SuperuserLogsRows.AuditColumns( _audit );
 		System.Action<string> selected = key => { ShowDetail( key ); };
 		_audit.SelectionChanged = selected;
+		System.Action<string> activated = OpenRow;
+		_audit.RowActivated = activated;
 		_pager = body.AddChild( new SuperuserPager() );
 		_pager.AddClass( "logs-pager" );
 		System.Action<int> turned = Turn;
@@ -393,6 +393,33 @@ public sealed class SuperuserLogsSection : SuperuserMenuSection
 		for ( int i = 0; i < _shown.Count; i++ )
 			if ( _shown[i].Id == id ) return _shown[i];
 		return null;
+	}
+
+	// Double-clicking a screenshot audit entry opens that screenshot (or the player's kept screenshots) in the viewer
+	void OpenRow( string id )
+	{
+		if ( _data is null || !_data.Has( SuperuserPermissions.Screenshot ) ) return;
+		var entry = FindEntry( id ?? "" );
+		if ( entry is null ) return;
+		if ( entry.Command != "screenshot" && entry.Command != "screenshots" ) return;
+		var target = entry.TargetSteamId;
+		var shotId = ShotIdOf( entry );
+		if ( target == "" && shotId == "" ) return;
+		SuperuserScreenshotViewer.Open( _body, target, shotId );
+	}
+
+	static string ShotIdOf( SuperuserMenuLogEntry entry )
+	{
+		var text = (entry.Text ?? "").Trim();
+		if ( SuperuserScreenshotRecord.IsId( text ) ) return text;
+		var msg = entry.Message ?? "";
+		if ( msg.StartsWith( "Screenshot " ) )
+		{
+			var end = msg.IndexOf( ' ', 11 );
+			var candidate = end > 11 ? msg.Substring( 11, end - 11 ) : "";
+			if ( SuperuserScreenshotRecord.IsId( candidate ) ) return candidate;
+		}
+		return "";
 	}
 
 	// The selected line whole (its reply too), under the table

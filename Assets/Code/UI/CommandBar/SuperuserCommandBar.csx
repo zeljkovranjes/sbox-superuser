@@ -2,10 +2,10 @@
 /// The command bar on this machine (a client-only object with its own <c>ScreenPanel</c>, made by <see cref="Ensure"/>):
 /// its key (/ unless changed, <see cref="SuperuserCommandBarKey"/>) opens a one-line bar to type a command into, for
 /// every player (the host sends each player only the commands they may run, <c>/claim</c> included). Enter sends the
-/// line to the host through the menu's data (<see cref="SuperuserMenu.Data"/>) and closes the bar; a toast says
-/// "Running", then the host's answer, with Undo when the host says how. While it is open the mouse is the bar's and
-/// mouse look stops; the keyboard is the field's. Closed, the bar is out of the panel tree (nothing costs a frame
-/// but the key check). <see cref="Open"/> lets other UI (a chat box module) open it with a line started.
+/// line to the host through the menu's data (<see cref="SuperuserMenu.Data"/>) and closes the bar; a quiet status line
+/// shows the host's answer. While it is open the mouse is the bar's and mouse look stops; the keyboard is the field's.
+/// Closed, the bar is out of the panel tree (nothing costs a frame but the key check). <see cref="Open"/> lets other UI
+/// (a chat box module) open it with a line started.
 /// </summary>
 public sealed class SuperuserCommandBar : PanelComponent
 {
@@ -23,7 +23,6 @@ public sealed class SuperuserCommandBar : PanelComponent
 	SuperuserTooltip _tooltip;
 	SuperuserMenu _menu;
 	List<int> _pending = new List<int>();
-	List<bool> _pendingUndo = new List<bool>();
 	string _key = SuperuserCommandBarKey.Default;
 	float _readAt = -100f;
 	float _foundAt = -100f;
@@ -68,6 +67,7 @@ public sealed class SuperuserCommandBar : PanelComponent
 	/// <summary>Closes the bar if it is open, its line not run.</summary>
 	public void CloseBar()
 	{
+		if ( _tooltip is not null ) _tooltip.Clear();
 		if ( _open && _bar is not null ) _bar.Close();
 	}
 
@@ -141,35 +141,30 @@ public sealed class SuperuserCommandBar : PanelComponent
 		var line = _bar.Line;
 		_open = false;
 		_closing = true;
+		_tooltip.Clear();
 		_bar.Release();
 		_bar.Parent = null;
 		Panel.SetClass( "open", false );
-		if ( line != "" ) Run( line, false );
+		if ( line != "" ) Run( line );
 	}
 
-	void Run( string line, bool undo )
+	void Run( string line )
 	{
 		var data = Data();
-		if ( !undo && SuperuserMenuCommand.TryRun( line, data, Panel ) ) return;
-		if ( !undo && SuperuserLocale.IsEnabled() && SuperuserLocalizationCommand.TryRun( line, data, Panel ) ) return;
+		if ( SuperuserMenuCommand.TryRun( line, data, Panel ) ) return;
+		if ( SuperuserLocale.IsEnabled() && SuperuserLocalizationCommand.TryRun( line, data, Panel ) ) return;
 		var request = data is null ? 0 : data.Run( line );
 		if ( request == 0 )
 		{
 			SuperuserToasts.Show( Panel, "Couldn't send /" + line + ": it is too long or empty.", "error", "", null );
 			return;
 		}
-		if ( _pending.Count >= MostPending )
-		{
-			_pending.RemoveAt( 0 );
-			_pendingUndo.RemoveAt( 0 );
-		}
+		if ( _pending.Count >= MostPending ) _pending.RemoveAt( 0 );
 		_pending.Add( request );
-		_pendingUndo.Add( undo );
 		_version = -1;
-		SuperuserToasts.ShowReplacing( Panel, "bar-" + request, (undo ? "Undoing /" : "Running /") + line, "info", "", null );
 	}
 
-	// Answers that came: each "Running" toast gives way to the host's words, with Undo when the host says how
+	// Answers that came: show the host's words in the quiet status strip
 	void Answers()
 	{
 		var data = Data();
@@ -182,32 +177,17 @@ public sealed class SuperuserCommandBar : PanelComponent
 			var request = _pending[i];
 			var result = data.Result( request );
 			if ( result is not null && result.State == "pending" ) continue;
-			var undo = _pendingUndo[i];
 			_pending.RemoveAt( i );
-			_pendingUndo.RemoveAt( i );
 			if ( result is null ) continue;
-			Answered( request, result, undo );
+			Answered( result );
 		}
 	}
 
-	void Answered( int request, SuperuserMenuResult result, bool undo )
+	void Answered( SuperuserMenuResult result )
 	{
 		var ok = result.State == "ok";
-		var text = result.Text != "" ? result.Text : ok ? SuperuserLocale.Text( undo ? "Undone." : "Done." ) : SuperuserLocale.Text( "Command failed." );
-		var lines = result.Undo ?? "";
-		if ( !ok || undo || lines == "" )
-		{
-			SuperuserToasts.ShowReplacing( Panel, "bar-" + request, text, ok ? "ok" : "error", "", null );
-			return;
-		}
-		System.Action undoIt = () => { UndoLines( lines ); };
-		SuperuserToasts.ShowReplacing( Panel, "bar-" + request, text, "ok", SuperuserLocale.Text( "Undo" ), undoIt );
-	}
-	void UndoLines( string lines )
-	{
-		var parts = lines.Split( '\n' );
-		for ( int i = 0; i < parts.Length && i < MostPending; i++ )
-			if ( parts[i].Trim() != "" ) Run( parts[i].Trim(), true );
+		var text = result.Text != "" ? result.Text : ok ? SuperuserLocale.Text( "Done." ) : SuperuserLocale.Text( "Command failed." );
+		SuperuserToasts.Show( Panel, text, ok ? "ok" : "error", "", null );
 	}
 
 	// The menu's data on this machine (every player has a menu object); looked for again at most once a second

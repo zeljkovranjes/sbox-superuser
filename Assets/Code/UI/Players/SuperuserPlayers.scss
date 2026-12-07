@@ -1,7 +1,7 @@
 @import "/Code/UI/Controls/SuperuserPalette.scss";
 
 // Players: the search bar and the players table, and a player's profile (in place or in a window of its own).
-// Separation by space, tone and type; status is the coloured words themselves; no lines beyond the table header's.
+// Separation by space, tone and type; status is the coloured words/bars themselves; no lines beyond the table header's.
 
 .players
 {
@@ -16,7 +16,6 @@
 	gap: $s-3;
 
 	.players-search { flex-grow: 1; min-width: 0; }
-
 	.players-mode { width: 300px; }
 }
 
@@ -37,7 +36,7 @@
 	&.hidden { display: none; }
 }
 
-// A player's profile: the header, the actions, then the sections that fold (they scroll)
+// Player profile: header card with action icons, optional refusal banner, tabs and clean visual panes
 .player-profile
 {
 	flex-direction: column;
@@ -46,7 +45,6 @@
 	gap: $s-3;
 
 	&.windowed { padding: $s-3; }
-
 	.hidden { display: none; }
 }
 
@@ -58,7 +56,62 @@
 	gap: $s-3;
 
 	.player-back { align-self: flex-start; }
-	.player-header-spacer { flex-grow: 1; }
+	.player-header-spacer { flex-grow: 1; min-width: $s-2; }
+}
+
+.player-header-tools
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 4px;
+}
+
+.player-action-icons
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 2px;
+}
+
+.player-action-row
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 2px;
+}
+
+.player-action-icon
+{
+	&.warn .superuser-icon { color: $amber; opacity: 0.9; }
+	&.destructive .superuser-icon { color: $red-text; opacity: 0.9; }
+}
+
+.player-notes-trigger
+{
+	position: relative;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+}
+
+.player-notes-badge
+{
+	position: absolute;
+	right: 1px;
+	top: 1px;
+	min-width: 14px;
+	height: 14px;
+	padding: 0 3px;
+	align-items: center;
+	justify-content: center;
+	background-color: $bg-well;
+	font-family: $font-ui;
+	font-size: 9px;
+	color: $text;
+	pointer-events: none;
 }
 
 .player-words
@@ -113,7 +166,6 @@
 	color: $text-2;
 }
 
-// A player named in a line (the lender): avatar and name, a tone lighter under the mouse
 .player-link, .player-linked
 {
 	flex-direction: row;
@@ -127,43 +179,13 @@
 
 .player-link { padding: 2px 4px; .player-link-name { color: $text; font-size: $fs-body; } }
 
-// The actions: reason, length, buttons, and a line saying what to do or why not
-.player-actions
+.player-refused-bar
 {
-	flex-direction: column;
+	flex-direction: row;
+	align-items: center;
 	flex-shrink: 0;
-	gap: $s-2;
-	padding: $s-3;
+	padding: $s-2 $s-3;
 	background-color: $tone-alt;
-}
-
-.player-reason-row, .player-note-row
-{
-	flex-direction: row;
-	align-items: center;
-	gap: $s-2;
-
-	.superuser-field { flex-grow: 1; min-width: 0; }
-}
-
-.player-length-row
-{
-	flex-direction: row;
-	align-items: center;
-	gap: $s-3;
-
-	.player-length-label { flex-shrink: 0; width: 56px; font-size: $fs-body; color: $text-2; }
-	.player-length { flex-grow: 1; width: auto; }
-}
-
-.player-buttons
-{
-	flex-direction: row;
-	flex-wrap: wrap;
-	gap: $s-2;
-
-	// An action armed from a right-click: a lighter tone and full weight, never a line
-	.superuser-button.armed { background-color: $tone-active; font-weight: 700; }
 }
 
 .player-hint, .player-refused, .player-quiet
@@ -179,29 +201,337 @@
 	padding: $s-2 0;
 }
 
-.player-sections
+// Tabbed profile body
+.player-body
+{
+	flex-direction: column;
+	flex-grow: 1;
+	min-height: 0;
+	gap: $s-3;
+}
+
+.player-tabs { flex-shrink: 0; }
+
+.player-tab-scroll
 {
 	flex-direction: column;
 	flex-grow: 1;
 	min-height: 0;
 
-	// Each part keeps its height: the column scrolls instead of squeezing them
 	> * { flex-shrink: 0; }
-	.section-rows > * { flex-shrink: 0; }
 }
 
-.player-moderation { flex-direction: column; }
-
-.player-subheading
+.player-pane
 {
-	margin-top: $s-2;
+	flex-direction: column;
+	gap: $s-3;
+}
+
+// Overview KPI strip and graphs
+.player-active-box
+{
+	flex-direction: column;
+	padding: $s-2 $s-3;
+	background-color: $tone-alt;
+	gap: 4px;
+}
+
+.profile-kpi-row
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	gap: $s-2;
+}
+
+.profile-kpi
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-basis: 0;
+	min-width: 0;
+	gap: 2px;
+	padding: $s-2 $s-3;
+	background-color: $tone-alt;
+}
+
+.profile-kpi-label
+{
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+}
+
+.profile-kpi-value
+{
+	font-family: $font-ui;
+	font-size: 16px;
+	font-weight: 600;
+	color: $text;
+
+	&.ok { color: $green; }
+	&.warn { color: $amber; }
+	&.error { color: $red-text; }
+}
+
+.profile-kpi-sub
+{
+	font-family: $font-body;
+	font-size: $fs-label;
+	color: $text-2;
+}
+
+.profile-graphs-row
+{
+	flex-direction: row;
+	flex-shrink: 0;
+	gap: $s-3;
+}
+
+.profile-right-col
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-basis: 0;
+	min-width: 0;
+	gap: $s-3;
+}
+
+.profile-card
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-basis: 0;
+	min-width: 0;
+	gap: $s-2;
+	padding: $s-3;
+	background-color: $tone-alt;
+}
+
+.profile-right-col > .profile-card { flex-grow: 0; flex-basis: auto; }
+
+.profile-card-head
+{
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: $s-2;
+}
+
+.profile-card-title
+{
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+}
+
+.profile-card-meta
+{
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	color: $text-2;
+
+	&.ok { color: $green; }
+	&.warn { color: $amber; }
+	&.error { color: $red-text; }
+}
+
+// 14-day incident vertical bar chart
+.profile-bars
+{
+	flex-direction: row;
+	align-items: flex-end;
+	height: 76px;
+	gap: 4px;
+	padding-top: $s-1;
+}
+
+.profile-bar-col
+{
+	flex-direction: column;
+	flex-grow: 1;
+	flex-basis: 0;
+	height: 100%;
+	justify-content: flex-end;
+	cursor: pointer;
+
+	&:hover .profile-bar-fill { opacity: 1; }
+}
+
+.profile-bar-fill
+{
+	width: 100%;
+	min-height: 3px;
+	background-color: $bg-well;
+	opacity: 0.88;
+
+	&.empty { background-color: rgba( #ffffff, 0.08 ); }
+	&.warn { background-color: $amber; }
+	&.error { background-color: $red; }
+}
+
+.profile-bars-axis
+{
+	flex-direction: row;
+	justify-content: space-between;
+	font-family: $font-ui;
+	font-size: 10px;
+	color: $text-2;
+}
+
+// Horizontal breakdown bars
+.profile-breakdown
+{
+	flex-direction: column;
+	gap: 6px;
+	margin-top: $s-1;
+}
+
+.profile-meter-row
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-2;
+	height: 18px;
+}
+
+.profile-meter-label
+{
+	flex-shrink: 0;
+	width: 96px;
+	font-family: $font-body;
+	font-size: $fs-label;
+	color: $text-2;
+}
+
+.profile-meter-bar
+{
+	flex-grow: 1;
+	min-width: 0;
+	height: 6px;
+	background-color: $bg-well;
+}
+
+.profile-meter-bar-fill
+{
+	height: 100%;
+	background-color: $text-2;
+
+	&.ok { background-color: $green; }
+	&.warn { background-color: $amber; }
+	&.error { background-color: $red; }
+}
+
+.profile-meter-count
+{
+	flex-shrink: 0;
+	width: 28px;
+	text-align: right;
+	font-family: $font-ui;
+	font-size: $fs-label;
+	color: $text-2;
+
+	&.ok { color: $green; }
+	&.warn { color: $amber; }
+	&.error { color: $red-text; }
+}
+
+// Evasion risk threshold meter
+.profile-meter-track
+{
+	position: relative;
+	height: 8px;
+	width: 100%;
+	background-color: $bg-well;
+}
+
+.profile-meter-fill
+{
+	height: 100%;
+
+	&.ok { background-color: $green; }
+	&.warn { background-color: $amber; }
+	&.error { background-color: $red; }
+}
+
+.profile-meter-mark
+{
+	position: absolute;
+	top: -2px;
+	bottom: -2px;
+	width: 2px;
+	background-color: $text;
+	opacity: 0.7;
+}
+
+// Action modal & Notes modal
+.player-modal-form
+{
+	flex-direction: column;
+	gap: $s-2;
+
+	.superuser-segmented, .superuser-field { width: 100%; }
+}
+
+.player-modal-label
+{
+	margin-top: $s-1;
 	font-family: $font-body;
 	font-size: $fs-label;
 	font-weight: 600;
 	color: $text-2;
 }
 
-.player-restrictions, .player-list, .player-list-rows { flex-direction: column; flex-shrink: 0; }
+.player-custom-length { margin-top: 2px; }
+
+.player-modal-note
+{
+	margin-top: $s-1;
+	font-size: $fs-label;
+	color: $text-2;
+}
+
+.player-modal-error
+{
+	font-size: $fs-label;
+	color: $red-text;
+}
+
+.player-reason-row, .player-note-row
+{
+	flex-direction: row;
+	align-items: center;
+	gap: $s-2;
+
+	.superuser-field { flex-grow: 1; min-width: 0; }
+}
+
+.player-notes-modal
+{
+	flex-direction: column;
+	gap: $s-3;
+}
+
+.player-moderation, .player-mod-block
+{
+	flex-direction: column;
+	gap: $s-2;
+}
+
+.player-subheading
+{
+	margin-top: $s-1;
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	letter-spacing: $track;
+	text-transform: uppercase;
+	color: $text-2;
+}
+
+.player-restrictions, .player-list, .player-list-rows { flex-direction: column; flex-shrink: 0; gap: 4px; }
 
 .player-list > .superuser-pager { margin-top: 4px; }
 
@@ -281,7 +611,6 @@
 
 .player-linked-state { flex-shrink: 0; font-size: $fs-body; color: $text-2; }
 
-// Who did it: a small avatar, then the name
 .player-by
 {
 	flex-direction: row;
@@ -289,8 +618,9 @@
 	flex-shrink: 0;
 	gap: 6px;
 
-	.player-by-words { font-size: $fs-body; color: $text-2; }
+	.player-by-words { font-size: $fs-label; color: $text-2; }
 }
+
 .player-linked-state.error { color: $red-text; }
 .player-linked-name { flex-shrink: 0; width: 160px; font-size: $fs-body; color: $text; }
 .player-linked-why { color: $text-2; }
@@ -305,14 +635,13 @@
 
 .player-points
 {
-	margin-top: 4px;
+	margin-top: 2px;
 	font-size: $fs-body;
 	color: $text-2;
 
 	&.warn { color: $amber; }
 }
 
-// The history table sizes to its page (the profile scrolls, not the table)
 .player-history
 {
 	flex-grow: 0;
@@ -322,23 +651,26 @@
 	.table-row .table-cell:first-child { font-family: $font-ui; font-size: $fs-kbd; color: $text-2; }
 }
 
-.player-note-line
+.player-note-card
 {
-	flex-direction: column;
+	flex-direction: row;
+	align-items: center;
 	flex-shrink: 0;
-	padding: 4px;
+	gap: $s-2;
+	padding: $s-2 $s-3;
+	background-color: $tone-alt;
 
-	gap: 2px;
-
+	.player-note-main { flex-direction: column; flex-grow: 1; min-width: 0; gap: 4px; }
 	.player-note-text { font-size: $fs-body; color: $text; }
 	.player-by-words { font-size: $fs-kbd; }
+	.player-note-delete { flex-shrink: 0; opacity: 0.65; &:hover { opacity: 1; .superuser-icon { color: $red-text; } } }
 }
 
-.player-note-row { margin-top: $s-2; }
+.player-note-row { margin-top: $s-1; }
 
 .player-fact
 {
-	.player-fact-name { flex-shrink: 0; width: 120px; font-size: $fs-body; color: $text-2; }
+	.player-fact-name { flex-shrink: 0; width: 112px; font-size: $fs-label; color: $text-2; }
 
 	.player-fact-value
 	{
@@ -355,7 +687,6 @@
 	}
 }
 
-// Copy: the text selected in a field, for Ctrl+C (scripts can't reach the clipboard)
 .players-copy
 {
 	flex-direction: column;

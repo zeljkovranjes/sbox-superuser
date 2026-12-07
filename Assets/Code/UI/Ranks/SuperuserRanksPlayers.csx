@@ -37,10 +37,23 @@ public sealed class SuperuserRanksPlayers : Sandbox.UI.Panel
 		table.Empty = SuperuserLocale.Text( "Nobody has a rank or permissions of their own yet" );
 		System.Func<object, SuperuserTableRow> make = Row;
 		_list.MakeRow = make;
+		System.Action filled = Filled;
+		_list.Filled = filled;
 		System.Action<string> selected = key => { if ( key != "" ) _direct.Open( key ); };
 		table.SelectionChanged = selected;
 		_direct = AddChild( new SuperuserRanksDirect( context ) );
 		_list.Ask( "members", "", "", 0 );
+	}
+
+	void Filled()
+	{
+		if ( _direct.SteamId != "" ) return;
+		var items = _list.Items;
+		if ( items.Count == 0 ) return;
+		var first = items[0] as SuperuserMenuRankMember;
+		if ( first is null ) return;
+		_list.Table.Select( first.SteamId );
+		_direct.Open( first.SteamId );
 	}
 
 	SuperuserTableRow Row( object item )
@@ -79,6 +92,7 @@ public sealed class SuperuserRanksPlayers : Sandbox.UI.Panel
 	{
 		if ( !SuperuserSteamId.IsValid( steamId ) ) return;
 		_find.Text = "";
+		_list.Table.Select( steamId );
 		_direct.Open( steamId );
 	}
 

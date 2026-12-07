@@ -1,9 +1,9 @@
 @import "/Code/UI/Controls/SuperuserPalette.scss";
 
 // The admin menu's frame: the root over the screen (it takes the mouse only while open), the main window with the
-// mark and wordmark on its title bar, the section rail and the section area, popped-out windows, the palette and the
-// Home section. Separation by space and tone; the window outline is the only line. Sections switch with a 120ms fade
-// (SuperuserMotion.FadeIn); nothing here animates a moving panel.
+// mark and wordmark on its title bar, the section rail and the section area, the integrated bottom status strip,
+// popped-out windows, the palette and the Home section. Separation by space and tone; the window outline is the only
+// line. Sections switch with a 120ms fade (SuperuserMotion.FadeIn); nothing here animates a moving panel.
 
 .superuser-menu-screen
 {
@@ -49,6 +49,74 @@
 	flex-direction: row;
 	flex-grow: 1;
 	min-height: 0;
+}
+
+// Quiet integrated status strip along the bottom of the main menu window (replaces floating popup toasts)
+.menu-status
+{
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: 26px;
+	gap: $s-2;
+	padding: 0 $s-3;
+	background-color: $tone-alt;
+	transition: opacity $t-hover $ease-out;
+
+	&.idle
+	{
+		.menu-status-icon, .menu-status-text { opacity: 0; }
+	}
+
+	.menu-status-icon
+	{
+		flex-shrink: 0;
+		font-family: $font-icons;
+		font-size: 13px;
+		color: $text-2;
+	}
+
+	&.ok .menu-status-icon { color: $green; }
+	&.warn .menu-status-icon { color: $amber; }
+	&.error .menu-status-icon { color: $red-text; }
+
+	.menu-status-text
+	{
+		flex-grow: 1;
+		flex-shrink: 1;
+		min-width: 0;
+		font-family: $font-body;
+		font-size: $fs-label;
+		color: $text-2;
+	}
+
+	&.warn .menu-status-text { color: $amber; }
+	&.error .menu-status-text { color: $red-text; }
+
+	.menu-status-action
+	{
+		flex-shrink: 0;
+		height: 20px;
+		padding: 0 8px;
+		background-color: $tone-hover;
+		font-size: $fs-kbd;
+		color: $text;
+
+		&.hidden { display: none; }
+		&:hover { background-color: $tone-active; }
+	}
+
+	.menu-status-close
+	{
+		flex-shrink: 0;
+		width: 20px;
+		height: 20px;
+		color: $text-2;
+
+		&.hidden { display: none; }
+		.superuser-icon { font-size: 11px; }
+		&:hover { color: $text; background-color: $tone-hover; }
+	}
 }
 
 // The rail: entries told apart by tone, the current one lighter and in full white; no lines

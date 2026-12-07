@@ -1,36 +1,41 @@
 /// <summary>
-/// Toasts at the bottom centre of the root: flat raised bars matching Superuser's surface and hairline outline,
-/// with an outcome-coloured icon, body text, optional action button (Undo) and dismiss button. At most three
-/// stacked; each stays 4s, 8s with an action (and while hovered), rises as it enters (150ms) and glides out (200ms).
+/// Quiet command and UI status feedback: inside the admin menu, routes directly into the main window's integrated
+/// bottom status strip (never floating popup cards); outside the menu (e.g. the command bar while playing), shows a
+/// single flat one-line status strip at the bottom centre that replaces any prior line and fades away quietly.
 /// </summary>
 public sealed class SuperuserToasts : Sandbox.UI.Panel
 {
-	const int MostShown = 3;
-	const float Seconds = 4f;
-	const float ActionSeconds = 8f;
+	const float Seconds = 3.5f;
+	const float ErrorSeconds = 6f;
 	const float ExitSeconds = 0.2f;
 
 	List<Sandbox.UI.Panel> _toasts = new List<Sandbox.UI.Panel>();
 	List<float> _until = new List<float>();
 
 	/// <summary>
-	/// Shows a toast over the menu that <paramref name="anyPanel"/> is in. Does nothing when that panel has left the
-	/// tree (an answer that arrives after its page closed).
+	/// Shows a status message for <paramref name="anyPanel"/>: in the menu's integrated status strip when inside a
+	/// menu, else in a single quiet status strip on its layer root.
 	/// </summary>
-	/// <param name="kind">"info" (neutral), "ok" (green), "warn" (amber) or "error" (red): picks the badge colour and icon.</param>
-	/// <param name="actionLabel">The action's words ("Undo"), or "" for none; ignored without an action.</param>
+	/// <param name="kind">"info" (neutral), "ok" (green), "warn" (amber) or "error" (red): picks the icon colour.</param>
+	/// <param name="actionLabel">Optional non-Undo action label (e.g. "Evidence"), or "" for none.</param>
 	public static void Show( Sandbox.UI.Panel anyPanel, string text, string kind, string actionLabel, System.Action action )
 	{
 		ShowReplacing( anyPanel, "", text, kind, actionLabel, action );
 	}
 
-	/// <summary>
-	/// As <see cref="Show"/>, but a toast of the same <paramref name="slot"/> still shown leaves first: a feature's new
-	/// answer replaces its last (one Undo offered at a time) instead of stacking. "" replaces nothing.
-	/// </summary>
+	/// <summary>As <see cref="Show"/>, replacing any previous status message cleanly.</summary>
 	public static void ShowReplacing( Sandbox.UI.Panel anyPanel, string slot, string text, string kind, string actionLabel, System.Action action )
 	{
 		if ( anyPanel is null || !anyPanel.IsValid() ) return;
+		var label = action is null ? "" : actionLabel ?? "";
+		if ( label == "Undo" || label == SuperuserLocale.Text( "Undo" ) )
+		{
+			label = "";
+			action = null;
+		}
+		var menuRoot = SuperuserMenuSections.Root( anyPanel );
+		if ( menuRoot is not null && menuRoot.IsValid() && menuRoot.ShowStatus( text ?? "", kind ?? "info", label, action ) ) return;
+
 		var root = SuperuserLayer.Host( anyPanel );
 		if ( root is null || !root.IsValid() ) return;
 		SuperuserToasts host = null;
@@ -39,17 +44,13 @@ public sealed class SuperuserToasts : Sandbox.UI.Panel
 			if ( child is SuperuserToasts found ) host = found;
 		}
 		if ( host is null ) host = root.AddChild( new SuperuserToasts() );
-		var tag = (slot ?? "") == "" ? "" : "slot-" + slot;
-		if ( tag != "" ) host.LeaveTagged( tag );
-		var toast = host.Add( text ?? "", kind ?? "info", action is null ? "" : actionLabel ?? "", action );
-		if ( tag != "" ) toast.AddClass( tag );
+		host.ReplaceAll();
+		host.Add( text ?? "", kind ?? "info", label, action );
 	}
 
-	// Every toast still shown with class tag leaves
-	void LeaveTagged( string tag )
+	void ReplaceAll()
 	{
-		for ( int i = 0; i < _toasts.Count; i++ )
-			if ( _toasts[i].HasClass( tag ) ) Leave( _toasts[i] );
+		for ( int i = 0; i < _toasts.Count; i++ ) Leave( _toasts[i] );
 	}
 
 	public SuperuserToasts()
@@ -81,27 +82,10 @@ public sealed class SuperuserToasts : Sandbox.UI.Panel
 			button.AddClass( "toast-action" );
 		}
 
-		System.Action dismiss = () => Leave( toast );
-		var close = toast.AddChild( new SuperuserIconButton( "close", SuperuserLocale.Text( "Close" ), "", dismiss ) );
-		close.AddClass( "toast-close" );
 		_toasts.Add( toast );
-		_until.Add( RealTime.Now + (actionLabel != "" ? ActionSeconds : Seconds) );
-
-		// The oldest go when a fourth comes
-		var extra = Live() - MostShown;
-		for ( int i = 0; i < _toasts.Count && extra > 0; i++ )
-		{
-			if ( _toasts[i].HasClass( "leaving" ) ) continue;
-			Leave( _toasts[i] );
-			extra--;
-		}
+		var duration = kind == "error" || kind == "warn" ? ErrorSeconds : Seconds;
+		_until.Add( RealTime.Now + duration );
 		return toast;
-	}
-	int Live()
-	{
-		var live = 0;
-		foreach ( var toast in _toasts ) if ( !toast.HasClass( "leaving" ) ) live++;
-		return live;
 	}
 
 	void Leave( Sandbox.UI.Panel toast )
@@ -118,9 +102,6 @@ public sealed class SuperuserToasts : Sandbox.UI.Panel
 		for ( int i = _toasts.Count - 1; i >= 0; i-- )
 		{
 			if ( RealTime.Now < _until[i] ) continue;
-			// Hovered toasts wait
-			if ( !_toasts[i].HasClass( "leaving" ) && _toasts[i].HasHovered ) continue;
-
 			if ( _toasts[i].HasClass( "leaving" ) )
 			{
 				_toasts[i].Delete( false );

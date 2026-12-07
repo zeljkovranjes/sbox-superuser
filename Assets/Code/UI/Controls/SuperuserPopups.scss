@@ -1,5 +1,5 @@
-// Layers, popovers, dropdown lists, modals, context menus and toasts: raised neutral surfaces with the window's
-// outline, rows highlighted by tone. Popovers 100ms, modals 150ms (fade and 6px rise), toasts 150/200ms. Imported by
+// Layers, popovers, dropdown lists, modals, context menus and command-bar status: raised neutral surfaces with the
+// window's outline, rows highlighted by tone. Popovers 100ms, modals 150ms (fade and 6px rise). Imported by
 // SuperuserControls.scss.
 
 .superuser-layer
@@ -131,21 +131,42 @@
 	&.size-sheet { position: absolute; top: 0; right: 0; bottom: 0; width: 480px; max-height: 100%; }
 	&.confirm.size-m { width: 420px; min-height: 0px; }
 
-	.modal-header { flex-shrink: 0; flex-direction: row; align-items: center; gap: 8px; height: $bar-h; padding: 0 4px 0 12px; }
-	.modal-titles { flex-grow: 1; flex-direction: column; overflow: hidden; }
+	.modal-header
+	{
+		flex-shrink: 0;
+		flex-direction: row;
+		align-items: center;
+		gap: 8px;
+		min-height: $bar-h;
+		padding: 8px 6px 8px 12px;
+		background-color: $tone-alt;
+	}
+
+	.modal-titles { flex-grow: 1; flex-shrink: 1; min-width: 0; flex-direction: column; gap: 2px; overflow: hidden; }
 
 	.modal-title
 	{
 		font-family: $font-body;
 		font-size: 14px;
 		font-weight: 600;
+		color: $text;
 		white-space: nowrap;
+		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 
-	.modal-subtitle { font-size: $fs-body; color: $text-2; }
-	.modal-tools { flex-direction: row; }
-	.modal-body { flex-grow: 1; flex-direction: column; gap: 8px; padding: 4px 12px 12px 12px; }
+	.modal-subtitle
+	{
+		font-family: $font-body;
+		font-size: $fs-label;
+		color: $text-2;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.modal-tools { flex-direction: row; flex-shrink: 0; }
+	.modal-body { flex-grow: 1; flex-direction: column; gap: 8px; padding: 12px; }
 	.modal-text { font-size: $fs-body; line-height: 20px; color: $text; }
 
 	.modal-footer
@@ -242,39 +263,37 @@
 	.context-separator { flex-shrink: 0; height: 8px; }
 }
 
+// Quiet single-line status strip used only outside the admin menu (e.g. command bar while playing)
 .superuser-toasts
 {
 	position: absolute;
 	left: 0;
 	right: 0;
-	bottom: 28px;
-	flex-direction: column-reverse;
+	bottom: 20px;
+	flex-direction: column;
 	align-items: center;
-	gap: 8px;
 	z-index: 600;
 	pointer-events: none;
 }
 
 .superuser-toast
 {
-	min-width: 240px;
-	max-width: 440px;
-	min-height: 36px;
+	max-width: 520px;
+	height: 28px;
 	flex-direction: row;
 	align-items: center;
-	gap: 10px;
-	padding: 8px 8px 8px 12px;
-	background-color: $bg-raised;
+	gap: 8px;
+	padding: 0 10px;
+	background-color: $bg-window;
 	border: 1px solid $line-outline;
-	box-shadow: 0px 8px 24px rgba( #000000, 0.45 );
-	pointer-events: all;
-	animation: superuser-rise $t-toast-in $ease-out 1;
+	pointer-events: none;
+	animation: superuser-fade $t-open $ease-out 1;
 
 	.toast-icon
 	{
 		flex-shrink: 0;
 		font-family: $font-icons;
-		font-size: 14px;
+		font-size: 13px;
 		color: $text-2;
 	}
 
@@ -287,43 +306,30 @@
 		flex-grow: 1;
 		flex-shrink: 1;
 		min-width: 0;
-		max-height: 56px;
+		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		font-family: $font-body;
-		font-size: $fs-body;
-		line-height: 18px;
+		font-size: $fs-label;
 		color: $text;
 	}
 
 	.toast-action
 	{
 		flex-shrink: 0;
-		height: 24px;
-		padding: 0 10px;
+		height: 20px;
+		padding: 0 8px;
 		background-color: $tone-hover;
-		font-size: $fs-label;
+		font-size: $fs-kbd;
 		color: $text;
+		pointer-events: all;
 
 		&:hover { background-color: $tone-active; }
-		&:active { background-color: $tone-press; }
-	}
-
-	.toast-close
-	{
-		flex-shrink: 0;
-		width: 24px;
-		height: 24px;
-		color: $text-2;
-
-		.superuser-icon { font-size: 12px; }
-		&:hover { color: $text; background-color: $tone-hover; }
 	}
 
 	&.leaving
 	{
 		opacity: 0;
-		transform: translateY( 4px );
-		transition: all $t-toast-out $ease-in;
+		transition: opacity $t-toast-out $ease-in;
 	}
 }

@@ -12,4 +12,17 @@ public static class SuperuserMenuLines
 		for ( int i = 0; i < length; i++ ) clean.Append( char.IsControl( text[i] ) ? ' ' : text[i] );
 		return clean.ToString();
 	}
+
+	/// <summary>One command token: cleaned, and double-quoted when empty or holding whitespace, quotes or backslashes.</summary>
+	public static string Quote( string text )
+	{
+		var clean = Clean( text );
+		var plain = clean != "";
+		for ( int i = 0; plain && i < clean.Length; i++ )
+		{
+			var c = clean[i];
+			if ( char.IsWhiteSpace( c ) || c == '"' || c == '\'' || c == '\\' ) plain = false;
+		}
+		return plain ? clean : "\"" + clean.Replace( "\\", "\\\\" ).Replace( "\"", "\\\"" ) + "\"";
+	}
 }

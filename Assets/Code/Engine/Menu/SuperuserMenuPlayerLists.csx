@@ -213,7 +213,7 @@ public static class SuperuserMenuPlayerLists
 			foreach ( var record in state.Data.Ledger.All() )
 			{
 				if ( record.Target != steamId ) continue;
-				if ( record.Kind == SuperuserModerationKind.Note ) notes++;
+				if ( record.Kind == SuperuserModerationKind.Note ) { if ( !record.IsRevoked ) notes++; }
 				else records++;
 			}
 		}

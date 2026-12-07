@@ -23,6 +23,8 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	string _lastAsked = "";
 	string _shownUsage = "-";
 	int _shownArgument = -2;
+	int _focusRetries;
+	bool _stripSlash;
 	/// <summary>Where the catalog and the players come from (the menu's data on this machine).</summary>
 	public SuperuserMenuData Data { get; set; } = new SuperuserMenuData();
 
@@ -100,15 +102,34 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 		RefreshLocale();
 		Line = "";
 		Done = false;
-		_field.Text = text ?? "";
+		var start = text ?? "";
+		_field.Text = start;
 		_field.Close();
 		_field.FocusField();
+		// Re-focus across the first few UI ticks after attaching to the root panel, once layout and cursor capture settle
+		_focusRetries = 6;
+		_stripSlash = start == "";
 		ShowHint( "", -1, "" );
 		// A started line names its usage at once; its completions come as the player types on
 		if ( _field.Text != "" ) Complete( _field.Text.TrimStart() );
 	}
+
+	public override void Tick()
+	{
+		base.Tick();
+		if ( _focusRetries <= 0 || Done ) return;
+		if ( _stripSlash && _field.Text == "/" )
+		{
+			_field.Text = "";
+			_stripSlash = false;
+		}
+		if ( !_field.HasFieldFocus ) _field.FocusField();
+		_focusRetries--;
+	}
+
 	public void Close()
 	{
+		_focusRetries = 0;
 		_field.Close();
 		Done = true;
 	}
@@ -116,10 +137,10 @@ public sealed class SuperuserCommandBarPanel : Sandbox.UI.Panel
 	/// <summary>The bar is leaving the panel tree: its field lets go of the keyboard, so the game (and the bar's key) gets keys again.</summary>
 	public void Release()
 	{
+		_focusRetries = 0;
 		_field.Close();
 		_field.BlurField();
 	}
-
 	// A press on the layer around the bar (not on the bar) closes it
 	protected override void OnMouseDown( Sandbox.UI.MousePanelEvent e )
 	{

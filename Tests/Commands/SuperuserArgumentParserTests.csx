@@ -55,6 +55,14 @@ public static class SuperuserArgumentParserTests
 		Check( failures, "integer bounds don't round past 2^53", !Parse( wide, "9007199254740993", online ).IsSuccess
 			&& Parse( wide, "9007199254740992", online ).IsSuccess );
 
+		var set = new SuperuserCommandDescriptor( "set", "settings.edit", "Sets a value.", SuperuserExecutionPolicy.ChangesState )
+			.Argument( SuperuserArgumentDescriptor.Text( "key", "Key." ) )
+			.Argument( SuperuserArgumentDescriptor.Remainder( "value", "Value." ) );
+		parsed = Parse( set, "exempt \"\"", online );
+		Check( failures, "quoted empty remainder parses as empty string", parsed.IsSuccess && parsed.Arguments.Text( "key" ) == "exempt"
+			&& parsed.Arguments.Text( "value" ) == "" );
+		Check( failures, "missing remainder still errors", !Parse( set, "exempt", online ).IsSuccess );
+
 		CheckDuration( failures, "30m", 1800 );
 		CheckDuration( failures, "7D", 604800 );
 		CheckDuration( failures, "0m", -1 );
@@ -63,7 +71,6 @@ public static class SuperuserArgumentParserTests
 		CheckDuration( failures, "999999999999999999w", -1 );
 		return failures;
 	}
-
 	static SuperuserParseResult Parse( SuperuserCommandDescriptor command, string line, List<SuperuserPlayerCandidate> online )
 		=> SuperuserArgumentParser.Parse( command, SuperuserTokenizer.Tokenize( line ).Tokens, online );
 

@@ -129,15 +129,15 @@ public static class SuperuserPlayersText
 		switch ( action )
 		{
 			case "kick": return "remove";
-			case "gag": return "eye-off";
-			case "ungag": return "eye";
+			case "gag": return "mic-off";
+			case "ungag": return "restore";
 			case "warn": return "warning";
 			case "ban": return "ban";
-			case "banip": return "ban";
+			case "banip": return "globe";
 			case "unban": return "unlock";
 			case "screenshot": return "frame";
 			case "screenshots": return "inbox";
-			case "note": return "edit";
+			case "note": return "message";
 		}
 		return "";
 	}

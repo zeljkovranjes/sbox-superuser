@@ -2,8 +2,8 @@
 /// One setting as a property row, the same everywhere (Settings, a module's page): a toggle for "bool", a slider for
 /// "number" (sent once it settles), a stepper for "integer", a dropdown for "choice", a list editor for "list" (each
 /// add or remove sends), a field for "text" (Enter sends). A change runs
-/// <c>set &lt;key&gt; &lt;value&gt;</c> on the host with the menu's feedback and an Undo back to the old value; a refused
-/// change puts the control back. <see cref="Show"/> takes a new value from the host without sending anything.
+/// <c>set &lt;key&gt; &lt;value&gt;</c> on the host with the menu's feedback; a refused change puts the control back.
+/// <see cref="Show"/> takes a new value from the host without sending anything.
 /// </summary>
 public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 {
@@ -156,8 +156,7 @@ public sealed class SuperuserMenuSettingRow : Sandbox.UI.Panel
 		var old = _sent;
 		_hostUpdated = false;
 		var key = SuperuserMenuLines.Clean( _setting.Key );
-		// The host's answer and Undo as they are: it offers none where the change can't be undone (lower audit retention)
-		_request = SuperuserMenuSections.Change( this, "set " + key + " " + SuperuserMenuLines.Clean( value ), "", "" );
+		_request = SuperuserMenuSections.Change( this, "set " + key + " " + SuperuserMenuLines.Quote( value ), "", "" );
 		if ( _request != 0 ) _sent = value;
 		else Apply( old );
 	}

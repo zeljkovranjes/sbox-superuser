@@ -83,6 +83,8 @@ public sealed class SuperuserPrefixesHost
 			SuperuserPrefixesSettings.LeastDistance, SuperuserPrefixesSettings.MostDistance );
 		_settings.Scoreboard = Superuser.SettingBool( SuperuserPrefixesModule.ScoreboardSetting );
 		_settings.Nameplates = Superuser.SettingBool( SuperuserPrefixesModule.NameplatesSetting );
+		_settings.BodyTagAvatar = Superuser.SettingBool( SuperuserPrefixesModule.BodyTagAvatarSetting );
+		_settings.HideNameplates = Superuser.SettingBool( SuperuserPrefixesModule.HideNameplatesSetting );
 		_dirty = true;
 	}
 
