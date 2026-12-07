@@ -95,6 +95,7 @@ public static class SuperuserPlayersText
 			case "ungag": return "Let them speak again.";
 			case "warn": return "Record a warning; they see it in chat. Warnings add up to the escalation rules.";
 			case "ban": return "Ban this Steam ID for the length, or permanently. Works offline too.";
+			case "banip": return "Ban this Steam ID and the network address they joined from (dedicated servers).";
 			case "unban": return "Lift the active ban.";
 			case "note": return "A private staff note in their history. They aren't told.";
 			case "screenshot": return "See what their game shows now: their machine sends a screenshot of its own frame. The reason, if any, goes in the log.";
@@ -113,6 +114,7 @@ public static class SuperuserPlayersText
 			case "ungag": return "Ungag";
 			case "warn": return "Warn";
 			case "ban": return "Ban";
+			case "banip": return "IP ban";
 			case "unban": return "Unban";
 			case "note": return "Add note";
 			case "screenshot": return "Screenshot";
@@ -131,6 +133,7 @@ public static class SuperuserPlayersText
 			case "ungag": return "eye";
 			case "warn": return "warning";
 			case "ban": return "ban";
+			case "banip": return "ban";
 			case "unban": return "unlock";
 			case "screenshot": return "frame";
 			case "screenshots": return "inbox";
@@ -139,8 +142,8 @@ public static class SuperuserPlayersText
 		return "";
 	}
 
-	/// <summary>Whether <paramref name="action"/> takes a length (ban, gag).</summary>
-	public static bool TakesLength( string action ) => action == "ban" || action == "gag";
+	/// <summary>Whether <paramref name="action"/> takes a length (ban, banip, gag).</summary>
+	public static bool TakesLength( string action ) => action == "ban" || action == "banip" || action == "gag";
 
 	/// <summary>
 	/// The command line for <paramref name="action"/> on <paramref name="steamId"/>: "ban 7656… 7d reason". The target is

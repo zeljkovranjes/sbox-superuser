@@ -7,6 +7,8 @@
 /// </summary>
 public static class SuperuserPlayerMenu
 {
+	const int MostActions = 16;
+
 	/// <summary>
 	/// Fills <paramref name="menu"/> for the player; <paramref name="arm"/> is told an action that needs a reason,
 	/// <paramref name="open"/> the Steam ID to show.
@@ -33,7 +35,7 @@ public static class SuperuserPlayerMenu
 			menu.Add( "lock", "No actions", "", false, "You can't act on this player: " + refused, null );
 			return;
 		}
-		for ( int i = 0; i < list.Count && i < 8; i++ ) Action( menu, anyPanel, player, list[i], arm );
+		for ( int i = 0; i < list.Count && i < MostActions; i++ ) Action( menu, anyPanel, player, list[i], arm );
 	}
 
 	static void Action( SuperuserContextMenu menu, Sandbox.UI.Panel anyPanel, SuperuserMenuPlayer player, string action, System.Action<string> arm )

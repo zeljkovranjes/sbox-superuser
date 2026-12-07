@@ -11,6 +11,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 	const string LengthKey = "players/length";
 	const int MostReasons = 8;
 	const int MostReason = 256;
+	const int MostActions = 16;
 	const string Unknown = "?";
 
 	SuperuserTextField _reason;
@@ -78,7 +79,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		_refused.Text = none ? "You can't act on this player" + ((refused ?? "") != "" ? ": " + refused : ".") : "";
 		_refused.SetClass( "hidden", !none );
 		_reason.Parent.SetClass( "hidden", none || list.Count == 1 && list[0] == "note" );
-		_lengthRow.SetClass( "hidden", !list.Contains( "ban" ) && !list.Contains( "gag" ) );
+		_lengthRow.SetClass( "hidden", !list.Contains( "ban" ) && !list.Contains( "banip" ) && !list.Contains( "gag" ) );
 		if ( _armed == "" ) return;
 		if ( list.Contains( _armed ) )
 		{
@@ -110,11 +111,11 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		_buttons.DeleteChildren( true );
 		_shown.Clear();
 		_shownActions.Clear();
-		for ( int i = 0; i < actions.Count && i < 8; i++ )
+		for ( int i = 0; i < actions.Count && i < MostActions; i++ )
 		{
 			var action = actions[i];
 			if ( action == "note" ) continue;
-			var kind = action == "kick" || action == "ban" ? "destructive" : "secondary";
+			var kind = action == "kick" || action == "ban" || action == "banip" ? "destructive" : "secondary";
 			System.Action run = () => { Run( action ); };
 			var button = _buttons.AddChild( new SuperuserButton( SuperuserPlayersText.ActionName( action ), kind, run ) );
 			button.Tooltip = SuperuserPlayersText.ActionHint( action ) + "\n/" + SuperuserPlayersText.Command( action, _steamId, "<length>", "<reason>" );
@@ -183,14 +184,17 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 		var length = SuperuserPlayersText.TakesLength( action ) ? _length.Value : "";
 		var line = SuperuserPlayersText.Command( action, _steamId, length, reason );
 		var who = _name != "" ? _name : _steamId;
-		if ( action == "kick" || action == "ban" && length == "perm" )
+		if ( action == "kick" || (action == "ban" || action == "banip") && length == "perm" )
 		{
-			var title = action == "kick" ? "Kick " + who + "?" : "Ban " + who + " permanently?";
+			var title = action == "kick" ? "Kick " + who + "?" : action == "banip" ? "IP ban " + who + " permanently?" : "Ban " + who + " permanently?";
 			var text = action == "kick"
 				? who + " is disconnected now and sees: \"" + reason + "\". They can join again."
-				: who + " can't join again until someone lifts the ban. They see: \"" + reason + "\".";
+				: action == "banip"
+					? who + " and their network address can't join again until someone lifts the ban. They see: \"" + reason + "\"."
+					: who + " can't join again until someone lifts the ban. They see: \"" + reason + "\".";
+			var confirm = action == "kick" ? "Kick" : action == "banip" ? "IP ban permanently" : "Ban permanently";
 			System.Action confirmed = () => { Send( action, line, reason, length ); };
-			SuperuserModal.Confirm( this, title, text, action == "kick" ? "Kick" : "Ban permanently", confirmed );
+			SuperuserModal.Confirm( this, title, text, confirm, confirmed );
 			return;
 		}
 		Send( action, line, reason, length );
@@ -211,7 +215,7 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 	// host (it names the warning's id); notes and kicks stay
 	string Undo( string action, string length )
 	{
-		if ( action == "ban" ) return "unban " + _steamId;
+		if ( action == "ban" || action == "banip" ) return "unban " + _steamId;
 		if ( action == "gag" ) return "ungag " + _steamId;
 		if ( action != "unban" && action != "ungag" ) return "";
 		var kind = action == "unban" ? "ban" : "gag";

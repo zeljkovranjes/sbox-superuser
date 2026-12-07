@@ -6,6 +6,9 @@
 /// </summary>
 public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 {
+	const int MostRestrictions = 4;
+	const int HistoryColumns = 6;
+
 	SuperuserPropertySection _section;
 	Sandbox.UI.Panel _restrictions;
 	Sandbox.UI.Label _points;
@@ -37,6 +40,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		_history.KeepsRows = true;
 		_table = _history.Rows.AddChild( new SuperuserTable() );
 		_table.AddClass( "player-history" );
+		_table.AddColumn( "ID", 76f, false, false );
 		_table.AddColumn( "Kind", 84f, false, false );
 		_table.AddColumn( "When", 104f, false, true );
 		_table.AddColumn( "Length", 112f, false, false );
@@ -111,23 +115,53 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 		_restrictions.DeleteChildren( true );
 		if ( head.Restrictions.Count == 0 ) SuperuserPlayerProfile.Quiet( _restrictions, "No ban or gag in force." );
 		var now = System.DateTime.UtcNow.Ticks;
-		for ( int i = 0; i < head.Restrictions.Count && i < 4; i++ )
+		var data = SuperuserMenuSections.Data( this );
+		for ( int i = 0; i < head.Restrictions.Count && i < MostRestrictions; i++ )
 		{
-			var record = head.Restrictions[i];
 			var row = _restrictions.AddChild<Sandbox.UI.Panel>( "player-restriction" );
-			var kind = row.AddChild( new Sandbox.UI.Label( SuperuserPlayersText.KindName( record.Kind ) ) );
-			kind.AddClass( "player-kind" );
-			var tone = SuperuserPlayersText.KindTone( record.Kind );
-			kind.SetClass( "error", tone == "red" );
-			kind.SetClass( "warn", tone == "amber" );
-			var left = row.AddChild( new Sandbox.UI.Label( SuperuserPlayersText.Left( record.ExpiresTicks, now ) ) );
-			left.AddClass( "player-left" );
-			left.Tooltip = record.ExpiresTicks > 0 ? "Ends " + SuperuserPlayersText.Utc( record.ExpiresTicks ) : "Until someone lifts it";
-			SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( record.Reason ) ) ).AddClass( "player-restriction-reason" );
-			ActorTag( row, record.ActorSteamId, record.ActorName );
-			var lift = record.Kind == "ban" ? "unban" : "ungag";
-			if ( head.Actions.Contains( lift ) ) LiftButton( row, record, lift );
+			AddRestrictionRow( row, head, data, head.Restrictions[i], now );
 		}
+	}
+
+	void AddRestrictionRow( Sandbox.UI.Panel row, SuperuserMenuProfile head, SuperuserMenuData data, SuperuserMenuRecord record, long now )
+	{
+		var kind = row.AddChild( new Sandbox.UI.Label( SuperuserPlayersText.KindName( record.Kind ) ) );
+		kind.AddClass( "player-kind" );
+		var tone = SuperuserPlayersText.KindTone( record.Kind );
+		kind.SetClass( "error", tone == "red" );
+		kind.SetClass( "warn", tone == "amber" );
+		if ( record.Ip )
+		{
+			var ip = row.AddChild( new Sandbox.UI.Label( "IP" ) );
+			ip.AddClass( "player-restriction-ip" );
+			ip.Tooltip = "IP ban: also keeps out players joining from their network address.";
+			ip.TooltipClass = "superuser-tooltip";
+		}
+		if ( record.ShortId != "" )
+		{
+			var id = row.AddChild( new Sandbox.UI.Label( "#" + record.ShortId ) );
+			id.AddClass( "player-restriction-id" );
+			id.Tooltip = "Punishment ID: " + record.Id;
+			id.TooltipClass = "superuser-tooltip";
+		}
+		var left = row.AddChild( new Sandbox.UI.Label( SuperuserPlayersText.Left( record.ExpiresTicks, now ) ) );
+		left.AddClass( "player-left" );
+		left.Tooltip = record.ExpiresTicks > 0 ? "Ends " + SuperuserPlayersText.Utc( record.ExpiresTicks ) : "Until someone lifts it";
+		var edited = record.Edits is not null && record.Edits.Count > 0;
+		var reason = SuperuserText.Clip( row.AddChild( new Sandbox.UI.Label( edited ? record.Reason + " (edited)" : record.Reason ) ) );
+		reason.AddClass( "player-restriction-reason" );
+		reason.Tooltip = ReasonTip( record );
+		reason.TooltipClass = "superuser-tooltip";
+		ActorTag( row, record.ActorSteamId, record.ActorName );
+		var lift = record.Kind == "ban" ? "unban" : "ungag";
+		if ( CanLift( head, data, record, lift ) ) LiftButton( row, record, lift );
+	}
+
+	static bool CanLift( SuperuserMenuProfile head, SuperuserMenuData data, SuperuserMenuRecord record, string lift )
+	{
+		if ( !head.Actions.Contains( lift ) ) return false;
+		if ( lift != "unban" || data.Has( SuperuserPermissions.Unban ) ) return true;
+		return data.Has( SuperuserPermissions.UnbanOwn ) && !record.Policy && data.SteamId() != "" && record.ActorSteamId == data.SteamId();
 	}
 
 	void LiftButton( Sandbox.UI.Panel row, SuperuserMenuRecord record, string lift )
@@ -161,7 +195,7 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	static SuperuserTableRow NewRow()
 	{
 		var row = new SuperuserTableRow();
-		for ( int c = 0; c < 5; c++ )
+		for ( int c = 0; c < HistoryColumns; c++ )
 		{
 			row.Cells.Add( "" );
 			row.SortKeys.Add( null );
@@ -175,29 +209,59 @@ public sealed class SuperuserPlayerModeration : Sandbox.UI.Panel
 	static void Row( SuperuserTableRow row, SuperuserMenuRecord record, long now )
 	{
 		row.Key = record.Id;
-		row.Cells[0] = SuperuserPlayersText.KindName( record.Kind );
+		row.Cells[0] = record.ShortId != "" ? "#" + record.ShortId : "";
+		row.Tips[0] = record.Id != "" ? "Punishment ID: " + record.Id : "";
+		row.Cells[1] = SuperuserPlayersText.KindName( record.Kind ) + (record.Ip ? " (IP)" : "");
 		var tone = SuperuserPlayersText.KindTone( record.Kind );
-		row.Tones[0] = tone == "red" ? "error" : tone == "amber" ? "warn" : "";
-		row.Cells[1] = SuperuserMenuTime.Ago( record.CreatedTicks );
-		row.Tips[1] = SuperuserPlayersText.Utc( record.CreatedTicks );
-		row.Cells[2] = Length( record, now );
-		row.Tones[2] = record.State == "active" || record.Kind == "kick" ? "warn" : "muted";
-		row.Tips[2] = record.Kind == "kick" ? "Kick intent; its outcome is in the logs." : record.ExpiresTicks > 0 ? "Ends " + SuperuserPlayersText.Utc( record.ExpiresTicks ) : "";
-		row.Cells[3] = record.Reason;
-		row.Tips[3] = record.Reason;
-		row.Cells[4] = record.ActorName;
-		row.SteamIds[4] = record.ActorSteamId;
+		row.Tones[1] = tone == "red" ? "error" : tone == "amber" ? "warn" : "";
+		row.Tips[1] = KindTip( record );
+		row.Cells[2] = SuperuserMenuTime.Ago( record.CreatedTicks );
+		row.Tips[2] = SuperuserPlayersText.Utc( record.CreatedTicks );
+		row.Cells[3] = Length( record, now );
+		row.Tones[3] = record.State == "active" || record.Kind == "kick" ? "warn" : "muted";
+		row.Tips[3] = LengthTip( record );
+		var edited = record.Edits is not null && record.Edits.Count > 0;
+		row.Cells[4] = edited ? record.Reason + " (edited)" : record.Reason;
+		row.Tips[4] = ReasonTip( record );
+		row.Cells[5] = record.ActorName;
+		row.SteamIds[5] = record.ActorSteamId;
 	}
 
-	// A ban or gag: active ("in 2h 14m"), expired or lifted; a removed warning says so; a kick: only its intent is on record
+	// A ban or gag: active ("in 2h 14m"), expired or revoked; a removed warning says Revoked; a kick: only its intent is on record
 	static string Length( SuperuserMenuRecord record, long now )
 	{
 		if ( record.Kind == "kick" ) return "Intent only";
-		if ( record.Kind == "warn" ) return record.State == "lifted" ? "Removed" : record.Points > 1 ? record.Points + " points" : "";
+		var revoked = record.State == "revoked" || record.State == "lifted";
+		if ( record.Kind == "warn" ) return revoked ? "Revoked" : record.Points > 1 ? record.Points + " points" : "";
 		if ( record.Kind != "ban" && record.Kind != "gag" ) return "";
-		if ( record.State == "lifted" ) return "Lifted";
+		if ( revoked ) return "Revoked";
 		if ( record.State == "expired" ) return "Expired";
 		return SuperuserPlayersText.Left( record.ExpiresTicks, now );
+	}
+
+	static string KindTip( SuperuserMenuRecord record )
+	{
+		if ( record.Ip && record.Policy ) return "IP ban made by the warning policy.";
+		if ( record.Ip ) return "IP ban: also keeps out players joining from their network address.";
+		if ( record.Policy ) return "Made by the warning policy.";
+		return "";
+	}
+
+	static string LengthTip( SuperuserMenuRecord record )
+	{
+		if ( record.Kind == "kick" ) return "Kick intent; its outcome is in the logs.";
+		if ( record.ExpiresTicks <= 0 ) return "";
+		return (record.State == "expired" ? "Ended " : "Ends ") + SuperuserPlayersText.Utc( record.ExpiresTicks );
+	}
+
+	static string ReasonTip( SuperuserMenuRecord record )
+	{
+		var edits = record.Edits;
+		if ( edits is null || edits.Count == 0 ) return record.Reason;
+		var lines = new List<string> { record.Reason };
+		for ( int i = 0; i < edits.Count && i < SuperuserModerationRecord.MaximumEdits; i++ )
+			lines.Add( SuperuserModerationMenu.FormatEdit( edits[i].Field, edits[i].From, edits[i].To, edits[i].ActorName ) );
+		return string.Join( "\n", lines );
 	}
 
 	void Notes( SuperuserMenuPage page )

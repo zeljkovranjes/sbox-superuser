@@ -66,11 +66,20 @@ public static class SuperuserMenuJson
 		json["actorSteamId"] = JsonValue.Create( record.Actor == SuperuserRankResolver.Console ? "" : record.Actor );
 		json["created"] = JsonValue.Create( Ticks( record.Created ) );
 		json["expires"] = JsonValue.Create( Ticks( record.Expires ) );
-		// A removed warning reads "lifted" too (its points stopped counting)
-		var lifted = record.IsRevoked && (record.IsRestriction || record.Kind == SuperuserModerationKind.Warn);
-		json["state"] = JsonValue.Create( lifted ? "lifted" : !record.IsRestriction ? "" : record.IsActive( now ) ? "active" : "expired" );
+		json["state"] = JsonValue.Create( SuperuserModerationMenu.RecordState( record, now ) );
 		json["points"] = JsonValue.Create( record.Points );
+		SuperuserModerationMenu.WritePunishmentMeta( json, record, Edits( state, record ) );
 		return json;
+	}
+
+	/// <summary>The edits recorded on <paramref name="record"/>, oldest first.</summary>
+	public static JsonArray Edits( SuperuserHostState state, SuperuserModerationRecord record )
+	{
+		var items = new JsonArray();
+		var edits = record.Edits();
+		for ( var i = 0; i < edits.Count && i < SuperuserModerationRecord.MaximumEdits; i++ )
+			items.Add( SuperuserModerationMenu.EditJson( edits[i], Name( state, edits[i].Actor ) ) );
+		return items;
 	}
 
 	public static string Kind( SuperuserModerationKind kind )

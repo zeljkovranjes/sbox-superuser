@@ -242,6 +242,25 @@
 	&.warn { color: $amber; }
 }
 
+.player-restriction-ip
+{
+	flex-shrink: 0;
+	padding: 1px 6px;
+	background-color: $bg-well;
+	font-family: $font-body;
+	font-size: $fs-label;
+	font-weight: 600;
+	color: $red-text;
+}
+
+.player-restriction-id
+{
+	flex-shrink: 0;
+	font-family: $font-ui;
+	font-size: $fs-kbd;
+	color: $text-2;
+}
+
 .player-left, .player-flag-when, .player-evidence-points
 {
 	flex-shrink: 0;
@@ -300,6 +319,7 @@
 	flex-shrink: 0;
 
 	.table-body { flex-grow: 0; flex-shrink: 0; overflow: visible; }
+	.table-row .table-cell:first-child { font-family: $font-ui; font-size: $fs-kbd; color: $text-2; }
 }
 
 .player-note-line

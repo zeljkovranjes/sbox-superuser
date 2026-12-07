@@ -60,8 +60,8 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 	public override string Title() => "Bans";
 	public override string Icon() => "ban";
 	public override int Order() => 20;
-	public override string Permission() => SuperuserPermissions.Ban + "|" + SuperuserPermissions.Unban + "|" + SuperuserPermissions.Gag + "|"
-		+ SuperuserPermissions.Ungag + "|" + SuperuserPermissions.History;
+	public override string Permission() => SuperuserPermissions.Ban + "|" + SuperuserPermissions.Unban + "|" + SuperuserPermissions.UnbanOwn + "|"
+		+ SuperuserPermissions.Gag + "|" + SuperuserPermissions.Ungag + "|" + SuperuserPermissions.History;
 	public override float PopWidth() => 880f;
 	public override float PopHeight() => 560f;
 
@@ -96,6 +96,8 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		_detail = body.AddChild( new SuperuserBansDetail() );
 		System.Action<string> lift = reason => { LiftSelected( reason ); };
 		_detail.Lift = lift;
+		System.Action<string> amend = AmendSelected;
+		_detail.Amend = amend;
 		System.Action openPlayer = () => { OpenPlayer( _table.Selected ); };
 		_detail.Open = openPlayer;
 		_query.List = List;
@@ -110,7 +112,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		SuperuserIcons.Add( field, "search" );
 		_search = field.AddChild( new SuperuserTextField() );
 		_search.AddClass( "superuser-search" );
-		_search.Placeholder = "Search name, Steam ID, reason or issuer";
+		_search.Placeholder = "Search name, Steam ID, ID, reason or issuer";
 		_kind = tools.AddChild( new SuperuserSegmented() );
 		_kind.AddClass( "bans-kind" );
 		_kind.Add( "", "All", "", "Bans and gags" );
@@ -327,8 +329,8 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		return "No one is banned or gagged.";
 	}
 
-	bool SeesAny() => _data.Has( SuperuserPermissions.Ban ) || _data.Has( SuperuserPermissions.Unban ) || _data.Has( SuperuserPermissions.Gag )
-		|| _data.Has( SuperuserPermissions.Ungag ) || _data.Has( SuperuserPermissions.History );
+	bool SeesAny() => _data.Has( SuperuserPermissions.Ban ) || _data.Has( SuperuserPermissions.Unban ) || _data.Has( SuperuserPermissions.UnbanOwn )
+		|| _data.Has( SuperuserPermissions.Gag ) || _data.Has( SuperuserPermissions.Ungag ) || _data.Has( SuperuserPermissions.History );
 
 	SuperuserTableRow Pooled( int index )
 	{
@@ -370,7 +372,7 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 		var lifting = _liftIds.Contains( restriction.Id );
 		row.Tones[ColumnLeft] = lifting ? "warn" : "";
 		row.Cells[ColumnLeft] = lifting ? "Lifting…" : LeftText( restriction, now );
-		var what = restriction.Kind == "ban" ? "Banned: " : "Gagged: ";
+		var what = restriction.Kind == "ban" ? (restriction.Ip ? "IP banned: " : "Banned: ") : "Gagged: ";
 		var left = restriction.ExpiresTicks == 0 ? "permanent" : LeftText( restriction, now ) + " left";
 		row.Tips[ColumnKind] = what + left + ", by " + By( restriction );
 	}
@@ -422,19 +424,36 @@ public sealed class SuperuserBansSection : SuperuserMenuSection
 			_detail.ShowNone();
 			return;
 		}
-		_detail.ShowRestriction( restriction, _liftIds.Contains( restriction.Id ), LiftRefusal( restriction ) );
+		_detail.ShowRestriction( restriction, _liftIds.Contains( restriction.Id ), LiftRefusal( restriction ), AmendRefusal( restriction ) );
 	}
 
 	// Why this admin can't lift it ("" when they can)
 	string LiftRefusal( SuperuserMenuRestriction restriction )
 	{
 		var ban = restriction.Kind == "ban";
-		if ( _data.Has( ban ? SuperuserPermissions.Unban : SuperuserPermissions.Ungag ) ) return "";
-		return ban ? "You can't lift bans." : "You can't lift gags.";
+		return SuperuserModerationMenu.LiftRefusal( ban, _data.Has( ban ? SuperuserPermissions.Unban : SuperuserPermissions.Ungag ),
+			ban && _data.Has( SuperuserPermissions.UnbanOwn ), restriction.Policy, restriction.ActorSteamId, _data.SteamId() );
+	}
+
+	// Why this admin can't amend it ("" when they can)
+	string AmendRefusal( SuperuserMenuRestriction restriction )
+	{
+		var ban = restriction.Kind == "ban";
+		var editCount = restriction.Edits is null ? 0 : restriction.Edits.Count;
+		return SuperuserModerationMenu.AmendRefusal( ban, _data.Has( SuperuserPermissions.Amend ), _data.Has( SuperuserPermissions.AmendOwn ),
+			_data.Has( ban ? SuperuserPermissions.Ban : SuperuserPermissions.Gag ), restriction.Policy, restriction.ActorSteamId, _data.SteamId(), editCount );
 	}
 
 	void LiftSelected( string reason ) => Lift( Find( _table.Selected ), reason );
 
+	void AmendSelected( string value )
+	{
+		var restriction = Find( _table.Selected );
+		if ( restriction is null || AmendRefusal( restriction ) != "" ) return;
+		var line = SuperuserBansLines.Amend( restriction, _detail.AmendField, value );
+		if ( line == "" ) return;
+		SuperuserMenuSections.Change( _body, line, "", "" );
+	}
 	// Asks the host to lift it; the toast offers Undo, which issues what was left of it again
 	void Lift( SuperuserMenuRestriction restriction, string reason )
 	{

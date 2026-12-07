@@ -115,7 +115,7 @@ public static class SuperuserMenuPlayerLists
 		json["gagEnds"] = JsonValue.Create( !gags || gag is null ? 0 : SuperuserMenuJson.Ticks( gag.Expires ) );
 		json["gagBy"] = JsonValue.Create( !gags || gag is null ? "" : SuperuserMenuJson.Name( state, gag.Actor ) );
 		json["gagReason"] = JsonValue.Create( !gags || gag is null ? "" : gag.Reason );
-		Actions( state, actor, id, online, ban is not null, gag is not null, json );
+		Actions( state, actor, id, online, ban, gag is not null, json );
 		return json;
 	}
 
@@ -129,31 +129,42 @@ public static class SuperuserMenuPlayerLists
 		return user is not null && user.IsTemporary ? SuperuserMenuJson.Ticks( user.Until ) : 0;
 	}
 
+	const int MostActions = 16;
+
 	/// <summary>
 	/// Writes "actions" (what the caller may do to the player now, by the host's permission and immunity checks) and
 	/// "refused" (why an action their rank has is refused on this player; "" when none is).
 	/// </summary>
-	public static void Actions( SuperuserHostState state, string actor, string target, bool online, bool banned, bool gagged, JsonObject json )
+	public static void Actions( SuperuserHostState state, string actor, string target, bool online, SuperuserModerationRecord ban, bool gagged, JsonObject json )
 	{
+		var banned = ban is not null;
 		var actions = new List<string>();
 		var refused = "";
-		var names = new List<string> { "kick", "gag", "ungag", "warn", "ban", "unban", "screenshot", "screenshots", "note" };
+		var names = new List<string> { "kick", "gag", "ungag", "warn", "ban", "banip", "unban", "screenshot", "screenshots", "note" };
 		var keys = new List<string> { SuperuserPermissions.Kick, SuperuserPermissions.Gag, SuperuserPermissions.Ungag, SuperuserPermissions.Warn,
-			SuperuserPermissions.Ban, SuperuserPermissions.Unban, SuperuserPermissions.Screenshot, SuperuserPermissions.Screenshot,
+			SuperuserPermissions.Ban, SuperuserPermissions.BanIp, SuperuserPermissions.Unban, SuperuserPermissions.Screenshot, SuperuserPermissions.Screenshot,
 			SuperuserPermissions.Note };
-		for ( var i = 0; i < names.Count; i++ )
+		for ( var i = 0; i < names.Count && i < MostActions; i++ )
 		{
 			string name = names[i];
 			if ( (name == "kick" && !online) || (name == "screenshot" && !online) || (name == "ungag" && !gagged) || (name == "gag" && gagged)
-				|| (name == "unban" && !banned) || (name == "ban" && banned) ) continue;
-			if ( !state.Has( actor, keys[i] ) ) continue;
-			var decision = state.Resolver.MayAct( actor, keys[i], target );
+				|| (name == "unban" && !banned) || ((name == "ban" || name == "banip") && banned) ) continue;
+			var key = ActionKey( state, actor, name, keys[i], ban );
+			if ( key == "" ) continue;
+			var decision = state.Resolver.MayAct( actor, key, target );
 			if ( decision.IsAllowed ) actions.Add( name );
 			else if ( refused == "" ) refused = decision.Reason;
 		}
 
 		json["actions"] = SuperuserMenuJson.Texts( actions );
 		json["refused"] = JsonValue.Create( refused );
+	}
+
+	static string ActionKey( SuperuserHostState state, string actor, string name, string key, SuperuserModerationRecord ban )
+	{
+		if ( name == "banip" ) return state.Has( actor, SuperuserPermissions.BanIp ) && state.Has( actor, SuperuserPermissions.Ban ) ? SuperuserPermissions.BanIp : "";
+		if ( name == "unban" ) return SuperuserModerationMenu.CanUnban( state.Resolver, actor, ban );
+		return state.Has( actor, key ) ? key : "";
 	}
 
 	/// <summary>The head of a player's profile (online or not); its lists come as their own pages when opened.</summary>
@@ -188,7 +199,7 @@ public static class SuperuserMenuPlayerLists
 		if ( ban is not null && SuperuserMenuLists.SeesBans( state, actor ) ) restrictions.Add( SuperuserMenuJson.Record( state, ban, now ) );
 		if ( gag is not null && SuperuserMenuLists.SeesGags( state, actor ) ) restrictions.Add( SuperuserMenuJson.Record( state, gag, now ) );
 		json["restrictions"] = restrictions;
-		Actions( state, actor, steamId, connection is not null, ban is not null, gag is not null, json );
+		Actions( state, actor, steamId, connection is not null, ban, gag is not null, json );
 		return SuperuserMenuJson.One( json );
 	}
 

@@ -116,6 +116,7 @@ public static class SuperuserMenuHostRows
 	{
 		var restriction = new SuperuserMenuRestriction();
 		restriction.Id = Text( json, "id" );
+		restriction.ShortId = ShortId( json, restriction.Id );
 		restriction.Kind = Text( json, "kind" );
 		restriction.SteamId = Text( json, "steamId" );
 		restriction.Name = Text( json, "name" );
@@ -124,6 +125,9 @@ public static class SuperuserMenuHostRows
 		restriction.ActorName = Text( json, "actorName" );
 		restriction.CreatedTicks = Long( json, "created" );
 		restriction.ExpiresTicks = Long( json, "expires" );
+		restriction.Ip = Bool( json, "ip" );
+		restriction.Policy = Bool( json, "policy" );
+		restriction.Edits = Edits( json, "edits" );
 		return restriction;
 	}
 
@@ -131,6 +135,7 @@ public static class SuperuserMenuHostRows
 	{
 		var record = new SuperuserMenuRecord();
 		record.Id = Text( json, "id" );
+		record.ShortId = ShortId( json, record.Id );
 		record.Kind = Text( json, "kind" );
 		record.Reason = Text( json, "reason" );
 		record.ActorName = Text( json, "actorName" );
@@ -139,7 +144,35 @@ public static class SuperuserMenuHostRows
 		record.ExpiresTicks = Long( json, "expires" );
 		record.State = Text( json, "state" );
 		record.Points = Int( json, "points" );
+		record.Ip = Bool( json, "ip" );
+		record.Policy = Bool( json, "policy" );
+		record.Edits = Edits( json, "edits" );
 		return record;
+	}
+
+	static string ShortId( JsonObject json, string id )
+	{
+		var shortId = Text( json, "shortId" );
+		if ( shortId != "" || string.IsNullOrEmpty( id ) ) return shortId;
+		return id.Length > SuperuserModerationRecord.ShortIdLength ? id.Substring( 0, SuperuserModerationRecord.ShortIdLength ) : id;
+	}
+
+	public static List<SuperuserMenuEdit> Edits( JsonObject json, string name )
+	{
+		var edits = new List<SuperuserMenuEdit>();
+		if ( json is null || json[name] is not JsonArray array ) return edits;
+		for ( int i = 0; i < array.Count && i < SuperuserModerationRecord.MaximumEdits; i++ )
+		{
+			if ( array[i] is not JsonObject item ) continue;
+			var edit = new SuperuserMenuEdit();
+			edit.Field = Text( item, "field" );
+			edit.From = Text( item, "from" );
+			edit.To = Text( item, "to" );
+			edit.ActorName = Text( item, "actorName" );
+			edit.AtTicks = Long( item, "at" );
+			edits.Add( edit );
+		}
+		return edits;
 	}
 
 	public static SuperuserMenuProfile Profile( JsonObject json )
