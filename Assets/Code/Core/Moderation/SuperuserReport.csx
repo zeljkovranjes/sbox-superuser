@@ -25,6 +25,9 @@ public sealed class SuperuserReport
 
 	public bool IsOpen => State == SuperuserReportState.Open;
 
+	/// <summary>The first characters of the id, shown to players and staff.</summary>
+	public string ShortId => Id.Length > SuperuserModerationRecord.ShortIdLength ? Id.Substring( 0, SuperuserModerationRecord.ShortIdLength ) : Id;
+
 	/// <summary>Null when well formed, else what is wrong.</summary>
 	public string Problem()
 	{

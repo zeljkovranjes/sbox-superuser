@@ -12,6 +12,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 
 	Sandbox.UI.Panel _body;
 	Sandbox.UI.Panel _problems;
+	SuperuserHomeReports _reports;
 	Sandbox.UI.Panel _activity;
 	Sandbox.UI.Label _players;
 	Sandbox.UI.Label _staff;
@@ -39,6 +40,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		var main = columns.AddChild<Sandbox.UI.Panel>( "home-main" );
 		Heading( main, "Needs you" );
 		_problems = main.AddChild<Sandbox.UI.Panel>( "home-problems" );
+		_reports = main.AddChild( new SuperuserHomeReports() );
 		var recent = Heading( main, "Recent activity" );
 		System.Action logs = () => { SuperuserMenuSections.Go( _body, "logs", "" ); };
 		recent.AddChild( new SuperuserButton( "All activity", "ghost", logs ) ).AddClass( "home-more" );
@@ -85,6 +87,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		{
 			_shownVersion = version;
 			ShowProblems( data );
+			_reports.Refresh( data );
 			ShowActivity( data );
 			ShowServer( data );
 			_tickedAt = RealTime.Now;
@@ -99,6 +102,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 	{
 		_uptime.Text = SuperuserMenuTime.Since( data.Server().StartedTicks );
 		for ( int i = 0; i < _ago.Count; i++ ) _ago[i].Text = SuperuserMenuTime.Ago( _agoTicks[i] );
+		_reports.TickTimes();
 	}
 
 	void ShowProblems( SuperuserMenuData data )
@@ -205,6 +209,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 
 	public override void Open( string key )
 	{
+		if ( key == "reports" && _reports is not null ) _reports.FocusQueue();
 		_shownVersion = -1;
 	}
 }
