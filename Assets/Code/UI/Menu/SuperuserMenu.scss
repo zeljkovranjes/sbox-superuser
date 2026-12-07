@@ -29,7 +29,7 @@
 // The main window: its title is the SUPERUSER wordmark after the mark; it never pins (the menu is either open or closed)
 .superuser-window.menu-main
 {
-	.window-name { letter-spacing: $track-brand; font-weight: 600; }
+	.window-name { font-family: $font-ui; letter-spacing: $track-brand; text-transform: uppercase; font-weight: 600; }
 	.window-controls > .superuser-icon-button:first-child { display: none; }
 }
 
@@ -248,10 +248,9 @@
 	.home-heading-text
 	{
 		flex-grow: 1;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-family: $font-body;
+		font-size: $fs-body;
+		font-weight: 600;
 		color: $text-2;
 	}
 }
@@ -319,12 +318,16 @@
 		&:hover { color: $amber; }
 	}
 	.home-report-by { font-family: $font-body; font-size: $fs-body; color: $text-2; }
-	.home-report-id, .home-report-ago
+	.home-report-id
 	{
 		font-family: $font-ui;
 		font-size: $fs-kbd;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		color: $text-2;
+	}
+	.home-report-ago
+	{
+		font-family: $font-body;
+		font-size: $fs-label;
 		color: $text-2;
 	}
 	.home-report-text { font-family: $font-body; font-size: $fs-body; color: $text-2; white-space: normal; }
@@ -366,10 +369,8 @@
 		flex-shrink: 0;
 		width: 88px;
 		white-space: nowrap;
-		font-family: $font-ui;
-		font-size: $fs-kbd;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-family: $font-body;
+		font-size: $fs-label;
 		color: $text-2;
 	}
 
@@ -395,10 +396,8 @@
 	{
 		flex-grow: 1;
 		min-width: 0;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-family: $font-body;
+		font-size: $fs-body;
 		color: $text;
 		white-space: normal;
 	}

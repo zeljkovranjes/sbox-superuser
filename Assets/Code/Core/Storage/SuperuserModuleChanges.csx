@@ -126,8 +126,7 @@ public static class SuperuserModuleChanges
 	// A copy to try a change on, so a cap refuses it before anything changes
 	static SuperuserSettingValues Copy( SuperuserSettingValues settings )
 	{
-		if ( settings is null ) return new SuperuserSettingValues();
-		return SuperuserSettingsFormat.Read( SuperuserSettingsFormat.Write( settings ) );
+		return settings is null ? new SuperuserSettingValues() : settings.Clone();
 	}
 
 	/// <summary>

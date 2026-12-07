@@ -16,10 +16,9 @@
 .maps-heading
 {
 	flex-shrink: 0;
-	font-family: $font-ui;
-	font-size: $fs-label;
-	letter-spacing: $track;
-	text-transform: uppercase;
+	font-family: $font-body;
+	font-size: $fs-body;
+	font-weight: 600;
 	color: $text-2;
 }
 
@@ -50,10 +49,8 @@
 
 	.maps-current-label
 	{
-		font-family: $font-ui;
-		font-size: $fs-kbd;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-family: $font-body;
+		font-size: $fs-label;
 		color: $text-2;
 	}
 
@@ -209,10 +206,8 @@
 	.maps-confirm-label
 	{
 		flex-shrink: 0;
-		font-family: $font-ui;
+		font-family: $font-body;
 		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
 		color: $text-2;
 	}
 }

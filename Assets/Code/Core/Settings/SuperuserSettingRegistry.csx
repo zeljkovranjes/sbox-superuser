@@ -231,13 +231,21 @@ public sealed class SuperuserSettingRegistry
 		return "";
 	}
 
+	/// <summary>Whether <paramref name="definition"/> belongs to <paramref name="group"/> (exact group title, or a dotted key prefix like "canticheat.speed").</summary>
+	public static bool InGroup( SuperuserSettingDefinition definition, string module, string group )
+	{
+		if ( string.IsNullOrEmpty( group ) ) return true;
+		if ( definition.Group == group ) return true;
+		return group.StartsWith( module + "." ) && definition.Key.StartsWith( group + "." );
+	}
+
 	bool Matches( Dictionary<string, string> preset, string module, string group )
 	{
 		var compared = 0;
 		foreach ( var key in preset.Keys )
 		{
 			var definition = Definition( key );
-			if ( definition is null || definition.Module != module || (group != "" && definition.Group != group) ) continue;
+			if ( definition is null || definition.Module != module || !InGroup( definition, module, group ) ) continue;
 			var value = preset[key];
 			if ( definition.Refusal( value ) is not null || definition.Canonical( value ) != _current[key] ) return false;
 			compared++;

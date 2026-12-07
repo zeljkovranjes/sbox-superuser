@@ -179,7 +179,7 @@ public sealed class SuperuserCommandForm : Sandbox.UI.Panel
 		_request = 0;
 		if ( result is null ) return;
 		var ok = result.State == "ok";
-		Say( result.Text != "" ? result.Text : ok ? "Done." : "It didn't work.", ok ? "ok" : "error" );
+		Say( result.Text != "" ? result.Text : ok ? "Done." : "Command failed.", ok ? "ok" : "error" );
 		ShowTable( result );
 		if ( !ok || (result.Undo ?? "") == "" ) return;
 		var undo = result.Undo;

@@ -111,7 +111,7 @@ public sealed class CAnticheatEvidencePanel : Sandbox.UI.Panel
 		_steamId = "";
 		_screenshotId = "";
 		_shotRow.SetClass( "hidden", true );
-		_who.Text = "Asking the server for the evidence";
+		_who.Text = "Loading evidence...";
 		var parent = _window.Parent;
 		if ( parent is not null ) parent.SetChildIndex( _window, parent.ChildrenCount - 1 );
 	}

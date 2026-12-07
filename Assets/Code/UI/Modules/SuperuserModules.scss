@@ -27,10 +27,8 @@
 
 .modules-summary
 {
-	font-family: $font-ui;
+	font-family: $font-body;
 	font-size: $fs-label;
-	letter-spacing: $track;
-	text-transform: uppercase;
 	color: $text-2;
 
 	&.error { color: $red-text; }
@@ -89,6 +87,7 @@
 	gap: $s-3;
 
 	.modules-head-words { flex-direction: column; flex-grow: 1; min-width: 0; gap: 2px; }
+	.modules-head-actions { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-2; }
 	.modules-head-switch { flex-direction: row; align-items: center; flex-shrink: 0; gap: $s-3; }
 }
 
@@ -129,7 +128,8 @@
 	padding-top: $s-2;
 }
 
-.modules-info, .modules-settings { flex-direction: column; flex-shrink: 0; gap: $s-4; }
+.modules-info, .modules-settings { flex-direction: column; flex-shrink: 0; gap: $s-3; }
+.modules-settings-search { max-width: 320px; }
 
 .modules-part
 {
@@ -140,10 +140,9 @@
 	.modules-part-title
 	{
 		margin-bottom: $s-1;
-		font-family: $font-ui;
-		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-family: $font-body;
+		font-size: $fs-body;
+		font-weight: 600;
 		color: $text-2;
 	}
 }

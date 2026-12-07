@@ -39,10 +39,9 @@
 
 .ranks-heading, .ranks-field-title
 {
-	font-family: $font-ui;
-	font-size: $fs-label;
-	letter-spacing: $track;
-	text-transform: uppercase;
+	font-family: $font-body;
+	font-size: $fs-body;
+	font-weight: 600;
 	color: $text-2;
 }
 
@@ -156,10 +155,9 @@
 
 	.ranks-parent-name
 	{
-		font-family: $font-ui;
+		font-family: $font-body;
 		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-weight: 500;
 		color: $text;
 	}
 }

@@ -27,6 +27,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	GameObject _ticker;
 	bool _running;
 	bool _changed;
+	bool _settingsDirty;
 	double _tickedAt = -100;
 	double _pushedAt = -100;
 	double _faultedAt = -100;
@@ -66,6 +67,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		}
 
 		_settings.Read( _checks );
+		_settingsDirty = false;
 		_log = _store.Load();
 		_strikes = _store.LoadStrikes();
 		_running = true;
@@ -129,8 +131,15 @@ public sealed class CAnticheatModule : SuperuserModule
 	public override void OnSettingChanged( string key )
 	{
 		if ( !_running || key is null || !key.StartsWith( "canticheat." ) ) return;
-		_settings.Read( _checks );
+		_settingsDirty = true;
 		_changed = true;
+	}
+
+	void EnsureSettings()
+	{
+		if ( !_settingsDirty ) return;
+		_settingsDirty = false;
+		_settings.Read( _checks );
 	}
 
 	// The ticker: a host-only object whose update drives sampling, checks' ticks and the queued actions
@@ -152,6 +161,7 @@ public sealed class CAnticheatModule : SuperuserModule
 		if ( !_running ) return;
 		try
 		{
+			EnsureSettings();
 			var scene = Game.ActiveScene;
 			if ( _settings.On ) _players.Sample( scene, _evidence, this, _settings.HeldFloor );
 			var now = RealTime.Now;
@@ -250,22 +260,26 @@ public sealed class CAnticheatModule : SuperuserModule
 
 	public override void OnRequest( Connection player )
 	{
+		EnsureSettings();
 		if ( _settings.On ) Each( Requesting, player, null, null );
 	}
 
 	public override void OnMoved( Connection player )
 	{
+		EnsureSettings();
 		if ( _settings.On ) Each( Moving, player, null, null );
 	}
 
 	public override void OnSpawn( Connection player )
 	{
+		EnsureSettings();
 		EnsureTicker();
 		if ( _settings.On ) Each( Spawning, player, null, null );
 	}
 
 	public override void OnTool( Connection player, GameObject target )
 	{
+		EnsureSettings();
 		if ( _settings.On ) Each( Tooling, player, target, null );
 	}
 
@@ -274,6 +288,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	// A dry run refuses nothing
 	public override void OnPhysgunGrab( Connection grabber, GameObject target )
 	{
+		EnsureSettings();
 		if ( !_running || !_settings.On || _settings.DryRun || !_settings.HeldFloor || grabber is null || target is null || !target.IsValid() ) return;
 		if ( Superuser.Has( grabber, "canticheat.exempt" ) ) return;
 		if ( _players.StandsOver( Game.ActiveScene, grabber, target.Root ) ) Superuser.Cancel();
@@ -282,6 +297,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	/// <summary>The scene's damage event (<see cref="CAnticheatTicker"/>): a hit claimed by a player goes in their history, then the checks look.</summary>
 	public void Damaging( Component.IDamageable.DamageEvent e )
 	{
+		EnsureSettings();
 		if ( !_running || !_settings.On ) return;
 		var info = e.DamageInfo;
 		var attacker = Shooter( info );
@@ -304,6 +320,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	/// <summary>A player's weapon attacked (<see cref="CAnticheatFireHook"/>, on the host).</summary>
 	public void Attacked( GameObject player, BaseCombatWeapon weapon )
 	{
+		EnsureSettings();
 		if ( !_running || !_settings.On ) return;
 		// The weapon's own network owner fired it; one that isn't the player it sits under is nobody's to judge
 		var owner = OwnerOf( player );
@@ -355,6 +372,7 @@ public sealed class CAnticheatModule : SuperuserModule
 
 	public override void OnJoin( Connection player )
 	{
+		EnsureSettings();
 		EnsureTicker();
 		if ( _settings.On ) Each( Joining, player, null, null );
 	}
@@ -377,6 +395,7 @@ public sealed class CAnticheatModule : SuperuserModule
 	/// <summary>Whether a check looks at the player: CAnticheat and the check on, the player not exempt.</summary>
 	public bool Watching( CAnticheatCheck check, Connection player )
 	{
+		EnsureSettings();
 		// The host runs the game (its moves and hits are the server's own); VM 2026-12-06: Names flagged the editor host
 		if ( !_running || !_settings.On || player is null || player.IsDedicatedServer || player.IsHost ) return false;
 		var id = check.Id();
@@ -483,6 +502,7 @@ public sealed class CAnticheatModule : SuperuserModule
 
 	public override void OnCommand( string command, Connection caller )
 	{
+		EnsureSettings();
 		if ( command == "acforgive" )
 		{
 			var target = Superuser.ArgPlayer( "target" );
@@ -501,7 +521,11 @@ public sealed class CAnticheatModule : SuperuserModule
 	}
 
 	/// <summary>The checks, flags and evidence for the menu, a page at a time (the host checked canticheat.view).</summary>
-	public override string MenuPage( Connection caller, string list, string key, string search, int page ) => CAnticheatPages.Page( this, caller, list, key, search, page );
+	public override string MenuPage( Connection caller, string list, string key, string search, int page )
+	{
+		EnsureSettings();
+		return CAnticheatPages.Page( this, caller, list, key, search, page );
+	}
 
 	public static long UnixNow() => (DateTime.UtcNow.Ticks - 621355968000000000L) / 10000000L;
 

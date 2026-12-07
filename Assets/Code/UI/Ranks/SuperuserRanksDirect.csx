@@ -80,8 +80,8 @@ public sealed class SuperuserRanksDirect : Sandbox.UI.Panel
 		RemoveClass( "hidden" );
 		_avatar.Show( steamId );
 		_name.Text = steamId;
-		_rank.Text = "Asking the server";
-		_change.SetEnabled( false, "Still asking the server for their rank." );
+		_rank.Text = "Loading...";
+		_change.SetEnabled( false, "Loading rank..." );
 		_rows.Clear();
 		_table.SetRows( _rows );
 	}

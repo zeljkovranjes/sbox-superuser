@@ -216,8 +216,9 @@
 
 	&.on
 	{
-		.track { background-color: $text; }
+		.track { background-color: #b8bac2; }
 		.knob { background-color: $on-light; transform: translateX( 14px ); }
+		&:hover .track { background-color: #c8cad0; }
 	}
 
 	&.disabled
@@ -258,10 +259,9 @@
 
 	.cell-label
 	{
-		font-family: $font-ui;
+		font-family: $font-body;
 		font-size: $fs-label;
-		letter-spacing: $track;
-		text-transform: uppercase;
+		font-weight: 500;
 		color: $text-2;
 		white-space: nowrap;
 		text-overflow: ellipsis;

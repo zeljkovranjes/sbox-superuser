@@ -275,7 +275,7 @@ public sealed class SuperuserPrefixesSection : SuperuserMenuSection
 	{
 		var net = Net();
 		if ( net is null || line == "" ) return;
-		SuperuserToasts.ShowReplacing( _body, "prefixes-save", "Working on it", "info", "", null );
+		SuperuserToasts.ShowReplacing( _body, "prefixes-save", "Saving...", "info", "", null );
 		net.AskRun( line );
 	}
 

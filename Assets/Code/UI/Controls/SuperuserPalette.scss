@@ -2,14 +2,14 @@
 // motion of the 'Feel' rules. Colours separate by tone, not by lines: lines are only the window outline, the full
 // focus ring and one line under a table header. Status colours are for outcomes only (red also for destructive).
 
-// Type: Roboto Mono capitals with tracking for labels, values and numbers; Gothic A1 for names and body text
+// Type: Gothic A1 for UI labels, headings and body text; Roboto Mono for the SUPERUSER wordmark, numbers, keys and code
 $font-ui: "Roboto Mono";
 $font-body: "Gothic A1";
 $font-icons: "Superuser Icons"; // our icon glyphs (SuperuserIcons): font-size is the icon's size
 $fs-kbd: 11px;
-$fs-label: 12px;      // mono labels and values (uppercase, $track)
-$fs-body: 13px;       // body text, hints, names
-$fs-title: 13px;      // a window's title (mono capitals, $track-title)
+$fs-label: 12px;      // secondary labels, table headers, numeric values
+$fs-body: 13px;       // body text, row labels, hints, names
+$fs-title: 13px;      // window titles
 $track: 0.08em;
 $track-title: 0.14em;
 $track-brand: 0.32em; // the SUPERUSER wordmark

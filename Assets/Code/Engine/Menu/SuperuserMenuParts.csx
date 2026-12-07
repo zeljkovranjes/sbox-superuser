@@ -20,7 +20,7 @@ public static class SuperuserMenuParts
 	}
 
 	// Settings a staff member may change, sent whole (the Settings section searches and groups them itself)
-	const int MostSettings = 256;
+	const int MostSettings = 512;
 
 	/// <summary>The parts that changed for <paramref name="subscriber"/> since they last got them; null when none did.</summary>
 	public static string Changes( SuperuserHostState state, SuperuserHost host, SuperuserMenuHost menu, SuperuserMenuSubscriber subscriber )
@@ -89,7 +89,7 @@ public static class SuperuserMenuParts
 			if ( state.SaveError != "" ) problems.Add( Problem( "storage.save", "red", "Changes aren't being saved", state.SaveError, "", "" ) );
 			var warnings = state.Menu.Warnings();
 			for ( var i = 0; i < warnings.Count && problems.Count < MostProblems; i++ )
-				problems.Add( Problem( "storage.warning." + i, "red", "Superuser's data needs a look", warnings[i], "logs", "" ) );
+				problems.Add( Problem( "storage.warning." + i, "red", "Storage warning", warnings[i], "logs", "" ) );
 			if ( state.BackupError != "" ) problems.Add( Problem( "storage.backup", "amber", "Today's backup failed", state.BackupError, "", "" ) );
 		}
 

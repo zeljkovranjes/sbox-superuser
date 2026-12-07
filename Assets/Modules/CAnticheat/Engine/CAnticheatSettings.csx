@@ -46,7 +46,7 @@ public sealed class CAnticheatSettings
 	/// <summary>The settings of CAnticheat as a whole.</summary>
 	public void DeclareOverall()
 	{
-		Overall( "on", "bool", "true", 0, 0, "", "CAnticheat on", "The master switch: off, no check looks at anyone.", false );
+		Overall( "on", "bool", "true", 0, 0, "", "CAnticheat on", "Master switch; disables all checks when off.", false );
 		Superuser.SettingPreset( "off", "canticheat.on", "false" );
 		foreach ( var preset in new List<string> { "lenient", "standard", "strict" } ) Superuser.SettingPreset( preset, "canticheat.on", "true" );
 		Overall( "dryrun", "bool", "false", 0, 0, "", "Dry run", "Flags are recorded and staff alerted, but nothing is done to anyone and no strikes are added.", false );
@@ -77,29 +77,29 @@ public sealed class CAnticheatSettings
 
 	void Overall( string name, string kind, string value, double min, double max, string choices, string title, string description, bool advanced )
 	{
-		Superuser.Setting( "canticheat." + name, kind, value, min, max, choices, Module, "", title, description, advanced );
+		Superuser.Setting( "canticheat." + name, kind, value, min, max, choices, "General", "", title, description, advanced );
 	}
 
 	/// <summary>The settings every check has: on, action, strikes per flag and its own exemptions.</summary>
 	public void DeclareCommon( CAnticheatCheck check )
 	{
 		var id = check.Id();
-		var group = "canticheat." + id;
+		var prefix = "canticheat." + id;
+		var group = check.Title();
 		var on = check.StartsOn() ? "true" : "false";
-		Superuser.Setting( group + ".on", "bool", on, 0, 0, "", group, "", "On", "Whether " + check.Title() + " looks at players.", false );
-		Superuser.Setting( group + ".action", "choice", check.DefaultAction(), 0, 0, "default," + check.Actions(), group, "", "Action", "What a flag does; default follows CAnticheat's default action.", false );
-		Superuser.Setting( group + ".strikes", "number", "1", 0, 10, "", group, "", "Strikes per flag", "How much one flag counts towards the kick and ban thresholds.", true );
-		Superuser.Setting( group + ".exempt.groups", "list", "", 0, 0, "", group, "", "Exempt ranks", "Rank ids this check doesn't look at.", false );
-		Superuser.Setting( group + ".exempt.players", "list", "", 0, 0, "", group, "", "Exempt players", "Steam IDs this check doesn't look at.", false );
+		Superuser.Setting( prefix + ".on", "bool", on, 0, 0, "", group, "", "On", "Enable " + group + " detection.", false );
+		Superuser.Setting( prefix + ".action", "choice", check.DefaultAction(), 0, 0, "default," + check.Actions(), group, "", "Action", "Action on flag; default uses CAnticheat's default action.", false );
+		Superuser.Setting( prefix + ".strikes", "number", "1", 0, 10, "", group, "", "Strikes per flag", "Strikes added per flag toward kick and ban thresholds.", true );
+		Superuser.Setting( prefix + ".exempt.groups", "list", "", 0, 0, "", group, "", "Exempt ranks", "Rank IDs excluded from this check.", false );
+		Superuser.Setting( prefix + ".exempt.players", "list", "", 0, 0, "", group, "", "Exempt players", "Steam IDs excluded from this check.", false );
 	}
 
 	/// <summary>One of a check's own settings (<see cref="CAnticheatCheck.Setting"/>).</summary>
 	public void Declare( CAnticheatCheck check, string name, string kind, string title, string description, double min, double max, string lenient, string standard, string strict, bool advanced )
 	{
 		if ( _keys.Count >= MostDeclared ) throw new Exception( $"CAnticheat checks may declare at most {MostDeclared} settings." );
-		var group = "canticheat." + check.Id();
-		var key = group + "." + name;
-		Superuser.Setting( key, kind, standard, min, max, "", group, "", title, description, advanced );
+		var key = "canticheat." + check.Id() + "." + name;
+		Superuser.Setting( key, kind, standard, min, max, "", check.Title(), "", title, description, advanced );
 		if ( kind != "list" ) Presets( key, lenient, standard, strict );
 		_keys.Add( key );
 		_owners.Add( check.Id() );
@@ -117,6 +117,20 @@ public sealed class CAnticheatSettings
 
 	/// <summary>Reads every value again (at start and after any CAnticheat setting changed).</summary>
 	public void Read( List<CAnticheatCheck> checks )
+	{
+		ReadOverall();
+		var byId = new Dictionary<string, CAnticheatCheck>();
+		for ( int i = 0; i < checks.Count && i < MostDeclared; i++ )
+		{
+			var check = checks[i];
+			byId[check.Id()] = check;
+			ReadCommon( check );
+		}
+
+		ReadCustom( byId );
+	}
+
+	void ReadOverall()
 	{
 		On = Superuser.SettingBool( "canticheat.on" );
 		DryRun = Superuser.SettingBool( "canticheat.dryrun" );
@@ -137,10 +151,9 @@ public sealed class CAnticheatSettings
 		ExemptWeapons = Words( Superuser.SettingValue( "canticheat.weapons.exempt" ).ToLowerInvariant() );
 		JudgedWeapons = Words( Superuser.SettingValue( "canticheat.weapons.judged" ).ToLowerInvariant() );
 		AllowedComponents = Words( Superuser.SettingValue( "canticheat.components.allowed" ).ToLowerInvariant() );
-		foreach ( var check in checks ) ReadCheck( check );
 	}
 
-	void ReadCheck( CAnticheatCheck check )
+	void ReadCommon( CAnticheatCheck check )
 	{
 		var id = check.Id();
 		var group = "canticheat." + id;
@@ -149,9 +162,14 @@ public sealed class CAnticheatSettings
 		_checkStrikes[id] = Superuser.SettingNumber( group + ".strikes" );
 		_checkGroups[id] = Words( Superuser.SettingValue( group + ".exempt.groups" ) );
 		_checkPlayers[id] = Words( Superuser.SettingValue( group + ".exempt.players" ) );
-		for ( int i = 0; i < _keys.Count; i++ )
+	}
+
+	void ReadCustom( Dictionary<string, CAnticheatCheck> byId )
+	{
+		for ( int i = 0; i < _keys.Count && i < MostDeclared; i++ )
 		{
-			if ( _owners[i] != id ) continue;
+			if ( !byId.ContainsKey( _owners[i] ) ) continue;
+			var check = byId[_owners[i]];
 			if ( _kinds[i] == "list" ) check.StoreText( _names[i], Superuser.SettingValue( _keys[i] ) );
 			else if ( _kinds[i] == "bool" ) check.StoreNumber( _names[i], Superuser.SettingBool( _keys[i] ) ? 1 : 0 );
 			else check.StoreNumber( _names[i], Superuser.SettingNumber( _keys[i] ) );

@@ -144,6 +144,27 @@ public sealed class SuperuserSettingValues
 		_presets[name] = new Dictionary<string, string>( values );
 	}
 
+	/// <summary>An independent in-memory copy of every saved value, rank override and preset.</summary>
+	public SuperuserSettingValues Clone()
+	{
+		var copy = new SuperuserSettingValues();
+		foreach ( var key in _values.Keys )
+		{
+			copy._values[key] = _values[key];
+			if ( _numbers.ContainsKey( key ) ) copy._numbers[key] = _numbers[key];
+		}
+
+		foreach ( var key in _overrides.Keys )
+		{
+			copy._overrides[key] = new Dictionary<string, string>( _overrides[key] );
+			if ( _overrideNumbers.ContainsKey( key ) ) copy._overrideNumbers[key] = new Dictionary<string, double>( _overrideNumbers[key] );
+		}
+
+		foreach ( var name in _presets.Keys ) copy._presets[name] = new Dictionary<string, string>( _presets[name] );
+		copy._overrideCount = _overrideCount;
+		return copy;
+	}
+
 	static List<string> Sorted( IEnumerable<string> keys )
 	{
 		var list = keys.ToList();

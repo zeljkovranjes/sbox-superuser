@@ -38,7 +38,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		body.AddClass( "home" );
 		var columns = body.AddChild<Sandbox.UI.Panel>( "home-columns" );
 		var main = columns.AddChild<Sandbox.UI.Panel>( "home-main" );
-		Heading( main, "Needs you" );
+		Heading( main, "Needs attention" );
 		_problems = main.AddChild<Sandbox.UI.Panel>( "home-problems" );
 		_reports = main.AddChild( new SuperuserHomeReports() );
 		var recent = Heading( main, "Recent activity" );
@@ -113,7 +113,7 @@ public sealed class SuperuserHomeSection : SuperuserMenuSection
 		{
 			var calm = _problems.AddChild<Sandbox.UI.Panel>( "home-calm" );
 			SuperuserIcons.Add( calm, "superuser-mark" ).AddClass( "home-calm-mark" );
-			calm.AddChild( new Sandbox.UI.Label( "Nothing needs you right now" ) ).AddClass( "home-calm-text" );
+			calm.AddChild( new Sandbox.UI.Label( "No active issues" ) ).AddClass( "home-calm-text" );
 			return;
 		}
 		for ( int i = 0; i < problems.Count && i < MostProblems; i++ ) AddProblem( problems[i] );

@@ -101,6 +101,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 	public override void Update()
 	{
 		if ( _body is null ) return;
+		if ( _open != "" ) _detail.FilterSearch();
 		var data = SuperuserMenuSections.Data( _body );
 		var typed = _search.Text ?? "";
 		if ( typed != _typed )
@@ -214,6 +215,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		if ( _body is null ) return false;
 		if ( _open != "" )
 		{
+			if ( _detail.ClearSearch() ) return true;
 			Open( "" );
 			return true;
 		}

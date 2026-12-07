@@ -308,7 +308,7 @@ public sealed class SuperuserMapsSection : SuperuserMenuSection
 			text = state == "loading" ? "Loading maps" : state == "failed" ? "Couldn't reach sbox.game. Check the connection, then try again." : state == "ready" && shown == 0 ? "No maps match." : "";
 		}
 		else if ( net is null ) text = "Maps isn't running on the server.";
-		else if ( !seen.Heard ) text = "Asking the server";
+		else if ( !seen.Heard ) text = "Loading...";
 		else if ( shown == 0 ) text = tab == "favourites" ? "No favourite maps yet." : "No maps loaded yet.";
 
 		_stateText.Text = text;
