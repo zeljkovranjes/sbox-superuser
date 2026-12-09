@@ -170,7 +170,7 @@ public class CAnticheatCheck
 	}
 
 	/// <summary>A number or bool setting's value now (bools read 1 or 0); 0 for one it didn't declare.</summary>
-	public virtual double Number( string name ) => SettingNumbers is not null && SettingNumbers.ContainsKey( name ) ? SettingNumbers[name] : 0;
+	public virtual double Number( string name ) => SettingNumbers is not null && SettingNumbers.ContainsKey( name ) ? SettingNumbers[name] : 0.0;
 
 	/// <summary>A list setting's value now ("" for one it didn't declare).</summary>
 	public virtual string Text( string name ) => SettingTexts is not null && SettingTexts.ContainsKey( name ) ? SettingTexts[name] : "";

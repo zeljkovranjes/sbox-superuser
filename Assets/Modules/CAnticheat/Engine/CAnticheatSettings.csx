@@ -171,7 +171,7 @@ public sealed class CAnticheatSettings
 			if ( !byId.ContainsKey( _owners[i] ) ) continue;
 			var check = byId[_owners[i]];
 			if ( _kinds[i] == "list" ) check.StoreText( _names[i], Superuser.SettingValue( _keys[i] ) );
-			else if ( _kinds[i] == "bool" ) check.StoreNumber( _names[i], Superuser.SettingBool( _keys[i] ) ? 1 : 0 );
+			else if ( _kinds[i] == "bool" ) check.StoreNumber( _names[i], Superuser.SettingBool( _keys[i] ) ? 1.0 : 0.0 );
 			else check.StoreNumber( _names[i], Superuser.SettingNumber( _keys[i] ) );
 		}
 	}
