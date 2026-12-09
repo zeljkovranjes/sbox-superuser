@@ -26,11 +26,11 @@ public sealed class CAnticheatSpeedBudget
 	/// <summary>Starts again full (a respawn, a seat, a grace): nothing before counts.</summary>
 	public void Reset()
 	{
-		_balance = -1;
-		_windowFrom = -1;
-		_windowRun = 0;
-		_windowMoved = 0;
-		_windowAllowed = 0;
+		_balance = -1.0;
+		_windowFrom = -1.0;
+		_windowRun = 0.0;
+		_windowMoved = 0.0;
+		_windowAllowed = 0.0;
 	}
 
 	/// <summary>
@@ -42,7 +42,7 @@ public sealed class CAnticheatSpeedBudget
 	/// </summary>
 	public bool Step( double now, double dt, double moved, double allowed, double full, double capSeconds, double riding )
 	{
-		Overdraft = 0;
+		Overdraft = 0.0;
 		var cap = allowed * capSeconds;
 		if ( _balance < 0 ) _balance = cap;
 		_balance = Math.Min( _balance + allowed * dt, cap ) - moved;
@@ -72,14 +72,14 @@ public sealed class CAnticheatSpeedBudget
 		Drift = _windowRun >= LeastRunSeconds && _windowAllowed > 0 ? _windowMoved / _windowAllowed : 0;
 		DriftSeconds = _windowRun;
 		_windowFrom = now;
-		_windowRun = 0;
-		_windowMoved = 0;
-		_windowAllowed = 0;
+		_windowRun = 0.0;
+		_windowMoved = 0.0;
+		_windowAllowed = 0.0;
 	}
 
 	/// <summary>Marks the drift as read (it is reported once per window).</summary>
 	public void DriftRead()
 	{
-		Drift = 0;
+		Drift = 0.0;
 	}
 }

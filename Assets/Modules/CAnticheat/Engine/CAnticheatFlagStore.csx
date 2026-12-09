@@ -177,7 +177,7 @@ public sealed class CAnticheatFlagStore
 			log.Deleted( obsolete[i] );
 		}
 
-		_changedAt = -1;
+		_changedAt = -1.0;
 		_lastError = "";
 	}
 
@@ -215,7 +215,7 @@ public sealed class CAnticheatFlagStore
 		}
 
 		_strikesVersion = version;
-		_strikesChangedAt = -1;
+		_strikesChangedAt = -1.0;
 	}
 
 	// One warning per distinct problem; the next save tries again after the delay

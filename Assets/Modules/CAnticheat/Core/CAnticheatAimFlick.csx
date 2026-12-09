@@ -96,14 +96,14 @@ public sealed class CAnticheatAimFlick
 	void Reset()
 	{
 		Found = false;
-		Degrees = 0;
-		Seconds = 0;
+		Degrees = 0.0;
+		Seconds = 0.0;
 		Steps = 0;
-		TopSpeed = 0;
-		TopAcceleration = 0;
-		SpeedSpread = 0;
-		Ratio = 0;
-		RatioSpread = 0;
+		TopSpeed = 0.0;
+		TopAcceleration = 0.0;
+		SpeedSpread = 0.0;
+		Ratio = 0.0;
+		RatioSpread = 0.0;
 		FastestFirst = false;
 	}
 }

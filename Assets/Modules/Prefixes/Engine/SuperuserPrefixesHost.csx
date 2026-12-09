@@ -84,6 +84,8 @@ public sealed class SuperuserPrefixesHost
 		_settings.Scoreboard = Superuser.SettingBool( SuperuserPrefixesModule.ScoreboardSetting );
 		_settings.Nameplates = Superuser.SettingBool( SuperuserPrefixesModule.NameplatesSetting );
 		_settings.BodyTagAvatar = Superuser.SettingBool( SuperuserPrefixesModule.BodyTagAvatarSetting );
+		_settings.BodyTagRole = Superuser.SettingBool( SuperuserPrefixesModule.BodyTagRoleSetting );
+		_settings.BodyTagPrefix = Superuser.SettingBool( SuperuserPrefixesModule.BodyTagPrefixSetting );
 		_settings.HideNameplates = Superuser.SettingBool( SuperuserPrefixesModule.HideNameplatesSetting );
 		_dirty = true;
 	}

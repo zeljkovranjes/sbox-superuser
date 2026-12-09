@@ -157,7 +157,7 @@ public sealed class CAnticheatAimSight
 		var digits = 0;
 		foreach ( var c in (text ?? "").Trim().Trim( '"' ) )
 		{
-			if ( c == '-' && !inExponent && digits == 0 ) sign = -1;
+			if ( c == '-' && !inExponent && digits == 0 ) sign = -1.0;
 			else if ( c == '-' && inExponent ) exponentSign = -1;
 			else if ( c == '.' && place == 0 && !inExponent ) place = 0.1;
 			else if ( (c == 'E' || c == 'e') && digits > 0 && !inExponent ) inExponent = true;

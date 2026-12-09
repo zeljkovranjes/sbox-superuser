@@ -11,6 +11,12 @@ public sealed class SuperuserPrefixesSettings
 	/// <summary>Shows the player's Steam avatar to the left of their name on the body tag.</summary>
 	public bool BodyTagAvatar { get; set; } = true;
 
+	/// <summary>Shows the rank (OWNER, PLAYER) in small letters above the name on the body tag.</summary>
+	public bool BodyTagRole { get; set; } = true;
+
+	/// <summary>Shows the prefix before the name on the body tag; off, the name shows plain.</summary>
+	public bool BodyTagPrefix { get; set; } = true;
+
 	/// <summary>How near (world units) a player must be for their body tag to show.</summary>
 	public long Distance { get; set; } = DefaultDistance;
 

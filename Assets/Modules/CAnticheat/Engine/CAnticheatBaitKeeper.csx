@@ -11,7 +11,7 @@ public sealed class CAnticheatBaitKeeper : Component
 	/// <summary>Tells the keeper the bait check moved it on this tick.</summary>
 	public void Keep()
 	{
-		_idle = 0;
+		_idle = 0.0;
 	}
 
 	protected override void OnUpdate()

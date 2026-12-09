@@ -52,7 +52,7 @@ public sealed class CAnticheatTeleportCheck : CAnticheatMotionCheck
 			}
 
 			var time = frozen + dt;
-			frozen = 0;
+			frozen = 0.0;
 			if ( history.TickTime( back - 1 ) <= seen ) continue;
 			var reach = Math.Max( distance, speed * time * 1.5 + 64 );
 			var drop = dz < 0 ? -dz : 0.0;

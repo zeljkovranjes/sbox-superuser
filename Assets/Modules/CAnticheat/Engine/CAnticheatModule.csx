@@ -174,7 +174,7 @@ public sealed class CAnticheatModule : SuperuserModule
 			if ( _enforcer.Run( _settings, _log ) ) _changed = true;
 			if ( _problemAt >= 0 && now - _problemAt > ProblemSeconds )
 			{
-				_problemAt = -1;
+				_problemAt = -1.0;
 				Superuser.MenuProblemClear( Problem );
 			}
 

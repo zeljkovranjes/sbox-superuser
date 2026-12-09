@@ -264,7 +264,7 @@ public class CAnticheatMotionCheck : CAnticheatCheck
 		var now = RealTime.Now;
 		var dt = now - ThrownAt;
 		ThrownAt = now;
-		if ( dt <= 0 || dt > 1 ) dt = 0;
+		if ( dt <= 0 || dt > 1 ) dt = 0.0;
 		CollectHeldProps( scene, now );
 		var sweep = ThrownRoots.Count > 0;
 		PropStep++;

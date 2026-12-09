@@ -227,7 +227,7 @@ public sealed class CAnticheatGrabCheck : CAnticheatPropCheck
 		if ( PlayerCarry.AllowCarry )
 		{
 			_carryOff.Clear();
-			_offAt = -1;
+			_offAt = -1.0;
 			return;
 		}
 
