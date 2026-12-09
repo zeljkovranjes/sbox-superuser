@@ -1,9 +1,9 @@
 /// <summary>
 /// Prop protection's networked object, spawned by the module on the host. On the host it holds the state and hears
-/// Sandbox's spawn, tool, damage and save events; on every machine it hooks props (see <see cref="SuperuserPropProtectionHook"/>)
-/// and adds buddy options to Sandbox's context menu. A component, so it survives scripts republishing.
+/// Sandbox's spawn, tool, damage and save events; on every machine it hooks props (see <see cref="SuperuserPropProtectionHook"/>).
+/// A component, so it survives scripts republishing.
 /// </summary>
-public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents, IToolActionEvents, Component.IDamageable.IEvents, IContextMenuEvent, Global.ISaveEvents
+public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents, IToolActionEvents, Component.IDamageable.IEvents, Global.ISaveEvents
 {
 	public const int GuardPhysgun = 1;
 	public const int GuardToolgun = 2;
@@ -151,30 +151,5 @@ public sealed class SuperuserPropProtectionNet : Component, Global.ISpawnEvents,
 
 	public void AfterLoad( string filename )
 	{
-	}
-
-	// Right-clicking a player offers to add or remove them as a buddy; right-clicking someone's prop names its owner
-	public void PopulateContextMenu( IContextMenuEvent.Event e )
-	{
-		var target = e.Target;
-		var local = Connection.Local;
-		if ( Guards == 0 || !target.IsValid() || local is null ) return;
-		var localId = local.SteamId.ToString();
-		var player = target.Components.Get<Player>();
-		if ( player is not null )
-		{
-			var other = player.Network.Owner;
-			if ( other is null ) return;
-			var otherId = other.SteamId.ToString();
-			if ( otherId == localId ) return;
-			var buddy = SuperuserPropProtectionRules.Holds( Buddies, localId, otherId );
-			var line = (buddy ? "unbuddy " : "buddy ") + otherId;
-			e.AddOption( buddy ? "person_remove" : "person_add", buddy ? "Remove buddy" : "Add buddy", () => Superuser.Run( local, line ), 250, true );
-			return;
-		}
-
-		var ownable = target.Components.Get<Ownable>();
-		var owner = ownable is null ? null : ownable.Owner;
-		if ( owner is not null && owner.SteamId.ToString() != localId ) e.AddOption( "person", "Owner: " + owner.DisplayName, null, 900, false );
 	}
 }
