@@ -1,6 +1,6 @@
 /// <summary>
-/// Superuser in Sandbox: Sandbox's admins are owners, a banned player is turned away before loading in, a gag mutes the
-/// player in Sandbox's voice mute list on every machine, Sandbox's spawn, tool, physgun and carry events reach the
+/// Superuser in Sandbox: Sandbox's admins are owners, a banned player is turned away before loading in, a gag plays the
+/// player's voice at no volume on every machine, Sandbox's spawn, tool, physgun and carry events reach the
 /// modules, and vanished staff are hidden from Sandbox's scoreboard and kept from shooting, using, dropping, spraying
 /// or dying on their own machine. Lives on Superuser's object, so it exists on every machine.
 /// </summary>
@@ -20,28 +20,28 @@ public sealed class SuperuserSandboxAdapter : SuperuserGameAdapter, Global.IConn
 
 	public override bool CanGag() => true;
 
-	// Mutes gagged players in Sandbox's voice mute list, and unmutes only those this machine muted for a gag
+	// Plays gagged players' voices at no volume on this machine (games can't use the voice mute list), and gives back
+	// only the voices this machine silenced for a gag
 	public override void Silence( string gagged )
 	{
 		var ids = gagged == "" ? new List<string>() : gagged.Split( ',' ).Take( MaximumGagged ).ToList();
 		var local = Connection.Local is null ? "" : Connection.Local.SteamId.ToString();
-		foreach ( var connection in Connection.All )
+		foreach ( var voice in Scene.GetAllComponents<SandboxVoice>() )
 		{
-			var id = connection.SteamId.ToString();
+			var owner = voice.Network.Owner;
+			if ( owner is null ) continue;
+			var id = owner.SteamId.ToString();
 			if ( id == local ) continue;
-			var muted = SandboxVoice.IsMuted( connection.SteamId );
 			if ( ids.Contains( id ) )
 			{
-				if ( muted ) continue;
-				SandboxVoice.Mute( connection.SteamId );
+				voice.Volume = 0f;
 				if ( _silenced.Count < MaximumGagged ) _silenced.Add( id );
 			}
-			else if ( _silenced.Contains( id ) )
-			{
-				if ( muted ) SandboxVoice.Mute( connection.SteamId );
-				_silenced.Remove( id );
-			}
+			else if ( _silenced.Contains( id ) ) voice.Volume = 1f;
 		}
+
+		var freed = _silenced.Where( id => !ids.Contains( id ) ).ToList();
+		foreach ( var id in freed ) _silenced.Remove( id );
 	}
 
 	// Release voice mutes this component applied so a fresh adapter after a scene change tracks them again

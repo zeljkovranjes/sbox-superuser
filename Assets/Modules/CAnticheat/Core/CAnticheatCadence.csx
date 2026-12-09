@@ -25,9 +25,9 @@ public sealed class CAnticheatCadence
 	/// <summary>Forgets the past (a respawn, a seat, a grace).</summary>
 	public void Reset()
 	{
-		_changedAt = -1;
+		_changedAt = -1.0;
 		_count = 0;
-		_speed = 0;
+		_speed = 0.0;
 	}
 
 	/// <summary>

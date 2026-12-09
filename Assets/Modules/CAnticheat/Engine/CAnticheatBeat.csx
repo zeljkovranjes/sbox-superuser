@@ -37,13 +37,13 @@ public sealed class CAnticheatBeat : Component
 	/// <summary>Tells the object the heartbeat check is active on this tick.</summary>
 	public void KeepBeat()
 	{
-		_beatIdle = 0;
+		_beatIdle = 0.0;
 	}
 
 	/// <summary>Tells the object the camera check is active on this tick.</summary>
 	public void KeepView()
 	{
-		_viewIdle = 0;
+		_viewIdle = 0.0;
 	}
 
 	protected override void OnUpdate()

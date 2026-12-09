@@ -27,7 +27,7 @@ public sealed class CAnticheatHoneypot : Component
 	/// <summary>Tells the object the honeypot check is active on this tick.</summary>
 	public void Keep()
 	{
-		_idle = 0;
+		_idle = 0.0;
 	}
 
 	protected override void OnUpdate()

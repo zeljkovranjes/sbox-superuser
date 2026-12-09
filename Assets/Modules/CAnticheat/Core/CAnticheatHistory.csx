@@ -112,7 +112,7 @@ public sealed class CAnticheatHistory
 		if ( _blastAt < 0 ) return false;
 		var at = ThrowAt();
 		if ( at >= 0 ) Excuse( at + excuseSeconds );
-		if ( at >= 0 || now - _blastAt > ThrowWindow ) _blastAt = -1;
+		if ( at >= 0 || now - _blastAt > ThrowWindow ) _blastAt = -1.0;
 		return at >= 0;
 	}
 
@@ -275,7 +275,7 @@ public sealed class CAnticheatHistory
 				run += _tTime[newer] - _tTime[older];
 				if ( run > longest ) longest = run;
 			}
-			else run = 0;
+			else run = 0.0;
 		}
 
 		return longest;

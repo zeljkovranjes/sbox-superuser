@@ -34,7 +34,7 @@ public sealed class CAnticheatAirJump
 	/// </summary>
 	public bool Find( CAnticheatHistory history, double since, double latest, double span, double grace, double after, double gravity, double least )
 	{
-		Kick = 0;
+		Kick = 0.0;
 		if ( history is null || history.Ticks < 3 ) return false;
 		var oldest = history.TickTime( history.Ticks - 1 );
 		for ( int back = 0; back < history.Ticks; back++ )

@@ -29,12 +29,12 @@ public sealed class CAnticheatAirtime
 	/// <summary>On the ground, or excused (seated, held, allowed noclip, launched): the air time starts again.</summary>
 	public void Ground( double z )
 	{
-		_airSince = -1;
+		_airSince = -1.0;
 		_footZ = z;
 		_count = 0;
-		Seconds = 0;
-		Rise = 0;
-		Drop = 0;
+		Seconds = 0.0;
+		Rise = 0.0;
+		Drop = 0.0;
 	}
 
 	/// <summary>
@@ -56,7 +56,7 @@ public sealed class CAnticheatAirtime
 		if ( _count < MostSamples ) _count++;
 		Seconds = now - _airSince;
 		Rise = z - _footZ;
-		Drop = 0;
+		Drop = 0.0;
 		if ( Rise > maxRise ) return Rose;
 		if ( Seconds < limitSeconds ) return None;
 		var then = ZAt( now - dropSeconds );

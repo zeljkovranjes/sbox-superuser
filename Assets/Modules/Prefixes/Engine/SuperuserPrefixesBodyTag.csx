@@ -21,6 +21,7 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	string _plainName = "";
 	string _avatarId = "";
 	bool _avatarShown = true;
+	bool _roleShown = true;
 	float _alpha;
 	float _shownAlpha = -1f;
 	float _x = -10000f;
@@ -234,7 +235,7 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 		_at.Style.Top = Sandbox.UI.Length.Pixels( _y );
 	}
 
-	// The type line and the name: the prefixed line when they wear one, else their name in plain words
+	// The rank line and the name: the prefixed line when they wear one (and the setting shows it), else their name in plain words
 	void Words( SuperuserPrefixesView view, Player player )
 	{
 		var owner = player.Network.Owner;
@@ -245,8 +246,10 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 			_entry = owner is null ? null : view.Entry( owner.Id );
 		}
 
+		ShowRole( view.Settings.BodyTagRole );
 		var entry = _entry;
-		if ( entry is not null && entry.Stamp > 0 )
+		var wearing = entry is not null && entry.Stamp > 0;
+		if ( wearing && view.Settings.BodyTagPrefix )
 		{
 			if ( entry.Serial == _serial && entry.Stamp == _stamp ) return;
 			if ( entry.Serial != _serial ) _role.Text = entry.Role;
@@ -258,12 +261,21 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 		}
 
 		var name = owner is null ? "" : owner.DisplayName ?? "";
-		if ( _serial == -1 && name == _plainName ) return;
+		var role = wearing ? entry.Role : "PLAYER";
+		if ( _serial == -1 && name == _plainName && _role.Text == role ) return;
 		_serial = -1;
 		_plainName = name;
-		_role.Text = "PLAYER";
+		_role.Text = role;
 		_name.IsRich = false;
 		_name.Text = name;
+	}
+
+	void ShowRole( bool show )
+	{
+		if ( show == _roleShown ) return;
+		_roleShown = show;
+		if ( show ) _role.Style.Display = null;
+		else _role.Style.Display = Sandbox.UI.DisplayMode.None;
 	}
 
 	public void Conceal()
