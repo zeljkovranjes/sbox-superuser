@@ -35,8 +35,9 @@ public static class SuperuserMotdSheet
 		text.Append( ".motd-empty {\n\talign-items: center;\n\tjustify-content: center;\n\tbackground-color: rgba( 255, 255, 255, 0.06 );\n}\n" );
 		text.Append( ".motd-hint {\n\topacity: 0.5;\n}\n" );
 		text.Append( ".motd-footer {\n\tflex-shrink: 0;\n\tpadding-left: 20px;\n\tpadding-right: 20px;\n}\n" );
-		text.Append( ".motd-close {\n\tcursor: pointer;\n\n\t&.waiting {\n\t\topacity: 0.5;\n\t}\n}\n" );
-		text.Append( ".motd-close-text {\n\tfont-weight: 700;\n}\n" );
+		text.Append( ".motd-close {\n\tcursor: pointer;\n\n\t&.waiting {\n\t\topacity: 0.5;\n\t\tcursor: default;\n\t}\n}\n" );
+		// The words let the mouse through to the button, so the button's hand cursor shows over them too
+		text.Append( ".motd-close-text {\n\tfont-weight: 700;\n\tpointer-events: none;\n}\n" );
 		SuperuserMotdLooks.Sass( text, document );
 		for ( var i = 0; i < document.Blocks.Count && i < SuperuserMotdDocument.MostBlocks; i++ ) Block( text, document.Blocks[i], i + 1 );
 		return text.ToString();
