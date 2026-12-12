@@ -79,6 +79,7 @@ public sealed class SuperuserMenuHost
 	{
 		Bump( "players" );
 		Bump( "recent" );
+		Bump( "seen" );
 		Bump( "restrictions" );
 		Bump( "profile" );
 		Bump( "history" );
@@ -109,6 +110,7 @@ public sealed class SuperuserMenuHost
 			if ( _departed[i].SteamId == steamId ) _departed.RemoveAt( i );
 		Bump( "players" );
 		Bump( "recent" );
+		Bump( "seen" );
 		Bump( "profile" );
 		Bump( "addresses" );
 		Bump( "reports" );
@@ -129,6 +131,7 @@ public sealed class SuperuserMenuHost
 		if ( _departed.Count > KeptDeparted ) _departed.RemoveAt( _departed.Count - 1 );
 		Bump( "players" );
 		Bump( "recent" );
+		Bump( "seen" );
 		Bump( "profile" );
 		Bump( "reports" );
 		_changed = true;

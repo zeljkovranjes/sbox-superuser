@@ -34,7 +34,8 @@ public static class SuperuserMenuHostPages
 		switch ( list )
 		{
 			case "players":
-			case "recent": return SuperuserMenuHostRows.Player( json );
+			case "recent":
+			case "seen": return SuperuserMenuHostRows.Player( json );
 			case "restrictions": return SuperuserMenuHostRows.Restriction( json );
 			case "profile": return SuperuserMenuHostRows.Profile( json );
 			case "history":

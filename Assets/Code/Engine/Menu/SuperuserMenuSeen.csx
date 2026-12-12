@@ -107,6 +107,7 @@ public sealed class SuperuserMenuSeen
 		_waiting.Clear();
 		_waitingIds.Clear();
 		_savedVersion = Book.Version;
+		menu.Bump( "seen" );
 		if ( Book.PruneAddresses( now, RetentionDays( state ) ) > 0 )
 		{
 			menu.Bump( "addresses" );

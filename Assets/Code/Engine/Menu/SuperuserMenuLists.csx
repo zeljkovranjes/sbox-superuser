@@ -15,6 +15,7 @@ public static class SuperuserMenuLists
 		{
 			case "players": return !state.SeesPlayers( actor ) ? Failed( "You can't see the players." ) : SuperuserMenuPlayerLists.Online( state, actor, request );
 			case "recent": return !state.SeesPlayers( actor ) ? Failed( "You can't see the players." ) : SuperuserMenuPlayerLists.Recent( state, menu, actor, request );
+			case "seen": return !state.SeesPlayers( actor ) ? Failed( "You can't see the players." ) : SuperuserMenuPlayerLists.Seen( state, menu, actor, request );
 			case "restrictions": return Restrictions( state, actor, request );
 			case "profile": return !state.SeesPlayers( actor ) ? Failed( "You can't see players' profiles." ) : SuperuserMenuPlayerLists.Profile( state, actor, request.Key );
 			case "history": return Records( state, actor, request, false );
