@@ -109,6 +109,7 @@ public static class SuperuserPrefixesFormat
 		root["nameplates"] = JsonValue.Create( settings.Nameplates );
 		root["bodyTagAvatar"] = JsonValue.Create( settings.BodyTagAvatar );
 		root["bodyTagRole"] = JsonValue.Create( settings.BodyTagRole );
+		root["bodyTagBuddy"] = JsonValue.Create( settings.BodyTagBuddy );
 		root["bodyTagPrefix"] = JsonValue.Create( settings.BodyTagPrefix );
 		root["hideNameplates"] = JsonValue.Create( settings.HideNameplates );
 		var prefixes = new JsonArray();
@@ -123,7 +124,7 @@ public static class SuperuserPrefixesFormat
 	{
 		var where = "prefix display";
 		var root = SuperuserJson.Parse( text );
-		SuperuserJson.Fields( root, "schema,bodyTag,bodyTagAvatar,bodyTagRole,bodyTagPrefix,distance,scoreboard,nameplates,hideNameplates,prefixes,players", where );
+		SuperuserJson.Fields( root, "schema,bodyTag,bodyTagAvatar,bodyTagRole,bodyTagBuddy,bodyTagPrefix,distance,scoreboard,nameplates,hideNameplates,prefixes,players", where );
 		if ( SuperuserJson.Long( root, "schema", where ) != Schema ) throw new Exception( $"{where}: unknown schema." );
 		var settings = new SuperuserPrefixesSettings();
 		settings.BodyTag = Flag( root, "bodyTag", where );
@@ -132,6 +133,7 @@ public static class SuperuserPrefixesFormat
 		settings.Nameplates = Flag( root, "nameplates", where );
 		settings.BodyTagAvatar = Flag( root, "bodyTagAvatar", where );
 		settings.BodyTagRole = Flag( root, "bodyTagRole", where );
+		settings.BodyTagBuddy = Flag( root, "bodyTagBuddy", where );
 		settings.BodyTagPrefix = Flag( root, "bodyTagPrefix", where );
 		settings.HideNameplates = Flag( root, "hideNameplates", where );
 		var prefixes = new Dictionary<string, SuperuserPrefix>();

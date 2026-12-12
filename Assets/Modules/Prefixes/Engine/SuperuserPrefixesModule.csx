@@ -18,6 +18,7 @@ public sealed class SuperuserPrefixesModule : SuperuserModule
 	public const string NameplatesSetting = "prefixes.nameplates";
 	public const string BodyTagAvatarSetting = "prefixes.bodytag_avatar";
 	public const string BodyTagRoleSetting = "prefixes.bodytag_role";
+	public const string BodyTagBuddySetting = "prefixes.bodytag_buddy";
 	public const string BodyTagPrefixSetting = "prefixes.bodytag_prefix";
 	public const string HideNameplatesSetting = "prefixes.hide_nameplates";
 
@@ -47,6 +48,7 @@ public sealed class SuperuserPrefixesModule : SuperuserModule
 		Superuser.Setting( NameplatesSetting, "bool", "true", 0, 0, "", "Display", "", "On nameplates", "Shows prefixes before names on the nameplates over players.", false );
 		Superuser.Setting( BodyTagAvatarSetting, "bool", "true", 0, 0, "", "Display", "", "Avatar on body tag", "Shows the player's Steam avatar to the left of their name on the body tag.", false );
 		Superuser.Setting( BodyTagRoleSetting, "bool", "true", 0, 0, "", "Display", "", "Rank above the name", "Shows the rank (OWNER, PLAYER) in small letters above the name on the body tag.", false );
+		Superuser.Setting( BodyTagBuddySetting, "bool", "true", 0, 0, "", "Display", "", "Buddy mark on body tag", "Shows a mark to the right of a player's name on the body tag when you made them your buddy (Prop Protection's /buddy).", false );
 		Superuser.Setting( BodyTagPrefixSetting, "bool", "true", 0, 0, "", "Display", "", "Prefix on body tag name", "Shows the prefix before the name on the body tag; off, the name shows plain.", false );
 		Superuser.Setting( HideNameplatesSetting, "bool", "true", 0, 0, "", "Display", "", "Hide default nameplates", "Hides Sandbox's default overhead nameplates above players' heads.", false );
 	}

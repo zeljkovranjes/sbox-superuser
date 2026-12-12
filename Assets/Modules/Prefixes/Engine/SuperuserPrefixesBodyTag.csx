@@ -1,8 +1,9 @@
 /// <summary>
 /// One player's body tag, in Picasso's callout look: a small ring on their chest, a thin leader line up and out to a
 /// label with an optional Steam avatar on the left and a monospace type line (the prefix's name, or PLAYER) over their
-/// prefixed name. Shown only within the distance and only when a trace from the camera reaches the chest (never through
-/// walls, run by <see cref="SuperuserPrefixesBodyTags"/>); it fades out towards the edge of the distance. Built and
+/// prefixed name, with a buddy mark to its right when this player made them their Prop Protection buddy (a setting).
+/// Shown only within the distance and only when a trace from the camera reaches the chest (never through walls, run by
+/// <see cref="SuperuserPrefixesBodyTags"/>); it fades out towards the edge of the distance. Built and
 /// styled in code once; each frame it moves one holder, and changes the opacity and the text, only when they changed.
 /// </summary>
 public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
@@ -16,6 +17,11 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	Sandbox.UI.Panel _avatar;
 	Sandbox.UI.Label _role;
 	Sandbox.UI.Label _name;
+	Sandbox.UI.Label _buddy;
+	string _buddyId = "-";
+	string _buddyPairs = "-";
+	SuperuserPropProtectionNet _protection;
+	float _protectionAt = -100f;
 	int _serial = -2;
 	int _stamp = -1;
 	string _plainName = "";
@@ -81,8 +87,16 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 		_role = words.AddChild<Sandbox.UI.Label>();
 		Font( _role, "Roboto Mono", 14f, 500, new Color( 0.74f, 0.75f, 0.78f, 1f ), 18f );
 		_role.Style.Set( "letter-spacing", "0.08em" );
-		_name = words.AddChild<Sandbox.UI.Label>();
+		var line = words.AddChild<Sandbox.UI.Panel>();
+		line.Style.FlexDirection = Sandbox.UI.FlexDirection.Row;
+		line.Style.AlignItems = Sandbox.UI.Align.Center;
+		line.Style.Set( "gap", "8px" );
+		_name = line.AddChild<Sandbox.UI.Label>();
 		Font( _name, "Gothic A1", 22f, 600, new Color( 0.925f, 0.925f, 0.933f, 1f ), 28f );
+		_buddy = line.AddChild( new Sandbox.UI.Label( SuperuserIcons.Glyph( "person" ) ) );
+		// The icon font by name: the tags are styled in code, no stylesheet gives it
+		Font( _buddy, "Superuser Icons", 20f, 400, new Color( 0.56f, 0.73f, 0.24f, 1f ), 28f );
+		_buddy.Style.Display = Sandbox.UI.DisplayMode.None;
 	}
 
 	static Sandbox.UI.Panel BuildAvatar( Sandbox.UI.Panel parent )
@@ -205,6 +219,33 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 
 		Avatar( view, player );
 		Words( view, player );
+		Buddy( view, player );
+	}
+
+	// The buddy mark, from Prop Protection's published "owner>buddy" pairs (found again once a second); worked out
+	// again only when the player in this slot or the pairs changed
+	void Buddy( SuperuserPrefixesView view, Player player )
+	{
+		var owner = player.Network.Owner;
+		var local = Connection.Local;
+		var pairs = "";
+		if ( view.Settings.BodyTagBuddy && owner is not null && local is not null )
+		{
+			if ( RealTime.Now - _protectionAt > 1f )
+			{
+				_protectionAt = RealTime.Now;
+				_protection = SuperuserPropProtectionNet.Find( Game.ActiveScene );
+			}
+
+			pairs = _protection is null || !_protection.IsValid() ? "" : _protection.Buddies ?? "";
+		}
+
+		var steamId = owner is null ? "" : owner.SteamId.ToString();
+		if ( steamId == _buddyId && pairs == _buddyPairs ) return;
+		_buddyId = steamId;
+		_buddyPairs = pairs;
+		var buddy = pairs != "" && SuperuserPropProtectionRules.Holds( pairs, local.SteamId.ToString(), steamId );
+		_buddy.Style.Display = buddy ? Sandbox.UI.DisplayMode.Flex : Sandbox.UI.DisplayMode.None;
 	}
 
 	void Avatar( SuperuserPrefixesView view, Player player )
@@ -281,6 +322,8 @@ public sealed class SuperuserPrefixesBodyTag : Sandbox.UI.Panel
 	public void Conceal()
 	{
 		_alpha = 0f;
+		_buddyId = "-";
+		_buddyPairs = "-";
 		Forget();
 		SetShown( false );
 	}

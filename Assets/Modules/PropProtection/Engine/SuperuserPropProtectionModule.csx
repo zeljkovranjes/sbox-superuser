@@ -178,6 +178,12 @@ public sealed class SuperuserPropProtectionModule : SuperuserModule
 			return;
 		}
 
+		if ( add && !state.Settings.BuddiesOn )
+		{
+			Superuser.Refuse( "unsupported", "Buddies are turned off on this server." );
+			return;
+		}
+
 		if ( state.BuddiesProblem is not null )
 		{
 			Superuser.Refuse( "failed", "The saved buddy list couldn't be read, so it can't change until an admin fixes it: " + state.BuddiesProblem );

@@ -100,9 +100,18 @@ public static class SuperuserPlayersText
 			case "note": return "A private staff note in their history. They aren't told.";
 			case "screenshot": return "See what their game shows now: their machine sends a screenshot of its own frame. The reason, if any, goes in the log.";
 			case "screenshots": return "Open their kept screenshots in the viewer.";
+			case "bring": return "Bring them to you.";
+			case "goto": return "Go to them.";
+			case "return": return "Put them back where they were before their last teleport.";
 		}
 		return "";
 	}
+
+	/// <summary>Whether <paramref name="action"/> moves someone at once (bring, goto, return): no reason, no form.</summary>
+	public static bool IsTeleport( string action ) => action == "bring" || action == "goto" || action == "return";
+
+	/// <summary>The line that undoes a teleport: Return puts back whoever moved ("" for Return itself).</summary>
+	public static string TeleportUndo( string action, string steamId ) => action == "bring" ? "return " + steamId : action == "goto" ? "return" : "";
 
 	/// <summary>An action's name on its button and menu row.</summary>
 	public static string ActionName( string action )
@@ -119,6 +128,9 @@ public static class SuperuserPlayersText
 			case "note": return SuperuserLocale.Text( "Add note" );
 			case "screenshot": return SuperuserLocale.Text( "Screenshot" );
 			case "screenshots": return SuperuserLocale.Text( "Screenshots" );
+			case "bring": return SuperuserLocale.Text( "Bring" );
+			case "goto": return SuperuserLocale.Text( "Go to" );
+			case "return": return SuperuserLocale.Text( "Return" );
 		}
 		return action ?? "";
 	}
@@ -138,6 +150,9 @@ public static class SuperuserPlayersText
 			case "screenshot": return "frame";
 			case "screenshots": return "inbox";
 			case "note": return "message";
+			case "bring": return "download";
+			case "goto": return "upload";
+			case "return": return "undo";
 		}
 		return "";
 	}
@@ -152,6 +167,7 @@ public static class SuperuserPlayersText
 	public static string Command( string action, string steamId, string length, string reason )
 	{
 		var line = action + " " + steamId;
+		if ( IsTeleport( action ) ) return line;
 		if ( TakesLength( action ) ) line += " " + (string.IsNullOrEmpty( length ) ? "perm" : length);
 		var why = action == "screenshots" ? "" : (reason ?? "").Trim();
 		return why == "" ? line : line + " " + why;
