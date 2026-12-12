@@ -171,6 +171,11 @@ public sealed class SuperuserPlayerActions : Sandbox.UI.Panel
 			SuperuserPlayerMenu.Shot( this, action, _steamId, "" );
 			return;
 		}
+		if ( SuperuserPlayersText.IsTeleport( action ) )
+		{
+			SuperuserPlayerMenu.Teleport( this, action, _steamId, _name != "" ? _name : _steamId );
+			return;
+		}
 		if ( action == "unban" || action == "ungag" )
 		{
 			var line = SuperuserPlayersText.Command( action, _steamId, "", "" );

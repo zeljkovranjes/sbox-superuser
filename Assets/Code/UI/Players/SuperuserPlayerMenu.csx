@@ -50,6 +50,13 @@ public static class SuperuserPlayerMenu
 			menu.Add( icon, label, "/" + action + " " + steamId, true, "", shot );
 			return;
 		}
+		if ( SuperuserPlayersText.IsTeleport( action ) )
+		{
+			var who = player.Name != "" ? player.Name : steamId;
+			System.Action move = () => { Teleport( anyPanel, action, steamId, who ); };
+			menu.Add( icon, label, "/" + action + " " + steamId, true, "", move );
+			return;
+		}
 		if ( action == "ungag" || action == "unban" )
 		{
 			var line = action + " " + steamId;
@@ -59,6 +66,13 @@ public static class SuperuserPlayerMenu
 		}
 		System.Action armed = () => { arm( action ); };
 		menu.Add( icon, label + "…", "/" + SuperuserPlayersText.Command( action, steamId, "<length>", "<reason>" ), true, "", armed );
+	}
+
+	/// <summary>Bring, Go to or Return now, with Undo (Return puts back whoever moved).</summary>
+	public static void Teleport( Sandbox.UI.Panel anyPanel, string action, string steamId, string who )
+	{
+		var done = (action == "bring" ? "Brought " : action == "goto" ? "Went to " : "Returned ") + who;
+		SuperuserMenuSections.Change( anyPanel, action + " " + steamId, done, SuperuserPlayersText.TeleportUndo( action, steamId ) );
 	}
 
 	// Ungag and unban from the menu: run now; Undo puts it back for what was left of it, with its reason

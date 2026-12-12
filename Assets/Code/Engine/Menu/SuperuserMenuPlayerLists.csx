@@ -196,8 +196,22 @@ public static class SuperuserMenuPlayerLists
 			else if ( refused == "" ) refused = decision.Reason;
 		}
 
+		if ( online && actor != target ) Teleports( state, actor, target, actions );
 		json["actions"] = SuperuserMenuJson.Texts( actions );
 		json["refused"] = JsonValue.Create( refused );
+	}
+
+	// Bring, Go to and Return, while a module (Player commands) has them: each by its own command's permission; going to
+	// a player moves only the caller, so their immunity doesn't stop it
+	static void Teleports( SuperuserHostState state, string actor, string target, List<string> actions )
+	{
+		var names = new List<string> { "bring", "goto", "return" };
+		for ( var i = 0; i < names.Count; i++ )
+		{
+			var command = state.Dispatcher.Find( names[i] );
+			if ( command is null || !state.Has( actor, command.Permission ) ) continue;
+			if ( names[i] == "goto" || state.Resolver.MayAct( actor, command.Permission, target ).IsAllowed ) actions.Add( names[i] );
+		}
 	}
 
 	static string ActionKey( SuperuserHostState state, string actor, string name, string key, SuperuserModerationRecord ban )
