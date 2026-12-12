@@ -176,6 +176,19 @@ public static class Superuser
 		return state.Settings.Registry.NumberFor( key, state.Settings.Ranks( state, player ) );
 	}
 
+	/// <summary>Every rank id, highest immunity first (ties by id): "owner" first, then the groups.</summary>
+	public static List<string> Ranks()
+	{
+		var groups = State().Data.Ranks.Groups();
+		groups.Sort( ( a, b ) => a.Immunity != b.Immunity ? b.Immunity.CompareTo( a.Immunity ) : string.CompareOrdinal( a.Id, b.Id ) );
+		var ids = new List<string> { SuperuserGroup.OwnerId };
+		foreach ( var group in groups ) ids.Add( group.Id );
+		return ids;
+	}
+
+	/// <summary>The ranks with a value of their own for this setting (rank id to value); the rest follow the server's.</summary>
+	public static Dictionary<string, string> SettingOverrides( string key ) => State().Settings.Registry.Overrides( key );
+
 	/// <summary>
 	/// The module's first preset (built-in, then saved) that the current values in <c>group</c> ("" for all) match, or
 	/// "" when none does (custom). Settings a preset leaves out don't count.

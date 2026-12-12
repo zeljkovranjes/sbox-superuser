@@ -171,13 +171,23 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	/// <summary>Once a frame while the page shows: the module's own blocks update.</summary>
 	public void UpdatePanels()
 	{
-		for ( int i = 0; i < _panels.Count; i++ ) _panels[i].Update();
+		// A module's block that throws stops updating; it never takes the Modules page down with it
+		for ( int i = _panels.Count - 1; i >= 0; i-- )
+		{
+			try { _panels[i].Update(); }
+			catch ( Exception e )
+			{
+				Log.Warning( "Superuser modules: " + _panels[i].GetType().Name + " failed to update: " + e.Message );
+				Hide( _panels[i] );
+				_panels.RemoveAt( i );
+			}
+		}
 	}
 
 	/// <summary>The page left the screen: the module's blocks stop what they started, and are made again next time.</summary>
 	public void HidePanels()
 	{
-		for ( int i = 0; i < _panels.Count; i++ ) _panels[i].Hidden();
+		for ( int i = 0; i < _panels.Count; i++ ) Hide( _panels[i] );
 		_panels.Clear();
 		_panelsHolder.DeleteChildren( true );
 		_panelsFor = "";
@@ -215,6 +225,12 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 			try { _panels[i].Build( column ); }
 			catch ( Exception e ) { Log.Warning( "Superuser modules: " + _panels[i].GetType().Name + " failed to build: " + e.Message ); }
 		}
+	}
+
+	static void Hide( SuperuserModulePanel panel )
+	{
+		try { panel.Hidden(); }
+		catch ( Exception e ) { Log.Warning( "Superuser modules: " + panel.GetType().Name + " failed to stop: " + e.Message ); }
 	}
 
 	static SuperuserModulePanel MakePanel( string name )
