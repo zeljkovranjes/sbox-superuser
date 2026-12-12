@@ -1,7 +1,8 @@
 /// <summary>
 /// Players: a search over who is online (name or Steam ID, matched on the host; a full 17-digit Steam ID opens that
 /// player directly, online or not), a table of them 20 a page (avatar and name, rank with its prefix, Steam ID, state
-/// icons, warnings, ping, time online) and, one click away, who left lately for actions on someone no longer here.
+/// icons, warnings, ping, time online) and, one click away, who left lately and every player the server has seen
+/// (last seen first, searched by any name they used), for actions on someone no longer here.
 /// Ctrl+F searches, Up and Down move through the page, Enter or a double-click opens the player's profile in place
 /// (Escape comes back to the list) and the profile pops out into its own window from its header. A right-click on a row
 /// offers only what this admin may do to that player. The host sends one page per ask; the table changes only when
@@ -23,8 +24,10 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 	SuperuserSegmented _mode;
 	Sandbox.UI.Label _onlineCount;
 	Sandbox.UI.Label _recentCount;
+	Sandbox.UI.Label _seenCount;
 	SuperuserTable _online;
 	SuperuserTable _recent;
+	SuperuserTable _seen;
 	SuperuserPager _pager;
 	SuperuserMenuQuery _query = new SuperuserMenuQuery();
 	SuperuserMenuPage _page;
@@ -61,6 +64,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_searchHint.AddClass( "hidden" );
 		_online = Table( "Online", 88f, "Nobody is online" );
 		_recent = Table( "Left", 100f, "Nobody left lately" );
+		_seen = Table( "Last seen", 100f, "Nobody has joined yet" );
 		_pager = _list.AddChild( new SuperuserPager() );
 		System.Action<int> turned = page => { Turn( page ); };
 		_pager.Changed = turned;
@@ -91,6 +95,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_mode.AddClass( "players-mode" );
 		_onlineCount = Count( _mode.Add( "players", SuperuserLocale.Text( "Online" ), "", SuperuserLocale.Text( "Players on the server now" ) ) );
 		_recentCount = Count( _mode.Add( "recent", SuperuserLocale.Text( "Recently left" ), "", SuperuserLocale.Text( "Players who left lately: ban, warn or note them by Steam ID" ) ) );
+		_seenCount = Count( _mode.Add( "seen", SuperuserLocale.Text( "All players" ), "", SuperuserLocale.Text( "Everyone who has joined this server, online or not" ) ) );
 		System.Action<string> picked = mode => { ShowMode( mode ); };
 		_mode.Changed = picked;
 	}
@@ -125,21 +130,21 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 
 	void ShowMode( string mode )
 	{
-		var recent = mode == "recent";
-		_mode.Set( recent ? "recent" : "players", false );
-		SuperuserUiMemory.Set( ModeKey, recent ? "recent" : "players" );
+		var list = mode == "recent" || mode == "seen" ? mode : "players";
+		_mode.Set( list, false );
+		SuperuserUiMemory.Set( ModeKey, list );
 		_online.Parent = null;
 		_recent.Parent = null;
-		var table = recent ? _recent : _online;
-		table.Parent = _list;
+		_seen.Parent = null;
+		_query.List = list;
+		Current().Parent = _list;
 		_list.SetChildIndex( _pager, _list.ChildrenCount - 1 );
-		_query.List = recent ? "recent" : "players";
 		_query.Page = 0;
 		_shownStamp = -1;
 		_shownVersion = -1;
 	}
 
-	SuperuserTable Current() => _query.List == "recent" ? _recent : _online;
+	SuperuserTable Current() => _query.List == "recent" ? _recent : _query.List == "seen" ? _seen : _online;
 
 	void Turn( int page )
 	{
@@ -179,10 +184,13 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		if ( tick ) _tickedAt = RealTime.Now;
 		_shownStamp = _page.Stamp;
 		if ( _query.List == "recent" ) _recentCount.Text = _page.Count.ToString();
-		Current().Empty = _page.State == "failed" ? _page.Problem : _query.Search != "" ? SuperuserLocale.Format( "Nobody matches \"{0}\"", _query.Search ) : SuperuserLocale.Text( _query.List == "recent" ? "Nobody left lately" : "Nobody is online" );
+		if ( _query.List == "seen" && _query.Search == "" ) _seenCount.Text = _page.Count.ToString();
+		Current().Empty = _page.State == "failed" ? _page.Problem : _query.Search != "" ? SuperuserLocale.Format( "Nobody matches \"{0}\"", _query.Search ) : SuperuserLocale.Text( EmptyText() );
 		Fill();
 		_pager.Set( _page.Query.Page, Math.Max( 1, _page.Pages ) );
 	}
+
+	string EmptyText() => _query.List == "recent" ? "Nobody left lately" : _query.List == "seen" ? "Nobody has joined yet" : "Nobody is online";
 
 	// The search goes to the host a quarter second after the last key
 	void Typing()
@@ -228,7 +236,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 	// One table row per player on the page, kept and reused (cells set in place)
 	void Fill()
 	{
-		var recent = _query.List == "recent";
+		var recent = _query.List != "players";
 		_shown.Clear();
 		var items = _page.Items;
 		for ( int i = 0; i < items.Count && i < SuperuserMenuPage.PageSize; i++ )
@@ -277,8 +285,10 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		row.Tips[4] = player.Warnings < 0 ? "" : player.Warnings == 1 ? "1 warning on record" : player.Warnings + " warnings on record";
 		if ( recent )
 		{
-			row.Cells[5] = SuperuserMenuTime.Ago( player.LeftTicks );
-			row.Tips[5] = SuperuserPlayersText.Utc( player.LeftTicks );
+			var here = _query.List == "seen" && player.Online;
+			row.Cells[5] = here ? SuperuserLocale.Text( "Online now" ) : SuperuserMenuTime.Ago( player.LeftTicks );
+			row.Tones[5] = here ? "ok" : "";
+			row.Tips[5] = here ? "" : SuperuserPlayersText.Utc( player.LeftTicks );
 			return;
 		}
 		row.Cells[5] = player.Ping.ToString();

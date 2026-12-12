@@ -87,6 +87,47 @@ public static class SuperuserMenuPlayerLists
 		return SuperuserMenuJson.Page( items, matches.Count );
 	}
 
+	/// <summary>
+	/// Every player the server has seen (online or not), last seen first: name or Steam ID matched, also against their
+	/// earlier names. "left" is when they were last seen; "online" says whether they are here now.
+	/// </summary>
+	public static JsonObject Seen( SuperuserHostState state, SuperuserMenuHost menu, string actor, SuperuserMenuRequest request )
+	{
+		var matches = new List<SuperuserSeenPlayer>();
+		var all = menu.Seen.All();
+		for ( int i = 0; i < all.Count && i < SuperuserSeenBook.MaximumPlayers; i++ )
+		{
+			var player = all[i];
+			if ( Hidden( state, actor, player.SteamId ) ) continue;
+			if ( SuperuserMenuJson.Matches( request.Search, player.Name, player.SteamId ) || EarlierName( player, request.Search ) ) matches.Add( player );
+		}
+		matches.Sort( ( a, b ) => b.Last != a.Last ? b.Last.CompareTo( a.Last ) : string.CompareOrdinal( a.SteamId, b.SteamId ) );
+
+		var now = SuperuserHostState.Now();
+		var items = new JsonArray();
+		var first = SuperuserMenuJson.First( matches.Count, request.Page );
+		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
+		{
+			var player = matches[i];
+			var online = state.FindPlayer( player.SteamId ) is not null;
+			var row = Row( state, actor, player.SteamId, player.Name, online, now, state.IsStaff( player.SteamId ) );
+			row["left"] = JsonValue.Create( SuperuserMenuJson.Ticks( online ? now : player.Last ) );
+			items.Add( row );
+		}
+
+		return SuperuserMenuJson.Page( items, matches.Count );
+	}
+
+	static bool EarlierName( SuperuserSeenPlayer player, string search )
+	{
+		if ( search == "" ) return false;
+		var lower = search.ToLowerInvariant();
+		var names = player.Names();
+		for ( int i = 0; i < names.Count && i < SuperuserSeenPlayer.KeptNames; i++ )
+			if ( (names[i] ?? "").ToLowerInvariant().Contains( lower ) ) return true;
+		return false;
+	}
+
 	// What every player row holds: rank, restrictions in force, warnings (history readers only; points from the
 	// ledger's index, no scan per row) and the caller's actions
 	static JsonObject Row( SuperuserHostState state, string actor, string id, string name, bool online, long now, bool staff )
