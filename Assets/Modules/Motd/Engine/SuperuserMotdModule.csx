@@ -25,7 +25,7 @@ public sealed class SuperuserMotdModule : SuperuserModule
 		Superuser.Command( new SuperuserCommandDescriptor( "motd", ViewPermission, "Show the message of the day.", SuperuserExecutionPolicy.ReadOnly ) );
 		Superuser.Command( new SuperuserCommandDescriptor( "motdshow", EditPermission, "Show the message of the day to a player now, or to everyone when left out.", SuperuserExecutionPolicy.ReadOnly )
 			.Argument( SuperuserArgumentDescriptor.Player( "target", "Who sees it: their name or Steam ID.", SuperuserTargetPolicy.OnlinePlayer ).Optional() ) );
-		Superuser.Setting( ShowSetting, "choice", "join", 0.0, 0.0, "join,changed,command", "Showing", "", "Show it",
+		Superuser.Setting( ShowSetting, "choice", "changed", 0.0, 0.0, "join,changed,command", "Showing", "", "Show it",
 			"join: every time a player joins. changed: only when it changed since they last saw it. command: only when they type /motd.", false );
 		Superuser.Setting( DelaySetting, "number", "2", 0.0, 30.0, "", "Showing", "", "Delay (seconds)",
 			"How long after joining it shows, so the game can load first.", false );
