@@ -1,6 +1,7 @@
 /// <summary>
 /// One module's details, in place of the table (Escape or the back arrow returns): its name, version, author and
-/// source, its state in coloured words and its switch, what it does; then, problems first, its errors, its settings
+/// source, its state in coloured words and its switch, what it does; then, problems first, its errors, the blocks it
+/// adds to its own page (<see cref="SuperuserModulePanel"/>, while it runs), its settings
 /// (from the settings object it exposes, one row each, changed on the host with an Undo), the modules it needs and
 /// that need it, what it added (commands, permissions, menu sections to open), and its documentation.
 /// </summary>
@@ -10,6 +11,8 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	const int SearchAboveSettings = 8;
 	const int MostSettings = 512;
 	const int MostSections = 16;
+	const int MostPanels = 8;
+	const int MostPanelTypes = 256;
 
 	SuperuserModulesSection _section;
 	Sandbox.UI.Label _title;
@@ -22,6 +25,9 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	Sandbox.UI.Panel _problems;
 	Sandbox.UI.Panel _info;
 	Sandbox.UI.Panel _settingsHolder;
+	Sandbox.UI.Panel _panelsHolder;
+	List<SuperuserModulePanel> _panels = new List<SuperuserModulePanel>();
+	string _panelsFor = "";
 	SuperuserTextField _search;
 	List<SuperuserPropertySection> _groups = new List<SuperuserPropertySection>();
 	List<SuperuserMenuSettingRow> _settingRows = new List<SuperuserMenuSettingRow>();
@@ -57,6 +63,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_description = _scroll.AddChild( new Sandbox.UI.Label( "" ) );
 		_description.AddClass( "modules-text" );
 		_problems = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info" );
+		_panelsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "modules-settings" );
 		_settingsHolder = _scroll.AddChild<Sandbox.UI.Panel>( "modules-settings" );
 		_info = _scroll.AddChild<Sandbox.UI.Panel>( "modules-info" );
 	}
@@ -65,6 +72,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 	public void Open( string id )
 	{
 		if ( id == _module ) return;
+		HidePanels();
 		_module = id;
 		_other = true;
 		_stamp = -1;
@@ -119,6 +127,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 			_stamp = page.Stamp;
 			Show( data, module );
 		}
+		else if ( module is not null && _panelsFor == "" ) ShowPanels( module );
 		if ( _settingsShape != "" || _other ) ShowSettings( data, _module, _other );
 		_other = false;
 	}
@@ -139,6 +148,7 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 		_problems.DeleteChildren( true );
 		_info.DeleteChildren( true );
 		Problems( module );
+		ShowPanels( module );
 		SuperuserModulesParts.Needs( _info, data, module );
 		SuperuserModulesParts.Added( _info, this, module );
 		SuperuserModulesParts.Docs( _info, this, module );
@@ -155,6 +165,65 @@ public sealed class SuperuserModulesDetail : Sandbox.UI.Panel
 			var title = sections[i].Section.Title();
 			System.Action go = () => { SuperuserMenuSections.Go( this, id, "" ); };
 			_sectionActions.AddChild( new SuperuserButton( SuperuserLocale.Format( "Open {0}", title ), "secondary", go ) );
+		}
+	}
+
+	/// <summary>Once a frame while the page shows: the module's own blocks update.</summary>
+	public void UpdatePanels()
+	{
+		for ( int i = 0; i < _panels.Count; i++ ) _panels[i].Update();
+	}
+
+	/// <summary>The page left the screen: the module's blocks stop what they started, and are made again next time.</summary>
+	public void HidePanels()
+	{
+		for ( int i = 0; i < _panels.Count; i++ ) _panels[i].Hidden();
+		_panels.Clear();
+		_panelsHolder.DeleteChildren( true );
+		_panelsFor = "";
+	}
+
+	// The blocks the module adds to its page, made once per opening while it runs, in their order
+	void ShowPanels( SuperuserMenuModule module )
+	{
+		if ( !module.Running )
+		{
+			if ( _panels.Count > 0 ) HidePanels();
+			return;
+		}
+
+		if ( _panelsFor == module.Id ) return;
+		HidePanels();
+		_panelsFor = module.Id;
+		var seen = 0;
+		foreach ( var type in TypeLibrary.GetTypes<SuperuserModulePanel>() )
+		{
+			if ( ++seen > MostPanelTypes || _panels.Count >= MostPanels ) break;
+			var name = type.ToString();
+			if ( name == "SuperuserModulePanel" ) continue;
+			var panel = MakePanel( name );
+			if ( panel is null || panel.Module() != module.Id ) continue;
+			var at = 0;
+			while ( at < _panels.Count && _panels[at].Order() <= panel.Order() ) at++;
+			_panels.Insert( at, panel );
+		}
+
+		for ( int i = 0; i < _panels.Count; i++ )
+		{
+			var column = _panelsHolder.AddChild<Sandbox.UI.Panel>();
+			column.Style.FlexDirection = FlexDirection.Column;
+			try { _panels[i].Build( column ); }
+			catch ( Exception e ) { Log.Warning( "Superuser modules: " + _panels[i].GetType().Name + " failed to build: " + e.Message ); }
+		}
+	}
+
+	static SuperuserModulePanel MakePanel( string name )
+	{
+		try { return TypeLibrary.Create<SuperuserModulePanel>( name ); }
+		catch ( Exception e )
+		{
+			Log.Warning( "Superuser modules: couldn't make " + name + ": " + e.Message );
+			return null;
 		}
 	}
 

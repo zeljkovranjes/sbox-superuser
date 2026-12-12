@@ -98,10 +98,20 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		_stamp = -1;
 	}
 
+	/// <summary>The section left the screen: a module page's own blocks stop (their sounds, previews).</summary>
+	public override void Hidden()
+	{
+		if ( _detail is not null ) _detail.HidePanels();
+	}
+
 	public override void Update()
 	{
 		if ( _body is null ) return;
-		if ( _open != "" ) _detail.FilterSearch();
+		if ( _open != "" )
+		{
+			_detail.FilterSearch();
+			_detail.UpdatePanels();
+		}
 		var data = SuperuserMenuSections.Data( _body );
 		var typed = _search.Text ?? "";
 		if ( typed != _typed )
@@ -205,6 +215,7 @@ public sealed class SuperuserModulesSection : SuperuserMenuSection
 		_list.SetClass( "hidden", _open != "" );
 		_detail.SetClass( "hidden", _open == "" );
 		if ( _open != "" ) _detail.Open( _open );
+		else _detail.HidePanels();
 		// The details are asked for at the next update, whether or not the data moves
 		_shownVersion = -1;
 	}
