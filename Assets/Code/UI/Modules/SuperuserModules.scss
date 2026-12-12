@@ -129,7 +129,12 @@
 }
 
 .modules-info, .modules-settings { flex-direction: column; flex-shrink: 0; gap: $s-3; }
-.modules-settings-search { max-width: 320px; }
+// As wide as the sections under it; focused, the well lifts a tone instead of the ring (the scroll's edge cut the
+// ring's left side, and a white box read as a different control from the rows around it)
+.superuser-search-field.modules-settings-search
+{
+	&:focus-within { outline: none; background-color: $bg-well-hover; }
+}
 
 .modules-part
 {
