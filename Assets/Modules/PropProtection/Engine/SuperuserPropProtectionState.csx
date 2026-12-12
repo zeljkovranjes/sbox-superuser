@@ -110,7 +110,7 @@ public sealed class SuperuserPropProtectionState
 		if ( record is null || !record.IsOwned ) return true;
 		if ( actor is null ) return false;
 		var id = actor.SteamId.ToString();
-		return id == record.Owner || Buddies.Has( record.Owner, id ) || MayBypass( actor, record.Owner );
+		return id == record.Owner || (Settings.BuddiesOn && Buddies.Has( record.Owner, id )) || MayBypass( actor, record.Owner );
 	}
 
 	/// <summary>Whether the player outranks the owner (per the immunity rules) and holds propprotection.bypass.</summary>

@@ -14,6 +14,9 @@ public sealed class SuperuserPrefixesSettings
 	/// <summary>Shows the rank (OWNER, PLAYER) in small letters above the name on the body tag.</summary>
 	public bool BodyTagRole { get; set; } = true;
 
+	/// <summary>Marks, to the right of a player's name on the body tag, the players this player made their buddies (Prop Protection).</summary>
+	public bool BodyTagBuddy { get; set; } = true;
+
 	/// <summary>Shows the prefix before the name on the body tag; off, the name shows plain.</summary>
 	public bool BodyTagPrefix { get; set; } = true;
 

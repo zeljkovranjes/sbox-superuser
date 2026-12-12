@@ -13,6 +13,7 @@ public sealed class SuperuserPropProtectionSettings
 	public const string PropKill = "propprotection.prop_kill";
 	public const string PropKillSeconds = "propprotection.prop_kill_seconds";
 	public const string Ghosting = "propprotection.ghosting";
+	public const string BuddiesKey = "propprotection.buddies_on";
 	public const string BlockedModels = "propprotection.blocked_models";
 	public const string BlockedEntities = "propprotection.blocked_entities";
 	public const string BlockedTools = "propprotection.blocked_tools";
@@ -37,6 +38,8 @@ public sealed class SuperuserPropProtectionSettings
 	public string PropKillMode { get; private set; } = PropKillNoDamage;
 	public float PropKillWindow { get; private set; } = 5f;
 	public bool GhostSpawns { get; private set; } = true;
+	/// <summary>Buddies may touch each other's props; off, the lists are kept but give nobody access and can't grow.</summary>
+	public bool BuddiesOn { get; private set; } = true;
 
 	/// <summary>Reads every setting again (at start, and when staff change one).</summary>
 	public void Read()
@@ -50,6 +53,7 @@ public sealed class SuperuserPropProtectionSettings
 		PropKillMode = Superuser.SettingValue( PropKill );
 		PropKillWindow = (float)Superuser.SettingNumber( PropKillSeconds );
 		GhostSpawns = Superuser.SettingBool( Ghosting );
+		BuddiesOn = Superuser.SettingBool( BuddiesKey );
 	}
 
 	/// <summary>A block-list as it applies to this player's rank.</summary>
@@ -66,6 +70,8 @@ public sealed class SuperuserPropProtectionSettings
 	/// <summary>Declares the settings and the built-in presets (in the module's Start).</summary>
 	public static void Declare()
 	{
+		Superuser.Setting( BuddiesKey, "bool", "true", 0, 0, "", "Protection", "", "Buddies",
+			"Players may let buddies touch their props (/buddy). Off: buddies get no access and nobody can add one; the lists are kept for when it is on again.", false );
 		Superuser.Setting( Physgun, "bool", "true", 0, 0, "", "Protection", "", "Physgun", "Only the owner, their buddies and higher ranks may move a prop with the physgun.", false );
 		Superuser.Setting( Toolgun, "bool", "true", 0, 0, "", "Protection", "", "Toolgun and inspector",
 			"Only the owner, their buddies and higher ranks may use tools (the remover too) or the inspector on a prop. Enable Sandbox's Prop Protection setting to enforce owner-only tool and inspector checks on the host.", false );
