@@ -58,7 +58,7 @@ public static class SuperuserMenuModuleLists
 
 	// The modules that ship in this package (author chomnr), whatever the Workshop says
 	static bool Bundled( string id ) => id == "canticheat" || id == "gameplay" || id == "playercommands" || id == "propprotection" || id == "prefixes"
-		|| id == "chatbox" || id == "maps" || id == "localization";
+		|| id == "chatbox" || id == "maps" || id == "localization" || id == "stime" || id == "spromote" || id == "motd";
 
 	static string Added( int commands, int permissions )
 	{

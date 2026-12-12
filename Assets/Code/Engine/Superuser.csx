@@ -189,6 +189,62 @@ public static class Superuser
 	/// <summary>The ranks with a value of their own for this setting (rank id to value); the rest follow the server's.</summary>
 	public static Dictionary<string, string> SettingOverrides( string key ) => State().Settings.Registry.Overrides( key );
 
+	// ---- Players seen: what the host keeps of everyone who joined (name, sessions, playtime), host only
+
+	/// <summary>Every player the server has seen (at most 1,500, the most recent kept): Steam ID to seconds played, the session under way included.</summary>
+	public static Dictionary<string, long> Playtimes()
+	{
+		var all = State().Menu.Seen.All();
+		var now = SuperuserHostState.Now();
+		var times = new Dictionary<string, long>();
+		for ( int i = 0; i < all.Count && i < SuperuserSeenBook.MaximumPlayers; i++ )
+		{
+			var player = all[i];
+			times[player.SteamId] = player.Playtime + (player.Since > 0L && now > player.Since ? now - player.Since : 0L);
+		}
+
+		return times;
+	}
+
+	/// <summary>A seen player's last name ("" when never seen).</summary>
+	public static string SeenName( string steamId )
+	{
+		var player = State().Menu.Seen.Player( steamId );
+		return player is null ? "" : player.Name;
+	}
+
+	/// <summary>Seconds played here in total, the session under way included; -1 when never seen.</summary>
+	public static long Playtime( string steamId )
+	{
+		var player = State().Menu.Seen.Player( steamId );
+		if ( player is null ) return -1L;
+		var now = SuperuserHostState.Now();
+		return player.Playtime + (player.Since > 0L && now > player.Since ? now - player.Since : 0L);
+	}
+
+	/// <summary>Seconds of the session under way; 0 when they aren't playing now.</summary>
+	public static long SessionTime( string steamId )
+	{
+		var player = State().Menu.Seen.Player( steamId );
+		if ( player is null || player.Since <= 0L ) return 0L;
+		return Math.Max( 0L, SuperuserHostState.Now() - player.Since );
+	}
+
+	/// <summary>How many times they joined; 0 when never seen.</summary>
+	public static int Sessions( string steamId )
+	{
+		var player = State().Menu.Seen.Player( steamId );
+		return player is null ? 0 : player.Sessions;
+	}
+
+	/// <summary>When they were last seen (UTC Unix seconds, now while they play); 0 when never seen.</summary>
+	public static long LastSeen( string steamId )
+	{
+		var player = State().Menu.Seen.Player( steamId );
+		if ( player is null ) return 0L;
+		return player.Since > 0L ? SuperuserHostState.Now() : player.Last;
+	}
+
 	/// <summary>
 	/// The module's first preset (built-in, then saved) that the current values in <c>group</c> ("" for all) match, or
 	/// "" when none does (custom). Settings a preset leaves out don't count.
