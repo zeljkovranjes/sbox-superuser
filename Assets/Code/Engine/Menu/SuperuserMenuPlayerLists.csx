@@ -88,8 +88,8 @@ public static class SuperuserMenuPlayerLists
 	}
 
 	/// <summary>
-	/// Every player the server has seen (online or not), last seen first: name or Steam ID matched, also against their
-	/// earlier names. "left" is when they were last seen; "online" says whether they are here now.
+	/// Every player the server has seen who isn't online now (the Offline tab), last seen first: name or Steam ID
+	/// matched, also against their earlier names. "left" is when they were last seen.
 	/// </summary>
 	public static JsonObject Seen( SuperuserHostState state, SuperuserMenuHost menu, string actor, SuperuserMenuRequest request )
 	{
@@ -98,7 +98,7 @@ public static class SuperuserMenuPlayerLists
 		for ( int i = 0; i < all.Count && i < SuperuserSeenBook.MaximumPlayers; i++ )
 		{
 			var player = all[i];
-			if ( Hidden( state, actor, player.SteamId ) ) continue;
+			if ( Hidden( state, actor, player.SteamId ) || state.FindPlayer( player.SteamId ) is not null ) continue;
 			if ( SuperuserMenuJson.Matches( request.Search, player.Name, player.SteamId ) || EarlierName( player, request.Search ) ) matches.Add( player );
 		}
 		matches.Sort( ( a, b ) => b.Last != a.Last ? b.Last.CompareTo( a.Last ) : string.CompareOrdinal( a.SteamId, b.SteamId ) );
@@ -109,9 +109,8 @@ public static class SuperuserMenuPlayerLists
 		for ( var i = first; i < matches.Count && i < first + SuperuserMenuHost.PageSize; i++ )
 		{
 			var player = matches[i];
-			var online = state.FindPlayer( player.SteamId ) is not null;
-			var row = Row( state, actor, player.SteamId, player.Name, online, now, state.IsStaff( player.SteamId ) );
-			row["left"] = JsonValue.Create( SuperuserMenuJson.Ticks( online ? now : player.Last ) );
+			var row = Row( state, actor, player.SteamId, player.Name, false, now, state.IsStaff( player.SteamId ) );
+			row["left"] = JsonValue.Create( SuperuserMenuJson.Ticks( player.Last ) );
 			items.Add( row );
 		}
 

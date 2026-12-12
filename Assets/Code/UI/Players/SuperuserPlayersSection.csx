@@ -1,7 +1,7 @@
 /// <summary>
 /// Players: a search over who is online (name or Steam ID, matched on the host; a full 17-digit Steam ID opens that
 /// player directly, online or not), a table of them 20 a page (avatar and name, rank with its prefix, Steam ID, state
-/// icons, warnings, ping, time online) and, one click away, who left lately and every player the server has seen
+/// icons, warnings, ping, time online) and, one click away, who left lately and everyone offline the server has seen
 /// (last seen first, searched by any name they used), for actions on someone no longer here.
 /// Ctrl+F searches, Up and Down move through the page, Enter or a double-click opens the player's profile in place
 /// (Escape comes back to the list) and the profile pops out into its own window from its header. A right-click on a row
@@ -64,7 +64,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_searchHint.AddClass( "hidden" );
 		_online = Table( "Online", 88f, "Nobody is online" );
 		_recent = Table( "Left", 100f, "Nobody left lately" );
-		_seen = Table( "Last seen", 100f, "Nobody has joined yet" );
+		_seen = Table( "Last seen", 100f, "Nobody offline yet" );
 		_pager = _list.AddChild( new SuperuserPager() );
 		System.Action<int> turned = page => { Turn( page ); };
 		_pager.Changed = turned;
@@ -94,8 +94,8 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_mode = bar.AddChild( new SuperuserSegmented() );
 		_mode.AddClass( "players-mode" );
 		_onlineCount = Count( _mode.Add( "players", SuperuserLocale.Text( "Online" ), "", SuperuserLocale.Text( "Players on the server now" ) ) );
+		_seenCount = Count( _mode.Add( "seen", SuperuserLocale.Text( "Offline" ), "", SuperuserLocale.Text( "Everyone who has played here and isn't online now: ban, warn or note them by Steam ID" ) ) );
 		_recentCount = Count( _mode.Add( "recent", SuperuserLocale.Text( "Recently left" ), "", SuperuserLocale.Text( "Players who left lately: ban, warn or note them by Steam ID" ) ) );
-		_seenCount = Count( _mode.Add( "seen", SuperuserLocale.Text( "All players" ), "", SuperuserLocale.Text( "Everyone who has joined this server, online or not" ) ) );
 		System.Action<string> picked = mode => { ShowMode( mode ); };
 		_mode.Changed = picked;
 	}
@@ -190,7 +190,7 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		_pager.Set( _page.Query.Page, Math.Max( 1, _page.Pages ) );
 	}
 
-	string EmptyText() => _query.List == "recent" ? "Nobody left lately" : _query.List == "seen" ? "Nobody has joined yet" : "Nobody is online";
+	string EmptyText() => _query.List == "recent" ? "Nobody left lately" : _query.List == "seen" ? "Nobody offline yet" : "Nobody is online";
 
 	// The search goes to the host a quarter second after the last key
 	void Typing()
@@ -285,10 +285,8 @@ public sealed class SuperuserPlayersSection : SuperuserMenuSection
 		row.Tips[4] = player.Warnings < 0 ? "" : player.Warnings == 1 ? "1 warning on record" : player.Warnings + " warnings on record";
 		if ( recent )
 		{
-			var here = _query.List == "seen" && player.Online;
-			row.Cells[5] = here ? SuperuserLocale.Text( "Online now" ) : SuperuserMenuTime.Ago( player.LeftTicks );
-			row.Tones[5] = here ? "ok" : "";
-			row.Tips[5] = here ? "" : SuperuserPlayersText.Utc( player.LeftTicks );
+			row.Cells[5] = SuperuserMenuTime.Ago( player.LeftTicks );
+			row.Tips[5] = SuperuserPlayersText.Utc( player.LeftTicks );
 			return;
 		}
 		row.Cells[5] = player.Ping.ToString();

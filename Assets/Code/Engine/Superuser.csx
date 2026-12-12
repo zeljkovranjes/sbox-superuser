@@ -230,6 +230,13 @@ public static class Superuser
 		return Math.Max( 0L, SuperuserHostState.Now() - player.Since );
 	}
 
+	/// <summary>Whether the player holds a rank for a length of time now (it ends on its own and puts their old rank back).</summary>
+	public static bool HasTemporaryRank( string steamId )
+	{
+		var user = State().Data.Ranks.User( steamId );
+		return user is not null && user.IsTemporary;
+	}
+
 	/// <summary>How many times they joined; 0 when never seen.</summary>
 	public static int Sessions( string steamId )
 	{
