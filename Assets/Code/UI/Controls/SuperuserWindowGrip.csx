@@ -12,6 +12,7 @@ public sealed class SuperuserWindowGrip : Sandbox.UI.Panel
 	SuperuserWindow _window;
 	Vector2 _grabbedAt;
 	bool _dragging;
+	SuperuserDragCursor _cover;
 
 	/// <summary>The edge it sizes: -1 left, 1 right, 0 neither (with <see cref="Upwards"/> 0 too: it moves the window).</summary>
 	public int Sideways { get; private set; }
@@ -39,6 +40,7 @@ public sealed class SuperuserWindowGrip : Sandbox.UI.Panel
 		if ( e.MouseButton != MouseButtons.Left ) return;
 		_dragging = true;
 		_grabbedAt = Mouse.Position;
+		_cover = SuperuserDragCursor.Begin( this );
 		_window.GripStarted();
 	}
 
@@ -55,6 +57,8 @@ public sealed class SuperuserWindowGrip : Sandbox.UI.Panel
 		base.OnMouseUp( e );
 		if ( e.MouseButton != MouseButtons.Left || !_dragging ) return;
 		_dragging = false;
+		SuperuserDragCursor.End( _cover );
+		_cover = null;
 		var moved = (Mouse.Position - _grabbedAt) * ScaleFromScreen;
 		_window.GripMoved( Sideways, Upwards, moved.x, moved.y );
 		_window.GripEnded();

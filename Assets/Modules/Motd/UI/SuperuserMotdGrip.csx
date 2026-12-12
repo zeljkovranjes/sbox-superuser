@@ -6,6 +6,7 @@ public sealed class SuperuserMotdGrip : Sandbox.UI.Panel
 {
 	Vector2 _grabbedAt;
 	bool _dragging;
+	SuperuserDragCursor _cover;
 
 	public System.Action<float, float, bool> Moved { get; set; }
 
@@ -29,6 +30,7 @@ public sealed class SuperuserMotdGrip : Sandbox.UI.Panel
 		if ( e.MouseButton != MouseButtons.Left ) return;
 		_dragging = true;
 		_grabbedAt = Mouse.Position;
+		_cover = SuperuserDragCursor.Begin( this );
 		e.StopPropagation();
 	}
 
@@ -43,6 +45,8 @@ public sealed class SuperuserMotdGrip : Sandbox.UI.Panel
 		base.OnMouseUp( e );
 		if ( e.MouseButton != MouseButtons.Left || !_dragging ) return;
 		_dragging = false;
+		SuperuserDragCursor.End( _cover );
+		_cover = null;
 		Tell( true );
 	}
 
