@@ -126,6 +126,8 @@
 	min-height: 0;
 	gap: $s-4;
 	padding-top: $s-2;
+	// Room for the 3px scrollbar, which sits over the right padding
+	padding-right: $s-2;
 }
 
 .modules-info, .modules-settings { flex-direction: column; flex-shrink: 0; gap: $s-3; }
